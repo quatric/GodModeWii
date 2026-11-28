@@ -1919,7 +1919,7 @@ static bool system_menu(void)
         default:
             ITEM("Exit to the Homebrew Channel", M_LOADER);
             ITEM("Exit to the Wii Menu", M_WIIMENU);
-            if (priiloader_present()) ITEM("Boot Priiloader (its menu)", M_PRIILOADER);
+            ITEM(priiloader_present() ? "Boot Priiloader (its menu)" : "Boot Priiloader (not detected here)", M_PRIILOADER);
             if (bootmii_ios_present()) ITEM("Boot BootMii (IOS254)", M_BOOTMII);
             ITEM(g_is_vwii ? "Restart Wii (to Wii U menu)" : "Restart Wii", M_RESTART);
             ITEM("Power off", M_POWER);
