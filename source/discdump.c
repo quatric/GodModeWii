@@ -472,6 +472,8 @@ static void progress(u32 done, u64 began)
     if (spiral_on) spiral_draw();
 }
 
+static bool use_css = true;     /* off: a DVD-Video is dumped raw, scrambled, like CleanRip (ARccOS discs can stall libdvdcss) */
+
 static void dump(out_t *o, result_t *res, bool ask_cancel)
 {
     u8 *buf = memalign(32, BATCH * SEC);
@@ -485,7 +487,7 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
 
 #ifdef HAVE_DVDCSS
     dvdcss_t css = NULL;
-    if (S.dvd || S.usb >= 0) {
+    if (use_css && (S.dvd || S.usb >= 0)) {
         find_vobs();
         if (vob_n) {
             setenv("DVDCSS_CACHE", "off", 1);
@@ -765,6 +767,17 @@ void discdump_run(void)
     int m = ui_menu("UNREADABLE SECTORS", modes, NULL, 2, 0);
     if (m < 0) return;
     stop_on_bad = m == 1;
+
+    use_css = false;
+#ifdef HAVE_DVDCSS
+    use_css = true;
+    if (S.dvd || S.usb >= 0) {
+        const char *cm[] = { "Decrypt the CSS with libdvdcss", "Raw, still scrambled (skips what can't be read)" };
+        int c = ui_menu("DVD-VIDEO", cm, NULL, 2, 0);
+        if (c < 0) return;
+        use_css = c == 0;
+    }
+#endif
 
     out_t o = { 0 };
     result_t r = { 0 };
