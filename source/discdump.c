@@ -61,6 +61,7 @@ static source_t S;
 static u8 *bb, *bb2;                /* 32-byte aligned, CHUNK sectors each */
 static bad_t *bads;
 static u32 bad_n, bad_cap, bad_secs, unconfirmed;
+static int retries = 4;             /* reads of one sector before it is given up on; + and - while dumping */
 static u32 consec;                  /* unreadable sectors in a row: fewer retries on a dead stretch */
 static bool quiet;                  /* reads made to find DVD keys, not part of the image */
 static bool stop_on_bad, hit_bad;
@@ -133,7 +134,7 @@ static void read_sectors(u32 lba, u32 n, u8 *out)
     for (u32 i = 0; i < n; i++) {                     /* then sector by sector, until two reads agree */
         u8 *o = out + i * SEC;
         bool have = false, ok = false, failed = false;
-        int tries = consec > 8 ? 1 : 4;
+        int tries = consec > 8 ? 1 : retries;
         for (int t = 0; t < tries && !ok; t++) {
             if (failed && (consec < 8 || (consec & 15) == 0)) reset();
             failed = !rd(lba + i, 1, bb);
@@ -449,7 +450,7 @@ static void progress(u32 done, u64 began)
     snprintf(l1, sizeof(l1), "%u / %u MB   %u.%u MB/s   %u:%02u left   (hold B to stop)",
              (unsigned)((u64)done * SEC >> 20), (unsigned)((u64)S.sectors * SEC >> 20),
              (unsigned)(rate >> 20), (unsigned)((rate % (1 << 20)) * 10 >> 20), eta / 60, eta % 60);
-    snprintf(l2, sizeof(l2), "unreadable sectors: %u   (1: %s the spiral)", (unsigned)bad_secs, spiral_on ? "hide" : "show");
+    snprintf(l2, sizeof(l2), "unreadable sectors: %u   retries: %d (+/-)   (1: %s the spiral)", (unsigned)bad_secs, retries, spiral_on ? "hide" : "show");
     int r = ui_rows() / 2 + 1, cols = ui_cols();
     if (spiral_on) {
         ui_clear();
@@ -553,6 +554,11 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
 #endif
         if (ask_cancel && (INPUT_ButtonsDown() & WPAD_BUTTON_1)) {
             spiral_on = !spiral_on;
+            last = 0;
+        }
+        if (ask_cancel && (INPUT_ButtonsDown() & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS))) {
+            retries += (INPUT_ButtonsDown() & WPAD_BUTTON_PLUS) ? 1 : -1;
+            retries = retries < 1 ? 1 : retries > 20 ? 20 : retries;
             last = 0;
         }
         if (ask_cancel && input_cancel_held() &&

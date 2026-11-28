@@ -1155,7 +1155,10 @@ static struct { short row, col, width; u32 hash, gen; } saver_fcache[FCACHE];
 static u32 saver_row_gen[64];
 static struct { bool on; int col; int fg; bool bold; char text[120]; } saver_hint[2];
 static struct { int col, y16, speed; char ch[8]; } drop[SAVER_DROPS];
-static int box_r, box_c, box_dr = 1, box_dc = 1, box_color = C_CYAN;
+#define BOX_W 144                             /* 18 cells of 8 pixels */
+#define BOX_H 64                              /* 4 rows of 16 */
+static int box_x, box_y, box_dx = 1, box_dy = 1, box_color = C_CYAN;   /* in pixels: it moves every frame */
+static u32 box_px[BOX_H][BOX_W / 2];
 static u32 saver_seed = 0x1234567;
 
 static u32 saver_rand(void) { saver_seed = saver_seed * 1103515245u + 12345u; return saver_seed >> 8; }
@@ -1207,8 +1210,8 @@ static void saver_begin(void)
     memcpy(saver_hint, hint, sizeof(hint));
     saver_seed ^= (u32)gettime();
     for (int i = 0; i < SAVER_DROPS; i++) drop_reset(i, true);
-    box_r = 1 + saver_rand() % (g_rows - 6);
-    box_c = 1 + saver_rand() % (g_cols - 20);
+    box_x = g_x0 + saver_rand() % (rmode->fbWidth - 2 * g_x0 - BOX_W);
+    box_y = g_y0 + saver_rand() % (rmode->xfbHeight - 2 * g_y0 - BOX_H);
     saver_frame = 0;
     saver_on = true;
 }
@@ -1232,6 +1235,8 @@ static void saver_stop(void)
 
 bool ui_saver_active(void) { return saver_on; }
 
+static void saver_box_blit(void);
+
 /* Before each flip: the next frame. */
 void ui_saver_draw(void)
 {
@@ -1241,6 +1246,30 @@ void ui_saver_draw(void)
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
     printf("\x1b[0m\x1b[2J");
+    box_x += box_dx;                            /* 60 times a second, a pixel at a time */
+    box_y += box_dy;
+    if (box_y <= g_y0 || box_y >= rmode->xfbHeight - g_y0 - BOX_H) { box_dy = -box_dy; box_color = 1 + (box_color % 6); }
+    if (box_x <= g_x0 || box_x >= rmode->fbWidth - g_x0 - BOX_W) { box_dx = -box_dx; box_color = 1 + (box_color % 6); }
+    time_t t = time(NULL);
+    struct tm tmv;
+    char clock[24] = "";
+    if (t >= 1000000000 && localtime_r(&t, &tmv))
+        strftime(clock, sizeof(clock), "%I:%M %p", &tmv);
+    /* the box is drawn as text in the top corner, copied out, and put back at its pixel position over the rain */
+    int fw, fh;
+    u8 *fb = ui_framebuffer(&fw, &fh);
+    ui_bg(C_BLACK);
+    ui_color(box_color, true);
+    goto_raw(0, 0); fputs("+----------------+", stdout);
+    goto_raw(1, 0); printf("|%*s%-*s|", (16 - (int)strlen(SAVER_NAME)) / 2, "", 16 - (16 - (int)strlen(SAVER_NAME)) / 2, SAVER_NAME);
+    goto_raw(2, 0); printf("|%*s%-*s|", (16 - (int)strlen(clock)) / 2, "", 16 - (16 - (int)strlen(clock)) / 2, clock);
+    goto_raw(3, 0); fputs("+----------------+", stdout);
+    ui_reset();
+    for (int y = 0; y < BOX_H; y++) {
+        u32 *row = (u32 *)(fb + (ui_cell_y(0) + y) * fw * 2) + ui_cell_x(0) / 2;
+        memcpy(box_px[y], row, BOX_W * 2);
+        for (int x = 0; x < BOX_W / 2; x++) row[x] = 0x10801080;
+    }
     char one[2] = { 0, 0 };
     for (int i = 0; i < SAVER_DROPS; i++) {
         drop[i].y16 += drop[i].speed;
@@ -1256,24 +1285,16 @@ void ui_saver_draw(void)
             fputs(one, stdout);
         }
     }
-    if (saver_frame % 30 == 0) {                /* the box drifts and turns another colour at each wall */
-        box_r += box_dr;
-        box_c += box_dc;
-        if (box_r <= 0 || box_r >= g_rows - 5) { box_dr = -box_dr; box_color = 1 + (box_color % 6); }
-        if (box_c <= 0 || box_c >= g_cols - 18) { box_dc = -box_dc; box_color = 1 + (box_color % 6); }
-    }
-    time_t t = time(NULL);
-    struct tm tmv;
-    char clock[24] = "";
-    if (t >= 1000000000 && localtime_r(&t, &tmv))
-        strftime(clock, sizeof(clock), "%I:%M %p", &tmv);
-    ui_bg(C_BLACK);
-    ui_color(box_color, true);
-    goto_raw(box_r, box_c);     fputs("+----------------+", stdout);
-    goto_raw(box_r + 1, box_c); printf("|%*s%-*s|", (16 - (int)strlen(SAVER_NAME)) / 2, "", 16 - (16 - (int)strlen(SAVER_NAME)) / 2, SAVER_NAME);
-    goto_raw(box_r + 2, box_c); printf("|%*s%-*s|", (16 - (int)strlen(clock)) / 2, "", 16 - (16 - (int)strlen(clock)) / 2, clock);
-    goto_raw(box_r + 3, box_c); fputs("+----------------+", stdout);
-    ui_reset();
+    saver_box_blit();
+}
+
+/* Called after the rain is drawn: the box over it. */
+static void saver_box_blit(void)
+{
+    int fw, fh;
+    u8 *fb = ui_framebuffer(&fw, &fh);
+    for (int y = 0; y < BOX_H; y++)
+        memcpy((u32 *)(fb + (box_y + y) * fw * 2) + (box_x & ~1) / 2, box_px[y], BOX_W * 2);
 }
 
 /* After each input poll. True: swallow this poll (the press only woke the screen up). */
