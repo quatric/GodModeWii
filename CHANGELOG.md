@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A DVD dump from a USB drive also writes a `.mds` (Alcohol 120% v1.3) laid out like DVD Decrypter's, with the layerbreak in each layer's physical format information, so ImgBurn and Alcohol pick it up. A dual-layer disc whose drive won't give the layerbreak gets none, and the `.txt` says so.
+
 ## 0.17.1
 
 - The version number is right. The 0.17.0 release was built with the program still saying 0.16.0, so the updater kept offering it. Nothing else changed from 0.17.0.

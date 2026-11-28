@@ -50,6 +50,9 @@ typedef struct {
     int usb;                        /* USB slot, or -1 for the Wii's drive */
     bool dvd;                       /* the drive's DVD read (non-Nintendo discs) */
     u32 sectors;
+    u32 lb;                         /* DVD: sectors in layer 0 (the layerbreak), 0 when single layer or unknown */
+    bool dl_unknown;                /* a dual-layer DVD whose layerbreak the drive wouldn't tell */
+    u8 pfi[16];                     /* DVD physical format information from the drive, when it gave it */
     char kind[48];
     char name[80];                  /* file name, without .iso */
     char label[72];                 /* game title / volume label, for the .txt */
@@ -198,6 +201,26 @@ static bool read_pvd(u8 *b)
     return S.sectors > 16;
 }
 
+/* A DVD's layerbreak, the way DVD Decrypter and ImgBurn take it: the end sector of layer 0 in the drive's physical
+ * format information (READ DVD STRUCTURE), minus the 0x30000 the data area starts at, plus one. Only a USB drive can
+ * be asked; a single-layer disc needs no answer (more than 2295104 sectors is dual layer). */
+#define DVD5_SECS 2295104u
+static void dvd_layers(void)
+{
+    u8 *p = memalign(32, 2048);
+    S.lb = 0;
+    S.dl_unknown = S.sectors > DVD5_SECS;
+    if (p && S.usb >= 0 && vfs_usb_dvd_pfi(S.usb, 0, p) && p[5] == 0x03 && !p[6] && !p[7]) {
+        u32 end0 = p[13] << 16 | p[14] << 8 | p[15];
+        memcpy(S.pfi, p, sizeof(S.pfi));
+        if ((p[2] & 0x60) == 0x20 && end0 >= 0x30000 && end0 - 0x30000 + 1 < S.sectors) {
+            S.lb = end0 - 0x30000 + 1;
+            S.dl_unknown = false;
+        }
+    }
+    free(p);
+}
+
 static bool identify(char *err, size_t en)
 {
     u8 *b = bb;
@@ -241,6 +264,7 @@ static bool identify(char *err, size_t en)
     snprintf(S.name, sizeof(S.name), "%s", S.label[0] ? S.label : "disc");
     u64 bytes = (u64)S.sectors * SEC;
     snprintf(S.kind, sizeof(S.kind), "%s", bytes > 900ull << 20 ? "DVD" : "CD (data)");
+    if (bytes > 900ull << 20) dvd_layers();
     return true;
 }
 
@@ -580,6 +604,59 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
     res->ms = ticks_to_millisecs(gettime()) - began;
 }
 
+/* <name>.mds: an Alcohol 120% / MDS v1.3 descriptor beside the ISO, laid out byte for byte like DVD Decrypter's,
+ * with the physical format information of each layer (where ImgBurn and Alcohol read the layerbreak from). */
+static void put32(u8 *p, u32 v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
+
+static void write_mds(const out_t *o)
+{
+    if (S.dl_unknown) return;                       /* a guessed layerbreak is worse than none */
+    int layers = S.lb ? 2 : 1;
+    const char *iso = strrchr(o->base, '/') + 1;
+    char fn[VFS_PATH_MAX + 112];
+    snprintf(fn, sizeof(fn), "%s.iso", iso);
+    u32 ds = 0xC0, foot = ds + layers * 0x1004u, name = foot + 16;
+    size_t size = name + strlen(fn) + 1;
+    u8 *m = calloc(1, size);
+    if (!m) return;
+    memcpy(m, "MEDIA DESCRIPTOR", 16);
+    m[16] = 1; m[17] = 3;                           /* version 1.3 */
+    m[0x12] = 0x10;                                 /* DVD-ROM */
+    m[0x14] = 1; m[0x16] = 2;                       /* sessions; what DVD Decrypter puts after them */
+    put32(m + 0x40, ds);
+    put32(m + 0x50, 0x58);
+    u8 *se = m + 0x58;                              /* the session */
+    put32(se + 4, S.sectors);
+    se[8] = 1; se[10] = 1; se[11] = 3;              /* session 1; 1 block, 3 that aren't tracks */
+    se[12] = 1; se[14] = 1;                         /* track 1 to 1 */
+    put32(se + 20, 0x70);
+    u8 *t = m + 0x70;                               /* the track */
+    t[0] = 0x02; t[2] = 0x14; t[4] = 1;
+    put32(t + 12, S.sectors);
+    t[17] = 0x08;                                   /* 2048 bytes a sector */
+    put32(t + 48, 1);                               /* one file */
+    put32(t + 52, foot);
+    /* the physical format information: layer 0, then layer 1, each after 4 + 0x800 bytes */
+    u32 e0 = 0x30000 + (S.lb ? S.lb : S.sectors) - 1;
+    u32 e1 = S.lb ? 0x30000 + (S.sectors - S.lb) - 1 : 0;
+    for (int l = 0; l < layers; l++) {
+        u8 *p = m + ds + l * 0x1004u + 0x804;
+        if (S.pfi[5] == 0x03) memcpy(p, S.pfi, 4);
+        else { p[0] = 0x01; p[1] = 0x02; p[2] = 0x01; p[3] = 0x10; }
+        p[5] = 0x03;
+        p[8] = 0; p[9] = (l ? e1 : e0) >> 16; p[10] = (l ? e1 : e0) >> 8; p[11] = l ? e1 : e0;
+        p[12] = 0;
+        if (S.lb) { p[13] = e0 >> 16; p[14] = e0 >> 8; p[15] = e0; }
+    }
+    put32(m + foot, name);                          /* the footer: where the file name is */
+    memcpy(m + name, fn, strlen(fn));
+    char path[VFS_PATH_MAX + 112];
+    snprintf(path, sizeof(path), "%s.mds", o->base);
+    FILE *f = fopen(path, "wb");
+    if (f) { fwrite(m, 1, size, f); fclose(f); }
+    free(m);
+}
+
 static void write_info(const out_t *o, const result_t *r, const char *src_name)
 {
     char path[VFS_PATH_MAX + 112];
@@ -612,7 +689,10 @@ static void write_info(const out_t *o, const result_t *r, const char *src_name)
         if (bads[i].n == 1) fprintf(f, "  sector %u: %s\n", (unsigned)bads[i].lba, e);
         else fprintf(f, "  sectors %u-%u: %s\n", (unsigned)bads[i].lba, (unsigned)(bads[i].lba + bads[i].n - 1), e);
     }
+    if (S.lb) fprintf(f, "\nLayerbreak: %u (layer 0 holds sectors 0-%u)\n", (unsigned)S.lb, (unsigned)(S.lb - 1));
+    else if (S.dl_unknown) fprintf(f, "\nDual layer: the drive wouldn't give the layerbreak, so no .mds was written.\n");
     fclose(f);
+    if (r->secs_done == S.sectors && !strcmp(S.kind, "DVD")) write_mds(o);
     /* <name>.log: one line per unreadable sector, its byte offset and the drive's error */
     snprintf(path, sizeof(path), "%s.log", o->base);
     if (bad_secs && (f = fopen(path, "w"))) {

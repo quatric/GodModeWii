@@ -518,6 +518,45 @@ bool vfs_usb_raw_read(int slot, u64 off, void *buf, u32 len)
     return true;
 }
 
+/* READ DVD STRUCTURE, format 0 (the physical format information, 2048 bytes), by hand over the drive's bulk-only
+ * transport: libogc's raw command only reaches its first drive. pfi gets the 2048 bytes, layer 0 or 1. */
+bool vfs_usb_dvd_pfi(int slot, int layer, u8 *pfi)
+{
+    if (slot < 0 || slot >= USB_SLOTS || !uslot[slot].ok || !uslot[slot].h)
+        return false;
+    usbstorage_handle *h = uslot[slot].h;
+    u8 *b = memalign(32, 2048 + 32);                /* [0..31] the CBW / CSW, [32..] the reply */
+    if (!b)
+        return false;
+    memset(b, 0, 32);
+    memcpy(b, "USBC", 4);
+    u32 tag = ++h->tag;                            /* the wire is little-endian, the Wii big */
+    b[4] = tag; b[5] = tag >> 8; b[6] = tag >> 16; b[7] = tag >> 24;
+    b[8] = 0x04; b[9] = 0x08;                       /* 0x0804 bytes back */
+    b[12] = 0x80;                                   /* device to host */
+    b[13] = uslot[slot].lun;
+    b[14] = 12;
+    b[15] = 0xAD;                                   /* READ DVD STRUCTURE */
+    b[21] = layer;
+    b[22] = 0x00;                                   /* format: physical */
+    b[23] = 0x08; b[24] = 0x04;                     /* allocation length */
+    bool ok = false;
+    LWP_MutexLock(h->lock);
+    if (USB_WriteBlkMsg(h->usb_fd, h->ep_out, 31, b) == 31) {
+        u8 *rep = memalign(32, 2052 + 28);
+        if (rep && USB_WriteBlkMsg(h->usb_fd, h->ep_in, 2052, rep) == 2052) {
+            memcpy(pfi, rep + 4, 2048);
+            ok = true;
+        }
+        free(rep);
+        memset(b, 0, 32);
+        ok = USB_WriteBlkMsg(h->usb_fd, h->ep_in, 13, b) == 13 && !memcmp(b, "USBS", 4) && !b[12] && ok;
+    }
+    LWP_MutexUnlock(h->lock);
+    free(b);
+    return ok;
+}
+
 u32 vfs_usb_sector_size(int slot)
 {
     return slot >= 0 && slot < USB_SLOTS && uslot[slot].ok ? uslot[slot].sector_size : 0;

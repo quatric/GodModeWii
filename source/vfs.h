@@ -132,6 +132,7 @@ bool vfs_rename(const char *from, const char *to);
 /* Raw sectors of a USB volume (for file systems libfat can't mount, like Wii U WFS). */
 bool vfs_usb_raw_read(int slot, u64 off, void *buf, u32 len);
 u64  vfs_usb_raw_size(int slot);
+bool vfs_usb_dvd_pfi(int slot, int layer, u8 *pfi);   /* a DVD drive's physical format information */
 u32  vfs_usb_sector_size(int slot);   /* 2048: a CD / DVD drive */
 
 bool vfs_open_read(vfs_file *f, const char *path);
