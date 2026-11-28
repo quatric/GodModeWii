@@ -865,12 +865,12 @@ void discdump_run(void)
 
     use_css = false;
 #ifdef HAVE_DVDCSS
-    use_css = true;
+    use_css = false;                    /* raw unless chosen: ARccOS discs can't be told apart and hang libdvdcss */
     if (S.dvd || S.usb >= 0) {
-        const char *cm[] = { "Decrypt the CSS with libdvdcss", "Raw, still scrambled (skips what can't be read)" };
+        const char *cm[] = { "Raw, still scrambled (safe with ARccOS discs)", "Decrypt the CSS with libdvdcss" };
         int c = ui_menu("DVD-VIDEO", cm, NULL, 2, 0);
         if (c < 0) return;
-        use_css = c == 0;
+        use_css = c == 1;
     }
 #endif
 
