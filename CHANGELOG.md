@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.1
+
+- The version number is right. The 0.17.0 release was built with the program still saying 0.16.0, so the updater kept offering it. Nothing else changed from 0.17.0.
+
+**Full Changelog**: https://github.com/quatric/GodModeWii/compare/v0.17.0...v0.17.1
+
 ## 0.17.0
 
 **IR remote**
