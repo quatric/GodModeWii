@@ -169,6 +169,8 @@ u32 input_pressed(void)
     else if (down & WPAD_BUTTON_LEFT) sfx_play(SFX_PAGEUP);
     else if (down & WPAD_BUTTON_RIGHT) sfx_play(SFX_PAGEDOWN);
     else if (down & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) sfx_play(SFX_UPDOWN);   /* TiVo mode only */
+    else if (down) sfx_play(SFX_MOVEPAGE);                                       /* 1, 2, +, -, HOME */
+    if (down) wiilight_pulse();                                                  /* a flash per press, not per auto-repeat */
 
     if (!held || (down & DPAD)) {
         hold_frames = 0;
