@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The disc dumper retries 0 times by default, like CleanRip: a block the drive can't read is filled with 0x55 and listed at once, with no resets or re-reads (those hung the Wii on ARccOS discs). + raises it while dumping.
 - A DVD dump from a USB drive also writes a `.mds` (Alcohol 120% v1.3) laid out like DVD Decrypter's, with the layerbreak in each layer's physical format information, so ImgBurn and Alcohol pick it up. A dual-layer disc whose drive won't give the layerbreak gets none, and the `.txt` says so.
 
 ## 0.17.1

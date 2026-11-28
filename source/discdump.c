@@ -64,7 +64,7 @@ static source_t S;
 static u8 *bb, *bb2;                /* 32-byte aligned, CHUNK sectors each */
 static bad_t *bads;
 static u32 bad_n, bad_cap, bad_secs, unconfirmed;
-static int retries = 4;             /* reads of one sector before it is given up on; + and - while dumping */
+static int retries = 0;             /* extra tries before a sector is given up on; + and - while dumping. 0, like CleanRip: a failed read is filled with 0x55 at once (ARccOS sectors hang the drive when they are retried) */
 static u32 consec;                  /* unreadable sectors in a row: fewer retries on a dead stretch */
 static bool quiet;                  /* reads made to find DVD keys, not part of the image */
 static bool stop_on_bad, hit_bad;
@@ -124,6 +124,15 @@ static void read_sectors(u32 lba, u32 n, u8 *out)
     if (rd(lba, n, bb)) {
         memcpy(out, bb, n * SEC);
         consec = 0;
+        return;
+    }
+    if (retries <= 0) {                               /* no retries: the block is 0x55 and listed, nothing more is asked of the drive */
+        memset(out, BAD_FILL, n * SEC);
+        consec += n;
+        if (!quiet) {
+            for (u32 i = 0; i < n; i++) bad_add(lba + i, drive_error());
+            hit_bad = true;
+        }
         return;
     }
     for (int t = 0; t < 2 && consec < 8; t++) {      /* the whole block again, after a reset */
@@ -582,7 +591,7 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
         }
         if (ask_cancel && (INPUT_ButtonsDown() & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS))) {
             retries += (INPUT_ButtonsDown() & WPAD_BUTTON_PLUS) ? 1 : -1;
-            retries = retries < 1 ? 1 : retries > 20 ? 20 : retries;
+            retries = retries < 0 ? 0 : retries > 20 ? 20 : retries;
             last = 0;
         }
         if (ask_cancel && input_cancel_held() &&
