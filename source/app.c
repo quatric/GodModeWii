@@ -2218,7 +2218,6 @@ int app_run(void)
             !(p & ~(WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT));
 
         if (p & WPAD_BUTTON_HOME) {
-            sfx_play(SFX_MENU);                 /* TiVo mode only */
             if (system_menu())
                 break;
             continue;
