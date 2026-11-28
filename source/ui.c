@@ -1166,7 +1166,7 @@ static void drop_reset(int i, bool anywhere)
 {
     drop[i].col = saver_rand() % g_cols;
     drop[i].y16 = anywhere ? (int)(saver_rand() % (g_rows * 16)) : -(int)(saver_rand() % (g_rows * 16));
-    drop[i].speed = 3 + saver_rand() % 9;
+    drop[i].speed = 1 + saver_rand() % 4;       /* 1/16 row a frame: about 4 to 15 rows a second */
     for (int k = 0; k < 8; k++) drop[i].ch[k] = saver_char();
 }
 
@@ -1246,7 +1246,7 @@ void ui_saver_draw(void)
         drop[i].y16 += drop[i].speed;
         int head = drop[i].y16 / 16;
         if (head - 8 >= g_rows) drop_reset(i, false);
-        if (!(saver_rand() % 6)) drop[i].ch[saver_rand() % 8] = saver_char();
+        if (!(saver_rand() % 30)) drop[i].ch[saver_rand() % 8] = saver_char();
         for (int k = 0; k < 8; k++) {
             int r = head - k;
             if (r < 0 || r >= g_rows) continue;
@@ -1256,7 +1256,7 @@ void ui_saver_draw(void)
             fputs(one, stdout);
         }
     }
-    if (saver_frame % 6 == 0) {                   /* the box drifts and turns another colour at each wall */
+    if (saver_frame % 30 == 0) {                /* the box drifts and turns another colour at each wall */
         box_r += box_dr;
         box_c += box_dc;
         if (box_r <= 0 || box_r >= g_rows - 5) { box_dr = -box_dr; box_color = 1 + (box_color % 6); }
