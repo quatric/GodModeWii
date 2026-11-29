@@ -891,6 +891,23 @@ bool ui_text_edit(const char *title, char *buf, int maxlen)
 
 /* ---------------------------------------------------------------- splash */
 
+/* One tip under the logo, a different one each time the splash is drawn (start-up, drive scans, disc reads). */
+static const char *const TIPS[] = {
+    "HOME opens the menu: drives, discs, saves, console, settings.",
+    "2 on a file or folder opens its actions menu.",
+    "FTP: pick Read/write, then unpack uploaded archives to install apps.",
+    "Wiiload receives apps, WADs and files sent from your PC.",
+    "Quick actions are dumps set up your way (quick_actions.txt).",
+    "A clean disc dump can be checked against Redump's database.",
+    "Console menu: d2x cIOS, patched IOS, HBC Reborn, GodModeWii channel.",
+    "Settings: theme, sound, disc slot light, screensaver, updates.",
+    "Settings > Check for updates now looks for a new version by hand.",
+    "Hold B to stop the disc, GPU and RAM tests.",
+    "GPU stress test: 2 goes back, 1 holds a pattern; look for dots.",
+    "Back up the NAND first: changing it can brick the console.",
+    "Tools: sketchpad, voice memos, calculator, alarm clock, IR remote.",
+};
+
 void ui_splash(const char *status)
 {
     ui_clear();
@@ -909,6 +926,13 @@ void ui_splash(const char *status)
     }
     ui_reset();
     ui_field(r + 7, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
+    static unsigned tip = 0;
+    if (!tip) tip = (unsigned)(ticks_to_millisecs(gettime()) / 7) % (sizeof(TIPS) / sizeof(TIPS[0])) + 1;
+    const char *t = TIPS[(tip++ - 1) % (sizeof(TIPS) / sizeof(TIPS[0]))];
+    if ((int)strlen(t) > g_cols - 4) return;
+    ui_color(C_YELLOW, false);
+    ui_field(r + 10, 0, g_cols - 1, "%*sTip: %s", (g_cols - (int)strlen(t) - 5) / 2, "", t);
+    ui_reset();
 }
 
 /* ---------------------------------------------------------------- loading box */

@@ -4,6 +4,11 @@
 
 - USB burners: a blank disc is now found even when the drive answers "not ready" or reports no size for it (many burners do with a blank disc), so the burn and copy items see it. Not yet tried on a real burner.
 
+## 0.19.1
+
+- Fixed: choosing a theme did nothing (issue #6). Newer libogc2 builds keep the console colours in a table of a different size, which the theme code no longer recognised; both layouts are found now.
+- Tips: one tip is shown under the logo on the loading screens (start-up, drive scans, disc reads), a different one each time.
+
 ## 0.19.0
 
 - FTP server: one "Read/write" entry now, which then asks whether uploaded archives are just stored or unpacked onto the SD card or a USB drive (installing apps), instead of four separate modes.
