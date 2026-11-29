@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.8
+
+**d2x cIOS and patched IOS installers: more brick safety** (compared with the d2x cIOS installer's source and ModMii / SysCheck practice)
+- Neither installer ever writes the IOS the Wii Menu boots with (read from the Wii Menu's own TMD), nor the IOS GodModeWii is running on; the cIOS installer skips such a slot and says so instead of stopping.
+- After each install the IOS is read back from the NAND, like SysCheck: the cIOS must show the d2x revision, a patched IOS its version with the ES patches in place, or the install is reported as failed.
+- A patched IOS whose ES module can't be read is left alone instead of being reinstalled blind.
+- Both confirmations remind you to have a NAND backup (BootMii) and Priiloader first.
+
 ## 0.17.7
 
 **d2x cIOS and patched IOS installers** (fixes to 0.17.5 / 0.17.6; checked against Nintendo's server, not yet on a real console)

@@ -244,6 +244,17 @@ static int ios_ver(u32 slot)
     return v;
 }
 
+/* The IOS the Wii Menu (title 1-2) boots with; -1 when its TMD can't be read. Never written by these installers. */
+static int sm_ios(void)
+{
+    u8 *t = stored_tmd(2);
+    int v = t && be32(t + 0x184) == 1 ? (int)be32(t + 0x188) : -1;
+    free(t);
+    return v;
+}
+
+static const char BACKUP_TIP[] = "\n\nHave a NAND backup (BootMii) and Priiloader first, as wii.hacks.guide and ModMii advise.";
+
 /* ------------------------------------------------------------------ the ES patches (libWiiSharp's IosPatcher) */
 
 typedef struct {
@@ -997,9 +1008,18 @@ void cios_install(void)
     char list[400] = "";
     int todo = 0;
     bool want[NCIOS];
+    int run = IOS_GetVersion(), smi = sm_ios();
     for (int i = 0; i < NCIOS; i++) {
         int have = ios_ver(CIOS_SET[i].slot);
         want[i] = have < grp->rev;
+        if (want[i] && (CIOS_SET[i].slot == run || CIOS_SET[i].slot == smi)) {
+            /* never overwrite the IOS this runs on or the one the Wii Menu boots with */
+            want[i] = false;
+            char one[96];
+            snprintf(one, sizeof(one), "(IOS%d skipped: %s)  ", CIOS_SET[i].slot,
+                     CIOS_SET[i].slot == run ? "GodModeWii runs on it" : "the Wii Menu boots with it");
+            strncat(list, one, sizeof(list) - strlen(list) - 1);
+        }
         if (!want[i]) continue;
         todo++;
         char one[96];
@@ -1009,7 +1029,8 @@ void cios_install(void)
     }
     char q[900];
     if (!todo) {
-        snprintf(q, sizeof(q), "The d2x cIOS %s (revision %d) is already installed in slots 248 to 251.", tag, grp->rev);
+        snprintf(q, sizeof(q), "Nothing to install: the d2x cIOS %s (revision %d) or newer is in slots 248 to 251.\n\n%s", tag,
+                 grp->rev, list);
         ui_message(g_title, C_GREEN, q);
         goto done;
     }
@@ -1017,8 +1038,8 @@ void cios_install(void)
              "Install the d2x cIOS %s (revision %d) for the %s?\n\n%s\n\nNintendo's IOS is downloaded over the network, "
              "checked, patched and given the d2x modules as the d2x cIOS installer does, then installed to slots 248 to "
              "251, as wii.hacks.guide/cios does. Slots 248 to 251 hold no official IOS.\n\nd2x cIOS by davebaol, Xflak and "
-             "contributors; recipe and installer by davebaol and xperia64.",
-             tag, grp->rev, g_is_vwii ? "vWii (the Wii U's)" : "Wii", list);
+             "contributors; recipe and installer by davebaol and xperia64.%s",
+             tag, grp->rev, g_is_vwii ? "vWii (the Wii U's)" : "Wii", list, BACKUP_TIP);
     if (!ui_confirm(g_title, C_YELLOW, q)) goto done;
 
     char summary[700] = "";
@@ -1041,6 +1062,12 @@ void cios_install(void)
         snprintf(file, sizeof(file), "cIOS%d-base%d-d2x-%s.wad", CIOS_SET[i].slot, CIOS_SET[i].base, tag);
         say("Installing...", 100);
         int r = save_and_install(dev, "cios", file, wad, wl, msg, sizeof(msg));
+        if (r == 0 && ios_ver(CIOS_SET[i].slot) != grp->rev) {
+            /* read back like SysCheck: ES said yes, the NAND must agree */
+            snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show IOS%d as revision %d.",
+                     CIOS_SET[i].slot, grp->rev);
+            r = -1;
+        }
         if (r != 0) {
             char m[900];
             snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s", what, msg, summary[0] ? "\n\nAlready installed:\n" : "");
@@ -1097,7 +1124,7 @@ void ios_patched_install(void)
     ui_splash("Checking the installed IOS...");
     scan_t sc[16];
     int ns = g_is_vwii ? (int)(sizeof(VWII_SET) / sizeof(VWII_SET[0])) : NWII;
-    int run = IOS_GetVersion(), todo = 0;
+    int run = IOS_GetVersion(), smi = sm_ios(), todo = 0;
     char list[600] = "";
     for (int i = 0; i < ns; i++) {
         scan_t *s = &sc[i];
@@ -1106,10 +1133,12 @@ void ios_patched_install(void)
         s->have = ios_ver((u32)s->ios);
         s->stub = s->have >= 0 && ios_is_stub((u8)s->ios);
         s->why = NULL;
-        if (s->ios == run) continue;                /* the IOS this runs on is left alone */
+        if (s->ios == run || s->ios == smi) continue;   /* the IOS this runs on and the Wii Menu's are left alone */
+        int es = s->have >= 0 && !s->stub ? es_state((u32)s->ios) : 0;
         if (s->have < 0) s->why = "not installed";
         else if (s->stub) s->why = "a stub";
-        else if (es_state((u32)s->ios) != 1) s->why = "not patched";
+        else if (es == 0) s->why = "not patched";
+        /* es == -1: its ES module couldn't be read, so it's left alone rather than rewritten blind */
         if (!s->why) continue;
         todo++;
         char one[64];
@@ -1126,8 +1155,9 @@ void ios_patched_install(void)
              "Install these as patched IOS for the %s?\n\n%s\n\nEach is the latest version of Nintendo's own IOS for "
              "this console type, downloaded over the network and checked against its TMD, with the ES module patched "
              "(fakesign, ES_Identify, NAND permissions, version check), then installed over the old one. Never an older "
-             "version, and the IOS running now is skipped.\n\nPatches as in libWiiSharp / Sharpii, the set as in ModMii.",
-             g_is_vwii ? "vWii (the Wii U's)" : "Wii", list);
+             "version; the IOS running now and the Wii Menu's IOS are skipped.\n\nPatches as in libWiiSharp / Sharpii, the "
+             "set as in ModMii.%s",
+             g_is_vwii ? "vWii (the Wii U's)" : "Wii", list, BACKUP_TIP);
     if (!ui_confirm(g_title, C_YELLOW, q)) return;
     if (!net_up()) return;
 
@@ -1153,7 +1183,13 @@ void ios_patched_install(void)
         }
         snprintf(file, sizeof(file), "%s-patched.wad", what);
         say("Installing...", 100);
-        if (save_and_install(dev, "patched-ios", file, wad, wl, msg, sizeof(msg)) != 0) {
+        int r = save_and_install(dev, "patched-ios", file, wad, wl, msg, sizeof(msg));
+        if (r == 0 && (ios_ver((u32)s->ios) != s->ver || es_state((u32)s->ios) != 1)) {
+            /* read back like SysCheck: the version and the patches must be on the NAND */
+            snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show IOS%d v%d patched.", s->ios, s->ver);
+            r = -1;
+        }
+        if (r != 0) {
             char m[900];
             snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s", what, msg, done[0] ? "\n\nInstalled so far:\n" : "");
             strncat(m, done, sizeof(m) - strlen(m) - 1);
