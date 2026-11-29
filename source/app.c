@@ -1889,7 +1889,7 @@ static bool system_menu(void)
             break;
         case G_DISCS:
             ITEM("Boot game disc (TinyLoad)", M_GAME);
-            ITEM("Boot a burned game disc in a USB DVD drive (cIOS 222)", M_GAME_USB);
+            ITEM("Boot a burned game disc in a USB DVD drive (cIOS)", M_GAME_USB);
             ITEM("Eject the disc in a USB DVD drive", M_EJECT);
             ITEM("Dump a disc to ISO (Wii / GameCube / DVD / CD)", M_DUMP);
             ITEM("Burn a dumped ISO to DVD-R (USB burner)", M_BURN);
@@ -2005,8 +2005,8 @@ static bool system_menu(void)
             }
             int cios = usbdvd_cios();
             if (!cios) {
-                ui_message("USB DVD GAME", C_RED, "This needs Hermes' cIOS 222, 223 or 224 (mload, rev 4 or later), as "
-                           "uLoader does. None is installed.");
+                ui_message("USB DVD GAME", C_RED, "This needs a cIOS: Hermes' 222 / 223 / 224 (rev 4 or later, as uLoader "
+                           "uses), or d2x in 245 - 251. None is installed.");
                 return false;
             }
             char id[7], q[320];
@@ -2015,8 +2015,9 @@ static bool system_menu(void)
                            "Remount drives.");
                 return false;
             }
-            snprintf(q, sizeof(q), "Start %s from the USB DVD drive? GodModeWii loads cIOS %d with uLoader's USB and "
-                     "DVD modules, then TinyLoad runs the game on it. GodModeWii closes.", id, cios);
+            snprintf(q, sizeof(q), "Start %s from the USB DVD drive? GodModeWii loads cIOS %d%s, then TinyLoad runs the "
+                     "game on it. Leave only the DVD drive plugged in. GodModeWii closes.", id, cios,
+                     cios >= 222 && cios <= 224 ? " with uLoader's USB and DVD modules" : "");
             if (!ui_confirm("USB DVD GAME", C_CYAN, q)) return false;
             if (launch_prepare_memory(tinyload_elf, tinyload_elf_size, "tinyload-usbdvd")) {
                 launch_requested = true;

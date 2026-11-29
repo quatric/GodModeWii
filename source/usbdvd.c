@@ -4,6 +4,10 @@
  * load uLoader's ehcmodule (USB 2.0, with DVD support) and dip_plugin into it, put the DIP plugin in USB DVD mode
  * ("_DVD"), then TinyLoad runs the game on that cIOS without reloading IOS. res/ehcmodule.bin and res/dip_plugin.bin
  * are uLoader 5.1's embedded modules, byte for byte.
+ *
+ * With no Hermes cIOS, a d2x (or Waninkoko rev 19+) cIOS does it with its own built-in USB module: its DIP plugin's
+ * frag-list mode (IOCTL_DI_FRAG_SET, the one USB Loader GX uses for FAT .iso files) is given one fragment covering
+ * the whole disc, in the drive's 2048-byte sectors, so disc sector N is read from the USB DVD's sector N.
  */
 #include <stdio.h>
 #include <string.h>
@@ -16,16 +20,23 @@
 #include "vfs.h"
 #include "ehcmodule_bin.h"
 #include "dip_plugin_bin.h"
+#include "wadinstall.h"
 
-static const int cios_list[3] = { 222, 223, 224 };
+/* Hermes first (uLoader's tested way), then the usual d2x slots. Chosen at menu time, while ES can still be asked:
+ * reloading into one of Nintendo's stubs in these slots would hang. */
+static const u8 hermes[] = { 222, 223, 224 }, d2x[] = { 249, 250, 251, 248, 247, 246, 245 };
+static u8 cands[sizeof(hermes) + sizeof(d2x)];
+static int ncands;
+static u32 dvd_sectors;                 /* the disc's size, for the d2x fragment */
+
+static bool is_hermes(int ios) { return ios >= 222 && ios <= 224; }
 
 int usbdvd_cios(void)
 {
-    for (int i = 0; i < 3; i++) {
-        u32 size = 0;
-        if (ES_GetStoredTMDSize(0x0000000100000000ULL | cios_list[i], &size) >= 0 && size) return cios_list[i];
-    }
-    return 0;
+    ncands = 0;
+    for (unsigned i = 0; i < sizeof(hermes); i++) if (!ios_is_stub(hermes[i])) cands[ncands++] = hermes[i];
+    for (unsigned i = 0; i < sizeof(d2x); i++) if (!ios_is_stub(d2x[i])) cands[ncands++] = d2x[i];
+    return ncands ? cands[0] : 0;
 }
 
 bool usbdvd_find(char id[7])
@@ -38,6 +49,7 @@ bool usbdvd_find(char id[7])
         if (b[0x18] == 0x5D && b[0x19] == 0x1C && b[0x1A] == 0x9E && b[0x1B] == 0xA3) {
             memcpy(id, b, 6);
             id[6] = 0;
+            dvd_sectors = (u32)(vfs_usb_raw_size(s) / 2048);
             found = true;
         }
     }
@@ -161,18 +173,49 @@ static bool di_usb_dvd(void)
     return ok;
 }
 
-bool usbdvd_prepare(void)
-{
-    int cios = 0;
-    for (int i = 0; i < 3 && !cios; i++) {
-        if (IOS_ReloadIOS(cios_list[i]) < 0) continue;
-        sleep(1);
-        if ((*(vu32 *)0x80003140 & 0xffff) < 4) continue;   /* mload v4 or later, as uLoader asks */
-        cios = cios_list[i];
-    }
-    if (!cios || !load_ehc_module()) return false;
+/* --- d2x: one fragment, the whole disc --- */
 
-    s32 hid = iosCreateHeap(0x1000);
+typedef struct { u32 offset, sector, count; } fragment;
+typedef struct { u32 size, num, maxnum; fragment frag[1]; } fraglist;
+
+static bool d2x_frag(void)
+{
+    static char di[] ATTRIBUTE_ALIGN(32) = "/dev/di";
+    static fraglist fl ATTRIBUTE_ALIGN(32);
+    static u8 hdr[32] ATTRIBUTE_ALIGN(32);
+    if (!dvd_sectors) return false;
+    fl = (fraglist){ dvd_sectors, 1, 1, { { 0, 0, dvd_sectors } } };
+    DCFlushRange(&fl, sizeof(fl));
+    s32 fd = IOS_Open(di, 0);
+    if (fd < 0) return false;
+    bool ok = false;
+    for (int n = 0; n < 50 && !ok; n++) {           /* the drive spinning up, as uLoader allows */
+        memset(inbuf, 0, sizeof(inbuf));
+        inbuf[0] = 0xF9 << 24;                      /* FRAG_SET: device 1 = USB, the list, its size */
+        inbuf[1] = 1;
+        inbuf[2] = (u32)&fl;
+        inbuf[3] = sizeof(fl);
+        outbuf[0] = 1;
+        if (IOS_Ioctl(fd, 0xF9, inbuf, sizeof(inbuf), outbuf, sizeof(outbuf)) == 1 && outbuf[0] == 0) {
+            memset(inbuf, 0, sizeof(inbuf));        /* and the disc header comes back through it */
+            inbuf[0] = 0x8D << 24;
+            inbuf[1] = sizeof(hdr);
+            inbuf[2] = 0;
+            ok = IOS_Ioctl(fd, 0x8D, inbuf, sizeof(inbuf), hdr, sizeof(hdr)) == 1 &&
+                 hdr[0x18] == 0x5D && hdr[0x19] == 0x1C && hdr[0x1A] == 0x9E && hdr[0x1B] == 0xA3;
+        }
+        if (!ok) usleep(500 * 1000);
+    }
+    IOS_Close(fd);
+    return ok;
+}
+
+static bool hermes_dvd(void)
+{
+    if ((*(vu32 *)0x80003140 & 0xffff) < 4) return false;  /* mload v4 or later, as uLoader asks */
+    if (!load_ehc_module()) return false;
+    static s32 hid = -1;
+    if (hid < 0) hid = iosCreateHeap(0x1000);
     if (hid < 0) return false;
     s32 r = -1;
     for (int n = 0; n < 50 && r != 1; n++) {        /* uLoader waits up to 25 s for the drive to spin up */
@@ -180,4 +223,14 @@ bool usbdvd_prepare(void)
         if (r != 1) usleep(500 * 1000);
     }
     return r == 1 && di_usb_dvd();
+}
+
+bool usbdvd_prepare(void)
+{
+    for (int i = 0; i < ncands; i++) {
+        if (IOS_ReloadIOS(cands[i]) < 0) continue;
+        sleep(1);
+        if (is_hermes(cands[i]) ? hermes_dvd() : d2x_frag()) return true;
+    }
+    return false;
 }

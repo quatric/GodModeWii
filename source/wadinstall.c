@@ -165,7 +165,7 @@ static bool tmd_is_stub_ios(const u8 *tmd)
 }
 
 /* YAWM's stub detection for an installed IOS. */
-static bool ios_is_stub(u8 ios)
+bool ios_is_stub(u8 ios)
 {
     u32 boot2 = 0;
     ES_GetBoot2Version(&boot2);

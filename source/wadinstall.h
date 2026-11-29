@@ -1,6 +1,8 @@
 #ifndef WADINSTALL_H
 #define WADINSTALL_H
 
+#include <stdbool.h>
+
 /* Installs WAD packages to the NAND through ES, the way YAWM ModMii Edition
  * (https://github.com/modmii/YAWM-ModMii-Edition) does it, with its brick
  * checks. Save data is never deleted: nothing here removes a title, and an
@@ -13,6 +15,8 @@
 /* Installs each of the `n` WADs at `paths` (one confirmation for all). Returns how many were
  * installed (0 when declined). */
 int wad_install_paths(char **paths, int n);
+/* YAWM's check: IOS slot `ios` holds a stub (or nothing), which hangs the Wii if reloaded into. */
+bool ios_is_stub(unsigned char ios);
 /* One WAD to the NAND without asking first (the caller already did): the Konami code, then the same
  * install and checks. 0 when installed; msg says what happened. */
 int wad_install_one(const char *path, char *msg, size_t msz);
