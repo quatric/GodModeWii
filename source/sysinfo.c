@@ -194,14 +194,15 @@ static void drive_info(void)
                    "access GodModeWii gets on a Wii).");
         return;
     }
-    char m[700];
+    char m[800];
     snprintf(m, sizeof(m),
-             "What the drive reports:\n\n  Firmware date   %04x-%02x-%02x\n  Revision        %04X\n  Device code     %04X\n  Disc            %s\n\n"
+             "What the drive reports:\n\n  Firmware date   %04x-%02x-%02x\n  Revision        %04X\n  Device code     %04X\n  Disc            %s\n  DVD reading     %s\n\n"
              "This is the drive's own ID. Compare it with another console of the same make, or with the drive chip databases "
              "(wiidrives.com). It can't say whether a modchip is fitted: a chip is patched firmware, and no documented value "
              "separates a chipped drive from a stock one.",
              (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF), (unsigned)rev, (unsigned)dev,
-             disc ? "inserted" : "none");
+             disc ? "inserted" : "none",
+             date == 0x20081218 ? "yes (firmware date 2008-12-18)" : "not known to (firmware date isn't 2008-12-18)");
     ui_message("DISC DRIVE INFO", C_CYAN, m);
     if (disc && ui_confirm("BCA CHECK", C_CYAN,
                            "Run the BCA check on the disc in the drive?\n\nPut in a burned disc that is not a copy of a "

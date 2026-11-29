@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disc drive info: says whether the drive reads DVDs, going by its firmware date (2008-12-18 does, anything else is shown as not known to).
 - USB burners: a blank disc is now found even when the drive answers "not ready" or reports no size for it (many burners do with a blank disc), so the burn and copy items see it. Not yet tried on a real burner.
 
 ## Unreleased
