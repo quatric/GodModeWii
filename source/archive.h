@@ -166,6 +166,8 @@ archive_t *arc_gfa_open(const src_t *file, const char *name);
 bool arc_optical_probe(const src_t *f);
 bool arc_optical_src(const src_t *f, src_t *out);
 archive_t *arc_cdda_open_slot(int slot);                       /* an audio CD in a USB drive: its tracks as .wav files */
+bool arc_mfs_probe(const src_t *file, const char *name);       /* a TiVo drive or image: its MFS volume */
+archive_t *arc_mfs_open(const src_t *file, const char *name);
 bool arc_udf_probe(const src_t *file, const char *name);       /* UDF (DVD-Video, DVD-ROM, UDF bridge discs) */
 archive_t *arc_udf_open(const src_t *file, const char *name);
 bool arc_iso9660_probe(const src_t *file, const char *name);   /* ISO 9660 / Joliet data disc image */

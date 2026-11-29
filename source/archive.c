@@ -1442,6 +1442,7 @@ static const fmt_t formats[] = {
     { "HFS+",        arc_hfs_probe,        arc_hfs_open },
     { "XFS",         arc_xfs_probe,        arc_xfs_open },
     { "APFS",        arc_apfs_probe,       arc_apfs_open },
+    { "TiVo MFS",    arc_mfs_probe,        arc_mfs_open },
     { "ZFS",         arc_zfs_probe,        arc_zfs_open },
     { "BootMii NAND", arc_nand_probe,      arc_nand_open },
     { "HSD",         arc_hsd_probe,        arc_hsd_open },

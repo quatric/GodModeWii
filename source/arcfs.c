@@ -511,6 +511,8 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
         a = arc_wfs_open(&src, "");
     else if (arc_wbfs_probe(&src, ""))
         a = arc_wbfs_open(&src, "");
+    else if (arc_mfs_probe(&src, ""))               /* a TiVo drive (before the generic partition tables) */
+        a = arc_mfs_open(&src, "");
     else if (arc_disk_probe(&src, ""))
         a = arc_disk_open(&src, "");
     else if (arc_ext_probe(&src, ""))
