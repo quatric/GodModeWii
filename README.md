@@ -144,6 +144,7 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
   each boot2 copy is (official, BootMii, RGD SDBoot / NANDBoot), read from the NAND chip
 * Edit `setting.txt` (region, video, model, serial), backed up first
 * Install or update HBC Reborn from its latest GitHub release, replacing the installed Homebrew Channel in place
+* Install GodModeWii's forwarder channel (GMWA, made by Jaxi: github.com/cmyksoda/godmodewii-forwarder-channel) from its latest GitHub release, the Wii or vWii version for this console (CONSOLE menu).
 * Install the latest d2x cIOS in one go (CONSOLE menu), over the network, for the Wii or the vWii: Nintendo's base IOS 56, 57, 58 and 38 are downloaded, checked, patched and given the d2x modules as the d2x cIOS installer does, into slots 249, 250, 251 and 248 (what wii.hacks.guide/cios installs). Credit: d2x by davebaol, Xflak and contributors (github.com/wiidev/d2x-cios), the installer's recipe by davebaol and xperia64.
 * Install patched IOS (CONSOLE menu): a SysCheck-like scan, then the missing, stubbed or unpatched IOS of ModMii's set installed as patched IOS (fakesign, ES_Identify, NAND permissions and version check patched in the ES module, as libWiiSharp / Sharpii do), each at the last version Nintendo made for that console type (the vWii has its own), never older than what is installed.
 

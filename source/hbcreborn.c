@@ -92,6 +92,7 @@ static bool asset_url(const char *json, const char *suffix, char *url, size_t n,
 typedef struct {
     const char *what;
     u64 last;
+    const char *title;      /* NULL: "HBC REBORN" */
 } prog_t;
 
 static int progress(void *ctx, long long done, long long total)
@@ -106,7 +107,7 @@ static int progress(void *ctx, long long done, long long total)
             snprintf(l2, sizeof(l2), "%lld of %lld KB   (hold B to stop)", done / 1024, total / 1024);
         else
             snprintf(l2, sizeof(l2), "%lld KB   (hold B to stop)", done / 1024);
-        ui_splash("HBC REBORN");
+        ui_splash(pr->title ? pr->title : "HBC REBORN");
         int r = ui_rows() / 2 + 1, cols = ui_cols();
         ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(l1)) / 2, "", l1);
         ui_field(r + 1, 0, cols - 1, "%*s%s", (cols - (int)strlen(l2)) / 2, "", l2);
@@ -304,7 +305,7 @@ void hbcreborn_install(void)
 
     /* SHA256SUMS, then the WAD, into memory */
     char *sums = NULL;
-    prog_t pr = { "Downloading SHA256SUMS", 0 };
+    prog_t pr = { "Downloading SHA256SUMS", 0, NULL };
     if (WIIUPDATE_Get(sums_url, NULL, NULL, &sums, NULL, 64 * 1024, progress, &pr) < 0) {
         fail("Couldn't download SHA256SUMS from the release.");
         return;
@@ -381,6 +382,161 @@ void hbcreborn_install(void)
         ui_message("HBC REBORN INSTALLED", C_GREEN, text);
     else
         fail(text);
+}
+
+/* ------------------------------------------------------------------ GodModeWii's forwarder channel */
+
+#define FWD_API  "https://api.github.com/repos/cmyksoda/godmodewii-forwarder-channel/releases/latest"
+#define FWD_TID  0x474D5741u            /* 00010001-GMWA */
+
+/* The GMWA channel WAD out of the forwarder's latest release (Jaxi's, github.com/cmyksoda/godmodewii-forwarder-channel):
+ * the Wii-ONLY or vWii-ONLY zip for this console, checked against the SHA-256 GitHub lists for it, its .wad checked
+ * to be the GMWA title, then installed with the usual WAD installer. Both zips hold WADs that are already fakesigned
+ * and made for their console, so nothing is converted. */
+void gmw_forwarder_install(void)
+{
+    const char *T = "GODMODEWII CHANNEL";
+    int have = installed_version(FWD_TID);
+    int dev = hbc_pick_drive();
+    if (dev < 0) {
+        ui_alert_window(true);
+        ui_message(T, C_RED, "The WAD is downloaded to the SD card or a USB drive first, and there is no writable one.");
+        ui_alert_window(false);
+        return;
+    }
+    ui_splash("Connecting...");
+    if (!ftp_net_start()) return;
+    WIIUPDATE_Wait(15000);
+    ui_splash("Asking GitHub for the channel's latest release...");
+    char *json = NULL;
+    if (WIIUPDATE_Get(FWD_API, "application/vnd.github+json", NULL, &json, NULL, 512 * 1024, NULL, NULL) < 0) {
+        ui_alert_window(true);
+        ui_message(T, C_RED, "Couldn't get the channel's latest release from GitHub. Is the network up?");
+        ui_alert_window(false);
+        return;
+    }
+    const char *prefix = g_is_vwii ? "vWii-ONLY" : "Wii-ONLY";
+    char tag[32] = "", url[400] = "", name[96] = "", hex[96] = "";
+    json_str(json, "tag_name", tag, sizeof(tag));
+    bool found = false, have_sum = false;
+    u8 sum[32];
+    for (const char *p = json; (p = json_str(p, "browser_download_url", url, sizeof(url)));) {
+        const char *sl = strrchr(url, '/');
+        size_t nl = sl ? strlen(sl + 1) : 0;
+        if (!sl || nl < 5 || strncmp(sl + 1, prefix, strlen(prefix)) || strcmp(sl + 1 + nl - 4, ".zip")) continue;
+        snprintf(name, sizeof(name), "%s", sl + 1);
+        const char *q = strstr(json, name);
+        const char *end = q ? strstr(q, "browser_download_url") : NULL;
+        const char *dg = q ? strstr(q, "\"digest\"") : NULL;
+        if (dg && end && dg < end && json_str(dg, "digest", hex, sizeof(hex)) && !strncmp(hex, "sha256:", 7) &&
+            strlen(hex + 7) == 64) {
+            have_sum = true;
+            for (int i = 0; i < 32; i++) {
+                unsigned v = 0;
+                sscanf(hex + 7 + i * 2, "%2x", &v);
+                sum[i] = (u8)v;
+            }
+        }
+        found = true;
+        break;
+    }
+    free(json);
+    if (!found) {
+        ui_alert_window(true);
+        ui_message(T, C_RED, g_is_vwii ? "The release has no vWii-ONLY zip." : "The release has no Wii-ONLY zip.");
+        ui_alert_window(false);
+        return;
+    }
+
+    char q[700], nowv[64] = "";
+    if (have >= 0) snprintf(nowv, sizeof(nowv), "\nInstalled now: title version %d.", have);
+    snprintf(q, sizeof(q),
+             "Install GodModeWii's channel %s (%s version) as 00010001-GMWA?%s\n\nA forwarder made by Jaxi: it starts "
+             "apps/GodModeWii/boot.dol from the SD card or a USB drive. It needs IOS58, and is downloaded from GitHub, "
+             "checked and installed with the usual WAD installer.",
+             tag, g_is_vwii ? "vWii" : "Wii", nowv);
+    if (!ui_confirm(T, C_YELLOW, q)) return;
+
+    char *zip = NULL;
+    size_t zl = 0;
+    char what[128];
+    snprintf(what, sizeof(what), "Downloading %s", name);
+    prog_t pr = { what, 0, T };
+    if (WIIUPDATE_Get(url, NULL, NULL, &zip, &zl, 4u << 20, progress, &pr) < 0) {
+        ui_alert_window(true);
+        ui_message(T, input_cancel_held() ? C_YELLOW : C_RED,
+                   input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the channel's zip.");
+        ui_alert_window(false);
+        return;
+    }
+    const char *bad = NULL;
+    u8 got[32];
+    if (have_sum) {
+        WIIUPDATE_Sha256(zip, zl, got);
+        if (memcmp(got, sum, 32)) {
+            free(zip);
+            bad = "The download doesn't match the checksum GitHub lists for it, so nothing was installed.";
+        }
+    }
+    archive_t *za = bad ? NULL : archive_open_memory((uint8_t *)zip, zl, "channel.zip");
+    if (!bad && !za) bad = "The download isn't a zip this can read.";
+    u8 *wad = NULL;
+    u32 wl = 0;
+    if (za) {
+        for (int i = 0; i < za->tree.count && !wad; i++) {
+            const tnode *n = &za->tree.n[i];
+            if (n->is_dir || !arc_name_has_ext(n->name, ".wad") || n->size < 0x400 || n->size > (4u << 20)) continue;
+            wl = (u32)n->size;
+            wad = malloc(wl);
+            if (wad && za->read(za, n, 0, wad, wl) != (int32_t)wl) {
+                free(wad);
+                wad = NULL;
+            }
+        }
+        archive_close(za);
+        if (!wad) bad = "The zip has no channel WAD in it.";
+    }
+    /* it must be the GMWA channel: a 'Is' WAD whose TMD (after the certificates and ticket) names 00010001-GMWA */
+    if (wad && !bad) {
+        u32 certs = be32(wad + 8), tikl = be32(wad + 16), tmdl = be32(wad + 20);
+        u32 tmd_off = up64(0x20) + up64(certs) + up64(be32(wad + 12)) + up64(tikl);
+        if (wl < 0x40 || be32(wad) != 0x20 || (u64)tmd_off + tmdl > wl || tmdl < 0x1E4 || be32(wad + tmd_off + 0x18C) != 0x00010001 ||
+            be32(wad + tmd_off + 0x190) != FWD_TID)
+            bad = "The WAD in the zip isn't the GMWA channel, so nothing was installed.";
+    }
+    if (bad) {
+        free(wad);
+        ui_alert_window(true);
+        ui_message(T, C_RED, bad);
+        ui_alert_window(false);
+        return;
+    }
+
+    char dir[VFS_PATH_MAX], path[VFS_PATH_MAX], file[96];
+    snprintf(dir, sizeof(dir), "%sGodModeWii", g_devs[dev].root);
+    if (!vfs_exists(dir)) vfs_mkdir(dir);
+    snprintf(dir, sizeof(dir), "%sGodModeWii/forwarder", g_devs[dev].root);
+    if (!vfs_exists(dir)) vfs_mkdir(dir);
+    snprintf(file, sizeof(file), "GodModeWii-GMWA-%s-%s.wad", tag[0] == 'v' ? tag + 1 : tag, g_is_vwii ? "vWii" : "Wii");
+    vfs_file f;
+    bool good = vfs_join(path, sizeof(path), dir, file) && vfs_open_write(&f, path);
+    if (good) {
+        good = vfs_write(&f, wad, wl) == (s32)wl;
+        good = vfs_close_checked(&f) && good;
+    }
+    free(wad);
+    char msg[600];
+    int r = good ? wad_install_one(path, msg, sizeof(msg)) : -1;
+    if (!good) snprintf(msg, sizeof(msg), "Couldn't save the WAD as %s.", file);
+    char text[VFS_PATH_MAX + 700];
+    snprintf(text, sizeof(text), "%s\n\n%s%s", file, msg, r == 0 ? "\n\nThe WAD stays in GodModeWii/forwarder/." : "");
+    if (r == 0) {
+        ui_message("CHANNEL INSTALLED", C_GREEN, text);
+    } else {
+        ui_alert_window(true);
+        ui_message(T, C_RED, text);
+        ui_alert_window(false);
+    }
 }
 
 #ifdef GMW_AUTOTEST
