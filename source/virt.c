@@ -7,6 +7,8 @@
 #include <errno.h>
 #include <ogc/lwp_watchdog.h>
 #include <di/di.h>
+#include <ogc/machine/processor.h>
+#include <ogc/cache.h>
 
 #include "virt.h"
 #include "seeprom.h"
@@ -228,25 +230,78 @@ bool virt_disc_raw_begin(void)
     return true;
 }
 
-/* Straight to the drive's registers, as CleanRip does (needs HW_AHBPROT off): no IOS read limit in the way. */
-static bool reg_read(u32 cmd, u32 a, u32 b, void *buf, u32 len)
+/* Straight to the drive's registers, as CleanRip does (needs HW_AHBPROT off): no IOS read limit in the way.
+ * The drive DMAs into a buffer of its own, never the caller's: a read that hangs can finish long after we gave up
+ * on it, and must not land in memory that has been reused (or freed) since. A hung drive is hard reset the way
+ * CleanRip's init_dvd does it (the DI reset line, then an ID read), and if it still won't answer the drive is
+ * marked dead and nothing more is sent to it (virt_disc_raw_dead): a new command over a running one crashes the
+ * Wii. ARccOS discs make a drive hang on their bad sectors, so after the first hang the next ones give up sooner. */
+#define RR_MAX  (128u * 1024)
+#define RR_FIRST_MS 10000
+#define RR_NEXT_MS  3000
+
+static vu32 *const dvd_regs = (vu32 *)0xCD806000;
+static u8 *rr_buf;
+static bool di_dead;
+static u32 hang_run;
+
+static bool dvd_wait(u32 ms)
 {
-    static vu32 *const dvd = (vu32 *)0xCD806000;
-    dvd[0] = 0x2E;                      /* clear the transfer-complete / error flags */
-    dvd[1] = 0;
-    dvd[2] = cmd;
-    dvd[3] = a;
-    dvd[4] = b;
-    dvd[5] = (u32)buf & 0x1FFFFFFF;
-    dvd[6] = len;
-    DCInvalidateRange(buf, len);
-    dvd[7] = 3;                         /* DMA, start */
     u64 t0 = disc_ms();
-    while (dvd[7] & 1) {
-        if (disc_ms() - t0 > 30000) return false;      /* the drive hung: the caller resets it */
+    while (dvd_regs[7] & 1) {
+        if (disc_ms() - t0 > ms) return false;
         LWP_YieldThread();
     }
-    return !(dvd[0] & 0x4);
+    return true;
+}
+
+/* CleanRip's drive reset: spin-up GPIO on, DI reset line low then high, then read the disc ID to wake the drive */
+static bool di_recover(void)
+{
+    static u8 *id;
+    if (!id) id = memalign(32, 32);
+    if (!id) return false;
+    mask32(0x0D8000E0, 0x10, 0);
+    mask32(0x0D800194, 0x400, 0);
+    usleep(1000);
+    mask32(0x0D800194, 0, 0x400);
+    dvd_regs[0] = 0x54;
+    dvd_regs[2] = 0xA8000040;
+    dvd_regs[3] = 0;
+    dvd_regs[4] = 0x20;
+    dvd_regs[5] = (u32)id & 0x1FFFFFFF;
+    dvd_regs[6] = 0x20;
+    DCInvalidateRange(id, 32);
+    dvd_regs[7] = 3;
+    return dvd_wait(15000);
+}
+
+bool virt_disc_raw_dead(void) { return di_dead; }
+
+static bool reg_read(u32 cmd, u32 a, u32 b, void *buf, u32 len)
+{
+    if (di_dead || len > RR_MAX) return false;
+    if (!rr_buf) rr_buf = memalign(32, RR_MAX);
+    if (!rr_buf) return false;
+    dvd_regs[0] = 0x2E;                 /* clear the transfer-complete / error flags */
+    dvd_regs[1] = 0;
+    dvd_regs[2] = cmd;
+    dvd_regs[3] = a;
+    dvd_regs[4] = b;
+    dvd_regs[5] = (u32)rr_buf & 0x1FFFFFFF;
+    dvd_regs[6] = len;
+    DCInvalidateRange(rr_buf, len);
+    dvd_regs[7] = 3;                    /* DMA, start */
+    if (!dvd_wait(hang_run ? RR_NEXT_MS : RR_FIRST_MS)) {          /* the drive hung */
+        hang_run++;
+        if (!di_recover()) di_dead = true;
+        return false;
+    }
+    hang_run = 0;
+    if (dvd_regs[0] & 0x4) return false;
+    DCInvalidateRange(rr_buf, len);
+    memcpy(buf, rr_buf, len);
+    return true;
 }
 
 bool virt_disc_raw_read(u32 lba, u32 n, void *buf, bool dvd)

@@ -415,7 +415,7 @@ typedef struct {
     char md5[33], sha1[41];
     u32 secs_done;
     u64 ms;
-    bool stopped, cancelled, wfail, unreadable;
+    bool stopped, cancelled, wfail, unreadable, hung;
     int keys_missing;               /* DVD-Video title keys not found: those VOBs stay scrambled */
     bool decrypted;
 } result_t;
@@ -506,10 +506,12 @@ static void progress(u32 done, u64 began)
     ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(l1)) / 2, "", l1);
     ui_field(r + 1, 0, cols - 1, "%*s%s", (cols - (int)strlen(l2)) / 2, "", l2);
     ui_bar(r + 2, (cols - 50) / 2, 50, S.sectors ? (int)((u64)done * 100 / S.sectors) : 0, bad_secs ? C_YELLOW : C_GREEN);
-    if (S.id[0]) {
-        char l3[96];
-        snprintf(l3, sizeof(l3), "Game ID: %s", S.id);
-        ui_field(r + 3, 0, cols - 1, "%*s%s", (cols - (int)strlen(l3)) / 2, "", l3);
+    {
+        char l3[160];
+        const char *nm = S.label[0] ? S.label : S.name;      /* the game title / volume label, else the file name */
+        if (S.id[0]) snprintf(l3, sizeof(l3), "Game ID: %s   %.60s", S.id, nm);
+        else snprintf(l3, sizeof(l3), "Disc: %.80s", nm);
+        ui_field(r + 3, 0, cols - 1, "%*s%s", (cols - (int)strlen(l3)) / 2 < 0 ? 0 : (cols - (int)strlen(l3)) / 2, "", l3);
     }
     if (spiral_on) spiral_draw();
 }
@@ -576,6 +578,7 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
         }
         (void)in_vob;
         if (hit_bad && stop_on_bad) res->stopped = true;
+        if (S.usb < 0 && virt_disc_raw_dead()) res->stopped = res->hung = true;      /* the drive stopped answering */
         md5_update(&m, buf, n * SEC);
         sha1_update(&sh, buf, n * SEC);
         crc = crc32(crc, buf, n * SEC);
@@ -827,8 +830,10 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
         return false;
     }
     write_info(o, r, src_name);
-    snprintf(msg, mn, "%s%s\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s\n\nUnreadable sectors: %u%s\n%s",
+    snprintf(msg, mn, "%s%s%s\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s\n\nUnreadable sectors: %u%s\n%s",
              r->wfail ? "WRITE ERROR (is the drive full?)\n\n" : r->secs_done < S.sectors ? "STOPPED: the ISO is incomplete.\n\n" : "",
+             r->hung ? "The drive hung and did not come back after a reset (copy protection such as ARccOS can do this). "
+                       "Power the Wii off and on before dumping again.\n\n" : "",
              o->part_size ? "Saved in 4 GB parts (FAT32):" : "Saved:", o->path, (unsigned)r->crc, r->md5, r->sha1,
              (unsigned)bad_secs, bad_secs ? " (filled with 0x55, listed in the .log)" : "",
              bad_secs || r->secs_done < S.sectors ? "" : "Compare the hashes with redump.info.");
