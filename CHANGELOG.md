@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.4
+
+**Browsing discs and drives**
+- TiVo MFS drives (Series 1, 2, 3, Premiere, Roamio) and images of them open as folders: recordings and database objects are files to copy off. Read-only; only the first drive of a two-drive TiVo is read. Not yet tried on a real TiVo drive.
+
 ## 0.17.3
 
 **Browsing discs** (images, and discs in a USB CD / DVD drive; not yet tried on real discs)
