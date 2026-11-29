@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.17.5
+
+**CONSOLE menu**
+- Install the latest d2x cIOS with one click, over the network, for the Wii and the vWii (slots 249, 250, 251 and 248 from base IOS 56, 57, 58 and 38, as wii.hacks.guide/cios does). The d2x release comes from GitHub (wiidev/d2x-cios, or xperia64's installer release) and the IOS from Nintendo's update server, each checked. d2x is by davebaol, Xflak and contributors.
+- Install patched IOS: scans the IOS of ModMii's set (missing, stubbed, unpatched) and installs them patched, each at its last version for this console type, never older than the installed one, never the IOS running now.
+- Not yet tried on a real console: both installers go through the usual WAD installer and its brick checks, but have a BootMii NAND backup first.
+
+**Browsing discs and drives**
+- TiVo MFS database objects now show as their object dump (mfs-utils' dump object by ID: attributes by their schema names) instead of the listing ID's raw bytes.
+
+**Disc dumper**
+- The disc's name (game ID and title, or the volume name) shows while dumping.
+- A drive that hangs on a bad sector (ARccOS-style protection) no longer crashes the Wii: reads use a private DMA buffer and a hung drive is hard reset the way CleanRip does it. If it doesn't come back the dump stops with what it has and says to power cycle. Not yet tried on real ARccOS discs.
+
 ## 0.17.4
 
 **Browsing discs and drives**

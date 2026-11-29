@@ -169,7 +169,7 @@ static u32 sig_len(u32 type)
 
 /* The CA, CP and XS certificates out of the NAND's /sys/cert.sys (stored there as XS, CA, CP), in the
  * order WADs carry them. */
-static bool make_certs(const u8 *sys, u32 len, u8 out[CERTS_LEN])
+bool wad_make_certs(const u8 *sys, u32 len, u8 out[CERTS_LEN])
 {
     static const char *const want[3] = { "CA00000001", "CP00000004", "XS00000003" };
     u32 pos = 0, at = 0;
@@ -499,7 +499,7 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
     snprintf(path, sizeof(path), "%s/sys/cert.sys", d.nand);
     sys = read_all(path, &sys_sz, FILE_MAX);
     u8 *certs = memalign(32, CERTS_LEN);
-    if (!sys || !certs || !make_certs(sys, sys_sz, certs)) {
+    if (!sys || !certs || !wad_make_certs(sys, sys_sz, certs)) {
         free(certs);
         seterr(err, en, "Can't read the certificates (/sys/cert.sys)");
         goto out;

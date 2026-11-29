@@ -3,7 +3,7 @@
 A text-mode file manager for the **Wii** and the **Wii U's vWii mode**, in the style of [GodMode9](https://github.com/d0k3/GodMode9).
 No fancy GUI: a console, a cursor and a lot of power.
 
-Version 0.17.4, by quatric & cmyksoda. Looking for the Wii U version? See [GodModeU](https://github.com/quatric/GodModeU).
+Version 0.17.5, by quatric & cmyksoda. Looking for the Wii U version? See [GodModeU](https://github.com/quatric/GodModeU).
 
 * Copy, move and delete files between every drive the console can see.
 * Open archives, disc images, saves and WADs like folders.
@@ -144,6 +144,8 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
   each boot2 copy is (official, BootMii, RGD SDBoot / NANDBoot), read from the NAND chip
 * Edit `setting.txt` (region, video, model, serial), backed up first
 * Install or update HBC Reborn from its latest GitHub release, replacing the installed Homebrew Channel in place
+* Install the latest d2x cIOS in one go (CONSOLE menu), over the network, for the Wii or the vWii: Nintendo's base IOS 56, 57, 58 and 38 are downloaded, checked, patched and given the d2x modules as the d2x cIOS installer does, into slots 249, 250, 251 and 248 (what wii.hacks.guide/cios installs). Credit: d2x by davebaol, Xflak and contributors (github.com/wiidev/d2x-cios), the installer's recipe by davebaol and xperia64.
+* Install patched IOS (CONSOLE menu): a SysCheck-like scan, then the missing, stubbed or unpatched IOS of ModMii's set installed as patched IOS (fakesign, ES_Identify, NAND permissions and version check patched in the ES module, as libWiiSharp / Sharpii do), each at the last version Nintendo made for that console type (the vWii has its own), never older than what is installed.
 
 **Network**
 
@@ -498,7 +500,7 @@ Developed against devkitPPC / libogc and tested mostly in Dolphin.
 **Tried on a Wii U (vWii):** the SD card; FAT32, NTFS and ext4 USB drives; a Wii U USB drive read with GodModeU's saved keys; the
 FTP server; exporting Miis.
 
-**Not yet verified on real hardware** (please report what you see): the boot1 / boot2 check, installing HBC Reborn, multi-drive and multi-LUN USB, SD Gecko, Wiiload over a USB Gecko, the SEEPROM / OTP
+**Not yet verified on real hardware** (please report what you see): the boot1 / boot2 check, installing HBC Reborn, the d2x cIOS and patched IOS installers, multi-drive and multi-LUN USB, SD Gecko, Wiiload over a USB Gecko, the SEEPROM / OTP
 readers and the Console Keys drive, disc browsing, archives (zip / 7z / RAR, RVZ / WIA, Retro PAK), the model viewer, the audio
 player, the extra controllers, and the IR remote (sent from the sensor bar).
 

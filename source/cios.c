@@ -1,0 +1,1048 @@
+/*
+ * One-click d2x cIOS and patched IOS installers. See cios.h.
+ *
+ * Credits: the d2x cIOS is by davebaol, Xflak, and the d2x contributors (github.com/wiidev/d2x-cios); the cIOS
+ * recipe (ciosmaps.xml: which Nintendo IOS, which bytes patched, which modules added) and the way it is built on
+ * the console are the d2x cIOS installer's (github.com/xperia64/d2x-cios-installer, davebaol's d2x-cios-installer);
+ * the set and slots are the ones wii.hacks.guide/cios installs; the IOS patches (fakesign, ES_Identify, NAND
+ * permissions, version check) are those of libWiiSharp / Sharpii (github.com/mogzol), as ModMii (XFlak) uses them.
+ * Nintendo's IOS comes from its update server (NUS) and is checked against its own TMD before anything is changed.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <malloc.h>
+#include <ctype.h>
+#include <gccore.h>
+#include <ogc/es.h>
+#include <ogc/isfs.h>
+#include <ogc/lwp_watchdog.h>
+#include <network.h>
+#include <poll.h>
+
+#include "cios.h"
+#include "wiiupdate.h"
+#include "wadinstall.h"
+#include "ftp.h"
+#include "ui.h"
+#include "vfs.h"
+#include "input.h"
+#include "aes.h"
+#include "sha1.h"
+#include "archive.h"
+
+#define NUS_CAP   (12u * 1024 * 1024)
+#define MAXC      72
+#define CERTS_LEN 0xA00u
+#define REC       0x24u                 /* one TMD content record */
+#define RECS      0x1E4u                /* the first one */
+
+extern bool wad_make_certs(const u8 *sys, u32 len, u8 out[CERTS_LEN]);                 /* waddump.c */
+extern bool hbc_fakesign(u8 *sig_start, const u8 *body, u32 len, u8 *field);           /* hbcreborn.c */
+extern int hbc_pick_drive(void);                                                      /* hbcreborn.c */
+
+static const char *const NUS_HOSTS[] = { "nus.cdn.shop.wii.com", "ccs.cdn.wup.shop.nintendo.net" };
+
+static void put16(u8 *p, u32 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
+static void put32(u8 *p, u32 v) { put16(p, v >> 16); put16(p + 2, v); }
+static void put64(u8 *p, u64 v) { put32(p, (u32)(v >> 32)); put32(p + 4, (u32)v); }
+static u32 up64(u32 v) { return (v + 63) & ~63u; }
+
+/* ------------------------------------------------------------------ screen */
+
+static const char *g_title = "";
+static const char *g_l1 = "";
+static int g_step, g_steps = 1;
+
+static void say(const char *l2, int pct)
+{
+    ui_splash(g_title);
+    int r = ui_rows() / 2 + 1, cols = ui_cols();
+    ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(g_l1)) / 2, "", g_l1);
+    ui_field(r + 1, 0, cols - 1, "%*s%s", (cols - (int)strlen(l2)) / 2, "", l2);
+    ui_bar(r + 2, (cols - 50) / 2, 50, pct, C_GREEN);
+}
+
+static int net_pg(u32 got, long want)
+{
+    static u64 last;
+    u64 t = ticks_to_millisecs(gettime());
+    if (t - last >= 200) {
+        last = t;
+        char l2[80];
+        snprintf(l2, sizeof(l2), "%u KB   (hold B to stop)", (unsigned)(got / 1024));
+        int sub = want > 0 ? (int)((u64)got * 100 / (u64)want) : 0;
+        say(l2, (g_step * 100 + sub) / g_steps);
+    }
+    return input_cancel_held();
+}
+
+static int gh_pg(void *ctx, long long done, long long total)
+{
+    (void)ctx;
+    return net_pg((u32)done, (long)total);
+}
+
+static void fail(const char *msg)
+{
+    ui_alert_window(true);
+    ui_message(g_title, C_RED, msg);
+    ui_alert_window(false);
+}
+
+/* ------------------------------------------------------------------ network */
+
+/* Plain HTTP GET (NUS has no HTTPS): the body, malloc'd; NULL on any failure or when B is held. */
+static u8 *http_get(const char *host, const char *path, u32 *outlen)
+{
+    struct hostent *he = net_gethostbyname(host);
+    if (!he || he->h_length != 4 || !he->h_addr_list || !he->h_addr_list[0]) return NULL;
+    s32 s = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
+    if (s < 0) return NULL;
+    struct sockaddr_in a;
+    memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET;
+    a.sin_port = htons(80);
+    memcpy(&a.sin_addr, he->h_addr_list[0], 4);
+    u8 *buf = NULL;
+    u32 got = 0, capb = 0;
+    bool ok = false;
+    if (net_connect(s, (struct sockaddr *)&a, sizeof(a)) < 0) goto out;
+    char req[256];
+    int rl = snprintf(req, sizeof(req),
+                      "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\nConnection: close\r\n\r\n", path, host);
+    for (int sent = 0; sent < rl;) {
+        s32 r = net_send(s, req + sent, rl - sent, 0);
+        if (r <= 0) goto out;
+        sent += r;
+    }
+    char head[1024];
+    u32 hl = 0;
+    long want = -1;
+    bool body = false;
+    for (;;) {
+        struct pollsd sd = { s, POLLIN, 0 };
+        if (net_poll(&sd, 1, 15000) <= 0) break;
+        if (!body) {
+            s32 r = net_recv(s, head + hl, sizeof(head) - 1 - hl, 0);
+            if (r <= 0) break;
+            hl += r;
+            head[hl] = '\0';
+            char *end = strstr(head, "\r\n\r\n");
+            if (!end) {
+                if (hl >= sizeof(head) - 1) break;
+                continue;
+            }
+            int st = 0;
+            if (sscanf(head, "HTTP/%*d.%*d %d", &st) != 1 || st != 200) break;
+            for (char *l = strstr(head, "\r\n"); l && l < end; l = strstr(l + 2, "\r\n"))
+                if (!strncasecmp(l + 2, "content-length:", 15)) want = strtol(l + 17, NULL, 10);
+            if (want > (long)NUS_CAP) break;
+            capb = want >= 0 ? (u32)want + 16 : 0x10000;
+            buf = malloc(capb);
+            u32 extra = hl - (u32)(end + 4 - head);
+            if (!buf || extra > capb) break;
+            memcpy(buf, end + 4, extra);
+            got = extra;
+            body = true;
+        } else {
+            if (want < 0 && capb - got < 0x4000) {
+                if (capb >= NUS_CAP) break;
+                u8 *nb = realloc(buf, capb * 2);
+                if (!nb) break;
+                buf = nb;
+                capb *= 2;
+            }
+            u32 room = capb - got;
+            s32 r = net_recv(s, buf + got, room > 0x8000 ? 0x8000 : room, 0);
+            if (r < 0) break;
+            if (r == 0) {
+                ok = want < 0 || got == (u32)want;
+                break;
+            }
+            got += r;
+        }
+        if (body) {
+            if (net_pg(got, want)) break;
+            if (want >= 0 && got >= (u32)want) {
+                ok = true;
+                break;
+            }
+        }
+    }
+out:
+    net_close(s);
+    if (!ok) {
+        free(buf);
+        return NULL;
+    }
+    *outlen = got;
+    return buf;
+}
+
+static u8 *nus_get(const char *path, u32 *len)
+{
+    for (size_t h = 0; h < sizeof(NUS_HOSTS) / sizeof(NUS_HOSTS[0]); h++) {
+        u8 *b = http_get(NUS_HOSTS[h], path, len);
+        if (b || input_cancel_held()) return b;
+    }
+    return NULL;
+}
+
+static bool net_up(void)
+{
+    ui_splash("Connecting...");
+    if (!ftp_net_start()) return false;
+    WIIUPDATE_Wait(15000);
+    return true;
+}
+
+/* ------------------------------------------------------------------ NAND */
+
+static u8 *isfs_read(const char *path, u32 *len)
+{
+    static fstats st ATTRIBUTE_ALIGN(32);
+    s32 fd = ISFS_Open(path, ISFS_OPEN_READ);
+    if (fd < 0) return NULL;
+    if (ISFS_GetFileStats(fd, &st) < 0 || !st.file_length || st.file_length > (8u << 20)) {
+        ISFS_Close(fd);
+        return NULL;
+    }
+    u32 n = st.file_length;
+    u8 *b = memalign(32, (n + 31) & ~31u);
+    if (!b || ISFS_Read(fd, b, n) != (s32)n) {
+        ISFS_Close(fd);
+        free(b);
+        return NULL;
+    }
+    ISFS_Close(fd);
+    *len = n;
+    return b;
+}
+
+/* The installed TMD of IOS `slot` (malloc'd, 32-aligned), NULL when it isn't installed. */
+static u8 *stored_tmd(u32 slot)
+{
+    u64 tid = 0x0000000100000000ull | slot;
+    u32 size = 0;
+    if (ES_GetStoredTMDSize(tid, &size) < 0 || !size) return NULL;
+    u8 *tmd = memalign(32, (size + 31) & ~31u);
+    if (tmd && ES_GetStoredTMD(tid, (signed_blob *)tmd, size) < 0) {
+        free(tmd);
+        tmd = NULL;
+    }
+    return tmd;
+}
+
+static int ios_ver(u32 slot)
+{
+    u8 *t = stored_tmd(slot);
+    int v = t ? be16(t + 0x1DC) : -1;
+    free(t);
+    return v;
+}
+
+/* ------------------------------------------------------------------ the ES patches (libWiiSharp's IosPatcher) */
+
+typedef struct {
+    u8 pat[6];
+    u8 n;           /* pattern length */
+    u8 at;          /* offset the new bytes go to */
+    u8 nv;
+    u8 val[2];
+} patt_t;
+
+static const patt_t PATS[] = {
+    { { 0x20, 0x07, 0x23, 0xA2 },             4, 1, 1, { 0x00 } },          /* fakesign */
+    { { 0x20, 0x07, 0x4B, 0x0B },             4, 1, 1, { 0x00 } },          /* fakesign */
+    { { 0x28, 0x03, 0xD1, 0x23 },             4, 2, 2, { 0x00, 0x00 } },    /* ES_Identify */
+    { { 0x42, 0x8B, 0xD0, 0x01, 0x25, 0x66 }, 6, 2, 1, { 0xE0 } },          /* NAND permissions */
+    { { 0xD2, 0x01, 0x4E, 0x56 },             4, 0, 1, { 0xE0 } },          /* version check */
+};
+
+/* Patches (or only counts, when !apply) every spot of `d` the four patches change; the count. */
+static int es_patch(u8 *d, u32 n, bool apply)
+{
+    int hits = 0;
+    for (u32 i = 0; i + 6 < n; i++) {
+        for (size_t k = 0; k < sizeof(PATS) / sizeof(PATS[0]); k++) {
+            const patt_t *p = &PATS[k];
+            if (memcmp(d + i, p->pat, p->n)) continue;
+            if (apply) memcpy(d + i + p->at, p->val, p->nv);
+            hits++;
+            i += p->n;
+            break;
+        }
+    }
+    return hits;
+}
+
+/* The ES module: the content with "$IOSVersion: ... ES:" in it. */
+static bool is_es(const u8 *d, u32 n)
+{
+    for (u32 i = 0; i + 64 < n; i++) {
+        if (memcmp(d + i, "$IOSVersion:", 12)) continue;
+        u32 j = i + 12;
+        while (j < n && d[j] == ' ') j++;
+        if (j + 3 <= n && !memcmp(d + j, "ES:", 3)) return true;
+    }
+    return false;
+}
+
+/* 1 when the installed IOS's ES module has none of the patchable spots left, 0 when it has some, -1 when it
+ * couldn't be read. */
+static int es_state(u32 slot)
+{
+    u8 *tmd = stored_tmd(slot);
+    if (!tmd) return -1;
+    int n = be16(tmd + 0x1DE), res = -1;
+    for (int i = n - 1; i >= 0 && res < 0; i--) {
+        char path[80];
+        snprintf(path, sizeof(path), "/title/00000001/%08x/content/%08x.app", (unsigned)slot, (unsigned)be32(tmd + RECS + REC * i));
+        u32 len;
+        u8 *d = isfs_read(path, &len);
+        if (!d) continue;
+        if (is_es(d, len)) res = es_patch(d, len, false) == 0;
+        free(d);
+    }
+    free(tmd);
+    return res;
+}
+
+/* ------------------------------------------------------------------ ciosmaps.xml */
+
+typedef struct {
+    u32 off, n;
+    u8 *orig, *neu;
+} xpatch_t;
+typedef struct {
+    u32 cid;
+    xpatch_t *p;
+    int np;
+    char mod[16];
+    int tmdid;
+} xent_t;
+typedef struct {
+    int ios, ver, ne;
+    xent_t *e;
+    char group[64];
+    int rev;
+} xbase_t;
+
+static void xb_free(xbase_t *b)
+{
+    for (int i = 0; i < b->ne; i++) {
+        for (int j = 0; j < b->e[i].np; j++) {
+            free(b->e[i].p[j].orig);
+            free(b->e[i].p[j].neu);
+        }
+        free(b->e[i].p);
+    }
+    free(b->e);
+    memset(b, 0, sizeof(*b));
+}
+
+/* The value of key="..." in a tag (text up to its '>'). */
+static bool xattr(const char *tag, const char *key, char *out, size_t n)
+{
+    char k[24];
+    snprintf(k, sizeof(k), " %s=\"", key);
+    const char *s = strstr(tag, k);
+    if (!s) return false;
+    s += strlen(k);
+    size_t i = 0;
+    for (; *s && *s != '"' && i + 1 < n; s++) out[i++] = *s;
+    out[i] = '\0';
+    return *s == '"';
+}
+
+/* "0x66,0x69,..." into n bytes. */
+static u8 *xbytes(const char *s, u32 n)
+{
+    u8 *b = malloc(n ? n : 1);
+    if (!b) return NULL;
+    for (u32 i = 0; i < n; i++) {
+        char *e;
+        unsigned long v = strtoul(s, &e, 0);
+        if (e == s || v > 255 || (i + 1 < n && *e != ',')) {
+            free(b);
+            return NULL;
+        }
+        b[i] = (u8)v;
+        s = e + 1;
+    }
+    return b;
+}
+
+/* The first group's revision and the base IOS `ios` of a ciosmaps.xml (modified in place). */
+static bool parse_base(char *xml, int ios, xbase_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    for (char *c; (c = strstr(xml, "<!--"));) {             /* comments out, patches inside them included */
+        char *e = strstr(c, "-->");
+        if (!e) return false;
+        memset(c, ' ', (size_t)(e + 3 - c));
+    }
+    static char val[1024];
+    bool in_base = false, got = false;
+    for (char *p = xml; !got && (p = strchr(p, '<'));) {
+        char *e = strchr(p, '>');
+        if (!e) break;
+        *e = '\0';
+        char *tag = p + 1;
+        p = e + 1;
+        if (!strncmp(tag, "ciosgroup", 9) && !out->group[0]) {
+            if (!xattr(tag, "name", out->group, sizeof(out->group))) return false;
+            if (xattr(tag, "version", val, sizeof(val))) out->rev = atoi(val);
+        } else if (!strncmp(tag, "base ", 5)) {
+            in_base = xattr(tag, "ios", val, 16) && atoi(val) == ios;
+            if (in_base) {
+                out->ios = ios;
+                out->ver = xattr(tag, "version", val, 16) ? atoi(val) : 0;
+            }
+        } else if (!strncmp(tag, "/base", 5)) {
+            if (in_base) got = true;
+        } else if (in_base && !strncmp(tag, "content ", 8)) {
+            xent_t *ne = realloc(out->e, sizeof(xent_t) * (size_t)(out->ne + 1));
+            if (!ne) return false;
+            out->e = ne;
+            xent_t *x = &out->e[out->ne++];
+            memset(x, 0, sizeof(*x));
+            if (!xattr(tag, "id", val, 16)) return false;
+            x->cid = (u32)strtoul(val, NULL, 0);
+            if (xattr(tag, "module", x->mod, sizeof(x->mod)))
+                x->tmdid = xattr(tag, "tmdmoduleid", val, 16) ? atoi(val) : -1;
+        } else if (in_base && out->ne && !strncmp(tag, "patch ", 6)) {
+            xent_t *x = &out->e[out->ne - 1];
+            xpatch_t *np = realloc(x->p, sizeof(xpatch_t) * (size_t)(x->np + 1));
+            if (!np) return false;
+            x->p = np;
+            xpatch_t *q = &x->p[x->np];
+            memset(q, 0, sizeof(*q));
+            x->np++;
+            if (!xattr(tag, "offset", val, 16)) return false;
+            q->off = (u32)strtoul(val, NULL, 0);
+            if (!xattr(tag, "size", val, 16)) return false;
+            q->n = (u32)strtoul(val, NULL, 0);
+            if (q->n == 0 || q->n > 256) return false;
+            if (!xattr(tag, "originalbytes", val, sizeof(val)) || !(q->orig = xbytes(val, q->n))) return false;
+            if (!xattr(tag, "newbytes", val, sizeof(val)) || !(q->neu = xbytes(val, q->n))) return false;
+        }
+    }
+    return got;
+}
+
+/* ------------------------------------------------------------------ the WAD */
+
+typedef struct {
+    archive_t *za;          /* the d2x release: the modules */
+    const xbase_t *x;
+} cx_t;
+
+static u8 *zip_file(archive_t *a, const char *path, u32 *len)
+{
+    int i = archive_find(a, path);
+    if (i < 0 || a->tree.n[i].is_dir || a->tree.n[i].size > (4u << 20)) return NULL;
+    u32 sz = (u32)a->tree.n[i].size;
+    u8 *b = calloc(1, sz + 1);
+    if (!b) return NULL;
+    if (a->read(a, &a->tree.n[i], 0, b, sz) != (int32_t)sz) {
+        free(b);
+        return NULL;
+    }
+    *len = sz;
+    return b;
+}
+
+#define FAIL(...) do { snprintf(err, en, __VA_ARGS__); goto bad; } while (0)
+
+/* IOS `ios` (version `ver`, or the latest when 0) of Nintendo's update server, made into a WAD for slot `dst`:
+ * with `cx` as a d2x cIOS (patched and given the modules), without as a patched IOS (the ES module patched).
+ * `installed` is the version now in the slot (-1 none); an older one than it is refused unless it is a stub
+ * (then err starts with "skip"). The WAD is malloc'd; NULL with err filled. */
+static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, bool stub, u32 *wad_len,
+                     char *err, size_t en)
+{
+    u8 *t0 = NULL, *c0 = NULL, *tmd = NULL, *tik = NULL, *certsys = NULL, *wad = NULL;
+    u8 *cd[MAXC] = { 0 };
+    u32 cn[MAXC] = { 0 }, cc[MAXC] = { 0 };
+    int nc = 0;
+    char path[160];
+    u32 l0 = 0, l1 = 0;
+
+    g_step = 0;
+    g_steps = 3;
+    snprintf(path, sizeof(path), ver > 0 ? "/ccs/download/00000001%08x/tmd.%d" : "/ccs/download/00000001%08x/tmd",
+             (unsigned)ios, ver);
+    g_l1 = "Getting the IOS's TMD";
+    if (!(t0 = nus_get(path, &l0))) FAIL(input_cancel_held() ? "Stopped. Nothing was installed." :
+                                         "Couldn't get IOS%u's TMD from Nintendo's update server.", (unsigned)ios);
+    if (l0 < RECS || be32(t0) != 0x10001) FAIL("IOS%u's TMD is not what was expected.", (unsigned)ios);
+    int n = be16(t0 + 0x1DE);
+    u32 tl0 = RECS + REC * (u32)n;
+    if (n < 1 || n + 8 > MAXC || l0 < tl0 || be32(t0 + 0x18C) != 1 || be32(t0 + 0x190) != ios)
+        FAIL("IOS%u's TMD is for a different title.", (unsigned)ios);
+    int got_ver = be16(t0 + 0x1DC);
+    if (ver > 0 && got_ver != ver) FAIL("The server's IOS%u is version %d, not the expected %d.", (unsigned)ios, got_ver, ver);
+    if (installed > got_ver && !stub)
+        FAIL("skip: IOS%u v%d is installed, newer than the server's v%d", (unsigned)ios, installed, got_ver);
+
+    snprintf(path, sizeof(path), "/ccs/download/00000001%08x/cetk", (unsigned)ios);
+    g_l1 = "Getting the IOS's ticket";
+    if (!(c0 = nus_get(path, &l1)) || l1 < 0x2A4 || be32(c0) != 0x10001 || be32(c0 + 0x1DC) != 1 || be32(c0 + 0x1E0) != ios)
+        FAIL("Couldn't get IOS%u's ticket from Nintendo's update server.", (unsigned)ios);
+
+    tmd = calloc(1, RECS + REC * (u32)(n + 8) + 32);
+    tik = calloc(1, 0x2A4 + 32);
+    if (!tmd || !tik) FAIL("Out of memory.");
+    memcpy(tmd, t0, tl0);
+    memcpy(tik, c0, 0x2A4);
+    free(t0);
+    free(c0);
+    t0 = c0 = NULL;
+
+    /* the title key */
+    u8 ck[16], key[16], iv[16];
+    int ci = tik[0x1F1] > 2 ? 0 : tik[0x1F1];
+    if (!arc_common_key(ci, ck)) FAIL("The ticket uses a common key that isn't known.");
+    aes128_t dec;
+    aes128_init_dec(&dec, ck);
+    memset(iv, 0, 16);
+    memcpy(iv, tik + 0x1DC, 8);
+    aes128_cbc_decrypt(&dec, iv, tik + 0x1BF, key, 16);
+    aes128_init_dec(&dec, key);
+
+    /* the contents: downloaded, decrypted, checked against the TMD, patched */
+    g_steps = n + 2;
+    u32 freecid = 0;
+    int es_i = -1;
+    for (int i = 0; i < n; i++) {
+        u8 *rec = tmd + RECS + REC * (u32)i;
+        u32 cid = be32(rec);
+        u32 idx = be16(rec + 4);
+        u64 size = be64(rec + 8);
+        if (!size || size > (8u << 20)) FAIL("A content of IOS%u has an odd size.", (unsigned)ios);
+        u32 enc = ((u32)size + 15) & ~15u;
+        char l[48];
+        snprintf(l, sizeof(l), "Downloading IOS%u, part %d of %d", (unsigned)ios, i + 1, n);
+        g_l1 = l;
+        g_step = i + 1;
+        snprintf(path, sizeof(path), "/ccs/download/00000001%08x/%08x", (unsigned)ios, (unsigned)cid);
+        u32 cl = 0;
+        u8 *c = nus_get(path, &cl);
+        if (!c || cl < enc) {
+            free(c);
+            FAIL(input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download part %d of IOS%u.", i + 1, (unsigned)ios);
+        }
+        u8 *d = malloc(enc + 32);
+        if (!d) {
+            free(c);
+            FAIL("Out of memory.");
+        }
+        memset(iv, 0, 16);
+        put16(iv, idx);
+        aes128_cbc_decrypt(&dec, iv, c, d, enc);
+        free(c);
+        cd[nc] = d;
+        cn[nc] = enc;
+        cc[nc++] = cid;
+        u8 h[20];
+        sha1_t s;
+        sha1_init(&s);
+        sha1_update(&s, d, (size_t)size);
+        sha1_final(&s, h);
+        if (memcmp(h, rec + 16, 20)) FAIL("Part %d of IOS%u doesn't match its TMD, so nothing was installed.", i + 1, (unsigned)ios);
+        if (cid > freecid) freecid = cid;
+
+        if (cx) {
+            const xent_t *x = i < cx->x->ne ? &cx->x->e[i] : NULL;
+            if (x && x->np) {
+                if (x->cid != cid) FAIL("The cIOS recipe doesn't line up with IOS%u's contents.", (unsigned)ios);
+                for (int j = 0; j < x->np; j++) {
+                    const xpatch_t *q = &x->p[j];
+                    if ((u64)q->off + q->n > size || memcmp(d + q->off, q->orig, q->n))
+                        FAIL("IOS%u isn't the version the cIOS recipe expects (a patch doesn't fit), so nothing was installed.", (unsigned)ios);
+                    memcpy(d + q->off, q->neu, q->n);
+                }
+                sha1_init(&s);
+                sha1_update(&s, d, (size_t)size);
+                sha1_final(&s, rec + 16);
+                if (be16(rec + 6) == 0x8001) put16(rec + 6, 1);
+            }
+        } else if (es_i < 0 && is_es(d, (u32)size)) {
+            es_i = i;
+        }
+    }
+    if (!cx) {
+        if (es_i < 0) FAIL("IOS%u has no ES module to patch.", (unsigned)ios);
+        u8 *rec = tmd + RECS + REC * (u32)es_i;
+        if (!es_patch(cd[es_i], (u32)be64(rec + 8), true)) FAIL("IOS%u's ES module has nothing to patch.", (unsigned)ios);
+        sha1_t s;
+        sha1_init(&s);
+        sha1_update(&s, cd[es_i], (size_t)be64(rec + 8));
+        sha1_final(&s, rec + 16);
+        if (be16(rec + 6) == 0x8001) put16(rec + 6, 1);
+    }
+
+    /* the cIOS modules, as the d2x installer's addModule adds them */
+    if (cx) {
+        for (int i = 0; i < cx->x->ne; i++) {
+            const xent_t *x = &cx->x->e[i];
+            if (!x->mod[0]) continue;
+            snprintf(path, sizeof(path), "apps/d2x-cios-installer/%s/%s.app", cx->x->group, x->mod);
+            u32 ml = 0;
+            u8 *m = zip_file(cx->za, path, &ml);
+            if (!m || !ml) {
+                free(m);
+                FAIL("The d2x release has no %s module.", x->mod);
+            }
+            u32 padded = (ml + 31) & ~31u;
+            u8 *d = calloc(1, padded + 32);
+            int num = be16(tmd + 0x1DE);
+            if (!d || num + 1 > MAXC) {
+                free(d);
+                free(m);
+                FAIL("Out of memory.");
+            }
+            memcpy(d, m, ml);
+            free(m);
+            u32 t = (u32)(u16)x->tmdid;
+            if (t < (u32)num) memcpy(tmd + RECS + REC * (u32)num, tmd + RECS + REC * t, REC);
+            else t = (u32)num;
+            u8 *rec = tmd + RECS + REC * t;
+            put32(rec, ++freecid);
+            put16(rec + 4, (u32)num);
+            put16(rec + 6, 1);
+            put64(rec + 8, padded);
+            sha1_t s;
+            sha1_init(&s);
+            sha1_update(&s, d, padded);
+            sha1_final(&s, rec + 16);
+            put16(tmd + 0x1DE, (u32)num + 1);
+            cd[nc] = d;
+            cn[nc] = padded;
+            cc[nc++] = freecid;
+        }
+        put16(tmd + 0x1DC, (u32)cx->x->rev);
+    }
+
+    /* the title: the slot's ID (the title key encrypted again for it), then fakesigned */
+    u8 newid[8] = { 0, 0, 0, 1, 0, 0, 0, (u8)dst };
+    bool moved = dst != ios;
+    if (moved) {
+        memcpy(tik + 0x1DC, newid, 8);
+        memcpy(tmd + 0x18C, newid, 8);
+        memset(iv, 0, 16);
+        memcpy(iv, newid, 8);
+        aes128_enc_t e;
+        aes128_init_enc(&e, ck);
+        aes128_cbc_encrypt(&e, iv, key, tik + 0x1BF, 16);
+        memset(&e, 0, sizeof(e));
+        if (!hbc_fakesign(tik, tik + 0x140, 0x164, tik + 0x262)) FAIL("Couldn't fakesign the ticket.");
+    }
+    int num = be16(tmd + 0x1DE);
+    u32 tl = RECS + REC * (u32)num;
+    g_l1 = "Signing";
+    if (!hbc_fakesign(tmd, tmd + 0x140, tl - 0x140, tmd + 0x1E2)) FAIL("Couldn't fakesign the TMD.");
+
+    /* the WAD */
+    u32 sl;
+    if (!(certsys = isfs_read("/sys/cert.sys", &sl))) FAIL("Couldn't read the certificates (/sys/cert.sys).");
+    u32 data = 0;
+    for (int i = 0; i < num; i++) data += up64((u32)((be64(tmd + RECS + REC * (u32)i + 8) + 15) & ~15ull));
+    u32 total = 0x40 + up64(CERTS_LEN) + up64(0x2A4) + up64(tl) + data;
+    wad = calloc(1, total + 64);
+    if (!wad) FAIL("Out of memory for the WAD (%u KB).", (unsigned)(total / 1024));
+    put32(wad, 0x20);
+    put32(wad + 4, 0x49730000);
+    put32(wad + 8, CERTS_LEN);
+    put32(wad + 16, 0x2A4);
+    put32(wad + 20, tl);
+    put32(wad + 24, data);
+    u32 at = 0x40;
+    if (!wad_make_certs(certsys, sl, wad + at)) FAIL("Couldn't pick the certificates out of /sys/cert.sys.");
+    at += up64(CERTS_LEN);
+    memcpy(wad + at, tik, 0x2A4);
+    at += up64(0x2A4);
+    memcpy(wad + at, tmd, tl);
+    at += up64(tl);
+    aes128_enc_t enc;
+    aes128_init_enc(&enc, key);
+    for (int i = 0; i < num; i++) {
+        const u8 *rec = tmd + RECS + REC * (u32)i;
+        u32 cid = be32(rec), len = (u32)((be64(rec + 8) + 15) & ~15ull);
+        int k = 0;
+        while (k < nc && cc[k] != cid) k++;
+        if (k == nc || cn[k] < len) FAIL("Content %08x went missing while building the WAD.", (unsigned)cid);
+        memset(iv, 0, 16);
+        put16(iv, be16(rec + 4));
+        aes128_cbc_encrypt(&enc, iv, cd[k], wad + at, len);
+        at += up64(len);
+    }
+    memset(&enc, 0, sizeof(enc));
+    memset(&dec, 0, sizeof(dec));
+    memset(key, 0, 16);
+    memset(ck, 0, 16);
+    for (int i = 0; i < nc; i++) free(cd[i]);
+    free(tmd);
+    free(tik);
+    free(certsys);
+    *wad_len = at;
+    return wad;
+bad:
+    for (int i = 0; i < nc; i++) free(cd[i]);
+    free(t0);
+    free(c0);
+    free(tmd);
+    free(tik);
+    free(certsys);
+    free(wad);
+    return NULL;
+}
+
+/* The WAD to <drive>/GodModeWii/<sub>/<name>, then the usual install. 0 when installed. */
+static int save_and_install(int dev, const char *sub, const char *name, u8 *wad, u32 len, char *msg, size_t mn)
+{
+    char dir[VFS_PATH_MAX], path[VFS_PATH_MAX];
+    snprintf(dir, sizeof(dir), "%sGodModeWii", g_devs[dev].root);
+    if (!vfs_exists(dir)) vfs_mkdir(dir);
+    snprintf(dir, sizeof(dir), "%sGodModeWii/%s", g_devs[dev].root, sub);
+    if (!vfs_exists(dir)) vfs_mkdir(dir);
+    vfs_file f;
+    bool good = vfs_join(path, sizeof(path), dir, name) && vfs_open_write(&f, path);
+    if (good) {
+        good = vfs_write(&f, wad, len) == (s32)len;
+        good = vfs_close_checked(&f) && good;
+    }
+    free(wad);
+    if (!good) {
+        snprintf(msg, mn, "Couldn't save the WAD as %s.", name);
+        return -1;
+    }
+    return wad_install_one(path, msg, mn);
+}
+
+/* ------------------------------------------------------------------ GitHub */
+
+static const char *json_val(const char *p, const char *key, char *out, size_t n)
+{
+    char k[40];
+    snprintf(k, sizeof(k), "\"%s\"", key);
+    const char *s = strstr(p, k);
+    if (!s) return NULL;
+    s = strchr(s + strlen(k), ':');
+    if (!s) return NULL;
+    while (*++s == ' ') {}
+    if (*s != '"') return NULL;
+    size_t i = 0;
+    for (s++; *s && *s != '"' && i + 1 < n; s++) out[i++] = *s;
+    out[i] = '\0';
+    return *s == '"' ? s + 1 : NULL;
+}
+
+static bool has_ci(const char *s, const char *w)
+{
+    size_t n = strlen(w);
+    for (; *s; s++)
+        if (!strncasecmp(s, w, n)) return true;
+    return false;
+}
+
+/* The d2x release zip for this console (the vWii one inside the vWii) of a repository's latest release:
+ * its bytes (malloc'd) and the SHA-256 its API entry lists, if any. */
+static u8 *get_release_zip(const char *repo, bool vwii, size_t *len, char *tag, size_t tn, bool *have_sum, u8 sum[32])
+{
+    char url[200];
+    snprintf(url, sizeof(url), "https://api.github.com/repos/%s/releases/latest", repo);
+    char *json = NULL;
+    g_l1 = "Asking GitHub for the latest d2x release";
+    g_step = 0;
+    g_steps = 1;
+    if (WIIUPDATE_Get(url, "application/vnd.github+json", NULL, &json, NULL, 512 * 1024, gh_pg, NULL) < 0) return NULL;
+    json_val(json, "tag_name", tag, tn);
+    char burl[400] = "", name[96] = "";
+    *have_sum = false;
+    for (const char *p = json; (p = json_val(p, "browser_download_url", burl, sizeof(burl)));) {
+        const char *sl = strrchr(burl, '/');
+        if (!sl) continue;
+        snprintf(name, sizeof(name), "%s", sl + 1);
+        size_t nl = strlen(name);
+        if (nl < 5 || strcasecmp(name + nl - 4, ".zip") || !has_ci(name, "d2x") || has_ci(name, "vwii") != vwii) continue;
+        /* the "digest" the API lists for this asset sits between its "name" and its download URL */
+        const char *q = strstr(json, name);
+        const char *end = strstr(q ? q : json, "browser_download_url");
+        const char *dg = q ? strstr(q, "\"digest\"") : NULL;
+        char hex[96];
+        if (dg && end && dg < end && json_val(dg, "digest", hex, sizeof(hex)) && !strncmp(hex, "sha256:", 7) && strlen(hex + 7) == 64) {
+            *have_sum = true;
+            for (int i = 0; i < 32; i++) {
+                unsigned v;
+                sscanf(hex + 7 + i * 2, "%2x", &v);
+                sum[i] = (u8)v;
+            }
+        }
+        free(json);
+        char *zip = NULL;
+        char l[120];
+        snprintf(l, sizeof(l), "Downloading %s", name);
+        g_l1 = l;
+        if (WIIUPDATE_Get(burl, NULL, NULL, &zip, len, 4u << 20, gh_pg, NULL) < 0) return NULL;
+        return (u8 *)zip;
+    }
+    free(json);
+    return NULL;
+}
+
+/* ------------------------------------------------------------------ the d2x cIOS */
+
+static const struct {
+    int base, slot;
+} CIOS_SET[] = { { 56, 249 }, { 57, 250 }, { 58, 251 }, { 38, 248 } };
+#define NCIOS ((int)(sizeof(CIOS_SET) / sizeof(CIOS_SET[0])))
+
+void cios_install(void)
+{
+    g_title = "D2X CIOS";
+    if (g_is_dolphin) {
+        fail("There is no NAND to install an IOS to under an emulator.");
+        return;
+    }
+    int dev = hbc_pick_drive();
+    if (dev < 0) {
+        fail("The WAD for each IOS is saved to the SD card or a USB drive first, and there is no writable one.");
+        return;
+    }
+    if (!net_up()) return;
+
+    char tag[40] = "";
+    u8 sum[32];
+    bool have_sum = false;
+    size_t zl = 0;
+    static const char *const REPOS[] = { "wiidev/d2x-cios", "xperia64/d2x-cios-installer" };
+    u8 *zip = NULL;
+    for (int r = 0; r < 2 && !zip; r++) {
+        zip = get_release_zip(REPOS[r], g_is_vwii, &zl, tag, sizeof(tag), &have_sum, sum);
+        if (!zip && input_cancel_held()) {
+            fail("Stopped. Nothing was installed.");
+            return;
+        }
+    }
+    if (!zip) {
+        fail("Couldn't download the d2x cIOS release from GitHub (wiidev/d2x-cios, or xperia64's installer release). Is the network up?");
+        return;
+    }
+    if (have_sum) {
+        u8 got[32];
+        WIIUPDATE_Sha256(zip, zl, got);
+        if (memcmp(got, sum, 32)) {
+            free(zip);
+            fail("The downloaded d2x release doesn't match the checksum GitHub lists for it, so nothing was installed.");
+            return;
+        }
+    }
+    archive_t *za = archive_open_memory(zip, zl, "d2x.zip");
+    if (!za) {
+        fail("The downloaded d2x release isn't a zip file this can read.");
+        return;
+    }
+    u32 xl = 0;
+    char *xml = (char *)zip_file(za, "apps/d2x-cios-installer/ciosmaps.xml", &xl);
+    if (!xml) {
+        archive_close(za);
+        fail("The d2x release has no ciosmaps.xml (the cIOS recipe), so it can't be installed from here.");
+        return;
+    }
+    xbase_t xb[NCIOS];
+    char *copy = malloc(xl + 1);
+    bool ok = copy != NULL;
+    for (int i = 0; ok && i < NCIOS; i++) {
+        memcpy(copy, xml, xl + 1);
+        ok = parse_base(copy, CIOS_SET[i].base, &xb[i]);
+        if (!ok) xb_free(&xb[i]);
+    }
+    int parsed = ok ? NCIOS : 0;
+    free(copy);
+    free(xml);
+    if (!ok) {
+        for (int i = 0; i < parsed; i++) xb_free(&xb[i]);
+        archive_close(za);
+        fail("Couldn't read the cIOS recipe (ciosmaps.xml) for the base IOS this installs.");
+        return;
+    }
+
+    /* which of the slots */
+    char list[400] = "";
+    int todo = 0;
+    bool want[NCIOS];
+    for (int i = 0; i < NCIOS; i++) {
+        int have = ios_ver(CIOS_SET[i].slot);
+        want[i] = have < xb[i].rev;
+        if (!want[i]) continue;
+        todo++;
+        char one[96];
+        snprintf(one, sizeof(one), "IOS%d (base IOS%d)%s  ", CIOS_SET[i].slot, CIOS_SET[i].base,
+                 have >= 0 ? " replaces the cIOS there" : "");
+        strncat(list, one, sizeof(list) - strlen(list) - 1);
+    }
+    char q[900];
+    if (!todo) {
+        snprintf(q, sizeof(q), "The d2x cIOS %s (revision %d) is already installed in slots 248 to 251.", tag, xb[0].rev);
+        ui_message(g_title, C_GREEN, q);
+        goto done;
+    }
+    snprintf(q, sizeof(q),
+             "Install the d2x cIOS %s (revision %d) for the %s?\n\n%s\n\nNintendo's IOS is downloaded over the network, "
+             "checked, patched and given the d2x modules as the d2x cIOS installer does, then installed to slots 248 to "
+             "251, as wii.hacks.guide/cios does. Slots 248 to 251 hold no official IOS.\n\nd2x cIOS by davebaol, Xflak and "
+             "contributors; recipe and installer by davebaol and xperia64.",
+             tag, xb[0].rev, g_is_vwii ? "vWii (the Wii U's)" : "Wii", list);
+    if (!ui_confirm(g_title, C_YELLOW, q)) goto done;
+
+    char summary[700] = "";
+    for (int i = 0; i < NCIOS; i++) {
+        if (!want[i]) continue;
+        char what[64], msg[600], err[300] = "";
+        snprintf(what, sizeof(what), "IOS%d", CIOS_SET[i].slot);
+        cx_t cx = { za, &xb[i] };
+        u32 wl;
+        int have = ios_ver(CIOS_SET[i].slot);
+        u8 *wad = build_wad(CIOS_SET[i].base, xb[i].ver, CIOS_SET[i].slot, &cx, have, false, &wl, err, sizeof(err));
+        if (!wad) {
+            snprintf(msg, sizeof(msg), "%s was not installed:\n\n%s%s", what, err,
+                     summary[0] ? "\n\nAlready installed:\n" : "");
+            strncat(msg, summary, sizeof(msg) - strlen(msg) - 1);
+            fail(msg);
+            goto done;
+        }
+        char file[48];
+        snprintf(file, sizeof(file), "cIOS%d-base%d-d2x-%s.wad", CIOS_SET[i].slot, CIOS_SET[i].base, tag);
+        say("Installing...", 100);
+        int r = save_and_install(dev, "cios", file, wad, wl, msg, sizeof(msg));
+        if (r != 0) {
+            char m[900];
+            snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s", what, msg, summary[0] ? "\n\nAlready installed:\n" : "");
+            strncat(m, summary, sizeof(m) - strlen(m) - 1);
+            fail(m);
+            goto done;
+        }
+        char line[48];
+        snprintf(line, sizeof(line), "IOS%d (base %d) rev %d\n", CIOS_SET[i].slot, CIOS_SET[i].base, xb[i].rev);
+        strncat(summary, line, sizeof(summary) - strlen(summary) - 1);
+    }
+    snprintf(q, sizeof(q), "Installed the d2x cIOS %s:\n\n%s\nThe WADs stay in GodModeWii/cios/.", tag, summary);
+    ui_message("D2X CIOS INSTALLED", C_GREEN, q);
+done:
+    for (int i = 0; i < NCIOS; i++) xb_free(&xb[i]);
+    archive_close(za);
+}
+
+/* ------------------------------------------------------------------ patched IOS */
+
+/* The IOS ModMii patches by default, each with the version Nintendo's last Wii update left of it; in the vWii only
+ * the four it has (their vWii versions). The version is always named: the update server also holds the vWii
+ * ones under the same title IDs, so "the latest" could be the wrong console's. */
+static const struct {
+    u8 ios;
+    u16 ver;
+} WII_SET[] = { { 31, 3608 }, { 33, 3608 }, { 34, 3608 }, { 35, 3608 }, { 36, 3608 }, { 37, 5663 }, { 38, 4124 },
+                { 53, 5663 }, { 55, 5663 }, { 56, 5662 }, { 57, 5919 }, { 58, 6176 }, { 61, 5662 } };
+static const struct {
+    u8 ios;
+    u16 ver;
+} VWII_SET[] = { { 38, 4380 }, { 56, 5918 }, { 57, 6175 }, { 58, 6432 } };
+#define NWII ((int)(sizeof(WII_SET) / sizeof(WII_SET[0])))
+
+typedef struct {
+    int ios, ver, have;
+    bool stub;
+    const char *why;        /* NULL = nothing to do */
+} scan_t;
+
+void ios_patched_install(void)
+{
+    g_title = "PATCHED IOS";
+    if (g_is_dolphin) {
+        fail("There is no NAND to install an IOS to under an emulator.");
+        return;
+    }
+    int dev = hbc_pick_drive();
+    if (dev < 0) {
+        fail("The WAD for each IOS is saved to the SD card or a USB drive first, and there is no writable one.");
+        return;
+    }
+    ISFS_Initialize();
+    ui_splash("Checking the installed IOS...");
+    scan_t sc[16];
+    int ns = g_is_vwii ? (int)(sizeof(VWII_SET) / sizeof(VWII_SET[0])) : NWII;
+    int run = IOS_GetVersion(), todo = 0;
+    char list[600] = "";
+    for (int i = 0; i < ns; i++) {
+        scan_t *s = &sc[i];
+        s->ios = g_is_vwii ? VWII_SET[i].ios : WII_SET[i].ios;
+        s->ver = g_is_vwii ? VWII_SET[i].ver : WII_SET[i].ver;
+        s->have = ios_ver((u32)s->ios);
+        s->stub = s->have >= 0 && ios_is_stub((u8)s->ios);
+        s->why = NULL;
+        if (s->ios == run) continue;                /* the IOS this runs on is left alone */
+        if (s->have < 0) s->why = "not installed";
+        else if (s->stub) s->why = "a stub";
+        else if (es_state((u32)s->ios) != 1) s->why = "not patched";
+        if (!s->why) continue;
+        todo++;
+        char one[64];
+        snprintf(one, sizeof(one), "IOS%d (%s)  ", s->ios, s->why);
+        strncat(list, one, sizeof(list) - strlen(list) - 1);
+    }
+    char q[1100];
+    if (!todo) {
+        ui_message(g_title, C_GREEN, "Every IOS this checks is installed and already patched (fakesign, ES_Identify, NAND permissions, "
+                                     "version check). Nothing to do.");
+        return;
+    }
+    snprintf(q, sizeof(q),
+             "Install these as patched IOS for the %s?\n\n%s\n\nEach is the latest version of Nintendo's own IOS for "
+             "this console type, downloaded over the network and checked against its TMD, with the ES module patched "
+             "(fakesign, ES_Identify, NAND permissions, version check), then installed over the old one. Never an older "
+             "version, and the IOS running now is skipped.\n\nPatches as in libWiiSharp / Sharpii, the set as in ModMii.",
+             g_is_vwii ? "vWii (the Wii U's)" : "Wii", list);
+    if (!ui_confirm(g_title, C_YELLOW, q)) return;
+    if (!net_up()) return;
+
+    char done[600] = "", skipped[300] = "";
+    int ok = 0;
+    for (int i = 0; i < ns; i++) {
+        scan_t *s = &sc[i];
+        if (!s->why) continue;
+        char err[300] = "", msg[600], what[24], file[48];
+        snprintf(what, sizeof(what), "IOS%d", s->ios);
+        u32 wl;
+        u8 *wad = build_wad((u32)s->ios, s->ver, (u32)s->ios, NULL, s->have, s->stub, &wl, err, sizeof(err));
+        if (!wad) {
+            if (!strncmp(err, "skip", 4)) {
+                snprintf(msg, sizeof(msg), "%s\n", err + 6);
+                strncat(skipped, msg, sizeof(skipped) - strlen(skipped) - 1);
+                continue;
+            }
+            snprintf(msg, sizeof(msg), "%s was not installed:\n\n%s%s", what, err, done[0] ? "\n\nInstalled so far:\n" : "");
+            strncat(msg, done, sizeof(msg) - strlen(msg) - 1);
+            fail(msg);
+            return;
+        }
+        snprintf(file, sizeof(file), "%s-patched.wad", what);
+        say("Installing...", 100);
+        if (save_and_install(dev, "patched-ios", file, wad, wl, msg, sizeof(msg)) != 0) {
+            char m[900];
+            snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s", what, msg, done[0] ? "\n\nInstalled so far:\n" : "");
+            strncat(m, done, sizeof(m) - strlen(m) - 1);
+            fail(m);
+            return;
+        }
+        ok++;
+        snprintf(msg, sizeof(msg), "%s  ", what);
+        strncat(done, msg, sizeof(done) - strlen(done) - 1);
+    }
+    snprintf(q, sizeof(q), "Installed %d patched IOS: %s%s%s\n\nThe WADs stay in GodModeWii/patched-ios/.", ok, done,
+             skipped[0] ? "\n\nSkipped:\n" : "", skipped);
+    ui_message("PATCHED IOS INSTALLED", C_GREEN, q);
+}

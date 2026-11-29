@@ -139,7 +139,7 @@ static bool sum_for(const char *sums, const char *name, u8 out[32])
 }
 
 /* The trucha bug: a zeroed signature and a body whose SHA-1 starts with 0, by trying values in `field`. */
-static bool fakesign(u8 *sig_start, const u8 *body, u32 len, u8 *field)
+bool hbc_fakesign(u8 *sig_start, const u8 *body, u32 len, u8 *field)
 {
     memset(sig_start + 4, 0, 0x100);
     for (u32 v = 0; v < 0x10000; v++) {
@@ -185,11 +185,11 @@ static bool retitle(u8 *w, u32 len, u32 lo)
     memset(&e, 0, sizeof(e));
     memset(ck, 0, 16);
     memset(key, 0, 16);
-    return fakesign(tik, tik + 0x140, 0x164, tik + 0x262) &&
-           fakesign(tmd, tmd + 0x140, tmd_len - 0x140, tmd + 0x1E2);
+    return hbc_fakesign(tik, tik + 0x140, 0x164, tik + 0x262) &&
+           hbc_fakesign(tmd, tmd + 0x140, tmd_len - 0x140, tmd + 0x1E2);
 }
 
-static int pick_drive(void)
+int hbc_pick_drive(void)
 {
     static const int order[] = { DEV_SD, DEV_USB0, DEV_USB1, DEV_USB2, DEV_USB3, DEV_USB4, DEV_USB5, DEV_USB6,
                                  DEV_USB7, DEV_GCA, DEV_GCB };
@@ -228,7 +228,7 @@ void hbcreborn_install(void)
     for (int i = 0; i < NIDS; i++)
         ninst += (ver[i] = installed_version(IDS[i].id)) >= 0;
 
-    int dev = pick_drive();
+    int dev = hbc_pick_drive();
     if (dev < 0) {
         fail("The WAD is downloaded to the SD card or a USB drive first, and there is no writable one.");
         return;
