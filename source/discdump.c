@@ -835,6 +835,30 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
     return !r->wfail && r->secs_done == S.sectors && !bad_secs;
 }
 
+/* A disc identify() can't make sense of: offer to dump it sector by sector anyway, like CleanRip would (the size is
+ * the user's guess; shortcut: a smaller disc ends in unreadable sectors, use "stop the dump there"). */
+static bool raw_fallback(const char *err)
+{
+    char q[600];
+    snprintf(q, sizeof(q), "%s\n\nDump it raw anyway, whatever is on it?", err);
+    if (S.usb >= 0 || !ui_confirm(T, C_YELLOW, q)) return false;
+    const char *sz[] = { "DVD, one layer (4.7 GB)", "DVD, two layers (8.5 GB)", "CD (700 MB)" };
+    static const u32 secs[] = { 2295104, 4173824, 358400 };
+    int c = ui_menu("DISC SIZE", sz, NULL, 3, 0);
+    if (c < 0) return false;
+    S.dvd = true;
+    if (!rd(0, 1, bb) && (S.dvd = false, reset(), !rd(0, 1, bb))) {
+        ui_message(T, C_RED, "The drive refuses to read any sector of this disc, so there is nothing to dump. A drive "
+                   "that won't read DVDs does it in its firmware: use a USB DVD drive.");
+        return false;
+    }
+    S.sectors = secs[c];
+    snprintf(S.kind, sizeof(S.kind), "Raw disc");
+    snprintf(S.name, sizeof(S.name), "disc_raw");
+    S.label[0] = 0;
+    return true;
+}
+
 void discdump_run(void)
 {
     reset_state();
@@ -849,7 +873,7 @@ void discdump_run(void)
     if (!bb) bb = memalign(32, CHUNK * SEC);
     if (!bb2) bb2 = memalign(32, CHUNK * SEC);
     if (!bb || !bb2) { ui_message(T, C_RED, "Out of memory."); return; }
-    if (!identify(err, sizeof(err))) { ui_message(T, C_RED, err); return; }
+    if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
 
     int dev = pick_target();
     if (dev < 0) return;
