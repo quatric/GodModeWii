@@ -13,6 +13,65 @@
 #define MAX_ENTRIES 20000
 #define MAX_DIR_BYTES (4u * 1024 * 1024)
 
+
+/* The user data of a disc image kept as raw sectors (.bin / .img of a CD: 2352 bytes with a sync, header and ECC
+ * around each 2048; 2336 without the sync) is made to look like plain 2048 byte sectors. */
+typedef struct { src_t base; uint32_t stride, hdr; } rawsec_t;
+
+static int32_t rawsec_read(void *ctx, uint64_t off, void *buf, uint32_t len)
+{
+    rawsec_t *r = ctx;
+    uint8_t *d = buf;
+    uint32_t done = 0;
+    while (done < len) {
+        uint64_t o = off + done, s = o / SEC;
+        uint32_t in = (uint32_t)(o % SEC), n = SEC - in < len - done ? SEC - in : len - done;
+        if (!src_read_full(&r->base, s * r->stride + r->hdr + in, d + done, n)) return done ? (int32_t)done : -1;
+        done += n;
+    }
+    return (int32_t)done;
+}
+
+static void rawsec_close(void *ctx) { free(ctx); }
+
+/* Which layout holds a volume descriptor ("CD001" for ISO 9660, "BEA01" for UDF only discs) at sector 16 */
+static bool optical_layout(const src_t *f, uint32_t *stride, uint32_t *hdr)
+{
+    static const uint32_t lay[][2] = { { SEC, 0 }, { 2352, 16 }, { 2352, 24 }, { 2336, 8 } };
+    uint8_t h[5];
+    for (int i = 0; i < 4; i++) {
+        if (f->size <= 18ull * lay[i][0]) continue;
+        if (!src_read_full(f, 16ull * lay[i][0] + lay[i][1] + 1, h, 5)) continue;
+        if (!memcmp(h, "CD001", 5) || !memcmp(h, "BEA01", 5)) { *stride = lay[i][0]; *hdr = lay[i][1]; return true; }
+    }
+    return false;
+}
+
+bool arc_optical_probe(const src_t *f)
+{
+    uint32_t st, hd;
+    return optical_layout(f, &st, &hd);
+}
+
+/* out: f itself, or a 2048 byte sector view of it (closed with the archive: archive.c closes a->src when it differs) */
+bool arc_optical_src(const src_t *f, src_t *out)
+{
+    uint32_t st, hd;
+    if (!optical_layout(f, &st, &hd)) return false;
+    *out = *f;
+    if (st == SEC) return true;
+    rawsec_t *r = calloc(1, sizeof(*r));
+    if (!r) return false;
+    r->base = *f;
+    r->stride = st;
+    r->hdr = hd;
+    out->read = rawsec_read;
+    out->close = rawsec_close;
+    out->ctx = r;
+    out->size = f->size / st * SEC;
+    return true;
+}
+
 /* The volume descriptor to use: Joliet's if there is one, else the primary. Returns the sector's 190 bytes needed
  * (root directory record at 156) in rec, and whether it is Joliet. */
 static bool find_root(const src_t *f, uint8_t rec[34], bool *joliet)
@@ -95,8 +154,12 @@ static void iso_destroy(archive_t *a) { free(a->priv); }
 bool arc_iso9660_probe(const src_t *file, const char *name)
 {
     (void)name;
+    src_t s;
     uint8_t h[6];
-    return file->size > 18ull * SEC && src_read_full(file, 16ull * SEC, h, 6) && h[0] == 1 && !memcmp(h + 1, "CD001", 5);
+    if (!arc_optical_src(file, &s)) return false;
+    bool ok = src_read_full(&s, 16ull * SEC, h, 6) && h[0] == 1 && !memcmp(h + 1, "CD001", 5);
+    if (s.ctx != file->ctx) rawsec_close(s.ctx);
+    return ok;
 }
 
 archive_t *arc_iso9660_open(const src_t *file, const char *name)
@@ -104,17 +167,21 @@ archive_t *arc_iso9660_open(const src_t *file, const char *name)
     (void)name;
     uint8_t rec[34];
     bool joliet;
-    if (!find_root(file, rec, &joliet)) return NULL;
-    archive_t *a = archive_alloc(joliet ? "ISO 9660 (Joliet)" : "ISO 9660");
-    if (!a) return NULL;
+    src_t s;
+    if (!arc_optical_src(file, &s)) return NULL;
+    archive_t *a = NULL;
+    if (!find_root(&s, rec, &joliet) || !(a = archive_alloc(joliet ? "ISO 9660 (Joliet)" : "ISO 9660"))) {
+        if (s.ctx != file->ctx) rawsec_close(s.ctx);
+        return NULL;
+    }
     a->read = iso_read;
     a->destroy = iso_destroy;
     a->base = *file;
-    a->src = a->base;
+    a->src = s;
     int entries = 0;
     if (!walk(a, joliet, le32(rec + 2), le32(rec + 10), 0, 0, &entries)) {
         memset(&a->base, 0, sizeof(a->base));
-        memset(&a->src, 0, sizeof(a->src));
+        if (s.ctx == file->ctx) memset(&a->src, 0, sizeof(a->src));     /* a raw sector view is closed with a */
         archive_close(a);
         return NULL;
     }

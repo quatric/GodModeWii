@@ -1432,6 +1432,7 @@ static const fmt_t formats[] = {
     { "EPUB",        arc_epub_probe,       arc_epub_open },
     { "WBFS",        arc_wbfs_probe,       arc_wbfs_open },
     { "disc image",  arc_disc_probe,       arc_disc_open },
+    { "UDF",         arc_udf_probe,        arc_udf_open },
     { "ISO 9660",    arc_iso9660_probe,    arc_iso9660_open },
     { "zip/7z/rar",  arc_zip7zrar_probe,   arc_zip7zrar_open },
     { "more",        arc_more_probe,       arc_more_open },
