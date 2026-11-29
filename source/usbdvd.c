@@ -69,7 +69,20 @@ static const dip_addrs dip_table[] = {
     { 60, 0x2022cd60, 0x20200f04 + 1, 0x2020096c + 1, 0x2020093C + 1, 0x20205e00 + 1, 0x20200048 + 1, 0x20202944 + 1, 0x20203750 + 1, 0x20208030 },
 };
 
-static bool load_ehc_module(void)
+/* uLoader's test_and_patch_for_port1(): EHCI port 0's device handed to the USB 1.1 controller, port 1's taken. */
+static void take_port1(void)
+{
+    u32 addr = 0, dat = 0;
+    mload_getw((void *)0x0D040000, &addr);          /* the EHCI registers */
+    addr = (addr & 0xff) + 0x0D040000;
+    mload_getw((void *)(addr + 0x44), &dat);
+    if ((dat & 0x2001) == 1) mload_setw((void *)(addr + 0x44), 0x2000);
+    mload_getw((void *)(addr + 0x48), &dat);
+    if ((dat & 0x2000) == 0x2000) mload_setw((void *)(addr + 0x48), 0x1001);
+}
+
+/* port: the Wii's USB port the ehcmodule drives, 0 or 1 (uLoader's use_port1, the byte after "EHC_CFG" 12 34 00 01). */
+static bool load_ehc_module(int port)
 {
     static data_elf elf;
     u8 *ehc = memalign(32, (ehcmodule_bin_size + 31) & ~31u);
@@ -78,9 +91,13 @@ static bool load_ehc_module(void)
     if (!ehc || !dip) goto out;
     memcpy(ehc, ehcmodule_bin, ehcmodule_bin_size);
     memcpy(dip, dip_plugin_bin, dip_plugin_bin_size);
+    for (u32 n = 0; n + 13 < ehcmodule_bin_size; n++) {
+        if (!memcmp(ehc + n, "EHC_CFG\0\x12\x34\x00\x01", 12)) { ehc[n + 12] = port; break; }
+    }
     DCFlushRange(ehc, ehcmodule_bin_size);
 
     if (mload_init() < 0) goto out;
+    if (port) take_port1();
     if (mload_elf(ehc, &elf) < 0 || mload_run_thread(elf.start, elf.stack, elf.size_stack, elf.prio) < 0) goto close;
     usleep(350 * 1000);
 
@@ -117,7 +134,8 @@ out:
 #define USB_IOCTL_UMS_GET_CAPACITY (UMS_BASE + 0x2)
 #define USB_IOCTL_UMS_WATCHDOG   (UMS_BASE + 0x80)
 
-/* 1: the ehcmodule found a DVD drive (2048-byte sectors), 0: a hard disk, < 0: nothing yet. */
+/* 1: the ehcmodule found a DVD drive (2048-byte sectors), 0: a hard disk, -100 / -101: nothing on the port,
+ * other < 0: not ready yet. */
 static s32 ums_init_dvd(s32 hid)
 {
     static char fs[] ATTRIBUTE_ALIGN(32) = "/dev/usb123";
@@ -197,6 +215,7 @@ static bool d2x_frag(void)
         inbuf[3] = sizeof(fl);
         outbuf[0] = 1;
         if (IOS_Ioctl(fd, 0xF9, inbuf, sizeof(inbuf), outbuf, sizeof(outbuf)) == 1 && outbuf[0] == 0) {
+            n = 50;                                 /* the device answered: if it's not the disc, waiting won't help */
             memset(inbuf, 0, sizeof(inbuf));        /* and the disc header comes back through it */
             inbuf[0] = 0x8D << 24;
             inbuf[1] = sizeof(hdr);
@@ -210,16 +229,17 @@ static bool d2x_frag(void)
     return ok;
 }
 
-static bool hermes_dvd(void)
+static bool hermes_dvd(int port)
 {
     if ((*(vu32 *)0x80003140 & 0xffff) < 4) return false;  /* mload v4 or later, as uLoader asks */
-    if (!load_ehc_module()) return false;
+    if (!load_ehc_module(port)) return false;
     static s32 hid = -1;
     if (hid < 0) hid = iosCreateHeap(0x1000);
     if (hid < 0) return false;
     s32 r = -1;
     for (int n = 0; n < 50 && r != 1; n++) {        /* uLoader waits up to 25 s for the drive to spin up */
         r = ums_init_dvd(hid);
+        if (r == 0 || r == -20002 || r == -100 || r == -101) return false;  /* a disk, or nothing: the other port */
         if (r != 1) usleep(500 * 1000);
     }
     return r == 1 && di_usb_dvd();
@@ -227,10 +247,14 @@ static bool hermes_dvd(void)
 
 bool usbdvd_prepare(void)
 {
+    /* Hermes: the DVD drive on either USB port (a disk or anything else on the other one). d2x's USB module only
+     * drives port 0. A fresh IOS for every try: the ehcmodule can't be loaded twice. */
     for (int i = 0; i < ncands; i++) {
-        if (IOS_ReloadIOS(cands[i]) < 0) continue;
-        sleep(1);
-        if (is_hermes(cands[i]) ? hermes_dvd() : d2x_frag()) return true;
+        for (int port = 0; port < (is_hermes(cands[i]) ? 2 : 1); port++) {
+            if (IOS_ReloadIOS(cands[i]) < 0) break;
+            sleep(1);
+            if (is_hermes(cands[i]) ? hermes_dvd(port) : d2x_frag()) return true;
+        }
     }
     return false;
 }
