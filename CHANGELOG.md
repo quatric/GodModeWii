@@ -1,12 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.17.2
 
-- Boot a burned Wii game disc (DVD-R / DVD+R backup) from a USB DVD drive, the way uLoader does it: GodModeWii loads Hermes' cIOS 222 / 223 / 224 with uLoader 5.1's ehcmodule and dip_plugin, sets the DIP plugin to USB DVD mode, then TinyLoad runs the game on that cIOS. Without a Hermes cIOS, a d2x cIOS (245 - 251) does it too, through its DIP plugin's frag-list mode with one fragment covering the whole disc. Slots holding Nintendo's stub IOS are skipped. Other USB drives can stay plugged in: with Hermes the DVD drive can be on either port (port 0 is tried, then port 1 through uLoader's use_port1 switch); with d2x (v6 - v11 beta3, not v10 beta53-alt) port 1 works too when GodModeWii has AHBPROT (HBC's default, not on vWii): its EHCI module, which only knows port 0, is patched in memory after the nine instructions are checked. Untested on hardware.
-- Eject the disc in a USB DVD drive from the Discs menu (START STOP UNIT), for slot-loading drives with no eject button.
-- A DVD-Video is dumped raw (still scrambled) unless you pick libdvdcss in the menu, which is now the second choice: ARccOS discs can't be recognised and hang the decryption.
-- The disc dumper retries 0 times by default, like CleanRip: a block the drive can't read is filled with 0x55 and listed at once, with no resets or re-reads (those hung the Wii on ARccOS discs). + raises it while dumping.
-- A DVD dump from a USB drive also writes a `.mds` (Alcohol 120% v1.3) laid out like DVD Decrypter's, with the layerbreak in each layer's physical format information, so ImgBurn and Alcohol pick it up. A dual-layer disc whose drive won't give the layerbreak gets none, and the `.txt` says so.
+**Burned discs in a USB DVD drive**
+- **HOME > Discs > Boot a burned game disc in a USB DVD drive** starts a Wii backup (DVD-R / DVD+R) from an external drive, the way uLoader does it. It needs a cIOS:
+  - Hermes' cIOS 222 / 223 / 224 (rev 4 or later): uLoader 5.1's USB and DVD modules are loaded into it. The drive can be on either USB port.
+  - d2x in slots 245 - 251: its own USB module reads the whole disc. With AHBPROT (the Homebrew Channel's default, Wii only) a drive on port 1 works too, for d2x v6 - v11 beta3 (not v10 beta53-alt).
+  - Other USB drives can stay plugged in. Slots holding Nintendo's stub IOS are skipped. USB hubs aren't supported.
+- **HOME > Discs > Eject the disc in a USB DVD drive**, for slot-loading drives with no eject button.
+- **HOME > Discs > Burn a dumped ISO to DVD-R** writes a dump from `GodModeWii/dumps` to a blank DVD-R or DVD+R in a USB burner, and is offered after a dump when one is plugged in.
+
+Booting from a USB DVD drive and burning are untested on real hardware.
+
+**Disc dumper**
+- No retries by default, like CleanRip: a block the drive can't read is filled with 0x55 and listed at once (resets and re-reads hung the Wii on ARccOS discs). **+** raises it while dumping.
+- A DVD-Video is dumped raw (still scrambled) by default; libdvdcss is the second choice, since ARccOS discs hang the decryption.
+- A DVD dump from a USB drive also writes a `.mds` (Alcohol 120% v1.3) laid out like DVD Decrypter's, with the layerbreak, so ImgBurn and Alcohol pick it up. A dual-layer disc whose drive won't give the layerbreak gets none, and the `.txt` says so.
+- The dumping screen shows the game ID.
+
+**Fixes**
+- Screensaver: the pointer arrow no longer flashes the last frame's text over the clock.
+- TiVo sounds: HOME plays one sound, not two.
+- **Exit and power > Boot Priiloader** is always listed, marked when Priiloader isn't detected.
+
+**Full Changelog**: https://github.com/quatric/GodModeWii/compare/v0.17.1...v0.17.2
 
 ## 0.17.1
 
