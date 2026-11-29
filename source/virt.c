@@ -278,6 +278,23 @@ static bool di_recover(void)
 
 bool virt_disc_raw_dead(void) { return di_dead; }
 
+/* The drive's own identity (the inquiry command, no disc needed): revision, device code and firmware date
+ * (0xYYYYMMDD), and whether a disc is in. False when the drive can't be asked. */
+bool virt_drive_info(u16 *rev, u16 *dev, u32 *date, bool *disc)
+{
+    if (g_is_vwii || !AHBPROT_DISABLED) return false;
+    di_start();
+    if (di_fd < 0) return false;
+    DI_DriveID id;
+    if (DI_Identify(&id) != 0) return false;
+    *rev = id.rev;
+    *dev = id.dev_code;
+    *date = id.rel_date;
+    u32 cover = 0;
+    *disc = DI_GetCoverRegister(&cover) == 0 && (cover & DVD_COVER_DISC_INSERTED);
+    return true;
+}
+
 static bool reg_read(u32 cmd, u32 a, u32 b, void *buf, u32 len)
 {
     if (di_dead || len > RR_MAX) return false;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disc drive info (CONSOLE menu): the drive's own firmware date, revision and device code, and whether a disc is in. Not a modchip test: nothing documented tells a chipped drive from a stock one by what it reports.
 - Disc dumper: the progress shows a percentage.
 - Quick actions (home menu): dumps set up once the way you want (from the Wii's drive or the first USB drive, to the SD card or the first USB drive, 0x55 or stop on an unreadable sector, CSS) and run from one list with no questions. Two come ready: "0x55 on bad sectors" and "stop on a bad sector". Saved in sd:/apps/GodModeWii/quick_actions.txt.
 - GPU stress test (CONSOLE menu): flat full-screen colours, depth fog with blending, heavy overdraw and gradients in turn, to look for the dots some old consoles' graphics chip draws under load. Not yet tried on a console that shows them.

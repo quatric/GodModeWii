@@ -45,7 +45,8 @@ bool virt_disc_error_get(u32 i, u64 *file_off, u64 *disc_off, u64 *len);
  * was read in (the drive is read in again when next opened); each read is one try; dvd uses the DVD read
  * command a DVD-Video needs, otherwise the unencrypted read Nintendo discs take. buf is 32-byte aligned. */
 bool virt_disc_raw_begin(void);
-bool virt_disc_raw_dead(void);      /* the drive hung and would not come back: nothing more can be read */
+bool virt_disc_raw_dead(void);
+bool virt_drive_info(u16 *rev, u16 *dev, u32 *date, bool *disc);   /* the drive's own ID, no disc needed */      /* the drive hung and would not come back: nothing more can be read */
 bool virt_disc_raw_read(u32 lba, u32 n, void *buf, bool dvd);
 u32  virt_disc_raw_error(void);
 void virt_disc_raw_reset(void);

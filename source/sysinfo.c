@@ -14,6 +14,7 @@
 #include "hbcreborn.h"
 #include "cios.h"
 #include "gputest.h"
+#include "virt.h"
 #include "ui.h"
 #include "risk.h"
 #include "discdump.h"
@@ -150,6 +151,31 @@ void sysinfo_nandtest_autotest(void)
 }
 #endif
 
+/* What the disc drive says about itself. Not a modchip test: a chip is firmware in the drive, and nothing documented
+ * tells a chipped drive from a stock one by what it reports (see the text). */
+static void drive_info(void)
+{
+    u16 rev, dev;
+    u32 date;
+    bool disc;
+    ui_splash("Asking the disc drive...");
+    if (!virt_drive_info(&rev, &dev, &date, &disc)) {
+        ui_message("DISC DRIVE INFO", C_RED, "The disc drive can't be asked here (not available in vWii, and it needs the drive "
+                   "access GodModeWii gets on a Wii).");
+        return;
+    }
+    char m[700];
+    snprintf(m, sizeof(m),
+             "What the drive reports:\n\n  Firmware date   %04x-%02x-%02x\n  Revision        %04X\n  Device code     %04X\n  Disc            %s\n\n"
+             "This is the drive's own ID. Compare it with another console of the same make, or with the drive chip databases "
+             "(wiidrives.com). It can't say whether a modchip is fitted: a chip is patched firmware, and no documented value "
+             "separates a chipped drive from a stock one. A drive made from mid-2008 on (D2E and later) doesn't read DVDs "
+             "or burned discs by itself.",
+             (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF), (unsigned)rev, (unsigned)dev,
+             disc ? "inserted" : "none");
+    ui_message("DISC DRIVE INFO", C_CYAN, m);
+}
+
 void sysinfo_run(void)
 {
     int sel = 0;
@@ -164,11 +190,12 @@ void sysinfo_run(void)
             "Install patched IOS (scan, then the missing ones)",
             "Disc drive stress test (Risky Mode)",
             "GPU stress test (dots, fog, overdraw)",
+            "Disc drive info (firmware ID)",
             "NAND write test (Risky Mode)",
         };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true };
+        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, !g_is_vwii, true };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 10, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 11, sel, "A Select   B Back");
         if (r < 0) return;
         sel = r;
         if (r == 0) {
@@ -191,6 +218,8 @@ void sysinfo_run(void)
             discdump_stress_test();
         } else if (r == 8) {
             gputest_run();
+        } else if (r == 9) {
+            drive_info();
         } else {
             nand_test_menu();
         }
