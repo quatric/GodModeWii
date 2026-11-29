@@ -1837,6 +1837,7 @@ static bool system_menu(void)
         M_NAND,
         M_CONSOLE,
         M_ABOUT,
+        M_UPDATE,
         M_LOADER,
         M_WIIMENU,
         M_RESTART,
@@ -1929,6 +1930,7 @@ static bool system_menu(void)
             ITEM(input_console_mode() == 1 ? "Console buttons work the menus: always"
                  : input_console_mode() == 2 ? "Console buttons work the menus: off"
                  : "Console buttons work the menus: with no controller", M_CONBTN);
+            ITEM("Check for updates now", M_UPDATE);
             ITEM("About / credits", M_ABOUT);
             break;
         default:
@@ -1962,15 +1964,25 @@ static bool system_menu(void)
         case M_FTP: {
             const char *modes[] = {
                 "Read-only (browse and download)",
-                "Read/write (upload, rename, delete)",
-                "Install server: archives unpacked onto the SD card",
-                "Install server: archives unpacked onto a USB drive",
+                "Read/write (upload, rename, delete, install apps)",
             };
-            int m = ui_menu("FTP SERVER", modes, NULL, 4, 0);
+            int m = ui_menu("FTP SERVER", modes, NULL, 2, 0);
             if (m < 0)
                 break;                  /* back to this menu */
+            int inst = FTP_INSTALL_OFF;
+            if (m == 1) {
+                const char *what[] = {
+                    "Just upload (archives stay as they are)",
+                    "Install apps: unpack uploaded archives onto the SD card",
+                    "Install apps: unpack uploaded archives onto a USB drive",
+                };
+                int w = ui_menu("UPLOADED ARCHIVES", what, NULL, 3, 0);
+                if (w < 0)
+                    break;
+                inst = w == 1 ? FTP_INSTALL_SD : w == 2 ? FTP_INSTALL_USB : FTP_INSTALL_OFF;
+            }
             sfx_cancel();               /* the click comes once the network is up */
-            ftp_run(m == 1, m == 2 ? FTP_INSTALL_SD : m == 3 ? FTP_INSTALL_USB : FTP_INSTALL_OFF);
+            ftp_run(m == 1, inst);
             reload_keep_safe();
             return false;
         }
@@ -2125,6 +2137,14 @@ static bool system_menu(void)
             return false;
         /* Only shows a box, so B comes back to the SYSTEM menu, redrawn over the browser. */
         case M_ABOUT: show_credits(); break;
+        case M_UPDATE: {
+            extern bool update_manual(void), install_update(void);
+            if (update_manual() && install_update()) {
+                exit_req = EXIT_LOADER;
+                return true;
+            }
+            break;
+        }
         case M_ALARM:
             alarm_menu();
             return false;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- FTP server: one "Read/write" entry now, which then asks whether uploaded archives are just stored or unpacked onto the SD card or a USB drive (installing apps), instead of four separate modes.
+- New "Check for updates now" in Settings: asks GitHub again and offers to install, for when the start-up check doesn't get through. It says if GitHub can't be reached.
+- About / credits and other paged boxes: every page is drawn in a window as tall as the longest page, so a shorter page no longer leaves the previous page's window showing around it.
 - GPU stress test: now nine patterns, adding big textures read from main memory (RGBA8, RGB565, compressed), textures under fog, the picture fed back into a texture, intersecting planes (depth fighting) and a heavy mesh, since the dots some old consoles show come out under memory and texture load more than under flat colour. A: next, 2: previous, 1: stay on a pattern; the pattern and fps show at the bottom.
 - New RAM test in the console menu: writes patterns over the free memory, reads them back, and lists bad words and where. Not yet tried on a real console.
 

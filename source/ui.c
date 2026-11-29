@@ -543,18 +543,25 @@ static int box_width(void)
     return w > BOX_W_MAX ? BOX_W_MAX : w;
 }
 
-static void draw_text_box(const char *title, int color, const char *text,
-                          const char *strip, int extra, int *content_row, int *left)
+/* `min_lines`: the window is at least that tall (pages of one box all the same size). */
+static void draw_text_box_min(const char *title, int color, const char *text, const char *strip, int extra,
+                              int min_lines, int *content_row, int *left)
 {
     int w = box_width();
     char lines[16][BOX_W_MAX + 2];
     int n = wrap_lines(text, w - 4, lines, 16);
-    int row = draw_window(title, color, n + extra, w, strip, left, NULL);
+    int row = draw_window(title, color, (n > min_lines ? n : min_lines) + extra, w, strip, left, NULL);
     for (int i = 0; i < n; i++)
         win_text(row + i, *left, w, C_WHITE, true, lines[i]);
     ui_reset();
     if (content_row)
         *content_row = row + n;
+}
+
+static void draw_text_box(const char *title, int color, const char *text,
+                          const char *strip, int extra, int *content_row, int *left)
+{
+    draw_text_box_min(title, color, text, strip, extra, 0, content_row, left);
 }
 
 void ui_message(const char *title, int color, const char *text)
@@ -585,13 +592,18 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
         alt[k] = k == code_n - 1 ? code[k] : code[k] == WPAD_BUTTON_PLUS ? WPAD_BUTTON_MINUS
                : code[k] == WPAD_BUTTON_MINUS ? WPAD_BUTTON_PLUS : code[k];
     const u32 *codes[2] = { code, alt };
-    int i = 0;
+    int i = 0, tall = 0;
+    for (int k = 0; k < n; k++) {                 /* every page in a window as tall as the longest */
+        char l[16][BOX_W_MAX + 2];
+        int c = wrap_lines(pages[k], box_width() - 4, l, 16);
+        if (c > tall) tall = c;
+    }
     for (;;) {
         char strip[64], head[96];
         int left;
         snprintf(head, sizeof(head), "%s  (%d/%d)", title, i + 1, n);
         snprintf(strip, sizeof(strip), "L / R or - / +  Prev / Next    A  OK");
-        draw_text_box(head, color, pages[i], strip, 0, NULL, &left);
+        draw_text_box_min(head, color, pages[i], strip, 0, tall, NULL, &left);
 #ifdef GMW_AUTOTEST
         if (!code) { ui_test_dump(); return false; }     /* the first page, saved like a viewer's screen */
 #endif

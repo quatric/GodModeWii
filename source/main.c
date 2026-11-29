@@ -109,6 +109,45 @@ bool update_poll(void)
     return false;
 }
 
+/* The "Check for updates now" menu item: asks GitHub again (the start-up check can fail quietly) and says what it
+ * found. True when there is a newer one and the user chose to install it. */
+bool update_manual(void)
+{
+    WIIUPDATE_Wait(30000);                                 /* the start-up check, if it is still running */
+    ui_splash("Checking for updates...");
+    if (WIIUPDATE_Start("quatric", "GodModeWii", GMW_VERSION) < 0) {
+        ui_message("UPDATE", C_RED, "Couldn't start the check.");
+        return false;
+    }
+    while (WIIUPDATE_State() == WIIUPDATE_CHECKING)
+        if (DetectInput(IN_DOWN) & WPAD_BUTTON_B) {
+            WIIUPDATE_Cancel();
+            ui_message("UPDATE", C_YELLOW, "Cancelled.");
+            return false;
+        }
+    update_asked = true;                                   /* this answer replaces the start-up one */
+    wiiupdate_state st = WIIUPDATE_State();
+    char text[300];
+    if (st == WIIUPDATE_UP_TO_DATE) {
+        snprintf(text, sizeof text, "GodModeWii %s is the newest release.", GMW_VERSION);
+        ui_message("UPDATE", C_GREEN, text);
+        return false;
+    }
+    if (st != WIIUPDATE_AVAILABLE) {
+        ui_message("UPDATE", C_RED, "Couldn't reach GitHub (no network, or it didn't answer). Check the Wi-Fi and try again.");
+        return false;
+    }
+    WIIUPDATE_TakeNotice();
+    if (WIIUPDATE_CanInstall()) {
+        snprintf(text, sizeof text, "%s\n\nUpdate now? GodModeWii will download it, install it over this copy and "
+                 "return to the loader.", WIIUPDATE_Message());
+        return ui_confirm("UPDATE AVAILABLE", C_GREEN, text);
+    }
+    snprintf(text, sizeof text, "%s\n\nDownload it from\n%s", WIIUPDATE_Message(), WIIUPDATE_Url());
+    ui_message("UPDATE AVAILABLE", C_GREEN, text);
+    return false;
+}
+
 /* Download and install the update update_poll found. B cancels the download. Returns true when it is installed. */
 bool install_update(void)
 {
