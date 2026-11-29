@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- GPU stress test: now nine patterns, adding big textures read from main memory (RGBA8, RGB565, compressed), textures under fog, the picture fed back into a texture, intersecting planes (depth fighting) and a heavy mesh, since the dots some old consoles show come out under memory and texture load more than under flat colour. A: next, 2: previous, 1: stay on a pattern; the pattern and fps show at the bottom.
+- New RAM test in the console menu: writes patterns over the free memory, reads them back, and lists bad words and where. Not yet tried on a real console.
+
 ## 0.18.1
 
 - Fixed a wrong claim in three messages (the drive info screen and two "can't read this disc" messages): they said Wii drives made from mid-2008 on don't read DVDs. They now say only that some late drives (the D3-2, from around mid-2009) refuse any disc that isn't Nintendo's.
