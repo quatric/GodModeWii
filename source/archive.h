@@ -162,6 +162,8 @@ bool arc_zip7zrar_probe(const src_t *file, const char *name);  /* zip, 7z, rar (
 archive_t *arc_zip7zrar_open(const src_t *file, const char *name);
 bool arc_gfa_probe(const src_t *file, const char *name);
 archive_t *arc_gfa_open(const src_t *file, const char *name);
+bool arc_iso9660_probe(const src_t *file, const char *name);   /* ISO 9660 / Joliet data disc image */
+archive_t *arc_iso9660_open(const src_t *file, const char *name);
 bool arc_wad_probe(const src_t *file, const char *name);
 archive_t *arc_wad_open(const src_t *file, const char *name);
 bool arc_contentbin_probe(const src_t *file, const char *name);
