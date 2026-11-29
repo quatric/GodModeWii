@@ -898,7 +898,7 @@ static u32 rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; retu
 
 /* Reads all over the disc for a while: random seeks, full-stroke seeks and the odd stop / spin-up, timing each
  * read and counting the drive's errors. secs 0: until B. */
-static void stress(u32 secs, FILE *lg)
+static void stress(u32 secs, bool spin, FILE *lg)
 {
     u64 began = ticks_to_millisecs(gettime()), last = 0, sum = 0;
     u32 reads = 0, errs = 0, spins = 0, worst = 0, last_err = 0;
@@ -906,7 +906,7 @@ static void stress(u32 secs, FILE *lg)
     for (u32 i = 0;; i++) {
         u64 now = ticks_to_millisecs(gettime());
         if (secs ? now - began >= (u64)secs * 1000 : input_cancel_held()) break;
-        if (i % 200 == 199) { virt_disc_raw_stop(); virt_disc_raw_reset(); spins++; }
+        if (spin && i % 200 == 199) { virt_disc_raw_stop(); virt_disc_raw_reset(); spins++; }
         u32 lba = (i & 7) == 0 ? ((i & 8) ? S.sectors - CHUNK : 0) : rnd() % (S.sectors - CHUNK);
         u64 t0 = ticks_to_microsecs(gettime());
         bool ok = rd(lba & ~(CHUNK - 1), CHUNK, bb);
@@ -953,6 +953,10 @@ void discdump_stress_test(void)
     const char *lens[] = { "1 minute", "5 minutes", "15 minutes", "Until I hold B" };
     int l = ui_menu("HOW LONG", lens, NULL, 4, 0);
     if (l < 0) return;
+    const char *spins_o[] = { "Stop and spin up every 200 reads", "No spin-ups (keep spinning)" };
+    int sp = ui_menu("SPIN-UPS", spins_o, NULL, 2, 0);
+    if (sp < 0) return;
+    bool spin = sp == 0;
     reset_state();
     S.usb = -1;
     if (!bb) bb = memalign(32, CHUNK * SEC);
@@ -964,7 +968,7 @@ void discdump_stress_test(void)
         return;
     }
     static const u32 len_s[] = { 60, 300, 900, 0 };
-    stress(len_s[l], NULL);
+    stress(len_s[l], spin, NULL);
 }
 
 #ifdef GMW_AUTOTEST
@@ -1015,7 +1019,7 @@ void discdump_stress_autotest(const char *args)
     if (!bb) bb = memalign(32, CHUNK * SEC);
     if (!bb2) bb2 = memalign(32, CHUNK * SEC);
     if (!virt_disc_raw_begin() || !identify(err, sizeof(err))) fprintf(lg, "stress: no disc\n");
-    else stress((u32)atoi(args), lg);
+    else stress((u32)atoi(args), true, lg);
     fclose(lg);
 }
 #endif
