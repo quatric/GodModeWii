@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
 
 - FTP server: one "Read/write" entry now, which then asks whether uploaded archives are just stored or unpacked onto the SD card or a USB drive (installing apps), instead of four separate modes.
 - New "Check for updates now" in Settings: asks GitHub again and offers to install, for when the start-up check doesn't get through. It says if GitHub can't be reached.
