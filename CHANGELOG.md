@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disc drive stress test and disc dumper: after a read error (a scratched disc) the drive's error code and the reset now go to the drive's registers with time limits, like the reads, instead of through IOS, where a drive that had just failed a read could leave the call waiting for ever. A drive that still won't answer ends the test with a message to power the Wii off and on. Not yet tried on a scratched disc.
 - Sketchpad: "Colour" reads "Color" on a USA console.
 
 ## 0.17.9

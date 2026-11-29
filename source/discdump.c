@@ -931,6 +931,7 @@ static void stress(u32 secs, bool spin, FILE *lg)
 {
     u64 began = ticks_to_millisecs(gettime()), last = 0, sum = 0;
     u32 reads = 0, errs = 0, spins = 0, worst = 0, last_err = 0;
+    bool dead = false;
     rng ^= (u32)began;
     for (u32 i = 0;; i++) {
         u64 now = ticks_to_millisecs(gettime());
@@ -943,7 +944,12 @@ static void stress(u32 secs, bool spin, FILE *lg)
         reads++;
         sum += us;
         if (us > worst) worst = us;
-        if (!ok) { errs++; last_err = drive_error(); reset(); }
+        if (!ok) {
+            errs++;
+            last_err = drive_error();
+            reset();
+            if (S.usb < 0 && virt_disc_raw_dead()) { dead = true; break; }      /* it won't answer: nothing more is sent */
+        }
         if (!lg && now - last >= 500) {
             last = now;
             char l1[96], l2[96], e[64] = "none";
@@ -965,9 +971,11 @@ static void stress(u32 secs, bool spin, FILE *lg)
     snprintf(msg, sizeof(msg), "%u reads of 32 KB over %u MB, %u spin-ups.\n\nErrors: %u (last: %s)\nAverage read: %u ms, "
              "slowest: %u ms\n\n%s", (unsigned)reads, (unsigned)((u64)S.sectors * SEC >> 20), (unsigned)spins,
              (unsigned)errs, e, reads ? (unsigned)(sum / reads / 1000) : 0, (unsigned)(worst / 1000),
+             dead ? "The drive stopped answering and did not come back after a reset (a bad scratch can do this). Power the "
+                   "Wii off and on before using the drive again." :
              errs ? "Errors on a clean disc point at a worn laser or a dirty lens." : "The drive read everything it was asked.");
     if (lg) fprintf(lg, "stress: reads %u errors %u spins %u\n", (unsigned)reads, (unsigned)errs, (unsigned)spins);
-    else ui_message("DISC DRIVE STRESS TEST", errs ? C_YELLOW : C_GREEN, msg);
+    else ui_message("DISC DRIVE STRESS TEST", errs || dead ? C_YELLOW : C_GREEN, msg);
 }
 
 void discdump_stress_test(void)

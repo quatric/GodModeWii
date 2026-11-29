@@ -311,25 +311,34 @@ bool virt_disc_raw_read(u32 lba, u32 n, void *buf, bool dvd)
     return reg_read(0xA8000000, lba << 9, n * SECTOR, buf, n * SECTOR); /* unencrypted read: offset / 4, bytes */
 }
 
+/* The error and reset below go to the registers like the reads do. Through IOS (DI_GetError, DI_Reset) a drive that
+ * had just failed a read behind IOS's back could leave the call waiting for ever: the lock-up on a scratched disc. */
 u32 virt_disc_raw_error(void)
 {
-    u32 e = 0;
-    DI_GetError(&e);
-    return e;
+    if (di_dead) return 0;
+    dvd_regs[0] = 0x2E;
+    dvd_regs[1] = 0;
+    dvd_regs[2] = 0xE0000000;           /* request error: the code comes back in the immediate buffer */
+    dvd_regs[3] = 0;
+    dvd_regs[4] = 0;
+    dvd_regs[7] = 1;                    /* immediate, start */
+    if (!dvd_wait(3000)) {
+        if (!di_recover()) di_dead = true;
+        return 0;
+    }
+    return dvd_regs[8];
 }
 
 void virt_disc_raw_stop(void)
 {
-    motor_off();
+    if (!di_dead) motor_off();
 }
 
+/* After an error, and to spin the drive up again: CleanRip's hard reset and an ID read. */
 void virt_disc_raw_reset(void)
 {
-    u64 id;
-    DI_DriveID drv;
-    DI_Reset();
-    DI_Identify(&drv);
-    DI_ReadDiscID(&id);
+    if (di_dead) return;
+    if (!di_recover()) di_dead = true;
     disc_used_at = disc_ms();
 }
 
