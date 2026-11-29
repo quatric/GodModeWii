@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.3
+
+**Browsing discs** (images, and discs in a USB CD / DVD drive; not yet tried on real discs)
+- ISO 9660 (with Joliet long names), UDF (1.02 to 2.5: physical, sparable and metadata partitions) and classic HFS (Mac OS Standard, with resource forks as `.rsrc`) data discs and `.iso` / `.img` / `.bin` images open like folders. Raw 2352 / 2336 byte CD sector dumps work too.
+- Audio CDs in a USB drive show their tracks as `Track NN.wav`, to play or copy.
+
+**Disc dumper**
+- A disc it can't identify (a data DVD / CD in the Wii's own drive) can now be dumped raw, sector by sector, the way CleanRip would: pick the disc size and go. A drive that refuses the disc in its firmware (late Wiis) still can't read it.
+- The drive stress test can leave out the stop and spin-up cycles.
+
 ## 0.17.2
 
 **Burned discs in a USB DVD drive**
