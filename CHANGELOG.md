@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.1
 
 - Fixed a wrong claim in three messages (the drive info screen and two "can't read this disc" messages): they said Wii drives made from mid-2008 on don't read DVDs. They now say only that some late drives (the D3-2, from around mid-2009) refuse any disc that isn't Nintendo's.
 ## 0.18.0
