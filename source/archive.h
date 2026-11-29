@@ -183,6 +183,8 @@ bool arc_wfs_key_at(int index, uint8_t key[16]);        /* the provider, used by
 /* disk file systems and partition tables, read-only (arc_ext.c, arc_hfs.c, arc_xfs.c, arc_apfs.c, arc_zfs.c, arc_disk.c) */
 bool arc_ext_probe(const src_t *file, const char *name);       /* ext2 / ext3 / ext4 */
 archive_t *arc_ext_open(const src_t *file, const char *name);
+bool arc_hfsc_probe(const src_t *file, const char *name);      /* classic HFS (Mac OS Standard) */
+archive_t *arc_hfsc_open(const src_t *file, const char *name);
 bool arc_hfs_probe(const src_t *file, const char *name);       /* HFS+ / HFSX, "Mac OS Extended (Journaled)" */
 archive_t *arc_hfs_open(const src_t *file, const char *name);
 bool arc_xfs_probe(const src_t *file, const char *name);       /* XFS v4 / v5 */

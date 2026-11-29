@@ -1438,6 +1438,7 @@ static const fmt_t formats[] = {
     { "more",        arc_more_probe,       arc_more_open },
     { "WFS",         arc_wfs_probe,        arc_wfs_open },
     { "ext",         arc_ext_probe,        arc_ext_open },
+    { "HFS",         arc_hfsc_probe,       arc_hfsc_open },
     { "HFS+",        arc_hfs_probe,        arc_hfs_open },
     { "XFS",         arc_xfs_probe,        arc_xfs_open },
     { "APFS",        arc_apfs_probe,       arc_apfs_open },
