@@ -835,8 +835,12 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
     return !r->wfail && r->secs_done == S.sectors && !bad_secs;
 }
 
+static bool last_game;
+bool discdump_last_was_game(void) { return last_game; }
+
 void discdump_run(void)
 {
+    last_game = false;
     reset_state();
     char src_name[48], err[400] = "";
     S.usb = pick_source(src_name, sizeof(src_name));
@@ -888,6 +892,7 @@ void discdump_run(void)
     char msg[VFS_PATH_MAX + 600];
     bool good = run_dump(dev, &o, &r, src_name, true, msg, sizeof(msg));
     ui_message(good ? "DISC DUMPED" : T, good ? C_GREEN : r.wfail ? C_RED : C_YELLOW, msg);
+    last_game = good && S.id[0];
     if (good) burn_offer(o.part_size ? (snprintf(msg, sizeof(msg), "%s.part0.iso", o.base), msg) : o.path);
 }
 
