@@ -28,6 +28,7 @@
 
 #include "discdump.h"
 #include "burn.h"
+#include "redump.h"
 #include "virt.h"
 #include "vfs.h"
 #include "ui.h"
@@ -954,7 +955,10 @@ void discdump_run_preset(const dump_preset_t *p)
     char msg[VFS_PATH_MAX + 600];
     bool good = run_dump(dev, &o, &r, src_name, true, msg, sizeof(msg));
     ui_message(good ? "DISC DUMPED" : T, good ? C_GREEN : r.wfail ? C_RED : C_YELLOW, msg);
-    if (good) burn_offer(o.part_size ? (snprintf(msg, sizeof(msg), "%s.part0.iso", o.base), msg) : o.path);
+    if (good) {
+        redump_verify_offer(S.kind, bytes, r.sha1, g_devs[dev].root);
+        burn_offer(o.part_size ? (snprintf(msg, sizeof(msg), "%s.part0.iso", o.base), msg) : o.path);
+    }
 }
 
 /* Reads the disc in a drive and writes it to the blank DVD-R in a USB burner as it goes: no ISO in between. The
@@ -1017,6 +1021,13 @@ void discdump_copy_run(void)
         strncat(msg, t, sizeof(msg) - strlen(msg) - 1);
     }
     ui_message(whole && burned ? "DISC COPIED" : C, whole && burned ? C_GREEN : C_RED, msg);
+    if (whole && burned) {                                  /* the database is kept on the first writable drive */
+        for (int dv = DEV_SD; dv <= DEV_USB7; dv++)
+            if (g_devs[dv].mounted && !vfs_is_readonly(g_devs[dv].root)) {
+                redump_verify_offer(S.kind, (u64)S.sectors * SEC, r.sha1, g_devs[dv].root);
+                break;
+            }
+    }
 }
 
 /* ---------------------------------------------------------------- drive stress test */

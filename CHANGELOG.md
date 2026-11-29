@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
 
+- Redump verification: after a clean dump or disc copy it asks to check the disc against Redump's database (redump.info). The datfile of the disc's system (Wii, GameCube or DVD-Video) is downloaded once and kept in GodModeWii/redump/, read as the XML it is, and the dump's size and SHA-1 are looked up; it says which game matched, or that nothing did. Not yet tried on a real console.
+- Disc drive info: a BCA check (an idea of 1nicboy's) for a burned disc that isn't a Nintendo backup: a recordable disc has no BCA, so a drive that returns one for it is making one up, as a modchip does. A hint from one observation, not proof; a stock drive won't read burned discs at all, which it reports as inconclusive.
 - Disc drive info (CONSOLE menu): the drive's own firmware date, revision and device code, and whether a disc is in. Not a modchip test: nothing documented tells a chipped drive from a stock one by what it reports.
 - Disc dumper: the progress shows a percentage.
 - Quick actions (home menu): dumps set up once the way you want (from the Wii's drive or the first USB drive, to the SD card or the first USB drive, 0x55 or stop on an unreadable sector, CSS) and run from one list with no questions. Two come ready: "0x55 on bad sectors" and "stop on a bad sector". Saved in sd:/apps/GodModeWii/quick_actions.txt.

@@ -278,6 +278,29 @@ static bool di_recover(void)
 
 bool virt_disc_raw_dead(void) { return di_dead; }
 
+/* The disc's physical format (its book type) and its BCA, for the drive info's BCA hint. Bit 0 of the result: the
+ * format info was read (book gets its book type); bit 1: the drive returned a BCA (64 bytes in bca). */
+int virt_disc_bca(u8 bca[64], u8 *book)
+{
+    static u8 phys[2048] ATTRIBUTE_ALIGN(32);
+    static u8 b[64] ATTRIBUTE_ALIGN(32);
+    int res = 0;
+    if (g_is_vwii || !AHBPROT_DISABLED) return 0;
+    di_start();
+    if (di_fd < 0) return 0;
+    memset(phys, 0, sizeof(phys));
+    if (DI_ReadDVDPhysical(phys) == 0) {
+        res |= 1;
+        *book = phys[0] >> 4;
+    }
+    memset(b, 0, sizeof(b));
+    if (DI_ReadBCA(b) == 0) {
+        res |= 2;
+        memcpy(bca, b, 64);
+    }
+    return res;
+}
+
 /* The drive's own identity (the inquiry command, no disc needed): revision, device code and firmware date
  * (0xYYYYMMDD), and whether a disc is in. False when the drive can't be asked. */
 bool virt_drive_info(u16 *rev, u16 *dev, u32 *date, bool *disc)

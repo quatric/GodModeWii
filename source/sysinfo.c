@@ -153,6 +153,36 @@ void sysinfo_nandtest_autotest(void)
 
 /* What the disc drive says about itself. Not a modchip test: a chip is firmware in the drive, and nothing documented
  * tells a chipped drive from a stock one by what it reports (see the text). */
+static void bca_check(void)
+{
+    u8 bca[64] = { 0 }, book = 0xFF;
+    ui_splash("Reading the disc's BCA...");
+    int r = virt_disc_bca(bca, &book);
+    bool any = false;
+    for (int i = 0; i < 64; i++) any |= bca[i] != 0;
+    bool recordable = (r & 1) && (book == 1 || book == 2 || book == 3 || book == 9 || book == 0xA || book == 0xE);
+    char m[500];
+    int col = C_CYAN;
+    if (!(r & 1)) {
+        snprintf(m, sizeof(m), "The drive wouldn't give the disc's format information, so there is nothing to conclude. A stock "
+                 "drive won't read a burned disc at all.");
+    } else if (!recordable) {
+        snprintf(m, sizeof(m), "This is a pressed disc (book type %X), which has a BCA of its own when it is a Nintendo original. "
+                 "Run this on a burned disc that is not a Nintendo backup.", book);
+    } else if ((r & 2) && any) {
+        snprintf(m, sizeof(m), "A recordable disc (book type %X) with a BCA: it starts %02X %02X %02X %02X %02X %02X %02X %02X.\n\n"
+                 "A burned disc has none, so the drive is making one up. That is how a modchip makes a burned Wii game pass "
+                 "(the BCA of New Super Mario Bros. Wii is the usual one). Likely a modded drive.", book,
+                 bca[0], bca[1], bca[2], bca[3], bca[4], bca[5], bca[6], bca[7]);
+        col = C_YELLOW;
+    } else {
+        snprintf(m, sizeof(m), "A recordable disc (book type %X) and no BCA from the drive, as it should be. No sign of a modchip "
+                 "from this test (a chip that only fakes a BCA for Wii game discs would not show here).", book);
+        col = C_GREEN;
+    }
+    ui_message("BCA CHECK", col, m);
+}
+
 static void drive_info(void)
 {
     u16 rev, dev;
@@ -174,6 +204,12 @@ static void drive_info(void)
              (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF), (unsigned)rev, (unsigned)dev,
              disc ? "inserted" : "none");
     ui_message("DISC DRIVE INFO", C_CYAN, m);
+    if (disc && ui_confirm("BCA CHECK", C_CYAN,
+                           "Run the BCA check on the disc in the drive?\n\nPut in a burned disc that is not a copy of a "
+                           "Nintendo original (a data DVD-R will do). A recordable disc has no BCA, so a drive that returns one for "
+                           "it is answering for the disc itself, which is what a drive modchip does for a burned Wii game. A guess "
+                           "from one observation, not proof (idea: 1nicboy)."))
+        bca_check();
 }
 
 void sysinfo_run(void)
