@@ -4,6 +4,10 @@
 
 - USB burners: a blank disc is now found even when the drive answers "not ready" or reports no size for it (many burners do with a blank disc), so the burn and copy items see it. Not yet tried on a real burner.
 
+## Unreleased
+
+- Tips: 100+ now (was 13), covering most of what GodModeWii does.
+
 ## 0.19.1
 
 - Fixed: choosing a theme did nothing (issue #6). Newer libogc2 builds keep the console colours in a table of a different size, which the theme code no longer recognised; both layouts are found now.
