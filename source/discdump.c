@@ -270,7 +270,7 @@ static bool identify(char *err, size_t en)
     if (!S.sectors) {
         snprintf(err, en, S.usb < 0
                  ? "The drive can't read this disc, or can't tell its size.\n\nThe Wii's drive reads GameCube and Wii "
-                   "discs; DVDs only on Wiis made before mid-2008 (a newer drive refuses them: use a USB DVD drive)."
+                   "discs. Some late drives (the D3-2, from around mid-2009) refuse any disc that isn't Nintendo's: a USB DVD drive may read it."
                  : "The drive doesn't report a disc, or can't read it. Audio CDs are not supported.");
         return false;
     }
@@ -830,8 +830,9 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
             remove(t);
         }
         snprintf(msg, mn, "Nothing could be read from the first 8 MB of this disc, so the dump stopped there and "
-                 "nothing was saved.\n\nThis drive can't read it: Wii drives made from mid-2008 on don't read DVDs, "
-                 "and a disc that is badly scratched near the centre fails the same way. A USB DVD drive may read it.");
+                 "nothing was saved.\n\nThis drive can't read it: some late Wii drives (the D3-2, from around mid-2009) refuse "
+                 "any disc that isn't Nintendo's, and a disc that is badly scratched near the centre fails the same way. A USB DVD "
+                 "drive may read it.");
         return false;
     }
     write_info(o, r, src_name);

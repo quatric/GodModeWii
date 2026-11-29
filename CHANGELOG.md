@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+
+- Fixed a wrong claim in three messages (the drive info screen and two "can't read this disc" messages): they said Wii drives made from mid-2008 on don't read DVDs. They now say only that some late drives (the D3-2, from around mid-2009) refuse any disc that isn't Nintendo's.
 ## 0.18.0
 
 - Redump verification: after a clean dump or disc copy it asks to check the disc against Redump's database (redump.info). The datfile of the disc's system (Wii, GameCube or DVD-Video) is downloaded once and kept in GodModeWii/redump/, read as the XML it is, and the dump's size and SHA-1 are looked up; it says which game matched, or that nothing did. Not yet tried on a real console.

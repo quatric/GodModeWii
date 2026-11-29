@@ -199,8 +199,7 @@ static void drive_info(void)
              "What the drive reports:\n\n  Firmware date   %04x-%02x-%02x\n  Revision        %04X\n  Device code     %04X\n  Disc            %s\n\n"
              "This is the drive's own ID. Compare it with another console of the same make, or with the drive chip databases "
              "(wiidrives.com). It can't say whether a modchip is fitted: a chip is patched firmware, and no documented value "
-             "separates a chipped drive from a stock one. A drive made from mid-2008 on (D2E and later) doesn't read DVDs "
-             "or burned discs by itself.",
+             "separates a chipped drive from a stock one.",
              (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF), (unsigned)rev, (unsigned)dev,
              disc ? "inserted" : "none");
     ui_message("DISC DRIVE INFO", C_CYAN, m);
