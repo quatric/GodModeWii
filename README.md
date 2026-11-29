@@ -615,3 +615,11 @@ GodModeWii is released under the **GNU General Public License v3.0 or later** (s
 GPL-3.0 / AGPL-3.0 / Apache-2.0 / LGPL-3.0 code it is built with (libwiiinput, libwiiupdate, libwiiir, unarr). Programs it
 carries and starts separately (the TinyLoad disc loader, the nanddumper@IOS stages and the app booter) keep their own GPL-2.0
 license; their source is in this repository. See `docs/CREDITS.md` for every component and its license.
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
