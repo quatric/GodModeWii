@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Sketchpad: "Colour" reads "Color" on a USA console.
+
 ## 0.17.9
 
 **USB drives** (fixes a crash at start-up, "Exception (DSI) occurred" while looking for drives)

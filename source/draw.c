@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <jpeglib.h>
 #include <wiiuse/wpad.h>
+#include <ogc/conf.h>
 #include <input_wii.h>
 #include <input_tablet.h>
 
@@ -47,6 +48,13 @@ static u32 *cv;                     /* the picture */
 static u32 *undo_buf[MAX_UNDO];
 static int undo_n;
 static int color, size = 1, tool;
+
+/* "Color" on a USA console, "Colour" everywhere else */
+static const char *colour_word(void)
+{
+    CONF_Init();                                    /* does nothing when it already ran */
+    return CONF_GetRegion() == CONF_REGION_US ? "Color" : "Colour";
+}
 static bool dirty;                  /* changed since saved (or opened) */
 static int cx0, cy0;                /* where the canvas sits on the screen */
 static int dx0, dy0, dx1, dy1;      /* to repaint: dirty rectangle in canvas pixels */
@@ -316,10 +324,10 @@ static void chrome(void)
     ui_color(C_CYAN, true);
     ui_field(0, 1, ui_cols() - 2, "Sketchpad");
     ui_color(C_WHITE, false);
-    ui_field(1, 1, ui_cols() - 2, "Point and hold A to draw. Pick a colour, a size or a tool above.");
+    ui_field(1, 1, ui_cols() - 2, "Point and hold A to draw. Pick a %s, a size or a tool above.", colour_word());
     ui_reset();
     ui_color(C_CYAN, true);
-    ui_field(ui_rows() - 2, 1, ui_cols() - 2, "A Draw  B Quit  1 Undo  2 Colour  - Size  + Save");
+    ui_field(ui_rows() - 2, 1, ui_cols() - 2, "A Draw  B Quit  1 Undo  2 %s  - Size  + Save", colour_word());
     ui_reset();
     for (int i = 0; i < 16; i++) swatch(i);
     toolbar(-1);
