@@ -1829,6 +1829,7 @@ static bool system_menu(void)
         M_EJECT,
         M_DUMP,
         M_BURN,
+        M_COPY,
         M_FORMAT,
         M_SAVES,
         M_NAND,
@@ -1894,6 +1895,7 @@ static bool system_menu(void)
             ITEM("Eject the disc in a USB DVD drive", M_EJECT);
             ITEM("Dump a disc to ISO (Wii / GameCube / DVD / CD)", M_DUMP);
             ITEM("Burn a dumped ISO to DVD-R (USB burner)", M_BURN);
+            ITEM("Copy a disc straight to a blank DVD-R (USB burner)", M_COPY);
             break;
         case G_SAVES:
             ITEM("Save manager (Wii saves, GameCube memory cards)", M_SAVES);
@@ -2056,6 +2058,15 @@ static bool system_menu(void)
             return false;
         case M_BURN:
             burn_run();
+            reload_keep_safe();
+            return false;
+        case M_COPY:
+            if (nanddump_ios_busy()) {
+                ui_message("COPY A DISC", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
+                           "Channel, start GodModeWii again, then copy the disc.");
+                return false;
+            }
+            discdump_copy_run();
             reload_keep_safe();
             return false;
         case M_MIIS:

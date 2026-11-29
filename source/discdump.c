@@ -360,6 +360,7 @@ typedef struct {
     u64 in_part, part_size;         /* part_size 0: one file */
     char base[VFS_PATH_MAX + 96];
     char path[VFS_PATH_MAX + 112];
+    burn_stream_t *burn;            /* set: the sectors go to the burner, not to a file */
 } out_t;
 
 static bool out_open(out_t *o)
@@ -373,6 +374,7 @@ static bool out_open(out_t *o)
 
 static bool out_write(out_t *o, const u8 *p, u64 n)
 {
+    if (o->burn) return burn_stream_write(o->burn, p, (u32)n);
     while (n) {
         u64 room = o->part_size ? o->part_size - o->in_part : n;
         if (!room) {
@@ -606,7 +608,8 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
             last = 0;
         }
         if (ask_cancel && input_cancel_held() &&
-            ui_confirm(T, C_YELLOW, "Stop the dump? What was read so far is kept, with a .txt saying it is incomplete.")) {
+            ui_confirm(T, C_YELLOW, o->burn ? "Stop copying? The disc being written is left unfinished and is ruined."
+                                           : "Stop the dump? What was read so far is kept, with a .txt saying it is incomplete.")) {
             res->stopped = res->cancelled = true;
         }
     }
@@ -918,6 +921,68 @@ void discdump_run(void)
     bool good = run_dump(dev, &o, &r, src_name, true, msg, sizeof(msg));
     ui_message(good ? "DISC DUMPED" : T, good ? C_GREEN : r.wfail ? C_RED : C_YELLOW, msg);
     if (good) burn_offer(o.part_size ? (snprintf(msg, sizeof(msg), "%s.part0.iso", o.base), msg) : o.path);
+}
+
+/* Reads the disc in a drive and writes it to the blank DVD-R in a USB burner as it goes: no ISO in between. The
+ * burner can't be paused, so the disc is written at 1x (the drive may raise that to its slowest) and the drive's own
+ * buffer carries a short stall of the reader; a long one (a scratched disc being retried) ruins the disc. */
+void discdump_copy_run(void)
+{
+    const char *C = "COPY A DISC";
+    if (vfs_usb_blank_count() < 1) {
+        ui_message(C, C_RED, "No USB DVD burner with a blank DVD-R / DVD+R was found. Put a blank disc in it, then Remount drives.");
+        return;
+    }
+    reset_state();
+    char src_name[48], err[400] = "";
+    S.usb = pick_source(src_name, sizeof(src_name));
+    if (S.usb == -2) return;
+    ui_splash("Reading the disc...");
+    if (S.usb < 0 && !virt_disc_raw_begin()) {
+        ui_message(C, C_RED, "There is no disc in the drive, or the drive can't be used.");
+        return;
+    }
+    if (!bb) bb = memalign(32, CHUNK * SEC);
+    if (!bb2) bb2 = memalign(32, CHUNK * SEC);
+    if (!bb || !bb2) { ui_message(C, C_RED, "Out of memory."); return; }
+    if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
+    if (S.sectors > 2295104u) {
+        ui_message(C, C_RED, "This disc is bigger than a single-layer DVD-R holds (a two-layer disc), so it can't be copied to one.");
+        return;
+    }
+    char q[700];
+    snprintf(q, sizeof(q), "%s%s%s\n%u MB\n\nCopy it straight to the blank disc in the USB burner?\n\nThe copy is sector for sector "
+             "(a DVD-Video stays scrambled, as on the original). It runs at the burner's slowest speed, an hour or more, and "
+             "can't be paused: a scratched or dirty source disc, or anything that makes the drive stall for seconds, ruins "
+             "the blank. Dump a doubtful disc to an ISO first.",
+             S.kind, S.label[0] ? ": " : "", S.label, (unsigned)((u64)S.sectors * SEC >> 20));
+    if (!ui_confirm(C, C_YELLOW, q)) return;
+    stop_on_bad = true;                 /* a sector that can't be read stops the copy rather than burning 0x55s into the disc */
+    use_css = false;
+
+    char msg[600];
+    burn_stream_t *bs = burn_stream_open(S.sectors, 1385, msg, sizeof(msg));
+    if (!bs) { ui_message(C, C_RED, msg); return; }
+    out_t o = { 0 };
+    o.burn = bs;
+    result_t r = { 0 };
+    dump(&o, &r, true);
+    bool whole = !r.wfail && !r.stopped && r.secs_done == S.sectors && !bad_secs;
+    char bm[400] = "";
+    bool burned = burn_stream_close(bs, whole, bm, sizeof(bm));
+    if (whole && burned)
+        snprintf(msg, sizeof(msg), "Copied %u MB.\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s", (unsigned)((u64)S.sectors * SEC >> 20), bm,
+                 (unsigned)r.crc, r.md5, r.sha1);
+    else
+        snprintf(msg, sizeof(msg), "The copy did not finish%s: the blank disc is unfinished and can't be used.\n\n%s%s",
+                 r.hung ? " (the drive hung: power the Wii off and on)" : r.wfail ? " (the burner stopped taking data)" :
+                 bad_secs ? " (a sector couldn't be read)" : "", whole ? bm : "", whole ? "" : "Read as far as sector ");
+    if (!whole) {
+        char t[40];
+        snprintf(t, sizeof(t), "%u of %u.", (unsigned)r.secs_done, (unsigned)S.sectors);
+        strncat(msg, t, sizeof(msg) - strlen(msg) - 1);
+    }
+    ui_message(whole && burned ? "DISC COPIED" : C, whole && burned ? C_GREEN : C_RED, msg);
 }
 
 /* ---------------------------------------------------------------- drive stress test */
