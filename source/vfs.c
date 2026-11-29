@@ -547,12 +547,12 @@ static int usb_scan_once(void)
             u32 ss = 0;
             u64 ns = 0;
             s32 mr = USBStorage_MountLUN(h, l);
-            if (mr < 0) {
-                snprintf(usb_diag, sizeof(usb_diag), "%04X:%04X not ready (%d)", list[d].vid,
-                         list[d].pid, (int)mr);
-                continue;
-            }
-            if (USBStorage_ReadCapacity(h, l, &ss, &ns) < 0 || ss == 0) {
+            /* A blank disc often makes a burner answer "not ready" or a capacity of nothing: keep it for the burner
+             * code (burn.c checks the disc itself) rather than drop it. */
+            if (mr < 0 || USBStorage_ReadCapacity(h, l, &ss, &ns) < 0 || ss == 0 || ns < 2) {
+                if (mr < 0)
+                    snprintf(usb_diag, sizeof(usb_diag), "%04X:%04X not ready (%d)", list[d].vid,
+                             list[d].pid, (int)mr);
                 if (blank_n < USB_SLOTS) {      /* a burner with a blank disc: kept for vfs_usb_scsi */
                     blank[blank_n].h = h;
                     blank[blank_n++].lun = l;
