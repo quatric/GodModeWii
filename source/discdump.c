@@ -55,6 +55,7 @@ typedef struct {
     u8 pfi[16];                     /* DVD physical format information from the drive, when it gave it */
     char kind[48];
     char name[80];                  /* file name, without .iso */
+    char id[8];                     /* GameCube / Wii game ID, empty for other discs */
     char label[72];                 /* game title / volume label, for the .txt */
 } source_t;
 
@@ -239,6 +240,7 @@ static bool identify(char *err, size_t en)
         bool gc = be32(b + 0x1C) == 0xC2339F3D;
         char id[8];
         safe_name(id, sizeof(id), (const char *)b, 6);
+        snprintf(S.id, sizeof(S.id), "%s", id);
         if (b[6]) snprintf(S.name, sizeof(S.name), "%s_disc%d", id, b[6] + 1);
         else snprintf(S.name, sizeof(S.name), "%s", id);
         safe_name(S.label, sizeof(S.label), (const char *)b + 0x20, 64);
@@ -503,6 +505,11 @@ static void progress(u32 done, u64 began)
     ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(l1)) / 2, "", l1);
     ui_field(r + 1, 0, cols - 1, "%*s%s", (cols - (int)strlen(l2)) / 2, "", l2);
     ui_bar(r + 2, (cols - 50) / 2, 50, S.sectors ? (int)((u64)done * 100 / S.sectors) : 0, bad_secs ? C_YELLOW : C_GREEN);
+    if (S.id[0]) {
+        char l3[96];
+        snprintf(l3, sizeof(l3), "Game ID: %s", S.id);
+        ui_field(r + 3, 0, cols - 1, "%*s%s", (cols - (int)strlen(l3)) / 2, "", l3);
+    }
     if (spiral_on) spiral_draw();
 }
 
@@ -678,6 +685,7 @@ static void write_info(const out_t *o, const result_t *r, const char *src_name)
     fprintf(f, "Dumped with GodModeWii on %s\n\n", date);
     fprintf(f, "Disc:      %s%s\n", S.kind, r->decrypted ? " (DVD-Video, CSS decrypted with libdvdcss)" : "");
     if (S.label[0]) fprintf(f, "Title:     %s\n", S.label);
+    if (S.id[0]) fprintf(f, "Game ID:   %s\n", S.id);
     fprintf(f, "Drive:     %s\n", src_name);
     const char *base = strrchr(o->base, '/') + 1;
     if (o->part_size) fprintf(f, "Files:     %s.part0.iso to .part%d.iso (join them in order)\n", base, o->part);
