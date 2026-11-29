@@ -24,7 +24,6 @@
 #include "nanddump.h"
 #include "sysinfo.h"
 #include "discdump.h"
-#include <sys/stat.h>
 #include "burn.h"
 #include "savemgr.h"
 #include "fat32fmt.h"
@@ -2002,23 +2001,6 @@ static bool system_menu(void)
                 return false;
             }
             discdump_run();
-            if (discdump_last_was_game()) {
-                static const char *loaders[] = { "apps/WiiFlow_Lite/boot.dol", "apps/wiiflow/boot.dol", "apps/usbloader_gx/boot.dol" };
-                for (size_t i = 0; i < sizeof(loaders) / sizeof(loaders[0]); i++) {
-                    char p[VFS_PATH_MAX];
-                    struct stat st;
-                    snprintf(p, sizeof(p), "%s%s", g_devs[DEV_SD].root, loaders[i]);
-                    if (stat(p, &st) < 0) continue;
-                    if (ui_confirm("PLAY THE DUMP", C_CYAN, "A USB loader is installed. Start it now to play the ISO just dumped? "
-                                   "(Put the ISO where the loader looks for games first.) GodModeWii closes.") &&
-                        launch_prepare(p)) {
-                        launch_requested = true;
-                        exit_req = EXIT_LAUNCH;
-                        return true;
-                    }
-                    break;
-                }
-            }
             reload_keep_safe();
             return false;
         case M_BURN:
