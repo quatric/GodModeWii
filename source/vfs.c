@@ -442,20 +442,31 @@ static bool scsi_raw(usbstorage_handle *h, u8 lun, const u8 *cdb, u8 cl, void *d
     return ok;
 }
 
-bool vfs_usb_scsi(int bi, const u8 *cdb, u8 cl, void *data, u32 len, bool in)
+static bool scsi_sensed(usbstorage_handle *h, u8 lun, const u8 *cdb, u8 cl, void *data, u32 len, bool in)
 {
-    if (bi < 0 || bi >= blank_n) return false;
-    bool ok = scsi_raw(blank[bi].h, blank[bi].lun, cdb, cl, data, len, in);
+    bool ok = scsi_raw(h, lun, cdb, cl, data, len, in);
     if (!ok && cdb[0] != 0x03) {                    /* REQUEST SENSE */
         u8 rs[6] = { 0x03, 0, 0, 0, 18, 0 };
         u8 *sb = memalign(32, 32);
         vfs_scsi_sense[0] = vfs_scsi_sense[1] = vfs_scsi_sense[2] = 0;
-        if (sb && scsi_raw(blank[bi].h, blank[bi].lun, rs, 6, sb, 18, true)) {
+        if (sb && scsi_raw(h, lun, rs, 6, sb, 18, true)) {
             vfs_scsi_sense[0] = sb[2] & 15; vfs_scsi_sense[1] = sb[12]; vfs_scsi_sense[2] = sb[13];
         }
         free(sb);
     }
     return ok;
+}
+
+bool vfs_usb_scsi(int bi, const u8 *cdb, u8 cl, void *data, u32 len, bool in)
+{
+    if (bi < 0 || bi >= blank_n) return false;
+    return scsi_sensed(blank[bi].h, blank[bi].lun, cdb, cl, data, len, in);
+}
+
+bool vfs_usb_slot_scsi(int slot, const u8 *cdb, u8 cl, void *data, u32 len, bool in)
+{
+    if (slot < 0 || slot >= USB_SLOTS || !uslot[slot].ok || !uslot[slot].h) return false;
+    return scsi_sensed(uslot[slot].h, uslot[slot].lun, cdb, cl, data, len, in);
 }
 
 /* START STOP UNIT with LoEj on every USB optical drive: a slot-loading drive has no eject button. Volumes with a

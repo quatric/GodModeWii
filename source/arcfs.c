@@ -517,12 +517,19 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
         a = arc_ext_open(&src, "");
     else if (arc_hfs_probe(&src, ""))
         a = arc_hfs_open(&src, "");
+    else if (arc_hfsc_probe(&src, ""))
+        a = arc_hfsc_open(&src, "");
+    else if (arc_udf_probe(&src, ""))               /* a data disc in a USB CD / DVD drive */
+        a = arc_udf_open(&src, "");
+    else if (arc_iso9660_probe(&src, ""))
+        a = arc_iso9660_open(&src, "");
     else if (arc_xfs_probe(&src, ""))
         a = arc_xfs_open(&src, "");
     else if (arc_apfs_probe(&src, ""))
         a = arc_apfs_open(&src, "");
     else if (arc_zfs_probe(&src, ""))
         a = arc_zfs_open(&src, "");
+    if (!a && vfs_usb_sector_size(usb_slot) == 2048) a = arc_cdda_open_slot(usb_slot);      /* an audio CD */
     if (!a) {
         rawsrc_close(r);
         return false;
