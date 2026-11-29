@@ -7,13 +7,15 @@
  *
  * With no Hermes cIOS, a d2x (or Waninkoko rev 19+) cIOS does it with its own built-in USB module: its DIP plugin's
  * frag-list mode (IOCTL_DI_FRAG_SET, the one USB Loader GX uses for FAT .iso files) is given one fragment covering
- * the whole disc, in the drive's 2048-byte sectors, so disc sector N is read from the USB DVD's sector N.
+ * the whole disc, in the drive's 2048-byte sectors, so disc sector N is read from the USB DVD's sector N. For a
+ * drive on port 1 its EHCI module is patched in memory first (see d2x_port1).
  */
 #include <stdio.h>
 #include <string.h>
 #include <malloc.h>
 #include <unistd.h>
 #include <gccore.h>
+#include <ogc/machine/processor.h>
 
 #include "usbdvd.h"
 #include "mload.h"
@@ -21,6 +23,7 @@
 #include "ehcmodule_bin.h"
 #include "dip_plugin_bin.h"
 #include "wadinstall.h"
+#include "iospatch.h"
 
 /* Hermes first (uLoader's tested way), then the usual d2x slots. Chosen at menu time, while ES can still be asked:
  * reloading into one of Nintendo's stubs in these slots would hang. */
@@ -245,15 +248,72 @@ static bool hermes_dvd(int port)
     return r == 1 && di_usb_dvd();
 }
 
+/* --- d2x on USB port 1 ---
+ * d2x's EHCI module drives port 0 only: at boot it hands ports 1 and 2 to the USB 1.1 controller, and
+ * USBStorage_Init and the unplug path name port 0 outright. Each standard build (v6, v7, v8, v10 beta52, v11 beta1 -
+ * beta3; Wii and vWii alike) has the same nine halfwords for that at the same offsets from USBStorage_Init's device
+ * loop, only the loop sits elsewhere: there they become port 1 (loop from device 1, reset port 1, read PORTSC1).
+ * They're checked first, so any other build (v10 beta53-alt's different module) is left alone. The PPC writes IOS
+ * memory and the EHCI registers itself, so HW_AHBPROT has to survive the reload into the cIOS. */
+static const u32 d2x_loop[] = { 0x137825dc, 0x13782388, 0x13782384, 0x13782394, 0x137823c8, 0x137823c4 };
+static const u16 d2x_off[9] = { 0x00, 0x1c, 0x46, 0x58, 0x5c, 0x6c, 0x7c, 0xfc, 0x11c };
+static const u16 d2x_old[9] = { 0x2500, 0x2000, 0x3144, 0x3046, 0x3347, 0x2000, 0x2000, 0x2000, 0x2000 };
+static const u16 d2x_new[9] = { 0x2501, 0x2001, 0x3148, 0x304a, 0x334b, 0x2001, 0x2001, 0x2001, 0x2001 };
+
+static vu32 *portsc(int port)                       /* EHCI PORTSC0 / 1 (operational registers after CAPLENGTH) */
+{
+    return (vu32 *)(0xCD040000 + (*(vu32 *)0xCD040000 & 0xff) + 0x44 + 4 * port);
+}
+
+static bool d2x_port1(void)
+{
+    if (!AHBPROT_DISABLED) return false;
+    write32(0x0D8B420A, read32(0x0D8B420A) & 0xFFFF);  /* MEM2 protection off, as iospatch does */
+    for (unsigned i = 0; i < sizeof(d2x_loop) / sizeof(d2x_loop[0]); i++) {
+        vu16 *code = (vu16 *)(0xC0000000 | d2x_loop[i]);  /* uncached */
+        int k = 0;
+        while (k < 9 && code[d2x_off[k] / 2] == d2x_old[k]) k++;
+        if (k < 9) continue;
+        for (k = 0; k < 9; k++) code[d2x_off[k] / 2] = d2x_new[k];
+        for (k = 0; k < 9; k++) if (code[d2x_off[k] / 2] != d2x_new[k]) return false;
+        /* uLoader's port handover (test_and_patch_for_port1): port 0's device to USB 1.1, port 1 back to EHCI */
+        u32 v = *portsc(0);
+        if ((v & 0x2001) == 1) *portsc(0) = 0x2000;
+        v = *portsc(1);
+        if (v & 0x2000) *portsc(1) = 0x1001;
+        usleep(200 * 1000);
+        return true;
+    }
+    return false;
+}
+
+static bool d2x_dvd(int ios)
+{
+    bool ahb = AHBPROT_DISABLED && !g_is_dolphin && !g_is_vwii;   /* the port registers are the Wii's own */
+    for (int port = 0; port < (ahb ? 2 : 1); port++) {
+        if (ahb) iospatch_ahbprot();                 /* ES keeps HW_AHBPROT off through the reload */
+        if (IOS_ReloadIOS(ios) < 0) return false;
+        sleep(1);
+        if (port == 0 && ahb && (*portsc(0) & 0x2000)) port = 1;  /* d2x let port 0 go at boot: nothing USB 2.0 there */
+        if (port == 1 && !d2x_port1()) return false;
+        if (d2x_frag()) return true;
+    }
+    return false;
+}
+
 bool usbdvd_prepare(void)
 {
-    /* Hermes: the DVD drive on either USB port (a disk or anything else on the other one). d2x's USB module only
-     * drives port 0. A fresh IOS for every try: the ehcmodule can't be loaded twice. */
+    /* The DVD drive on either USB port, whatever is on the other one. A fresh IOS for every try: the ehcmodule
+     * can't be loaded twice, and d2x's module is patched before its first use. */
     for (int i = 0; i < ncands; i++) {
-        for (int port = 0; port < (is_hermes(cands[i]) ? 2 : 1); port++) {
+        if (!is_hermes(cands[i])) {
+            if (d2x_dvd(cands[i])) return true;
+            continue;
+        }
+        for (int port = 0; port < 2; port++) {
             if (IOS_ReloadIOS(cands[i]) < 0) break;
             sleep(1);
-            if (is_hermes(cands[i]) ? hermes_dvd(port) : d2x_frag()) return true;
+            if (hermes_dvd(port)) return true;
         }
     }
     return false;

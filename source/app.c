@@ -51,6 +51,7 @@
 #include "wiiload.h"
 #include "tinyload_elf.h"
 #include "usbdvd.h"
+#include "iospatch.h"
 #include "usage.h"
 #include "sweeper.h"
 #include "irremote.h"
@@ -2018,7 +2019,8 @@ static bool system_menu(void)
             snprintf(q, sizeof(q), "Start %s from the USB DVD drive? GodModeWii loads cIOS %d%s, then TinyLoad runs the "
                      "game on it.%s GodModeWii closes.", id, cios,
                      cios >= 222 && cios <= 224 ? " with uLoader's USB and DVD modules" : "",
-                     cios >= 222 && cios <= 224 ? "" : " A d2x cIOS only uses USB port 0: the DVD drive must be there.");
+                     (cios >= 222 && cios <= 224) || (AHBPROT_DISABLED && !g_is_vwii) ? ""
+                     : " Without AHBPROT a d2x cIOS only reads USB port 0: the DVD drive must be there.");
             if (!ui_confirm("USB DVD GAME", C_CYAN, q)) return false;
             if (launch_prepare_memory(tinyload_elf, tinyload_elf_size, "tinyload-usbdvd")) {
                 launch_requested = true;
