@@ -31,6 +31,7 @@
 #include "aes.h"
 #include "sha1.h"
 #include "archive.h"
+#include <mxml.h>
 
 #define NUS_CAP   (12u * 1024 * 1024)
 #define MAXC      72
@@ -312,6 +313,11 @@ static int es_state(u32 slot)
 
 /* ------------------------------------------------------------------ ciosmaps.xml */
 
+/* Read the way the d2x cIOS installer's getCiosMaps (libios.c) reads it: with mxml, the XML library the installer
+ * uses; every count the file declares (ciosgroupscount, basescount, contentscount, modulescount, patchscount, a
+ * patch's size) is checked against what is there, every module is loaded from the release, and any mismatch refuses
+ * the whole file (the installer exits there). Nothing is looked at by position or by text search. */
+
 typedef struct {
     u32 off, n;
     u8 *orig, *neu;
@@ -320,125 +326,50 @@ typedef struct {
     u32 cid;
     xpatch_t *p;
     int np;
-    char mod[16];
-    int tmdid;
+    bool is_mod;
+    const u8 *mod;          /* the module's .app (owned by the cache) */
+    u32 modsize;
+    u16 tmdid;
 } xent_t;
 typedef struct {
-    int ios, ver, ne;
+    int ios, ver, ne, nmod;
     xent_t *e;
-    char group[64];
-    int rev;
 } xbase_t;
-
-static void xb_free(xbase_t *b)
-{
-    for (int i = 0; i < b->ne; i++) {
-        for (int j = 0; j < b->e[i].np; j++) {
-            free(b->e[i].p[j].orig);
-            free(b->e[i].p[j].neu);
-        }
-        free(b->e[i].p);
-    }
-    free(b->e);
-    memset(b, 0, sizeof(*b));
-}
-
-/* The value of key="..." in a tag (text up to its '>'). */
-static bool xattr(const char *tag, const char *key, char *out, size_t n)
-{
-    char k[24];
-    snprintf(k, sizeof(k), " %s=\"", key);
-    const char *s = strstr(tag, k);
-    if (!s) return false;
-    s += strlen(k);
-    size_t i = 0;
-    for (; *s && *s != '"' && i + 1 < n; s++) out[i++] = *s;
-    out[i] = '\0';
-    return *s == '"';
-}
-
-/* "0x66,0x69,..." into n bytes. */
-static u8 *xbytes(const char *s, u32 n)
-{
-    u8 *b = malloc(n ? n : 1);
-    if (!b) return NULL;
-    for (u32 i = 0; i < n; i++) {
-        char *e;
-        unsigned long v = strtoul(s, &e, 0);
-        if (e == s || v > 255 || (i + 1 < n && *e != ',')) {
-            free(b);
-            return NULL;
-        }
-        b[i] = (u8)v;
-        s = e + 1;
-    }
-    return b;
-}
-
-/* The first group's revision and the base IOS `ios` of a ciosmaps.xml (modified in place). */
-static bool parse_base(char *xml, int ios, xbase_t *out)
-{
-    memset(out, 0, sizeof(*out));
-    for (char *c; (c = strstr(xml, "<!--"));) {             /* comments out, patches inside them included */
-        char *e = strstr(c, "-->");
-        if (!e) return false;
-        memset(c, ' ', (size_t)(e + 3 - c));
-    }
-    static char val[1024];
-    bool in_base = false, got = false;
-    for (char *p = xml; !got && (p = strchr(p, '<'));) {
-        char *e = strchr(p, '>');
-        if (!e) break;
-        *e = '\0';
-        char *tag = p + 1;
-        p = e + 1;
-        if (!strncmp(tag, "ciosgroup", 9) && !out->group[0]) {
-            if (!xattr(tag, "name", out->group, sizeof(out->group))) return false;
-            if (xattr(tag, "version", val, sizeof(val))) out->rev = atoi(val);
-        } else if (!strncmp(tag, "base ", 5)) {
-            in_base = xattr(tag, "ios", val, 16) && atoi(val) == ios;
-            if (in_base) {
-                out->ios = ios;
-                out->ver = xattr(tag, "version", val, 16) ? atoi(val) : 0;
-            }
-        } else if (!strncmp(tag, "/base", 5)) {
-            if (in_base) got = true;
-        } else if (in_base && !strncmp(tag, "content ", 8)) {
-            xent_t *ne = realloc(out->e, sizeof(xent_t) * (size_t)(out->ne + 1));
-            if (!ne) return false;
-            out->e = ne;
-            xent_t *x = &out->e[out->ne++];
-            memset(x, 0, sizeof(*x));
-            if (!xattr(tag, "id", val, 16)) return false;
-            x->cid = (u32)strtoul(val, NULL, 0);
-            if (xattr(tag, "module", x->mod, sizeof(x->mod)))
-                x->tmdid = xattr(tag, "tmdmoduleid", val, 16) ? atoi(val) : -1;
-        } else if (in_base && out->ne && !strncmp(tag, "patch ", 6)) {
-            xent_t *x = &out->e[out->ne - 1];
-            xpatch_t *np = realloc(x->p, sizeof(xpatch_t) * (size_t)(x->np + 1));
-            if (!np) return false;
-            x->p = np;
-            xpatch_t *q = &x->p[x->np];
-            memset(q, 0, sizeof(*q));
-            x->np++;
-            if (!xattr(tag, "offset", val, 16)) return false;
-            q->off = (u32)strtoul(val, NULL, 0);
-            if (!xattr(tag, "size", val, 16)) return false;
-            q->n = (u32)strtoul(val, NULL, 0);
-            if (q->n == 0 || q->n > 256) return false;
-            if (!xattr(tag, "originalbytes", val, sizeof(val)) || !(q->orig = xbytes(val, q->n))) return false;
-            if (!xattr(tag, "newbytes", val, sizeof(val)) || !(q->neu = xbytes(val, q->n))) return false;
-        }
-    }
-    return got;
-}
-
-/* ------------------------------------------------------------------ the WAD */
-
 typedef struct {
-    archive_t *za;          /* the d2x release: the modules */
-    const xbase_t *x;
-} cx_t;
+    char name[64];
+    int rev, nb;
+    xbase_t *b;
+} xgroup_t;
+typedef struct {
+    char name[16];
+    u8 *d;
+} xmod_t;
+typedef struct {
+    xgroup_t *g;
+    int ng, nm;
+    xmod_t mods[16];
+} xmaps_t;
+
+static void xmaps_free(xmaps_t *m)
+{
+    for (int i = 0; i < m->ng; i++) {
+        for (int j = 0; j < m->g[i].nb; j++) {
+            xbase_t *b = &m->g[i].b[j];
+            for (int k = 0; k < b->ne; k++) {
+                for (int q = 0; q < b->e[k].np; q++) {
+                    free(b->e[k].p[q].orig);
+                    free(b->e[k].p[q].neu);
+                }
+                free(b->e[k].p);
+            }
+            free(b->e);
+        }
+        free(m->g[i].b);
+    }
+    free(m->g);
+    for (int i = 0; i < m->nm; i++) free(m->mods[i].d - 4);
+    memset(m, 0, sizeof(*m));
+}
 
 static u8 *zip_file(archive_t *a, const char *path, u32 *len)
 {
@@ -454,6 +385,182 @@ static u8 *zip_file(archive_t *a, const char *path, u32 *len)
     *len = sz;
     return b;
 }
+
+/* A whole decimal (or, base 16, "0x.." hex) number in 0..max; the installer's atoi / strtoul without the silence on
+ * junk. */
+static bool xnum(const char *s, int base, long min, long max, long *out)
+{
+    if (!s || !*s) return false;
+    char *e;
+    long v = base == 10 ? strtol(s, &e, 10) : (long)strtoul(s, &e, base);
+    if (*e || v < min || v > max) return false;
+    *out = v;
+    return true;
+}
+
+/* "0x66,0x69,..." into exactly n bytes (getSplitStrings and strtoul(.., 16)). */
+static u8 *xbytes(const char *s, u32 n)
+{
+    if (!s) return NULL;
+    u8 *b = malloc(n);
+    if (!b) return NULL;
+    for (u32 i = 0; i < n; i++) {
+        const char *c = strchr(s, ',');
+        char tok[8];
+        size_t tl = c ? (size_t)(c - s) : strlen(s);
+        long v;
+        if (tl == 0 || tl >= sizeof(tok) || (!c && i + 1 != n) || (c && i + 1 == n)) goto bad;
+        memcpy(tok, s, tl);
+        tok[tl] = '\0';
+        if (!xnum(tok, 16, 0, 255, &v)) goto bad;
+        b[i] = (u8)v;
+        s = c ? c + 1 : s + tl;
+    }
+    return b;
+bad:
+    free(b);
+    return NULL;
+}
+
+/* The module's .app out of the release, once per name. */
+static bool xmodule(xmaps_t *m, archive_t *za, const char *group, const char *name, const u8 **d, u32 *n)
+{
+    for (int i = 0; i < m->nm; i++)
+        if (!strcmp(m->mods[i].name, name)) {
+            *d = m->mods[i].d;
+            *n = be32(m->mods[i].d - 4);
+            return true;
+        }
+    char path[160];
+    u32 len = 0;
+    if (m->nm >= 16 || strlen(name) >= sizeof(m->mods[0].name)) return false;
+    snprintf(path, sizeof(path), "apps/d2x-cios-installer/%s/%s.app", group, name);
+    u8 *f = zip_file(za, path, &len);
+    if (!f || !len) {
+        free(f);
+        return false;
+    }
+    /* kept with its length in the 4 bytes before it */
+    u8 *k = malloc(len + 4);
+    if (!k) {
+        free(f);
+        return false;
+    }
+    put32(k, len);
+    memcpy(k + 4, f, len);
+    free(f);
+    snprintf(m->mods[m->nm].name, sizeof(m->mods[m->nm].name), "%s", name);
+    m->mods[m->nm++].d = k + 4;
+    *d = k + 4;
+    *n = len;
+    return true;
+}
+
+#define XFAIL(...) do { snprintf(err, en, __VA_ARGS__); goto bad; } while (0)
+#define XATTR(var, node, key) const char *var = mxmlElementGetAttr(node, key); if (!var) XFAIL("ciosmaps.xml: a <%s> has no %s attribute.", mxmlGetElement(node), key)
+
+static bool parse_maps(const char *xml, archive_t *za, xmaps_t *m, char *err, size_t en)
+{
+    memset(m, 0, sizeof(*m));
+    mxml_node_t *root = mxmlLoadString(NULL, xml, MXML_NO_CALLBACK);
+    if (!root) XFAIL("ciosmaps.xml isn't valid XML.");
+    mxml_node_t *groups = mxmlFindElement(root, root, "ciosmaps", NULL, NULL, MXML_DESCEND_FIRST);
+    if (!groups) XFAIL("ciosmaps.xml has no <ciosmaps>.");
+    long ngd, nbd, ncd, nmd, npd, v;
+    XATTR(a0, groups, "ciosgroupscount");
+    if (!xnum(a0, 10, 1, 8, &ngd)) XFAIL("ciosmaps.xml: bad ciosgroupscount.");
+    m->g = calloc((size_t)ngd, sizeof(xgroup_t));
+    if (!m->g) XFAIL("Out of memory.");
+    for (mxml_node_t *gn = mxmlFindElement(groups, groups, "ciosgroup", NULL, NULL, MXML_DESCEND_FIRST); gn;
+         gn = mxmlFindElement(gn, groups, "ciosgroup", NULL, NULL, MXML_NO_DESCEND)) {
+        if (m->ng >= ngd) XFAIL("ciosmaps.xml: invalid ciosgroupscount %ld.", ngd);
+        xgroup_t *g = &m->g[m->ng++];
+        XATTR(a1, gn, "basescount");
+        XATTR(a2, gn, "version");
+        XATTR(a3, gn, "name");
+        if (!xnum(a1, 10, 1, 32, &nbd) || !xnum(a2, 10, 1, 65535, &v) || !*a3 || strlen(a3) >= sizeof(g->name))
+            XFAIL("ciosmaps.xml: bad ciosgroup attributes.");
+        g->rev = (int)v;
+        snprintf(g->name, sizeof(g->name), "%s", a3);
+        g->b = calloc((size_t)nbd, sizeof(xbase_t));
+        if (!g->b) XFAIL("Out of memory.");
+        for (mxml_node_t *bn = mxmlFindElement(gn, gn, "base", NULL, NULL, MXML_DESCEND_FIRST); bn;
+             bn = mxmlFindElement(bn, gn, "base", NULL, NULL, MXML_NO_DESCEND)) {
+            if (g->nb >= nbd) XFAIL("ciosmaps.xml: invalid basescount %ld for %s.", nbd, g->name);
+            xbase_t *b = &g->b[g->nb++];
+            XATTR(b1, bn, "ios");
+            XATTR(b2, bn, "version");
+            XATTR(b3, bn, "contentscount");
+            XATTR(b4, bn, "modulescount");
+            long ios, bver;
+            if (!xnum(b1, 10, 1, 255, &ios) || !xnum(b2, 10, 1, 65535, &bver) || !xnum(b3, 10, 1, 64, &ncd) ||
+                !xnum(b4, 10, 0, 16, &nmd))
+                XFAIL("ciosmaps.xml: bad <base> attributes in %s.", g->name);
+            b->ios = (int)ios;
+            b->ver = (int)bver;
+            b->e = calloc((size_t)ncd, sizeof(xent_t));
+            if (!b->e) XFAIL("Out of memory.");
+            for (mxml_node_t *cn = mxmlFindElement(bn, bn, "content", NULL, NULL, MXML_DESCEND_FIRST); cn;
+                 cn = mxmlFindElement(cn, bn, "content", NULL, NULL, MXML_NO_DESCEND)) {
+                if (b->ne >= ncd) XFAIL("ciosmaps.xml: invalid contentscount %ld for IOS%d.", ncd, b->ios);
+                xent_t *x = &b->e[b->ne++];
+                XATTR(c1, cn, "id");
+                if (!xnum(c1, 16, 0, 0x7FFFFFFF, &v)) XFAIL("ciosmaps.xml: bad content id in IOS%d.", b->ios);
+                x->cid = (u32)v;
+                const char *pc = mxmlElementGetAttr(cn, "patchscount");
+                npd = 0;
+                if (pc && !xnum(pc, 10, 0, 64, &npd)) XFAIL("ciosmaps.xml: bad patchscount in IOS%d content %x.", b->ios, (unsigned)x->cid);
+                x->p = calloc(npd ? (size_t)npd : 1, sizeof(xpatch_t));
+                if (!x->p) XFAIL("Out of memory.");
+                for (mxml_node_t *pn = mxmlFindElement(cn, cn, "patch", NULL, NULL, MXML_DESCEND_FIRST); pn;
+                     pn = mxmlFindElement(pn, cn, "patch", NULL, NULL, MXML_NO_DESCEND)) {
+                    if (x->np >= npd) break;                        /* the installer reads patchscount of them */
+                    xpatch_t *q = &x->p[x->np++];
+                    XATTR(p1, pn, "offset");
+                    XATTR(p2, pn, "size");
+                    XATTR(p3, pn, "originalbytes");
+                    XATTR(p4, pn, "newbytes");
+                    long off, sz;
+                    if (!xnum(p1, 16, 0, 0x7FFFFFFF, &off) || !xnum(p2, 10, 1, 256, &sz))
+                        XFAIL("ciosmaps.xml: bad patch in IOS%d content %x.", b->ios, (unsigned)x->cid);
+                    q->off = (u32)off;
+                    q->n = (u32)sz;
+                    q->orig = xbytes(p3, q->n);
+                    q->neu = xbytes(p4, q->n);
+                    if (!q->orig || !q->neu)
+                        XFAIL("ciosmaps.xml: invalid size attribute %ld for IOS%d content %x patch %d.", sz, b->ios, (unsigned)x->cid, x->np);
+                }
+                if (x->np < npd) XFAIL("ciosmaps.xml: only %d/%ld patches for IOS%d content %x.", x->np, npd, b->ios, (unsigned)x->cid);
+                const char *mn = mxmlElementGetAttr(cn, "module");
+                if (mn) {
+                    if (b->nmod >= nmd) XFAIL("ciosmaps.xml: invalid modulescount %ld for IOS%d.", nmd, b->ios);
+                    XATTR(m1, cn, "tmdmoduleid");
+                    if (!xnum(m1, 10, -1, 65535, &v)) XFAIL("ciosmaps.xml: bad tmdmoduleid for module %s.", mn);
+                    x->tmdid = (u16)v;
+                    x->is_mod = true;
+                    if (!xmodule(m, za, g->name, mn, &x->mod, &x->modsize))
+                        XFAIL("The d2x release has no %s module for %s (IOS%d).", mn, g->name, b->ios);
+                    b->nmod++;
+                }
+            }
+            if (b->ne < ncd) XFAIL("ciosmaps.xml: only %d/%ld contents for IOS%d.", b->ne, ncd, b->ios);
+            if (b->nmod < nmd) XFAIL("ciosmaps.xml: only %d/%ld modules for IOS%d.", b->nmod, nmd, b->ios);
+        }
+        if (g->nb < nbd) XFAIL("ciosmaps.xml: only %d/%ld bases for %s.", g->nb, nbd, g->name);
+    }
+    if (m->ng < ngd) XFAIL("ciosmaps.xml: only %d/%ld groups.", m->ng, ngd);
+    mxmlDelete(root);
+    return true;
+bad:
+    if (root) mxmlDelete(root);
+    xmaps_free(m);
+    return false;
+}
+
+typedef struct {
+    const xgroup_t *g;
+    const xbase_t *x;
+} cx_t;
 
 #define FAIL(...) do { snprintf(err, en, __VA_ARGS__); goto bad; } while (0)
 
@@ -558,7 +665,7 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
         if (cx) {
             const xent_t *x = i < cx->x->ne ? &cx->x->e[i] : NULL;
             if (x && x->np) {
-                if (x->cid != cid) FAIL("The cIOS recipe doesn't line up with IOS%u's contents.", (unsigned)ios);
+                if (x->is_mod || x->cid != cid) FAIL("The cIOS recipe doesn't line up with IOS%u's contents.", (unsigned)ios);
                 for (int j = 0; j < x->np; j++) {
                     const xpatch_t *q = &x->p[j];
                     if ((u64)q->off + q->n > size || memcmp(d + q->off, q->orig, q->n))
@@ -589,24 +696,16 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
     if (cx) {
         for (int i = 0; i < cx->x->ne; i++) {
             const xent_t *x = &cx->x->e[i];
-            if (!x->mod[0]) continue;
-            snprintf(path, sizeof(path), "apps/d2x-cios-installer/%s/%s.app", cx->x->group, x->mod);
-            u32 ml = 0;
-            u8 *m = zip_file(cx->za, path, &ml);
-            if (!m || !ml) {
-                free(m);
-                FAIL("The d2x release has no %s module.", x->mod);
-            }
+            if (!x->is_mod) continue;
+            u32 ml = x->modsize;
             u32 padded = (ml + 31) & ~31u;
             u8 *d = calloc(1, padded + 32);
             int num = be16(tmd + 0x1DE);
             if (!d || num + 1 > MAXC) {
                 free(d);
-                free(m);
                 FAIL("Out of memory.");
             }
-            memcpy(d, m, ml);
-            free(m);
+            memcpy(d, x->mod, ml);
             u32 t = (u32)(u16)x->tmdid;
             if (t < (u32)num) memcpy(tmd + RECS + REC * (u32)num, tmd + RECS + REC * t, REC);
             else t = (u32)num;
@@ -624,7 +723,7 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
             cn[nc] = padded;
             cc[nc++] = freecid;
         }
-        put16(tmd + 0x1DC, (u32)cx->x->rev);
+        put16(tmd + 0x1DC, (u32)cx->g->rev);
     }
 
     /* the title: the slot's ID (the title key encrypted again for it), then fakesigned */
@@ -853,22 +952,38 @@ void cios_install(void)
         fail("The d2x release has no ciosmaps.xml (the cIOS recipe), so it can't be installed from here.");
         return;
     }
-    xbase_t xb[NCIOS];
-    char *copy = malloc(xl + 1);
-    bool ok = copy != NULL;
-    for (int i = 0; ok && i < NCIOS; i++) {
-        memcpy(copy, xml, xl + 1);
-        ok = parse_base(copy, CIOS_SET[i].base, &xb[i]);
-        if (!ok) xb_free(&xb[i]);
-    }
-    int parsed = ok ? NCIOS : 0;
-    free(copy);
+    xmaps_t maps;
+    char perr[300] = "";
+    bool ok = parse_maps(xml, za, &maps, perr, sizeof(perr));
     free(xml);
     if (!ok) {
-        for (int i = 0; i < parsed; i++) xb_free(&xb[i]);
         archive_close(za);
-        fail("Couldn't read the cIOS recipe (ciosmaps.xml) for the base IOS this installs.");
+        char m[420];
+        snprintf(m, sizeof(m), "The cIOS recipe in the d2x release is not what the d2x installer accepts, so nothing was installed:\n\n%s", perr);
+        fail(m);
         return;
+    }
+    /* the group for this console: the vWii recipe only inside a vWii, the Wii one only on a Wii */
+    const xgroup_t *grp = &maps.g[0];
+    const xbase_t *xb[NCIOS];
+    if (has_ci(grp->name, "vwii") != g_is_vwii) {
+        xmaps_free(&maps);
+        archive_close(za);
+        fail("The release's cIOS recipe is for the other console type (Wii / vWii), so nothing was installed.");
+        return;
+    }
+    for (int i = 0; i < NCIOS; i++) {
+        xb[i] = NULL;
+        for (int j = 0; j < grp->nb; j++)
+            if (grp->b[j].ios == CIOS_SET[i].base) xb[i] = &grp->b[j];
+        if (!xb[i]) {
+            char m[120];
+            snprintf(m, sizeof(m), "The cIOS recipe has no base IOS%d, so nothing was installed.", CIOS_SET[i].base);
+            xmaps_free(&maps);
+            archive_close(za);
+            fail(m);
+            return;
+        }
     }
 
     /* which of the slots */
@@ -877,7 +992,7 @@ void cios_install(void)
     bool want[NCIOS];
     for (int i = 0; i < NCIOS; i++) {
         int have = ios_ver(CIOS_SET[i].slot);
-        want[i] = have < xb[i].rev;
+        want[i] = have < grp->rev;
         if (!want[i]) continue;
         todo++;
         char one[96];
@@ -887,7 +1002,7 @@ void cios_install(void)
     }
     char q[900];
     if (!todo) {
-        snprintf(q, sizeof(q), "The d2x cIOS %s (revision %d) is already installed in slots 248 to 251.", tag, xb[0].rev);
+        snprintf(q, sizeof(q), "The d2x cIOS %s (revision %d) is already installed in slots 248 to 251.", tag, grp->rev);
         ui_message(g_title, C_GREEN, q);
         goto done;
     }
@@ -896,7 +1011,7 @@ void cios_install(void)
              "checked, patched and given the d2x modules as the d2x cIOS installer does, then installed to slots 248 to "
              "251, as wii.hacks.guide/cios does. Slots 248 to 251 hold no official IOS.\n\nd2x cIOS by davebaol, Xflak and "
              "contributors; recipe and installer by davebaol and xperia64.",
-             tag, xb[0].rev, g_is_vwii ? "vWii (the Wii U's)" : "Wii", list);
+             tag, grp->rev, g_is_vwii ? "vWii (the Wii U's)" : "Wii", list);
     if (!ui_confirm(g_title, C_YELLOW, q)) goto done;
 
     char summary[700] = "";
@@ -904,10 +1019,10 @@ void cios_install(void)
         if (!want[i]) continue;
         char what[64], msg[600], err[300] = "";
         snprintf(what, sizeof(what), "IOS%d", CIOS_SET[i].slot);
-        cx_t cx = { za, &xb[i] };
+        cx_t cx = { grp, xb[i] };
         u32 wl;
         int have = ios_ver(CIOS_SET[i].slot);
-        u8 *wad = build_wad(CIOS_SET[i].base, xb[i].ver, CIOS_SET[i].slot, &cx, have, false, &wl, err, sizeof(err));
+        u8 *wad = build_wad(CIOS_SET[i].base, xb[i]->ver, CIOS_SET[i].slot, &cx, have, false, &wl, err, sizeof(err));
         if (!wad) {
             snprintf(msg, sizeof(msg), "%s was not installed:\n\n%s%s", what, err,
                      summary[0] ? "\n\nAlready installed:\n" : "");
@@ -927,13 +1042,13 @@ void cios_install(void)
             goto done;
         }
         char line[48];
-        snprintf(line, sizeof(line), "IOS%d (base %d) rev %d\n", CIOS_SET[i].slot, CIOS_SET[i].base, xb[i].rev);
+        snprintf(line, sizeof(line), "IOS%d (base %d) rev %d\n", CIOS_SET[i].slot, CIOS_SET[i].base, grp->rev);
         strncat(summary, line, sizeof(summary) - strlen(summary) - 1);
     }
     snprintf(q, sizeof(q), "Installed the d2x cIOS %s:\n\n%s\nThe WADs stay in GodModeWii/cios/.", tag, summary);
     ui_message("D2X CIOS INSTALLED", C_GREEN, q);
 done:
-    for (int i = 0; i < NCIOS; i++) xb_free(&xb[i]);
+    xmaps_free(&maps);
     archive_close(za);
 }
 

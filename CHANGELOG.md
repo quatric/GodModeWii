@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- d2x cIOS installer: `ciosmaps.xml` is now read the way the official d2x installer reads it (with mxml, every declared group, base, content, module, patch and patch-size count checked, every module loaded; anything off refuses the whole file), where 0.17.5 and 0.17.6 scanned the text for the bases they wanted. It also refuses a recipe for the other console type (Wii / vWii).
+
 ## 0.17.6
 
 - CONSOLE menu: install GodModeWii's forwarder channel (GMWA, by Jaxi, github.com/cmyksoda/godmodewii-forwarder-channel) from its latest GitHub release: the Wii or the vWii zip for this console, checked against GitHub's SHA-256, the WAD in it checked to be GMWA, then the usual WAD installer. The release's WADs are already fakesigned and made per console, so nothing is converted. Not yet tried on a real console.

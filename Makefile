@@ -23,7 +23,7 @@ CXXFLAGS	=	$(CFLAGS)
 LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,-wrap,__lwp_heap_allocate -Wl,-wrap,__lwp_heap_free -Wl,--wrap=classic_ctrl_handshake,--wrap=parse_event,--wrap=USB_GetDeviceList,--wrap=wiiuse_init
 
 LIBS	:=	-lbz2 -lpng16 -ljpeg -lwebp -lsharpyuv -lz -ldi -lfat -lwiikeyboard -lwiiuse -lbte -lasnd -lvorbisidec -logg -logc -lm
-LIBS	:=	-lwiiupdate $(LIBS)
+LIBS	:=	-lmxml -lwiiupdate $(LIBS)
 # M4A (AAC) playback: only when devkitPro's ppc-faad2 is installed (dkp-pacman -S ppc-faad2)
 ifneq ($(wildcard $(PORTLIBS_PATH)/ppc/lib/libfaad.a),)
 LIBS	:=	-lfaad $(LIBS)
