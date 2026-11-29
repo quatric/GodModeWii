@@ -112,7 +112,7 @@ CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CPPFILES	:=
 sFILES		:=
 SFILES		:=
-BINFILES	:=	appboot.bin gmsf2.bin sfx.bin tivo.bin pmic_firm.bin tinyload.elf nd_stage1.bin nd_realcode.bin
+BINFILES	:=	appboot.bin ehcmodule.bin dip_plugin.bin gmsf2.bin sfx.bin tivo.bin pmic_firm.bin tinyload.elf nd_stage1.bin nd_realcode.bin
 # MiiKit (source/miikit) builds under its own names: its mii.c would land on mii.o beside ours.
 MIIKIT		:=	mii miidraw miibody miifx miinand
 export MIIKIT_DIR	:=	$(CURDIR)/source/miikit
@@ -204,6 +204,7 @@ midisynth.o: gmsf2_bin.h
 sfx.o: sfx_bin.h tivo_bin.h
 app.o: tinyload_elf.h
 nanddump.o: nd_stage1_bin.h nd_realcode_bin.h
+usbdvd.o: ehcmodule_bin.h dip_plugin_bin.h
 
 %.bin.o %_bin.h : %.bin
 	@echo $(notdir $<)

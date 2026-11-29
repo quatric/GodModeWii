@@ -19,6 +19,7 @@
 #include "archive.h"
 #include "iospatch.h"
 #include "appboot_bin.h"
+#include "usbdvd.h"
 
 #define APP_ADDR   0x92000000u          /* where the booter looks for the program */
 #define ARGS_ADDR  0x91000000u          /* length, then the argument block at +0x20 */
@@ -36,6 +37,7 @@ static u8 *app;
 static u32 app_size;
 static char args[ARGS_MAX];             /* in .bss (MEM1), clear of the copy at APP_ADDR */
 static u32 args_len;
+static bool usb_dvd;                    /* TinyLoad on a USB DVD: cIOS set up here, no IOS reload */
 
 static bool looks_runnable(const u8 *b, u32 size)
 {
@@ -110,6 +112,7 @@ bool launch_prepare(const char *path)
 {
     free(app);
     app = NULL;
+    usb_dvd = false;
     vfs_file f;
     if (!vfs_open_read(&f, path)) {
         ui_message("LAUNCH", C_RED, "Cannot open the file.");
@@ -163,6 +166,7 @@ bool launch_prepare_memory(const u8 *data, u32 size, const char *name)
         return false;
     }
     memcpy(app, data, size);
+    usb_dvd = !strcmp(name, "tinyload-usbdvd");
     add_path_arg(name);
     args[args_len++] = '\0';
     return true;
@@ -171,6 +175,8 @@ bool launch_prepare_memory(const u8 *data, u32 size, const char *name)
 void launch_go(void)
 {
     if (!app)
+        return;
+    if (usb_dvd && !usbdvd_prepare())
         return;
     u32 level = IRQ_Disable();
 
@@ -198,8 +204,9 @@ void launch_go(void)
     void (*entry)(void) = (void (*)(void))dol->entrypoint;
     IRQ_Restore(level);
 
-    /* Same IOS again, keeping HW_AHBPROT off for the program when we have it. */
-    s32 ios = IOS_GetVersion();
+    /* Same IOS again, keeping HW_AHBPROT off for the program when we have it. Not for a USB DVD: that would drop
+     * the modules usbdvd_prepare loaded. */
+    s32 ios = usb_dvd ? 0 : IOS_GetVersion();
     if (AHBPROT_DISABLED && ios > 0 && ios < 200 && !g_is_dolphin)
         iospatch_ahbprot();
     if (ios > 0)

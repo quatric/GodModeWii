@@ -458,6 +458,33 @@ bool vfs_usb_scsi(int bi, const u8 *cdb, u8 cl, void *data, u32 len, bool in)
     return ok;
 }
 
+/* START STOP UNIT with LoEj on every USB optical drive: a slot-loading drive has no eject button. Volumes with a
+ * 2048-byte sector, and the drives kept as "no media" (empty / blank; a card reader with no card also lands there and
+ * ignores it). Returns how many took it. Remount afterwards: the volumes are gone. */
+int vfs_usb_eject(void)
+{
+    static const u8 ej[6] = { 0x1B, 0, 0, 0, 0x02, 0 };   /* LoEj=1, Start=0 */
+    usbstorage_handle *done_h[USB_SLOTS * 2];
+    u8 done_l[USB_SLOTS * 2];
+    int dn = 0, ok = 0;
+    for (int i = 0; i < USB_SLOTS + blank_n; i++) {
+        usbstorage_handle *h;
+        u8 lun;
+        if (i < USB_SLOTS) {
+            if (!uslot[i].ok || !uslot[i].h || uslot[i].sector_size != 2048) continue;
+            h = uslot[i].h; lun = uslot[i].lun;
+        } else {
+            h = blank[i - USB_SLOTS].h; lun = blank[i - USB_SLOTS].lun;
+        }
+        bool seen = false;
+        for (int j = 0; j < dn; j++) seen |= done_h[j] == h && done_l[j] == lun;
+        if (seen) continue;
+        done_h[dn] = h; done_l[dn++] = lun;
+        if (scsi_raw(h, lun, ej, 6, NULL, 0, false)) ok++;
+    }
+    return ok;
+}
+
 static int usb_scan_once(void)
 {
     static usb_device_entry list[32];

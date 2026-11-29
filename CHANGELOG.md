@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Boot a burned Wii game disc (DVD-R / DVD+R backup) from a USB DVD drive, the way uLoader does it: GodModeWii loads Hermes' cIOS 222 / 223 / 224 with uLoader 5.1's ehcmodule and dip_plugin, sets the DIP plugin to USB DVD mode, then TinyLoad runs the game on that cIOS. Needs one of those cIOS installed. Untested on hardware.
+- Eject the disc in a USB DVD drive from the Discs menu (START STOP UNIT), for slot-loading drives with no eject button.
 - A DVD-Video is dumped raw (still scrambled) unless you pick libdvdcss in the menu, which is now the second choice: ARccOS discs can't be recognised and hang the decryption.
 - The disc dumper retries 0 times by default, like CleanRip: a block the drive can't read is filled with 0x55 and listed at once, with no resets or re-reads (those hung the Wii on ARccOS discs). + raises it while dumping.
 - A DVD dump from a USB drive also writes a `.mds` (Alcohol 120% v1.3) laid out like DVD Decrypter's, with the layerbreak in each layer's physical format information, so ImgBurn and Alcohol pick it up. A dual-layer disc whose drive won't give the layerbreak gets none, and the `.txt` says so.

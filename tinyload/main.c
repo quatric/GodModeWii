@@ -311,6 +311,12 @@ void main (void)
 	void (*entrypoint)(void) __attribute__((noreturn));
 	void (*app_entry)(void(**init)(void (*report)(const char *fmt, ...)), int (**main)(), void *(**final)());
 
+	/* GodModeWii: started as "tinyload-usbdvd" (its argument block at 0x91000020, read uncached), the disc is in a
+	 * USB DVD drive and GodModeWii already left us on a cIOS whose DIP plugin reads it (uLoader's way): the Wii's
+	 * own drive isn't asked about the cover or the disc, and IOS isn't reloaded. */
+	const char *arg = (const char *)0xD1000020;
+	int usb_dvd = !memcmp(arg, "tinyload-usbdvd", 16);
+
 	debug_string("\nTinyLoad v0.2\n");
 
 	memset32(framebuffer, COLOR_BLACK, 320*574);
@@ -376,7 +382,7 @@ void main (void)
 
 	prog10();
 	//di_closepartition();
-	if((ret = di_getcoverstatus()) != 2) {
+	if(!usb_dvd && (ret = di_getcoverstatus()) != 2) {
 		debug_string("di_getcoverstatus() failed\n");
 		fail();
 	}
@@ -384,7 +390,8 @@ void main (void)
 	FAILNOTONE(di_reset(), "di_reset() failed\n");
 	prog10();
 	debug_string("Identifying disc\n");
-	FAILNOTONE(di_identify(), "di_identify() failed\n");
+	if(!usb_dvd)
+		FAILNOTONE(di_identify(), "di_identify() failed\n");
 	prog(40);
 	debug_string("Reading Disc ID\n");
 	FAILNOTONE(di_readdiscid(disc_id), "di_readdiscid() failed\n");
@@ -425,6 +432,9 @@ void main (void)
 	debug_string(" ");
 	debug_uint(disc_ios & 0xFFFFFFFF);
 	debug_string("\n");
+	if(usb_dvd) {
+		debug_string("USB DVD: staying on this cIOS\n");
+	} else {
 	debug_string("Reloading IOS...\n");
 	if(es_launchtitle(disc_ios) < 0) {
 		debug_string("Failed to launch disc IOS\n");
@@ -450,6 +460,7 @@ void main (void)
 	debug_string("Opening partition again\n");
 	FAILNOTONE(di_openpartition(partition_table[i].offset, tmd), "Failed to open partition the second time");
 	prog10();
+	}
 	debug_string("Reading partition header\n");
 	FAILNOTONE(di_read((void*)0x80000000, 0x20, 0), "Failed to read partition header");
 	prog10();

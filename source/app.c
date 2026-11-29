@@ -50,6 +50,7 @@
 #include "ftype.h"
 #include "wiiload.h"
 #include "tinyload_elf.h"
+#include "usbdvd.h"
 #include "usage.h"
 #include "sweeper.h"
 #include "irremote.h"
@@ -1001,6 +1002,7 @@ static void show_credits(void)
         "- TinySoundFont (Bernhard Schelling): MIDI\n"
         "- TiVo: TiVo mode's sounds\n"
         "- Tremor: Vorbis\n"
+        "- uLoader 5.1 (Hermes, GPL-2.0+): mload, ehcmodule and dip_plugin, for burned discs in a USB DVD drive\n"
         "- unarr (selmf, LZMA SDK by Igor Pavlov): zip, 7z and RAR 1.5 - 4\n"
         "- USB Loader GX: the anti-002 patch\n"
         "- VGMTrans: RSEQ sequences\n"
@@ -1822,6 +1824,8 @@ static bool system_menu(void)
         M_CLOCK,
         M_THEME,
         M_GAME,
+        M_GAME_USB,
+        M_EJECT,
         M_DUMP,
         M_BURN,
         M_FORMAT,
@@ -1885,6 +1889,8 @@ static bool system_menu(void)
             break;
         case G_DISCS:
             ITEM("Boot game disc (TinyLoad)", M_GAME);
+            ITEM("Boot a burned game disc in a USB DVD drive (cIOS 222)", M_GAME_USB);
+            ITEM("Eject the disc in a USB DVD drive", M_EJECT);
             ITEM("Dump a disc to ISO (Wii / GameCube / DVD / CD)", M_DUMP);
             ITEM("Burn a dumped ISO to DVD-R (USB burner)", M_BURN);
             break;
@@ -1991,6 +1997,47 @@ static bool system_menu(void)
                 return true;
             }
             return false;
+        case M_GAME_USB: {
+            if (nanddump_ios_busy()) {
+                ui_message("USB DVD GAME", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
+                           "Channel, start GodModeWii again, then boot the disc.");
+                return false;
+            }
+            int cios = usbdvd_cios();
+            if (!cios) {
+                ui_message("USB DVD GAME", C_RED, "This needs Hermes' cIOS 222, 223 or 224 (mload, rev 4 or later), as "
+                           "uLoader does. None is installed.");
+                return false;
+            }
+            char id[7], q[320];
+            if (!usbdvd_find(id)) {
+                ui_message("USB DVD GAME", C_RED, "No Wii disc found in a USB DVD drive. Put the burned disc in, then "
+                           "Remount drives.");
+                return false;
+            }
+            snprintf(q, sizeof(q), "Start %s from the USB DVD drive? GodModeWii loads cIOS %d with uLoader's USB and "
+                     "DVD modules, then TinyLoad runs the game on it. GodModeWii closes.", id, cios);
+            if (!ui_confirm("USB DVD GAME", C_CYAN, q)) return false;
+            if (launch_prepare_memory(tinyload_elf, tinyload_elf_size, "tinyload-usbdvd")) {
+                launch_requested = true;
+                exit_req = EXIT_LAUNCH;
+                return true;
+            }
+            return false;
+        }
+        case M_EJECT: {
+            int n = vfs_usb_eject();
+            ui_splash("Looking for drives...");
+            vfs_remount();                  /* the disc's volume is gone: as Remount drives */
+            emu_n = -1;
+            input_flush();
+            clip_clear();
+            free_dir();
+            cwd[0] = '\0';
+            if (n) status(C_GREEN, "Ejected.");
+            else ui_message("EJECT", C_RED, "No USB DVD drive took the eject command.");
+            return false;
+        }
         case M_FORMAT:
             format_menu();
             return false;

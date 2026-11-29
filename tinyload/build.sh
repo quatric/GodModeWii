@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds res/tinyload.elf (TinyLoad 0.2 by Hector Martin, GPL-2.0; https://wiibrew.org/wiki/TinyLoad) with devkitPPC.
-# The source here is the release's, unchanged except that main.c is built without -DDEBUG (no USB Gecko output).
+# The source here is the release's, built without -DDEBUG (no USB Gecko output); main.c also has GodModeWii's
+# USB DVD mode (see the "tinyload-usbdvd" check there and source/usbdvd.c).
 set -e
 cd "$(dirname "$0")"
 B=${DEVKITPPC:-/opt/devkitpro/devkitPPC}/bin/powerpc-eabi-
