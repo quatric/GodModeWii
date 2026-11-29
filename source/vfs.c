@@ -395,6 +395,69 @@ static bool not_storage(u16 vid, u16 pid)
 /* Returns how many volumes (drive / LUN) were found. Devices behind a hub are
  * flattened by IOS, so they show up in the same device list; the hub itself is
  * not mass storage and is skipped by the class filter. */
+static struct { usbstorage_handle *h; u8 lun; } blank[USB_SLOTS];
+static int blank_n;
+u8 vfs_scsi_sense[3];
+
+int vfs_usb_blank_count(void) { return blank_n; }
+
+/* One SCSI command over the drive's bulk-only transport (the way vfs_usb_dvd_pfi does it). data is 32-byte
+ * aligned; in: device to host. On failure vfs_scsi_sense holds the key / ASC / ASCQ. */
+static bool scsi_raw(usbstorage_handle *h, u8 lun, const u8 *cdb, u8 cl, void *data, u32 len, bool in)
+{
+    u8 *b = memalign(32, 32);
+    if (!b) return false;
+    memset(b, 0, 32);
+    memcpy(b, "USBC", 4);
+    u32 tag = ++h->tag;
+    b[4] = tag; b[5] = tag >> 8; b[6] = tag >> 16; b[7] = tag >> 24;
+    b[8] = len; b[9] = len >> 8; b[10] = len >> 16; b[11] = len >> 24;
+    b[12] = in ? 0x80 : 0;
+    b[13] = lun;
+    b[14] = cl;
+    memcpy(b + 15, cdb, cl);
+    bool ok = false;
+    LWP_MutexLock(h->lock);
+    if (USB_WriteBlkMsg(h->usb_fd, h->ep_out, 31, b) == 31) {
+        ok = true;
+        u8 ep = in ? h->ep_in : h->ep_out;
+        for (u32 off = 0; off < len && ok; ) {
+            u32 n = len - off < 16384 ? len - off : 16384;
+            if (USB_WriteBlkMsg(h->usb_fd, ep, n, (u8 *)data + off) != (s32)n) {
+                ok = false;
+                USB_ClearHalt(h->usb_fd, ep);
+            }
+            off += n;
+        }
+        memset(b, 0, 32);
+        s32 r = USB_WriteBlkMsg(h->usb_fd, h->ep_in, 13, b);
+        if (r != 13) {
+            USB_ClearHalt(h->usb_fd, h->ep_in);
+            r = USB_WriteBlkMsg(h->usb_fd, h->ep_in, 13, b);
+        }
+        ok = r == 13 && !memcmp(b, "USBS", 4) && !b[12] && ok;
+    }
+    LWP_MutexUnlock(h->lock);
+    free(b);
+    return ok;
+}
+
+bool vfs_usb_scsi(int bi, const u8 *cdb, u8 cl, void *data, u32 len, bool in)
+{
+    if (bi < 0 || bi >= blank_n) return false;
+    bool ok = scsi_raw(blank[bi].h, blank[bi].lun, cdb, cl, data, len, in);
+    if (!ok && cdb[0] != 0x03) {                    /* REQUEST SENSE */
+        u8 rs[6] = { 0x03, 0, 0, 0, 18, 0 };
+        u8 *sb = memalign(32, 32);
+        vfs_scsi_sense[0] = vfs_scsi_sense[1] = vfs_scsi_sense[2] = 0;
+        if (sb && scsi_raw(blank[bi].h, blank[bi].lun, rs, 6, sb, 18, true)) {
+            vfs_scsi_sense[0] = sb[2] & 15; vfs_scsi_sense[1] = sb[12]; vfs_scsi_sense[2] = sb[13];
+        }
+        free(sb);
+    }
+    return ok;
+}
+
 static int usb_scan_once(void)
 {
     static usb_device_entry list[32];
@@ -409,6 +472,7 @@ static int usb_scan_once(void)
     for (int i = 0; i < uhandles_open; i++)
         USBStorage_Close(&uhandle[i]);
     uhandles_open = 0;
+    blank_n = 0;
     usb_diag[0] = '\0';
     if (USB_GetDeviceList(list, 32, USB_CLASS_MASS_STORAGE, &cnt) < 0)
         return 0;
@@ -436,6 +500,7 @@ static int usb_scan_once(void)
         }
 
         int first = slot;
+        bool kept = false;
         int luns = (int)h->max_lun;            /* libogc already stores the LUN count */
         if (luns < 1) luns = 1;
         for (int l = 0; l < luns && slot < USB_SLOTS; l++) {
@@ -448,6 +513,11 @@ static int usb_scan_once(void)
                 continue;
             }
             if (USBStorage_ReadCapacity(h, l, &ss, &ns) < 0 || ss == 0) {
+                if (blank_n < USB_SLOTS) {      /* a burner with a blank disc: kept for vfs_usb_scsi */
+                    blank[blank_n].h = h;
+                    blank[blank_n++].lun = l;
+                    kept = true;
+                }
                 if (!usb_diag[0])
                     snprintf(usb_diag, sizeof(usb_diag), "%04X:%04X has no media", list[d].vid,
                              list[d].pid);
@@ -473,7 +543,7 @@ static int usb_scan_once(void)
             slot++;
         }
 
-        if (slot == first)
+        if (slot == first && !kept)
             USBStorage_Close(h);            /* nothing usable on it */
         else
             uhandles_open++;

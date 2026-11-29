@@ -24,6 +24,7 @@
 #include "nanddump.h"
 #include "sysinfo.h"
 #include "discdump.h"
+#include "burn.h"
 #include "savemgr.h"
 #include "fat32fmt.h"
 #include "bootopts.h"
@@ -1822,6 +1823,7 @@ static bool system_menu(void)
         M_THEME,
         M_GAME,
         M_DUMP,
+        M_BURN,
         M_FORMAT,
         M_SAVES,
         M_NAND,
@@ -1884,6 +1886,7 @@ static bool system_menu(void)
         case G_DISCS:
             ITEM("Boot game disc (TinyLoad)", M_GAME);
             ITEM("Dump a disc to ISO (Wii / GameCube / DVD / CD)", M_DUMP);
+            ITEM("Burn a dumped ISO to DVD-R (USB burner)", M_BURN);
             break;
         case G_SAVES:
             ITEM("Save manager (Wii saves, GameCube memory cards)", M_SAVES);
@@ -1998,6 +2001,10 @@ static bool system_menu(void)
                 return false;
             }
             discdump_run();
+            reload_keep_safe();
+            return false;
+        case M_BURN:
+            burn_run();
             reload_keep_safe();
             return false;
         case M_MIIS:

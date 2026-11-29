@@ -27,6 +27,7 @@
 #endif
 
 #include "discdump.h"
+#include "burn.h"
 #include "virt.h"
 #include "vfs.h"
 #include "ui.h"
@@ -887,6 +888,7 @@ void discdump_run(void)
     char msg[VFS_PATH_MAX + 600];
     bool good = run_dump(dev, &o, &r, src_name, true, msg, sizeof(msg));
     ui_message(good ? "DISC DUMPED" : T, good ? C_GREEN : r.wfail ? C_RED : C_YELLOW, msg);
+    if (good) burn_offer(o.part_size ? (snprintf(msg, sizeof(msg), "%s.part0.iso", o.base), msg) : o.path);
 }
 
 /* ---------------------------------------------------------------- drive stress test */
