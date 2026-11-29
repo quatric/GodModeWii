@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.17.7
 
-- d2x cIOS installer: `ciosmaps.xml` is now read the way the official d2x installer reads it (with mxml, every declared group, base, content, module, patch and patch-size count checked, every module loaded; anything off refuses the whole file), where 0.17.5 and 0.17.6 scanned the text for the bases they wanted. It also refuses a recipe for the other console type (Wii / vWii).
+**d2x cIOS and patched IOS installers** (fixes to 0.17.5 / 0.17.6; checked against Nintendo's server, not yet on a real console)
+- vWii: the vWii's IOS are downloaded from title 00000007-xx. 0.17.5 and 0.17.6 asked for 00000001-xx, where the vWii versions do not exist, so a vWii install would have stopped at the first download (nothing installed).
+- A TMD whose vWii flag doesn't match the console is refused, whatever its title ID says.
+- Replacing an older d2x cIOS (say revision 21010) compared its version with the base IOS's version and refused; it now compares with the revision being installed.
+- `ciosmaps.xml` is read the way the official d2x installer reads it (with mxml; every declared group, base, content, module, patch and patch-size count checked, every module loaded; anything off refuses the whole file) instead of scanning its text. A recipe for the other console type is refused.
+- The Wii and vWii patched-IOS version tables were checked against the server: each is its latest version.
 
 ## 0.17.6
 

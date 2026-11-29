@@ -118,7 +118,7 @@ static u8 *http_get(const char *host, const char *path, u32 *outlen)
         if (r <= 0) goto out;
         sent += r;
     }
-    char head[1024];
+    char head[2048];
     u32 hl = 0;
     long want = -1;
     bool body = false;
@@ -578,10 +578,13 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
     char path[160];
     u32 l0 = 0, l1 = 0;
 
+    /* Nintendo serves the vWii's IOS under title 00000007-xx (their TMD and ticket name 00000001-xx inside), the Wii's
+     * under 00000001-xx: with the wrong one the versions 404 (checked against the server) */
+    const u32 major = g_is_vwii ? 7 : 1;
     g_step = 0;
     g_steps = 3;
-    snprintf(path, sizeof(path), ver > 0 ? "/ccs/download/00000001%08x/tmd.%d" : "/ccs/download/00000001%08x/tmd",
-             (unsigned)ios, ver);
+    snprintf(path, sizeof(path), ver > 0 ? "/ccs/download/%08x%08x/tmd.%d" : "/ccs/download/%08x%08x/tmd",
+             (unsigned)major, (unsigned)ios, ver);
     g_l1 = "Getting the IOS's TMD";
     if (!(t0 = nus_get(path, &l0))) FAIL(input_cancel_held() ? "Stopped. Nothing was installed." :
                                          "Couldn't get IOS%u's TMD from Nintendo's update server.", (unsigned)ios);
@@ -592,10 +595,14 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
         FAIL("IOS%u's TMD is for a different title.", (unsigned)ios);
     int got_ver = be16(t0 + 0x1DC);
     if (ver > 0 && got_ver != ver) FAIL("The server's IOS%u is version %d, not the expected %d.", (unsigned)ios, got_ver, ver);
-    if (installed > got_ver && !stub)
-        FAIL("skip: IOS%u v%d is installed, newer than the server's v%d", (unsigned)ios, installed, got_ver);
+    /* byte 0x183 of the TMD is the vWii flag: a Wii IOS on a vWii (or the reverse) bricks, whatever the title ID says */
+    if ((t0[0x183] != 0) != g_is_vwii)
+        FAIL("IOS%u from the server is for the %s, not this console, so nothing was installed.", (unsigned)ios, g_is_vwii ? "Wii" : "vWii");
+    int target = cx ? cx->g->rev : got_ver;                 /* what the slot will hold */
+    if (installed > target && !stub)
+        FAIL("skip: IOS%u v%d is installed, newer than v%d", (unsigned)ios, installed, target);
 
-    snprintf(path, sizeof(path), "/ccs/download/00000001%08x/cetk", (unsigned)ios);
+    snprintf(path, sizeof(path), "/ccs/download/%08x%08x/cetk", (unsigned)major, (unsigned)ios);
     g_l1 = "Getting the IOS's ticket";
     if (!(c0 = nus_get(path, &l1)) || l1 < 0x2A4 || be32(c0) != 0x10001 || be32(c0 + 0x1DC) != 1 || be32(c0 + 0x1E0) != ios)
         FAIL("Couldn't get IOS%u's ticket from Nintendo's update server.", (unsigned)ios);
@@ -635,7 +642,7 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
         snprintf(l, sizeof(l), "Downloading IOS%u, part %d of %d", (unsigned)ios, i + 1, n);
         g_l1 = l;
         g_step = i + 1;
-        snprintf(path, sizeof(path), "/ccs/download/00000001%08x/%08x", (unsigned)ios, (unsigned)cid);
+        snprintf(path, sizeof(path), "/ccs/download/%08x%08x/%08x", (unsigned)major, (unsigned)ios, (unsigned)cid);
         u32 cl = 0;
         u8 *c = nus_get(path, &cl);
         if (!c || cl < enc) {
