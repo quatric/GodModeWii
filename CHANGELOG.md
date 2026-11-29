@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.9
+
+**USB drives** (fixes a crash at start-up, "Exception (DSI) occurred" while looking for drives)
+- A USB drive whose sectors are larger than 512 bytes (4K hard disks, USB DVD drives) overflowed the 512-byte buffers the ext and partition probes read it into, and GodModeWii crashed on start-up. Those buffers now hold a whole sector of the drive.
+- The USB drives' size and sector size are now handed to the FAT / exFAT / ext driver (libdvm), which refused a drive that reported 0 sectors, so FAT and exFAT USB drives didn't mount in the release builds.
+
 ## 0.17.8
 
 **d2x cIOS and patched IOS installers: more brick safety** (compared with the d2x cIOS installer's source and ModMii / SysCheck practice)

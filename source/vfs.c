@@ -358,7 +358,9 @@ USB_IFACE(0) USB_IFACE(1) USB_IFACE(2) USB_IFACE(3) USB_IFACE(4) USB_IFACE(5) US
 
 #define USB_ENTRY(I) { DEVICE_TYPE_WII_USB, FEATURE_MEDIUM_CANREAD | FEATURE_MEDIUM_CANWRITE | FEATURE_WII_USB, \
     us_startup_##I, us_inserted_##I, us_read_##I, us_write_##I, us_erase_##I, us_flush_##I, us_shutdown_##I }
-static const DISC_INTERFACE usb_iface[USB_SLOTS] = { USB_ENTRY(0), USB_ENTRY(1), USB_ENTRY(2),
+/* Not const: the drive's size and sector size are filled in when its slot is found (libdvm refuses a disc that
+ * says 0 sectors, and sizes its buffers by bytesPerSector). */
+static DISC_INTERFACE usb_iface[USB_SLOTS] = { USB_ENTRY(0), USB_ENTRY(1), USB_ENTRY(2),
                                                      USB_ENTRY(3), USB_ENTRY(4), USB_ENTRY(5),
                                                      USB_ENTRY(6), USB_ENTRY(7) };
 
@@ -568,6 +570,9 @@ static int usb_scan_once(void)
             uslot[slot].sectors = ns;
             uslot[slot].ok = true;
             uslot[slot].hidden = false;
+            /* libogc2 declares these const; usb_iface is this file's own non-const array */
+            *(sec_t *)&usb_iface[slot].numberOfSectors = ns;
+            *(uint32_t *)&usb_iface[slot].bytesPerSector = ss;
             {
                 /* ustealth / USBHide marks a drive by changing the last MBR byte to 0xAB */
                 u8 *mbr = memalign(32, ss > 512 ? ss : 512);
@@ -753,9 +758,16 @@ static bool scan_exfat(const DISC_INTERFACE *io, u8 *buf)
     return false;
 }
 
+/* A buffer for one sector of `io`, never less than `min`: a drive's sector can be 2048 or 4096 bytes (USB DVD
+ * drives, 4K hard disks), and a read of "1 sector" fills all of it. */
+static u8 *sector_buf(const DISC_INTERFACE *io, u32 min)
+{
+    return memalign(32, io->bytesPerSector > min ? io->bytesPerSector : min);
+}
+
 static bool disc_is_exfat(const DISC_INTERFACE *io)
 {
-    u8 *buf = memalign(32, 4096);
+    u8 *buf = sector_buf(io, 4096);
     bool exfat = buf && scan_exfat(io, buf);
     free(buf);
     return exfat;
@@ -805,7 +817,7 @@ static int find_ext(const DISC_INTERFACE *io, sec_t *start)
 {
     static const u8 gpt_linux[16] = { 0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47,
                                       0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4 };
-    u8 *buf = memalign(32, 512), *mbr = memalign(32, 512);
+    u8 *buf = sector_buf(io, 512), *mbr = sector_buf(io, 512);
     bool found = false;
 
     if (!buf || !mbr || !io->readSectors((DISC_INTERFACE *)io, 0, 1, mbr))
@@ -913,7 +925,7 @@ static int list_parts(const DISC_INTERFACE *io, part_info *out, int max)
 {
     static const u8 gpt_basic_data[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44,
                                            0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
-    u8 *buf = memalign(32, 512), *tab = memalign(32, 512);
+    u8 *buf = sector_buf(io, 512), *tab = sector_buf(io, 512);
     int n = 0;
     if (!buf || !tab || !io->readSectors((DISC_INTERFACE *)io, 0, 1, tab) || tab[510] != 0x55 || tab[511] != 0xAA)
         goto done;
