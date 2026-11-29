@@ -4,15 +4,17 @@
  * big or little endian), the MFS volume set (the "MFS" partitions strung together in the order the volume header
  * lists them), the zone maps (only the inode zones are needed), the inode table (fsid * 0x106d9 hashing, chained
  * inodes) and the directory objects. Folders are read when opened. A file is an MFS object: a recording
- * (tyStream, in the media region), a database object (tyDb), a plain file or an inline one; they are read as their
- * raw bytes. Only the first drive of a two-drive TiVo can be read (a partition on hdb is missing, so what lives
+ * (tyStream, in the media region) or a plain file, read as its raw bytes, or a database object (tyDb) shown as its
+ * dump, like mfs-utils' dump object by ID (the raw bytes of one only point into the database). Only the first drive of a two-drive TiVo can be read (a partition on hdb is missing, so what lives
  * there fails). Not tested against a real TiVo drive.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 
 #include "archive.h"
+#include "mfsdbschema.h"
 
 #define MAX_PARTS 256
 #define MAX_VOLS 16
@@ -43,6 +45,9 @@ typedef struct {
     uint8_t cache[512];                 /* the last inode read, by fsid */
     uint32_t cache_fsid;
     bool cache_ok;
+    char *dump;                         /* the last object dumped, by fsid */
+    size_t dump_n;
+    uint32_t dump_fsid;
 } mfs_t;
 
 static uint32_t crc_tab[256];
@@ -325,12 +330,105 @@ static int32_t inode_read(const archive_t *a, const mfs_t *m, const uint8_t *in,
     return (int32_t)done;
 }
 
+/* ---------------------------------------------------------------- objects, dumped by ID */
+
+/* An MFS database object (tyDb) as text, the way mfs-utils' object dump shows it: each sub-object by its schema name
+ * with its attributes (integers, strings, object references fsid/sub-object, file fsids). The raw bytes are only
+ * pointers into the database; this is what the object says. */
+#define DUMP_MAX (48 * 1024)
+
+typedef struct { char *p; size_t n, cap; } sb_t;
+
+static void sb_add(sb_t *s, const char *f, ...) __attribute__((format(printf, 2, 3)));
+static void sb_add(sb_t *s, const char *f, ...)
+{
+    if (s->n + 1 >= s->cap) return;
+    va_list ap;
+    va_start(ap, f);
+    int w = vsnprintf(s->p + s->n, s->cap - s->n, f, ap);
+    va_end(ap);
+    if (w > 0) s->n = s->n + (size_t)w < s->cap ? s->n + (size_t)w : s->cap - 1;
+}
+
+static void dump_object(const mfs_t *m, uint32_t fsid, const uint8_t *buf, uint32_t n, sb_t *o)
+{
+    sb_add(o, "fsid %u, tyDb, %u bytes\n", (unsigned)fsid, (unsigned)n);
+    if (n < 8) { sb_add(o, "(no object data)\n"); return; }
+    uint32_t size = m32(m, buf + 4);
+    if (size > n) size = n;
+    int idx = 0;
+    for (uint32_t ofs = 8; ofs + 16 <= size; idx++) {
+        uint32_t sl = m16(m, buf + ofs), ot = m16(m, buf + ofs + 4), id = m32(m, buf + ofs + 12);
+        if (sl < 16 || ofs + sl > size) break;
+        const struct mfs_db_object_schema_s *os = ot < (uint32_t)mfs_db_schema_nobjects && mfs_db_schema[ot].name ? &mfs_db_schema[ot] : NULL;
+        if (os) sb_add(o, "\n%s  (sub-object %d, id %u, flags 0x%x)\n", os->name, idx, (unsigned)id, (unsigned)m16(m, buf + ofs + 6));
+        else sb_add(o, "\ntype %u  (sub-object %d, id %u, flags 0x%x)\n", (unsigned)ot, idx, (unsigned)id, (unsigned)m16(m, buf + ofs + 6));
+        for (uint32_t a = ofs + 16; a + 4 <= ofs + sl;) {
+            uint32_t at = m16(m, buf + a), al = m16(m, buf + a + 2), ty = at >> 14, aid = at & 0x3fff;
+            if (al < 4 || a + al > ofs + sl) break;
+            const uint8_t *d = buf + a + 4;
+            uint32_t dl = al - 4;
+            if (os && aid < os->nattributes && os->attributes[aid].name) sb_add(o, "  %s = ", os->attributes[aid].name);
+            else sb_add(o, "  attr %u = ", (unsigned)aid);
+            if (ty == 1) {                                   /* strings, one after another */
+                for (uint32_t i = 0, first = 1; i < dl && d[i];) {
+                    sb_add(o, first ? "\"" : ", \"");
+                    first = 0;
+                    for (; i < dl && d[i]; i++) sb_add(o, "%c", d[i] >= 32 && d[i] < 127 ? d[i] : '?');
+                    sb_add(o, "\"");
+                    i++;
+                }
+            } else if (ty == 2) {                            /* object references: fsid / sub-object */
+                for (uint32_t i = 0; i + 8 <= dl; i += 8) sb_add(o, "%s%u/%d", i ? ", " : "", (unsigned)m32(m, d + i), (int)m32(m, d + i + 4));
+            } else {                                         /* integers, and file fsids */
+                for (uint32_t i = 0; i + 4 <= dl; i += 4) sb_add(o, "%s%d", i ? ", " : "", (int)m32(m, d + i));
+                if (ty == 3) sb_add(o, "   (file fsid)");
+            }
+            sb_add(o, "\n");
+            a += (al + 3) & ~3u;
+        }
+        ofs += sl;
+    }
+}
+
+/* the dump text of a fsid, kept for the reads that follow */
+static char *dump_text(archive_t *a, mfs_t *m, uint32_t fsid, size_t *len)
+{
+    if (m->dump && m->dump_fsid == fsid) { *len = m->dump_n; return m->dump; }
+    uint8_t in[512];
+    if (!find_inode(a, m, fsid, in)) return NULL;
+    uint64_t size = inode_bytes(m, in);
+    if (size > DUMP_MAX) size = DUMP_MAX;
+    uint8_t *d = malloc((size_t)size + 8);
+    if (!d) return NULL;
+    memset(d, 0, (size_t)size + 8);
+    if (size && inode_read(a, m, in, size, 0, d, (uint32_t)size) < 0) { free(d); return NULL; }
+    if (!m->dump) m->dump = malloc(DUMP_MAX + 4096);
+    if (!m->dump) { free(d); return NULL; }
+    sb_t o = { m->dump, 0, DUMP_MAX + 4096 };
+    dump_object(m, fsid, d, (uint32_t)size, &o);
+    free(d);
+    m->dump_n = o.n;
+    m->dump_fsid = fsid;
+    *len = o.n;
+    return m->dump;
+}
+
 /* ---------------------------------------------------------------- the tree */
 
 static int32_t mfs_read(archive_t *a, const tnode *n, uint64_t off, void *buf, uint32_t len)
 {
     mfs_t *m = a->priv;
     uint8_t in[512];
+    if (n->c == tyDb) {                                  /* a database object reads as its dump */
+        size_t tl;
+        char *t = dump_text(a, m, (uint32_t)n->a, &tl);
+        if (!t) return -1;
+        if (off >= tl) return 0;
+        if (len > tl - off) len = (uint32_t)(tl - off);
+        memcpy(buf, t + off, len);
+        return (int32_t)len;
+    }
     if (!find_inode(a, m, (uint32_t)n->a, in)) return -1;
     return inode_read(a, m, in, n->size, off, buf, len);
 }
@@ -363,7 +461,12 @@ static bool add_kids(archive_t *a, mfs_t *m, uint32_t fsid, int parent, int dept
         tree_clean_name(name);
         if (!name[0] || ++*count > MAX_KIDS) continue;
         uint64_t fsz = 0;
-        if (ty != tyDir) {
+        if (ty == tyDb) {                                /* shown as the object's dump: its size is the text's */
+            size_t tl;
+            if (dump_text(a, m, kid, &tl)) fsz = tl;
+            size_t ln = strlen(name);
+            if (ln + 5 < sizeof(name)) memcpy(name + ln, ".txt", 5);
+        } else if (ty != tyDir) {
             uint8_t ki[512];
             if (find_inode(a, m, kid, ki)) fsz = inode_bytes(m, ki);
         }
@@ -379,7 +482,12 @@ static bool mfs_expand(archive_t *a, int node)
     return add_kids(a, a->priv, (uint32_t)a->tree.n[node].a, node, 0, &count);
 }
 
-static void mfs_destroy(archive_t *a) { free(a->priv); }
+static void mfs_destroy(archive_t *a)
+{
+    mfs_t *m = a->priv;
+    if (m) free(m->dump);
+    free(m);
+}
 
 bool arc_mfs_probe(const src_t *file, const char *name)
 {
