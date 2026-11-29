@@ -485,8 +485,9 @@ static void progress(u32 done, u64 began)
     u64 rate = ms ? (u64)done * SEC * 1000 / ms : 0;
     u32 eta = rate ? (u32)((u64)(S.sectors - done) * SEC / rate) : 0;
     char l1[96], l2[96];
-    snprintf(l1, sizeof(l1), "%u / %u MB   %u.%u MB/s   %u:%02u left   (hold B to stop)",
-             (unsigned)((u64)done * SEC >> 20), (unsigned)((u64)S.sectors * SEC >> 20),
+    u32 pm = S.sectors ? (u32)((u64)done * 1000 / S.sectors) : 0;                   /* per mille: 42.5% */
+    snprintf(l1, sizeof(l1), "%u.%u%%   %u / %u MB   %u.%u MB/s   %u:%02u left   (hold B to stop)",
+             (unsigned)(pm / 10), (unsigned)(pm % 10), (unsigned)((u64)done * SEC >> 20), (unsigned)((u64)S.sectors * SEC >> 20),
              (unsigned)(rate >> 20), (unsigned)((rate % (1 << 20)) * 10 >> 20), eta / 60, eta % 60);
     snprintf(l2, sizeof(l2), "unreadable sectors: %u   retries: %d (+/-)   (1: %s the spiral)", (unsigned)bad_secs, retries, spiral_on ? "hide" : "show");
     int r = ui_rows() / 2 + 1, cols = ui_cols();
@@ -867,11 +868,36 @@ static bool raw_fallback(const char *err)
     return true;
 }
 
-void discdump_run(void)
+/* A quick action's source / target (quickact.c): the drive it names, or a message and -2 / -1 when it isn't there. */
+static int quick_source(int which, char *name, size_t n)
+{
+    if (which == 1) {
+        if (g_is_vwii || !AHBPROT_DISABLED) { ui_message(T, C_RED, "The Wii's disc drive can't be used here."); return -2; }
+        snprintf(name, n, "The Wii's disc drive");
+        return -1;
+    }
+    for (int s = 0; s < USB_SLOTS; s++)
+        if (vfs_usb_sector_size(s) == SEC) { snprintf(name, n, "USB CD / DVD drive %d", s + 1); return s; }
+    ui_message(T, C_RED, "No USB CD / DVD drive with a disc in it was found (put one in, then Remount drives).");
+    return -2;
+}
+
+static int quick_target(int which)
+{
+    for (int d = which == 1 ? DEV_SD : DEV_USB0; d <= (which == 1 ? DEV_SD : DEV_USB7); d++)
+        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) return d;
+    ui_message(T, C_RED, which == 1 ? "There is no writable SD card to save the ISO to." : "There is no writable USB drive to save the ISO to.");
+    return -1;
+}
+
+void discdump_run(void) { discdump_run_preset(NULL); }
+
+/* p: a quick action's settings (no questions, except for a disc it can't identify); NULL asks everything. */
+void discdump_run_preset(const dump_preset_t *p)
 {
     reset_state();
     char src_name[48], err[400] = "";
-    S.usb = pick_source(src_name, sizeof(src_name));
+    S.usb = p && p->src ? quick_source(p->src, src_name, sizeof(src_name)) : pick_source(src_name, sizeof(src_name));
     if (S.usb == -2) return;
     ui_splash("Reading the disc...");
     if (S.usb < 0 && !virt_disc_raw_begin()) {
@@ -883,37 +909,45 @@ void discdump_run(void)
     if (!bb || !bb2) { ui_message(T, C_RED, "Out of memory."); return; }
     if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
 
-    int dev = pick_target();
+    int dev = p && p->target ? quick_target(p->target) : pick_target();
     if (dev < 0) return;
     u64 bytes = (u64)S.sectors * SEC;
     bool fat = !g_devs[dev].exfat && !g_devs[dev].ntfs && !g_devs[dev].ext;
-    char q[600];
-    snprintf(q, sizeof(q), "%s%s%s\n%u MB, %u sectors\n\nSave it as GodModeWii/dumps/%s.iso on %s?%s%s\n\nWhat to do with a sector that "
-             "can't be read even after retries:",
-             S.kind, S.label[0] ? ": " : "", S.label, (unsigned)(bytes >> 20), (unsigned)S.sectors, S.name,
-             g_devs[dev].name, fat && bytes > FAT_PART ? "\n(FAT32: split into 4 GB parts, .part0.iso, .part1.iso...)" : "",
+    if (p) {
+        stop_on_bad = p->stop_on_bad;
+        use_css = false;
 #ifdef HAVE_DVDCSS
-             S.dvd || S.usb >= 0 ? "\nA DVD-Video is decrypted (CSS) with libdvdcss." : ""
+        use_css = p->css && (S.dvd || S.usb >= 0);
+#endif
+    } else {
+        char q[600];
+        snprintf(q, sizeof(q), "%s%s%s\n%u MB, %u sectors\n\nSave it as GodModeWii/dumps/%s.iso on %s?%s%s\n\nWhat to do with a sector that "
+                 "can't be read even after retries:",
+                 S.kind, S.label[0] ? ": " : "", S.label, (unsigned)(bytes >> 20), (unsigned)S.sectors, S.name,
+                 g_devs[dev].name, fat && bytes > FAT_PART ? "\n(FAT32: split into 4 GB parts, .part0.iso, .part1.iso...)" : "",
+#ifdef HAVE_DVDCSS
+                 S.dvd || S.usb >= 0 ? "\nA DVD-Video is decrypted (CSS) with libdvdcss." : ""
 #else
-             S.dvd || S.usb >= 0 ? "\nA DVD-Video stays CSS-scrambled (built without libdvdcss)." : ""
+                 S.dvd || S.usb >= 0 ? "\nA DVD-Video stays CSS-scrambled (built without libdvdcss)." : ""
 #endif
-             );
-    ui_message(T, C_CYAN, q);
-    const char *modes[] = { "Fill it with 0x55, log it and go on", "Stop the dump there (CleanRip's way)" };
-    int m = ui_menu("UNREADABLE SECTORS", modes, NULL, 2, 0);
-    if (m < 0) return;
-    stop_on_bad = m == 1;
+                 );
+        ui_message(T, C_CYAN, q);
+        const char *modes[] = { "Fill it with 0x55, log it and go on", "Stop the dump there (CleanRip's way)" };
+        int m = ui_menu("UNREADABLE SECTORS", modes, NULL, 2, 0);
+        if (m < 0) return;
+        stop_on_bad = m == 1;
 
-    use_css = false;
+        use_css = false;
 #ifdef HAVE_DVDCSS
-    use_css = false;                    /* raw unless chosen: ARccOS discs can't be told apart and hang libdvdcss */
-    if (S.dvd || S.usb >= 0) {
-        const char *cm[] = { "Raw, still scrambled (safe with ARccOS discs)", "Decrypt the CSS with libdvdcss" };
-        int c = ui_menu("DVD-VIDEO", cm, NULL, 2, 0);
-        if (c < 0) return;
-        use_css = c == 1;
-    }
+        use_css = false;                    /* raw unless chosen: ARccOS discs can't be told apart and hang libdvdcss */
+        if (S.dvd || S.usb >= 0) {
+            const char *cm[] = { "Raw, still scrambled (safe with ARccOS discs)", "Decrypt the CSS with libdvdcss" };
+            int c = ui_menu("DVD-VIDEO", cm, NULL, 2, 0);
+            if (c < 0) return;
+            use_css = c == 1;
+        }
 #endif
+    }
 
     out_t o = { 0 };
     result_t r = { 0 };

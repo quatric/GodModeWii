@@ -13,6 +13,7 @@
 #include "iospatch.h"
 #include "hbcreborn.h"
 #include "cios.h"
+#include "gputest.h"
 #include "ui.h"
 #include "risk.h"
 #include "discdump.h"
@@ -162,11 +163,12 @@ void sysinfo_run(void)
             "Install the latest d2x cIOS (1 click, Wii or vWii)",
             "Install patched IOS (scan, then the missing ones)",
             "Disc drive stress test (Risky Mode)",
+            "GPU stress test (dots, fog, overdraw)",
             "NAND write test (Risky Mode)",
         };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true };
+        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 9, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 10, sel, "A Select   B Back");
         if (r < 0) return;
         sel = r;
         if (r == 0) {
@@ -187,6 +189,8 @@ void sysinfo_run(void)
             ios_patched_install();
         } else if (r == 7) {
             discdump_stress_test();
+        } else if (r == 8) {
+            gputest_run();
         } else {
             nand_test_menu();
         }

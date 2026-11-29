@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Disc dumper: the progress shows a percentage.
+- Quick actions (home menu): dumps set up once the way you want (from the Wii's drive or the first USB drive, to the SD card or the first USB drive, 0x55 or stop on an unreadable sector, CSS) and run from one list with no questions. Two come ready: "0x55 on bad sectors" and "stop on a bad sector". Saved in sd:/apps/GodModeWii/quick_actions.txt.
+- GPU stress test (CONSOLE menu): flat full-screen colours, depth fog with blending, heavy overdraw and gradients in turn, to look for the dots some old consoles' graphics chip draws under load. Not yet tried on a console that shows them.
 - Copy a disc straight to a blank DVD-R / DVD+R in a USB burner (FILES menu, next to the burn-an-ISO item): the disc is read in the Wii's drive (or a USB drive) and written to the burner as it goes, no ISO in between. Sector for sector, at the burner's slowest speed, with the MD5 / SHA-1 of what was read shown at the end. A sector that can't be read stops the copy (the blank is then ruined) rather than burning filler into it. Not yet tried on a real burner.
 - Burning: three drive commands sent a stray byte after their data in the command's control byte; fixed.
 - Disc drive stress test and disc dumper: after a read error (a scratched disc) the drive's error code and the reset now go to the drive's registers with time limits, like the reads, instead of through IOS, where a drive that had just failed a read could leave the call waiting for ever. A drive that still won't answer ends the test with a message to power the Wii off and on. Not yet tried on a scratched disc.
