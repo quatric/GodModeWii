@@ -177,7 +177,7 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Sound effects (off until you turn them on) and the disc slot light (can be turned off)
 * A clock in the top bar of the browser
 * Lock the NAND again, remount drives, restart, exit
-* The HOME menu is grouped: drives and network, discs, saves and backups, console and system, tools, settings, and exit and power
+* The HOME menu keeps FTP, Wiiload and Remount drives up top; More... has discs, saves and backups, console and system, tools and settings, and Exit / power... the ways out
 * Checking for an update runs in the background after start-up, so the Wii boots straight into the browser
 
 **Safety and input**
@@ -431,7 +431,7 @@ See [docs/NETWORK.md](docs/NETWORK.md) for the full rules.
 | **B** | Up one folder (back to the drive list at the top) |
 | D-Pad Left / Right | Page up / down |
 | D-Pad Up / Down | Move (hold to scroll) |
-| **HOME** | HOME menu (HOME or B closes it) |
+| **HOME** | HOME menu (B goes back a level, HOME closes it) |
 
 **To copy or move:** copy (**+**) or cut (**-**), browse to the destination, and press **A** on the green `Paste` row at the top. A
 copy stays in the clipboard so you can paste it in several places. **1** on the `Paste` row empties it.

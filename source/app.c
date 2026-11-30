@@ -1847,8 +1847,19 @@ static bool system_menu(void)
         M_BOOTMII,
         M_PRIILOADER,
         M_SNTP,
-        M_CONBTN
+        M_CONBTN,
+        M_FAV,
+        M_MORE,
+        M_EXITS
     };
+
+    /* HOME holds the file and network essentials; the rest is a level down in More... and Exit / power...
+     * B goes back a level and HOME closes the menu from anywhere. */
+    static const char *const groups[] = {
+        "Discs", "Saves and backups", "Console and system", "Tools", "Settings", "Exit / power",
+    };
+    enum { G_HOME = -2, G_MORE = -1, G_DISCS, G_SAVES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT };
+    int g = G_HOME, sel[G_EXIT + 3] = { 0 };       /* each level's cursor, by g + 2 */
 
     for (;;) {
         if (cwd[0])
@@ -1856,43 +1867,28 @@ static bool system_menu(void)
         else
             draw_home();
 
-        /* The HOME menu in groups; B in a group goes back to the groups, B there closes the menu. */
-        static const char *const groups[] = {
-            "Drives and network", "Discs", "Saves and backups", "Console and system", "Tools", "Settings",
-            "Exit and power",
-        };
-        enum { G_DRIVES, G_DISCS, G_SAVES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT, G_COUNT };
-        const char *gitems[G_COUNT + 2];
-        int gn = 0, glock = -1, gfav = -1;
-        if (risk_unlocked() && !risk_forced()) { glock = gn; gitems[gn++] = "Lock risky options again"; }
-        fav_reload();
-        if (fav_count()) { gfav = gn; gitems[gn++] = "Favorite apps"; }
-        for (int g = 0; g < G_COUNT; g++) gitems[gn++] = groups[g];
-        int gr = ui_menu_ex("HOME", gitems, NULL, gn, 0, "A Open   B / HOME Back");
-        if (gr < 0)
-            return false;
-        if (gr == gfav) {
-            if (favorites_menu()) return true;
-            continue;
-        }
-        int g = gr - (glock >= 0 ? 1 : 0) - (gfav >= 0 ? 1 : 0);
-        if (gr == glock) g = -1;
-
         char theme_item[48], saver_item[56];
         const char *items[32];
         int code[32];
         int n = 0;
 #define ITEM(text, c) do { items[n] = (text); code[n++] = (c); } while (0)
         switch (g) {
-        case -1:
-            ITEM("Lock risky options again", M_LOCK);
-            break;
-        case G_DRIVES:
-            ITEM("Remount drives (SD / Gecko / USB)", M_REMOUNT);
+        case G_HOME:
             ITEM("FTP server", M_FTP);
             ITEM("Wiiload (receive apps, WADs and files)", M_WIILOAD);
-            ITEM("Set the clock from the internet (SNTP)", M_SNTP);
-            ITEM("Format a drive as FAT32 (only one HBC can't read)", M_FORMAT);
+            ITEM("Remount drives (SD / Gecko / USB)", M_REMOUNT);
+            fav_reload();
+            if (fav_count()) ITEM("Favorite apps", M_FAV);
+            if (risk_unlocked() && !risk_forced()) ITEM("Lock risky options again", M_LOCK);
+            ITEM("More...", M_MORE);
+            ITEM("Exit / power...", M_EXITS);
+            break;
+        case G_MORE:
+            ITEM("Discs...", G_DISCS);
+            ITEM("Saves and backups...", G_SAVES);
+            ITEM("Console and system...", G_CONSOLE);
+            ITEM("Tools...", G_TOOLS);
+            ITEM("Settings...", G_SETTINGS);
             break;
         case G_DISCS:
             ITEM("Boot game disc (TinyLoad)", M_GAME);
@@ -1918,6 +1914,7 @@ static bool system_menu(void)
             ITEM("Alarm clock", M_ALARM);
             ITEM("Calculator", M_CALC);
             ITEM("Clock and calendar", M_CLOCK);
+            ITEM("Format a drive as FAT32 (only one HBC can't read)", M_FORMAT);
             break;
         case G_SETTINGS:
             snprintf(theme_item, sizeof(theme_item), "Theme: %s", colors_name(colors_current()));
@@ -1932,6 +1929,7 @@ static bool system_menu(void)
             ITEM(input_console_mode() == 1 ? "Console buttons work the menus: always"
                  : input_console_mode() == 2 ? "Console buttons work the menus: off"
                  : "Console buttons work the menus: with no controller", M_CONBTN);
+            ITEM("Set the clock from the internet (SNTP)", M_SNTP);
             ITEM("Check for updates now", M_UPDATE);
             ITEM("About / credits", M_ABOUT);
             break;
@@ -1945,10 +1943,31 @@ static bool system_menu(void)
             break;
         }
 #undef ITEM
-        int r = g < 0 ? 0 : ui_menu_ex(groups[g], items, NULL, n, 0, "A Select   B Back");
-        if (r < 0)
+        int *at = &sel[g + 2];
+        if (*at >= n) *at = 0;
+        int r = ui_menu_ex(g == G_HOME ? "HOME" : g == G_MORE ? "More" : groups[g], items, NULL, n, *at,
+                           g == G_HOME ? "A Select   B / HOME Close" : "A Select   B Back   HOME Close");
+        if (r == UI_MENU_HOME || (r < 0 && g == G_HOME))
+            return false;
+        if (r < 0) {
+            g = g == G_MORE || g == G_EXIT ? G_HOME : G_MORE;
             continue;
+        }
+        *at = r;
+        if (g == G_MORE) {
+            g = code[r];
+            continue;
+        }
         switch (code[r]) {
+        case M_MORE:
+            g = G_MORE;
+            break;
+        case M_EXITS:
+            g = G_EXIT;
+            break;
+        case M_FAV:
+            if (favorites_menu()) return true;
+            break;
         case M_LOCK:
             risk_lock();
             status(C_GREEN, "Risky options locked.");
