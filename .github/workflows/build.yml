@@ -68,14 +68,14 @@ jobs:
           (cd dist && apt-get update -qq && apt-get install -y -qq zip >/dev/null && zip -qr ../GodModeWii.zip apps)
           # the same app for wiiload, which doesn't take an app inside a folder called apps: one folder with boot.dol in it
           mkdir -p dist-wiiload && cp -r dist/apps/GodModeWii dist-wiiload/GodModeWii
-          (cd dist-wiiload && zip -qr ../GodModeWii-wiiload.zip GodModeWii)
+          (cd dist-wiiload && zip -qr ../GodModeWii_wiiload.zip GodModeWii)
 
       - uses: actions/upload-artifact@v4
         with:
           name: GodModeWii
           path: |
             GodModeWii.zip
-            GodModeWii-wiiload.zip
+            GodModeWii_wiiload.zip
           if-no-files-found: error
 
   # Tags like v1.2.0 get their own release.
@@ -100,7 +100,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            Extract GodModeWii.zip to the root of your SD card (or USB drive) and open GodModeWii from the Homebrew Channel (or send GodModeWii-wiiload.zip with `wiiload`). **Modifying the NAND can brick your console** - read the README first.
+            Extract GodModeWii.zip to the root of your SD card (or USB drive) and open GodModeWii from the Homebrew Channel (or send GodModeWii_wiiload.zip with `wiiload`). **Modifying the NAND can brick your console** - read the README first.
           files: |
             out/GodModeWii.zip
-            out/GodModeWii-wiiload.zip
+            out/GodModeWii_wiiload.zip
