@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Deleting something that would brick the Wii (the NAND's /title and the other top folders, the Wii Menu, its IOS, /sys, /shared1) is now refused straight away, before the "Delete?" question, and a path written with doubled slashes (nand://title) can no longer slip past the brick guard.
 - Miis: "Put on this Wii" puts every marked Mii (all of them after marking all), asking plaza or parade once; it used to put only the one under the cursor. With none marked it still puts the highlighted one.
 - Miis: after a message such as "The Mii Parade is empty", the screen is cleared before the Miis menu comes back, so the message box no longer stays behind it.
 - d2x cIOS install: only wiidev/d2x-cios's release is used now; the fallback to xperia64's installer release is gone (the cIOS was already made inside GodModeWii, the release only supplies the modules and the recipe).

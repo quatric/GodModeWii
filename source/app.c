@@ -1134,6 +1134,8 @@ static void do_delete(void)
     int n;
     char **t = targets(&n);
     if (!n) return;
+    for (int i = 0; i < n; i++)                 /* what would brick the Wii isn't even asked about */
+        if (!risk_authorize_brick_only(t[i], "delete")) { free_paths(t, n); return; }
     char msg[300];
     if (n == 1)
         snprintf(msg, sizeof(msg), "Delete \"%s\"?\n\nThis cannot be undone.", vfs_basename(t[0]));

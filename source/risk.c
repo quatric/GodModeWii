@@ -159,7 +159,10 @@ const char *risk_brick_reason(const char *path)
     r++;
     char p[128];
     size_t n = 0;
-    for (; *r && n < sizeof(p) - 1; r++) p[n++] = (char)tolower((unsigned char)*r);
+    for (; *r && n < sizeof(p) - 1; r++) {                    /* lower case, repeated slashes collapsed ("nand://title") */
+        if (*r == '/' && n && p[n - 1] == '/') continue;
+        p[n++] = (char)tolower((unsigned char)*r);
+    }
     while (n > 1 && p[n - 1] == '/') n--;
     p[n] = 0;
     static const char *const tops[] = { "", "/", "/title", "/title/00000001", "/ticket", "/ticket/00000001", "/shared2",
@@ -181,6 +184,18 @@ const char *risk_brick_reason(const char *path)
     }
     #undef UNDER
     return NULL;
+}
+
+/* Only the brick guard (no Konami code), for asking before the user is asked anything else. */
+bool risk_authorize_brick_only(const char *path, const char *what)
+{
+    const char *why = vfs_dev_of(path) == DEV_NAND ? risk_brick_reason(path) : NULL;
+    if (!why) return true;
+    char m[400];
+    snprintf(m, sizeof(m), "GodModeWii won't %s this:\n\n%s\n\nThis change would brick the Wii, so it is refused even in "
+             "Risky Mode.", what ? what : "change", why);
+    ui_message("WOULD BRICK THE WII", C_RED, m);
+    return false;
 }
 
 bool risk_authorize(const char *path, const char *what)
