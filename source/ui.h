@@ -96,7 +96,6 @@ void ui_saver_load(void);
 int ui_saver_minutes(void);
 void ui_saver_set_minutes(int m);
 void ui_saver_start(void);
-bool ui_saver_active(void);
 void ui_saver_draw(void);                /* input.c: before each flip */
 bool ui_saver_input(bool activity);      /* input.c: after each poll; true swallows it */
 

@@ -13,7 +13,6 @@
 #define MAX_ENTRIES 20000
 #define MAX_DIR_BYTES (4u * 1024 * 1024)
 
-
 /* The user data of a disc image kept as raw sectors (.bin / .img of a CD: 2352 bytes with a sync, header and ECC
  * around each 2048; 2336 without the sync) is made to look like plain 2048 byte sectors. */
 typedef struct { src_t base; uint32_t stride, hdr; } rawsec_t;
@@ -45,12 +44,6 @@ static bool optical_layout(const src_t *f, uint32_t *stride, uint32_t *hdr)
         if (!memcmp(h, "CD001", 5) || !memcmp(h, "BEA01", 5)) { *stride = lay[i][0]; *hdr = lay[i][1]; return true; }
     }
     return false;
-}
-
-bool arc_optical_probe(const src_t *f)
-{
-    uint32_t st, hd;
-    return optical_layout(f, &st, &hd);
 }
 
 /* out: f itself, or a 2048 byte sector view of it (closed with the archive: archive.c closes a->src when it differs) */

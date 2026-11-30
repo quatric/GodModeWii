@@ -163,7 +163,6 @@ archive_t *arc_zip7zrar_open(const src_t *file, const char *name);
 bool arc_gfa_probe(const src_t *file, const char *name);
 archive_t *arc_gfa_open(const src_t *file, const char *name);
 /* arc_iso9660.c: a CD / DVD image's data as 2048 byte sectors (raw 2352 / 2336 byte sector dumps unwrapped) */
-bool arc_optical_probe(const src_t *f);
 bool arc_optical_src(const src_t *f, src_t *out);
 archive_t *arc_cdda_open_slot(int slot);                       /* an audio CD in a USB drive: its tracks as .wav files */
 bool arc_mfs_probe(const src_t *file, const char *name);       /* a TiVo drive or image: its MFS volume */

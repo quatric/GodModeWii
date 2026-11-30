@@ -18,7 +18,6 @@ bool trk_is_mod_sig(const uint8_t *sig);
 /* Parses a whole module (copies what it needs). NULL if it is not one, or is too damaged. */
 trk_t *trk_open(const uint8_t *data, uint32_t len, int rate);
 const char *trk_format(const trk_t *t);     /* "MOD", "S3M", "XM", "IT" */
-const char *trk_title(const trk_t *t);
 int trk_channels(const trk_t *t);
 uint64_t trk_frames(const trk_t *t);        /* length of one play-through, in frames */
 /* interleaved stereo; returns 0 at the end of the song */

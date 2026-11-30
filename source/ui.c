@@ -1409,8 +1409,6 @@ static void saver_stop(void)
     printf("\x1b[0m");
 }
 
-bool ui_saver_active(void) { return saver_on; }
-
 static void saver_box_blit(void);
 
 /* Before each flip: the next frame. */

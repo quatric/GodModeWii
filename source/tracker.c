@@ -1598,7 +1598,6 @@ const char *trk_format(const trk_t *t)
     static const char *const names[] = { "MOD", "S3M", "XM", "IT" };
     return names[t->fmt];
 }
-const char *trk_title(const trk_t *t) { return t->title; }
 int trk_channels(const trk_t *t) { return t->nchan; }
 uint64_t trk_frames(const trk_t *t) { return t->total; }
 void trk_rewind(trk_t *t) { state_reset(t); }
