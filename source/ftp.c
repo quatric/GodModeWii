@@ -1160,8 +1160,18 @@ static void run_command(sess_t *s, char *line)
             reply(s, "550 Can't read folder");
             return;
         }
+        /* LIST hides .DS_Store, ._* and Thumbs.db, so the client sees an empty folder: those files go too.
+         * Hidden folders stay, as they may hold real data. */
+        int left = 0;
+        for (int i = 0; i < n; i++) {
+            char p[VFS_PATH_MAX];
+            if (!l[i].is_dir && vfs_is_hidden_name(l[i].name) && vfs_join(p, sizeof(p), real, l[i].name) &&
+                vfs_remove(p, false))
+                continue;
+            left++;
+        }
         free(l);
-        if (n > 0) {
+        if (left > 0) {
             reply(s, "550 Folder isn't empty");
             return;
         }
