@@ -56,8 +56,10 @@ static bool iso_init(iso_t *s, const char *path, u64 *bytes)
     memset(s, 0, sizeof(*s));
     snprintf(s->base, sizeof(s->base), "%s", path);
     size_t l = strlen(s->base);
-    if (l > 10 && !strcmp(s->base + l - 10, ".part0.iso")) { s->parts = true; s->base[l - 10] = 0; }
-    else if (l > 4 && !strcmp(s->base + l - 4, ".iso")) s->base[l - 4] = 0;
+    if (l > 10 && !strcmp(s->base + l - 10, ".part0.iso")) {
+        s->parts = true;
+        s->base[l - 10] = 0;
+    } else if (l > 4 && !strcmp(s->base + l - 4, ".iso")) s->base[l - 4] = 0;
     else return false;
     *bytes = 0;
     for (int i = 0;; i++) {
@@ -83,7 +85,10 @@ static bool iso_read(iso_t *s, u8 *buf, u32 n)
         if (ferror(s->f)) return false;
         if (!s->parts) break;
         s->idx++;
-        if (!iso_open_part(s)) { s->idx--; break; }
+        if (!iso_open_part(s)) {
+            s->idx--;
+            break;
+        }
     }
     if (got < n) memset(buf + got, 0, n - got);
     return true;
@@ -92,7 +97,8 @@ static bool iso_read(iso_t *s, u8 *buf, u32 n)
 static void show(u32 done, u32 total, const char *what)
 {
     char l1[96];
-    snprintf(l1, sizeof(l1), "%s  %u / %u MB", what, (unsigned)((u64)done * SEC >> 20), (unsigned)((u64)total * SEC >> 20));
+    snprintf(l1, sizeof(l1), "%s  %u / %u MB", what,
+             (unsigned)((u64)done * SEC >> 20), (unsigned)((u64)total * SEC >> 20));
     int r = ui_rows() / 2 + 1, cols = ui_cols();
     ui_splash(T);
     ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(l1)) / 2, "", l1);
@@ -116,31 +122,55 @@ burn_stream_t *burn_stream_open(u32 secs, u32 kbps, char *msg, size_t mn)
     char se[40];
     burn_stream_t *s = calloc(1, sizeof(*s));
     u8 *d = memalign(32, WCHUNK * SEC + 64);
-    if (!s || !d) { snprintf(msg, mn, "Out of memory."); free(s); free(d); return NULL; }
+    if (!s || !d) {
+        snprintf(msg, mn, "Out of memory.");
+        free(s);
+        free(d);
+        return NULL;
+    }
     memset(d, 0, 64);
     u8 cap[9] = { 0, 0, 0, 0, 0, 0, 8, 0, 0 };            /* GET CONFIGURATION: the current profile */
-    if (!scsi(b, 0x46, cap, 10, d, 8, true)) { snprintf(msg, mn, "The drive didn't answer."); goto bad; }
+    if (!scsi(b, 0x46, cap, 10, d, 8, true)) {
+        snprintf(msg, mn, "The drive didn't answer.");
+        goto bad;
+    }
     u32 profile = d[6] << 8 | d[7];
     if (profile != 0x11 && profile != 0x1B) {
         snprintf(msg, mn, "Only a blank DVD-R or DVD+R can be written (the drive reports media type %04X).", profile);
         goto bad;
     }
     u8 di[9] = { 0, 0, 0, 0, 0, 0, 0, 34, 0 };            /* READ DISC INFORMATION: must be empty */
-    if (!scsi(b, 0x51, di, 10, d, 34, true) || (d[2] & 3) != 0) { snprintf(msg, mn, "The disc isn't blank."); goto bad; }
-    if (total > DVD5) { snprintf(msg, mn, "This is too big for a single-layer DVD."); goto bad; }
+    if (!scsi(b, 0x51, di, 10, d, 34, true) || (d[2] & 3) != 0) {
+        snprintf(msg, mn, "The disc isn't blank.");
+        goto bad;
+    }
+    if (total > DVD5) {
+        snprintf(msg, mn, "This is too big for a single-layer DVD.");
+        goto bad;
+    }
 
-    u8 spd[11] = { 0, 0xFF, 0xFF, kbps >> 8, kbps };    /* SET CD SPEED: read max, write at kbps (DVD 1x is 1385); optional */
+    /* SET CD SPEED: read max, write at kbps (DVD 1x is 1385); optional */
+    u8 spd[11] = { 0, 0xFF, 0xFF, kbps >> 8, kbps };
     scsi(b, 0xBB, spd, 12, NULL, 0, false);
 
     if (profile == 0x11) {                              /* DVD-R: disc-at-once, with the size reserved up front */
         memset(d, 0, 64);
-        d[8] = 0x05; d[9] = 0x32;
+        d[8] = 0x05;
+        d[9] = 0x32;
         d[10] = 0x42;                                    /* BUFE (buffer underrun protection) | write type 2: DAO */
         d[12] = 8;                                       /* data block type: mode 1, 2048 bytes */
         u8 ms[9] = { 0x10, 0, 0, 0, 0, 0, 0, 60, 0 };
-        if (!scsi(b, 0x55, ms, 10, d, 60, false)) { sense_text(se, sizeof(se)); snprintf(msg, mn, "The drive refused the write settings (%s).", se); goto bad; }
+        if (!scsi(b, 0x55, ms, 10, d, 60, false)) {
+            sense_text(se, sizeof(se));
+            snprintf(msg, mn, "The drive refused the write settings (%s).", se);
+            goto bad;
+        }
         u8 rt[11] = { 0, 0, 0, 0, total >> 24, total >> 16, total >> 8, total };
-        if (!scsi(b, 0x53, rt, 10, NULL, 0, false)) { sense_text(se, sizeof(se)); snprintf(msg, mn, "The drive refused to reserve the disc (%s).", se); goto bad; }
+        if (!scsi(b, 0x53, rt, 10, NULL, 0, false)) {
+            sense_text(se, sizeof(se));
+            snprintf(msg, mn, "The drive refused to reserve the disc (%s).", se);
+            goto bad;
+        }
     }
     memset(d, 0, WCHUNK * SEC);
     s->b = b;
@@ -181,9 +211,13 @@ bool burn_stream_close(burn_stream_t *s, bool complete, char *msg, size_t mn)
     if (complete) {
         while (s->lba < s->total) {                    /* the padding: zeros up to the ECC block */
             u32 n = s->total - s->lba < WCHUNK ? s->total - s->lba : WCHUNK;
-            if (!burn_stream_write(s, s->d, n * SEC)) { snprintf(msg, mn, "The drive stopped writing the padding."); goto out; }
+            if (!burn_stream_write(s, s->d, n * SEC)) {
+                snprintf(msg, mn, "The drive stopped writing the padding.");
+                goto out;
+            }
         }
     }
+
     scsi(s->b, 0x35, NULL, 10, NULL, 0, false);         /* SYNCHRONIZE CACHE */
     if (complete) {
         if (s->profile == 0x1B) {
@@ -191,14 +225,21 @@ bool burn_stream_close(burn_stream_t *s, bool complete, char *msg, size_t mn)
             scsi(s->b, 0x5B, ct, 10, NULL, 0, false);
         }
         u8 cs[9] = { 0, 0x02 };                         /* CLOSE TRACK / SESSION: close the session (finalize) */
-        if (!scsi(s->b, 0x5B, cs, 10, NULL, 0, false)) { sense_text(se, sizeof(se)); snprintf(msg, mn, "Written, but the drive didn't finalize the disc (%s).", se); goto out; }
+        if (!scsi(s->b, 0x5B, cs, 10, NULL, 0, false)) {
+            sense_text(se, sizeof(se));
+            snprintf(msg, mn, "Written, but the drive didn't finalize the disc (%s).", se);
+            goto out;
+        }
     }
+
     u8 ej[5] = { 0, 0, 0, 2, 0 };                       /* START STOP UNIT: eject */
     scsi(s->b, 0x1B, ej, 6, NULL, 0, false);
     u64 ms = ticks_to_millisecs(gettime()) - s->began;
     if (complete)
-        snprintf(msg, mn, "Burned %u MB in %u:%02u.\n\nThe tray was opened. Try the disc: a burned Wii game only starts on a Wii "
-                 "that can run backups.", (unsigned)((u64)s->total * SEC >> 20), (unsigned)(ms / 60000), (unsigned)(ms / 1000 % 60));
+        snprintf(msg, mn,
+            "Burned %u MB in %u:%02u.\n\nThe tray was opened. Try the disc: a burned Wii game only starts on a Wii "
+            "that can run backups.",
+            (unsigned)((u64)s->total * SEC >> 20), (unsigned)(ms / 60000), (unsigned)(ms / 1000 % 60));
     ok = complete;
 out:
     free(s->d);
@@ -211,8 +252,14 @@ static bool burn(iso_t *iso, u64 bytes, char *msg, size_t mn)
     u32 secs = (u32)((bytes + SEC - 1) / SEC);
     burn_stream_t *s = burn_stream_open(secs, 5524, msg, mn);   /* 4x DVD */
     if (!s) return false;
+
     u8 *d = memalign(32, WCHUNK * SEC + 64);
-    if (!d) { burn_stream_close(s, false, msg, mn); snprintf(msg, mn, "Out of memory."); return false; }
+    if (!d) {
+        burn_stream_close(s, false, msg, mn);
+        snprintf(msg, mn, "Out of memory.");
+        return false;
+    }
+
     u32 total = s->total;
     u64 last = 0;
     for (u32 lba = 0; lba < total; ) {
@@ -229,13 +276,18 @@ static bool burn(iso_t *iso, u64 bytes, char *msg, size_t mn)
             sense_text(se, sizeof(se));
             free(d);
             burn_stream_close(s, false, msg, mn);
-            snprintf(msg, mn, "The drive stopped writing at sector %u (%s). The disc is probably ruined.", (unsigned)lba, se);
+            snprintf(msg, mn, "The drive stopped writing at sector %u (%s). The disc is probably ruined.",
+                     (unsigned)lba, se);
             return false;
         }
         lba += n;
         u64 t = ticks_to_millisecs(gettime());
-        if (t - last >= 500 || lba == total) { last = t; show(lba, total, "Writing"); }
+        if (t - last >= 500 || lba == total) {
+            last = t;
+            show(lba, total, "Writing");
+        }
     }
+
     free(d);
     show(total, total, "Finishing");
     return burn_stream_close(s, true, msg, mn);
@@ -244,15 +296,21 @@ static bool burn(iso_t *iso, u64 bytes, char *msg, size_t mn)
 static bool start(const char *path)
 {
     if (vfs_usb_blank_count() < 1) {
-        ui_message(T, C_RED, "No USB DVD burner with a blank disc was found. Put a blank DVD-R in it, then Remount drives.");
+        ui_message(T, C_RED,
+                   "No USB DVD burner with a blank disc was found. Put a blank DVD-R in it, then Remount drives.");
         return false;
     }
     iso_t iso;
     u64 bytes;
-    if (!iso_init(&iso, path, &bytes)) { ui_message(T, C_RED, "Couldn't open that ISO."); return false; }
+    if (!iso_init(&iso, path, &bytes)) {
+        ui_message(T, C_RED, "Couldn't open that ISO.");
+        return false;
+    }
     char q[300], msg[400];
-    snprintf(q, sizeof(q), "Write %u MB to the blank disc in the USB burner?\n\nThis can't be stopped once it starts, and a "
-             "failed burn ruins the disc.", (unsigned)(bytes >> 20));
+    snprintf(q, sizeof(q),
+             "Write %u MB to the blank disc in the USB burner?\n\nThis can't be stopped once it starts, and a "
+             "failed burn ruins the disc.",
+             (unsigned)(bytes >> 20));
     bool go = ui_confirm(T, C_YELLOW, q);
     bool ok = go && burn(&iso, bytes, msg, sizeof(msg));
     if (iso.f) fclose(iso.f);
@@ -263,7 +321,8 @@ static bool start(const char *path)
 void burn_offer(const char *iso_path)
 {
     if (vfs_usb_blank_count() < 1) return;
-    if (ui_confirm(T, C_CYAN, "A USB burner with a blank disc is connected. Burn this dump to it now?")) start(iso_path);
+    if (ui_confirm(T, C_CYAN, "A USB burner with a blank disc is connected. Burn this dump to it now?"))
+        start(iso_path);
 }
 
 void burn_run(void)
@@ -287,7 +346,10 @@ void burn_run(void)
         }
         closedir(dp);
     }
-    if (!n) { ui_message(T, C_RED, "No ISO in GodModeWii/dumps on any drive. Dump a disc first."); return; }
+    if (!n) {
+        ui_message(T, C_RED, "No ISO in GodModeWii/dumps on any drive. Dump a disc first.");
+        return;
+    }
     int r = ui_menu("BURN WHICH ISO", items, NULL, n, 0);
     if (r >= 0) start(isos[r]);
 }

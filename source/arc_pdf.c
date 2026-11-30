@@ -105,7 +105,12 @@ typedef struct {
 } lex_t;
 
 static bool is_ws(uint8_t c) { return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32; }
-static bool is_delim(uint8_t c) { return c == '(' || c == ')' || c == '<' || c == '>' || c == '[' || c == ']' || c == '{' || c == '}' || c == '/' || c == '%'; }
+
+static bool is_delim(uint8_t c)
+{
+    return c == '(' || c == ')' || c == '<' || c == '>' || c == '[' || c == ']' || c == '{' || c == '}' ||
+           c == '/' || c == '%';
+}
 
 static void skip_ws(lex_t *l)
 {
@@ -178,6 +183,7 @@ static pv *parse(lex_t *l, int depth)
         a->v = items;
         return a;
     }
+
     if (c == '<' && l->pos + 1 < l->len && l->b[l->pos + 1] == '<') {
         l->pos += 2;
         pv *o = newv(d, V_DICT);
@@ -204,14 +210,17 @@ static pv *parse(lex_t *l, int depth)
         }
         return o;
     }
+
     if (c == '>' && l->pos + 1 < l->len && l->b[l->pos + 1] == '>') {
         l->pos += 2;
         return mkstr(d, V_OP, (const uint8_t *)">>", 2);
     }
+
     if (c == ']') {
         l->pos++;
         return mkstr(d, V_OP, (const uint8_t *)"]", 1);
     }
+
     if (c == '<') {                                   /* hex string */
         l->pos++;
         uint32_t start = l->pos;
@@ -233,6 +242,7 @@ static pv *parse(lex_t *l, int depth)
         if (v) v->s = (char *)tmp, v->n = n;
         return v;
     }
+
     if (c == '(') {                                   /* literal string */
         l->pos++;
         uint32_t start = l->pos, cap = 0;
@@ -243,6 +253,7 @@ static pv *parse(lex_t *l, int depth)
             else if (x == '(') nest++;
             else if (x == ')') nest--;
         }
+
         cap = l->pos - start + 1;
         uint8_t *o = amalloc(d, cap);
         if (!o) return NULL;
@@ -265,12 +276,15 @@ static pv *parse(lex_t *l, int depth)
             case 't': o[n++] = '\t'; break;
             case 'b': o[n++] = '\b'; break;
             case 'f': o[n++] = '\f'; break;
-            case '\r': if (p < end && l->b[p] == '\n') p++; break;
+            case '\r':
+                if (p < end && l->b[p] == '\n') p++;
+                break;
             case '\n': break;
             default:
                 if (x >= '0' && x <= '7') {
                     int v = x - '0';
-                    for (int k = 0; k < 2 && p < end && l->b[p] >= '0' && l->b[p] <= '7'; k++) v = v * 8 + (l->b[p++] - '0');
+                    for (int k = 0; k < 2 && p < end && l->b[p] >= '0' && l->b[p] <= '7'; k++)
+                        v = v * 8 + (l->b[p++] - '0');
                     o[n++] = (uint8_t)v;
                 } else o[n++] = x;
             }
@@ -279,6 +293,7 @@ static pv *parse(lex_t *l, int depth)
         if (v) v->s = (char *)o, v->n = n;
         return v;
     }
+
     if (c == '/') {                                   /* name, #xx escapes */
         l->pos++;
         uint32_t start = l->pos;
@@ -297,6 +312,7 @@ static pv *parse(lex_t *l, int depth)
         if (v) v->s = (char *)o, v->n = n;
         return v;
     }
+
     if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.') {
         uint32_t start = l->pos;
         long a, g;
@@ -308,7 +324,8 @@ static pv *parse(lex_t *l, int depth)
             if (q > p && read_int(l, &q, &g)) {
                 uint32_t r = q;
                 while (r < l->len && is_ws(l->b[r])) r++;
-                if (r > q && r < l->len && l->b[r] == 'R' && (r + 1 >= l->len || is_ws(l->b[r + 1]) || is_delim(l->b[r + 1]))) {
+                if (r > q && r < l->len && l->b[r] == 'R' &&
+                    (r + 1 >= l->len || is_ws(l->b[r + 1]) || is_delim(l->b[r + 1]))) {
                     l->pos = r + 1;
                     pv *v = newv(d, V_REF);
                     if (v) v->num = (double)a;
@@ -328,6 +345,7 @@ static pv *parse(lex_t *l, int depth)
         if (v) v->num = strtod(tmp, NULL);
         return v;
     }
+
     /* keyword / operator */
     uint32_t start = l->pos;
     while (l->pos < l->len && !is_ws(l->b[l->pos]) && !is_delim(l->b[l->pos])) l->pos++;
@@ -336,7 +354,11 @@ static pv *parse(lex_t *l, int depth)
         return mkstr(d, V_OP, l->b + start, 1);
     }
     uint32_t n = l->pos - start;
-    if (n == 4 && !memcmp(l->b + start, "true", 4)) { pv *v = newv(d, V_BOOL); if (v) v->num = 1; return v; }
+    if (n == 4 && !memcmp(l->b + start, "true", 4)) {
+        pv *v = newv(d, V_BOOL);
+        if (v) v->num = 1;
+        return v;
+    }
     if (n == 5 && !memcmp(l->b + start, "false", 5)) return newv(d, V_BOOL);
     if (n == 4 && !memcmp(l->b + start, "null", 4)) return newv(d, V_NULL);
     return mkstr(d, V_OP, l->b + start, n);
@@ -432,17 +454,24 @@ static void bput(buf_t *b, const void *src, uint32_t n)
         uint64_t nc = (uint64_t)(b->cap ? b->cap : 4096);
         while (nc < (uint64_t)b->n + n) nc *= 2;
         if (nc > PDF_MAX_STREAM + 65536u) {
-            if ((uint64_t)b->n + n > PDF_MAX_STREAM) { b->bad = true; return; }
+            if ((uint64_t)b->n + n > PDF_MAX_STREAM) {
+                b->bad = true;
+                return;
+            }
             nc = PDF_MAX_STREAM;
         }
         uint8_t *np = realloc(b->p, (size_t)nc);
-        if (!np) { b->bad = true; return; }
+        if (!np) {
+            b->bad = true;
+            return;
+        }
         b->p = np;
         b->cap = (uint32_t)nc;
     }
     memcpy(b->p + b->n, src, n);
     b->n += n;
 }
+
 static void bputc(buf_t *b, uint8_t c) { bput(b, &c, 1); }
 
 static bool f_flate(const uint8_t *s, uint32_t n, buf_t *o)
@@ -477,7 +506,12 @@ static bool f_lzw(const uint8_t *s, uint32_t n, buf_t *o, int early)
     while ((bitpos + width) <= n * 8u) {
         uint32_t code = 0;
         for (uint32_t k = 0; k < width; k++, bitpos++) code = code << 1 | ((s[bitpos >> 3] >> (7 - (bitpos & 7))) & 1);
-        if (code == 256) { next = 258; width = 9; prev = -1; continue; }
+        if (code == 256) {
+            next = 258;
+            width = 9;
+            prev = -1;
+            continue;
+        }
         if (code == 257) break;
         uint32_t c = code, sp = 0;
         if (c >= next) {                              /* KwKwK */
@@ -521,7 +555,10 @@ static bool f_a85(const uint8_t *s, uint32_t n, buf_t *o)
         uint8_t c = s[i];
         if (c == '~') break;
         if (is_ws(c)) continue;
-        if (c == 'z' && !k) { bput(o, "\0\0\0\0", 4); continue; }
+        if (c == 'z' && !k) {
+            bput(o, "\0\0\0\0", 4);
+            continue;
+        }
         if (c < '!' || c > 'u') return false;
         v = v * 85 + (c - '!');
         if (++k == 5) {
@@ -613,7 +650,8 @@ static bool decode(pdf_t *d, pv *dict, buf_t *o, bool *jpeg)
     buf_t cur = { 0 };
     bput(&cur, dict->stm, dict->stmlen);
     for (uint32_t i = 0; i < nf && !cur.bad; i++) {
-        pv *fi = f->t == V_ARR ? res(d, f->v[i]) : f, *pi = dp->t == V_ARR ? (i < dp->n ? res(d, dp->v[i]) : &NULLV) : dp;
+        pv *fi = f->t == V_ARR ? res(d, f->v[i]) : f,
+           *pi = dp->t == V_ARR ? (i < dp->n ? res(d, dp->v[i]) : &NULLV) : dp;
         if (fi->t != V_NAME) break;
         const char *fn = fi->s;
         buf_t nx = { 0 };
@@ -661,7 +699,8 @@ static bool index_objects(pdf_t *d)
             while (p < d->len && is_ws(b[p])) p++;
             if (!read_int(&l, &p, &gen) || p >= d->len || !is_ws(b[p])) continue;
             while (p < d->len && is_ws(b[p])) p++;
-            if (p + 3 > d->len || memcmp(b + p, "obj", 3) || (p + 3 < d->len && !is_ws(b[p + 3]) && !is_delim(b[p + 3])))
+            if (p + 3 > d->len || memcmp(b + p, "obj", 3) ||
+                (p + 3 < d->len && !is_ws(b[p + 3]) && !is_delim(b[p + 3])))
                 continue;
             if (on <= 0 || on >= PDF_MAX_OBJ) continue;
             if (!pass) {
@@ -760,7 +799,10 @@ static const uint16_t macroman[128] = {
     0x00AF, 0x02D8, 0x02D9, 0x02DA, 0x00B8, 0x02DD, 0x02DB, 0x02C7
 };
 
-static const struct { const char *n; uint16_t u; } glyphs[] = {
+static const struct {
+    const char *n;
+    uint16_t u;
+} glyphs[] = {
     { "space", ' ' }, { "exclam", '!' }, { "quotedbl", '"' }, { "numbersign", '#' }, { "dollar", '$' },
     { "percent", '%' }, { "ampersand", '&' }, { "quoteright", 0x2019 }, { "quotesingle", '\'' },
     { "parenleft", '(' }, { "parenright", ')' }, { "asterisk", '*' }, { "plus", '+' }, { "comma", ',' },
@@ -818,6 +860,7 @@ static void parse_cmap(pdf_t *d, font_t *f, pv *stm)
         free(b.p);
         return;
     }
+
     lex_t l = { d, b.p, b.n, 0 };
     uint32_t capm = 0;
     for (;;) {
@@ -888,7 +931,10 @@ static void font_init(pdf_t *d, font_t *f, pv *fd)
     pv *benc = enc->t == V_DICT ? dget(d, enc, "BaseEncoding") : enc;
     bool mac = is_name(benc, "MacRomanEncoding"), win = is_name(benc, "WinAnsiEncoding");
     for (int i = 0; i < 256; i++)
-        f->simple[i] = i >= 0x80 && mac ? macroman[i - 0x80] : i >= 0x80 && i < 0xA0 && win ? win1252[i - 0x80] : (uint32_t)i;
+        f->simple[i] = i >= 0x80 && mac ? macroman[i - 0x80] :
+                       i >= 0x80 && i < 0xA0 && win ? win1252[i - 0x80] :
+                       (uint32_t)i;
+
     if (enc->t == V_DICT) {
         pv *diff = dget(d, enc, "Differences");
         uint32_t code = 0;
@@ -902,6 +948,7 @@ static void font_init(pdf_t *d, font_t *f, pv *fd)
             }
         }
     }
+
     pv *tu = dget(d, fd, "ToUnicode");
     if (tu->t == V_DICT && tu->stm) parse_cmap(d, f, tu);
     if (f->two && !f->nmap && !f->nrng) f->unmapped = true;
@@ -919,7 +966,8 @@ static void put_utf8(buf_t *o, uint32_t u)
     if (u < 0x80) bputc(o, (uint8_t)u);
     else if (u < 0x800) bputc(o, (uint8_t)(0xC0 | u >> 6)), bputc(o, (uint8_t)(0x80 | (u & 63)));
     else if (u < 0x10000)
-        bputc(o, (uint8_t)(0xE0 | u >> 12)), bputc(o, (uint8_t)(0x80 | ((u >> 6) & 63))), bputc(o, (uint8_t)(0x80 | (u & 63)));
+        bputc(o, (uint8_t)(0xE0 | u >> 12)), bputc(o, (uint8_t)(0x80 | ((u >> 6) & 63))),
+            bputc(o, (uint8_t)(0x80 | (u & 63)));
     else
         bputc(o, (uint8_t)(0xF0 | u >> 18)), bputc(o, (uint8_t)(0x80 | ((u >> 12) & 63))),
             bputc(o, (uint8_t)(0x80 | ((u >> 6) & 63))), bputc(o, (uint8_t)(0x80 | (u & 63)));
@@ -968,6 +1016,7 @@ static font_t *font_for(txt_t *t, pv *fd)
 }
 
 static char last_char(buf_t *o) { return o->n ? (char)o->p[o->n - 1] : '\n'; }
+
 static void soft(buf_t *o, char c)
 {
     char l = last_char(o);
@@ -1039,6 +1088,7 @@ static void run_content(txt_t *t, const uint8_t *b, uint32_t n, pv *resources, c
     font_t *font = NULL;
     double stack[32][6], ctm[6], tm[6] = { 1, 0, 0, 1, 0, 0 }, tlm[6] = { 1, 0, 0, 1, 0, 0 }, tfs = 1, tl = 0;
     memcpy(ctm, ctm0, sizeof(ctm));
+
     for (;;) {
         pv *v = parse(&l, 0);
         if (!v) break;
@@ -1047,6 +1097,7 @@ static void run_content(txt_t *t, const uint8_t *b, uint32_t n, pv *resources, c
             ops[nops++] = v;
             continue;
         }
+
         const char *op = v->s;
         bool shows = !strcmp(op, "Tj") || !strcmp(op, "TJ") || !strcmp(op, "'") || !strcmp(op, "\"");
         if (!strcmp(op, "q") && sp < 32) memcpy(stack[sp++], ctm, sizeof(ctm));
@@ -1083,12 +1134,14 @@ static void run_content(txt_t *t, const uint8_t *b, uint32_t n, pv *resources, c
             }
             l.pos = e + 2 <= n ? e + 2 : n;
         }
+
         if (shows && nops >= 1) {
             if (op[0] == '\'' || op[0] == '"') {           /* next line first */
                 double m[6] = { 1, 0, 0, 1, 0, -tl };
                 mmul(tlm, m, tlm);
                 memcpy(tm, tlm, sizeof(tm));
             }
+
             double dev[6];
             mmul(dev, tm, ctm);
             double y = dev[5], hy = tfs * dev[3], hx = tfs * dev[2];
@@ -1106,6 +1159,7 @@ static void run_content(txt_t *t, const uint8_t *b, uint32_t n, pv *resources, c
                 }
             } else show(t, font, s);
         }
+
         nops = 0;
         if (t->o->bad) break;
     }
@@ -1113,7 +1167,10 @@ static void run_content(txt_t *t, const uint8_t *b, uint32_t n, pv *resources, c
 
 /* ---------------------------------------------------------------- images */
 
-static void be32w(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 24), p[1] = (uint8_t)(v >> 16), p[2] = (uint8_t)(v >> 8), p[3] = (uint8_t)v; }
+static void be32w(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24), p[1] = (uint8_t)(v >> 16), p[2] = (uint8_t)(v >> 8), p[3] = (uint8_t)v;
+}
 
 static void png_chunk(buf_t *o, const char *type, const uint8_t *data, uint32_t n)
 {
@@ -1233,6 +1290,7 @@ static bool image_file(pdf_t *d, pv *x, buf_t *out, const char **ext)
         *out = raw;
         return raw.n > 0;
     }
+
     uint32_t w = (uint32_t)num(dget(d, x, "Width"), 0), h = (uint32_t)num(dget(d, x, "Height"), 0);
     bool mask = dget(d, x, "ImageMask")->t == V_BOOL && dget(d, x, "ImageMask")->num;
     int bpc = mask ? 1 : (int)num(dget(d, x, "BitsPerComponent"), 8);
@@ -1240,6 +1298,7 @@ static bool image_file(pdf_t *d, pv *x, buf_t *out, const char **ext)
     uint32_t hival = 0;
     buf_t lut = { 0 };
     int nc = mask ? 1 : cs_info(d, dget(d, x, "ColorSpace"), &base, &lut, &hival);
+
     bool ok = false;
     if (w && h && w <= 8192 && h <= 8192 && (uint64_t)w * h * 3 <= 24u * 1024 * 1024 && nc &&
         (bpc == 1 || bpc == 2 || bpc == 4 || bpc == 8 || bpc == 16)) {
@@ -1276,6 +1335,7 @@ static bool image_file(pdf_t *d, pv *x, buf_t *out, const char **ext)
             }
         }
     }
+
     free(lut.p);
     free(raw.p);
     if (!ok) free(out->p), memset(out, 0, sizeof(*out));
@@ -1533,6 +1593,7 @@ archive_t *arc_pdf_open(const src_t *f, const char *name)
             if (c->t == V_DICT && decode(&d, c, &cs, NULL)) run_content(&t, cs.p, cs.n, pg.resources[i], id, 0);
             free(cs.p);
         }
+
         /* tidy: drop spaces before a line break */
         uint32_t w = 0;
         for (uint32_t r = 0; r < text.n; r++) {
@@ -1543,7 +1604,8 @@ archive_t *arc_pdf_open(const src_t *f, const char *name)
         text.n = w;
         while (text.n && (text.p[text.n - 1] == ' ' || text.p[text.n - 1] == '\n')) text.n--;
         if (t.images) {
-            ln = snprintf(line, sizeof(line), "%s[%d image%s]", text.n ? "\n\n" : "", t.images, t.images == 1 ? "" : "s");
+            ln = snprintf(line, sizeof(line), "%s[%d image%s]", text.n ? "\n\n" : "", t.images,
+                          t.images == 1 ? "" : "s");
             bput(&text, line, (uint32_t)ln);
         }
         bputc(&text, '\n');

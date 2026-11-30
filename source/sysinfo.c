@@ -71,12 +71,21 @@ static void show_info(void)
 #define NT_PATH "/tmp/gmw_nandtest.bin"
 #define NT_BLOCK 0x4000
 
-static u32 nt_word(u32 i) { u32 x = i * 2654435761u + 0x9E3779B9u; x ^= x >> 15; return x * 0x85EBCA6Bu; }
+static u32 nt_word(u32 i)
+{
+    u32 x = i * 2654435761u + 0x9E3779B9u;
+    x ^= x >> 15;
+    return x * 0x85EBCA6Bu;
+}
 
 static int nand_write_test(u32 mb, char *msg, size_t mn, FILE *lg)
 {
     u32 *buf = memalign(32, NT_BLOCK);
-    if (!buf) { snprintf(msg, mn, "Out of memory."); return -1; }
+    if (!buf) {
+        snprintf(msg, mn, "Out of memory.");
+        return -1;
+    }
+
     u32 blocks = mb * (1u << 20) / NT_BLOCK, bad = 0;
     s32 r = 0;
     ISFS_Delete(NT_PATH);
@@ -87,6 +96,7 @@ static int nand_write_test(u32 mb, char *msg, size_t mn, FILE *lg)
         free(buf);
         return -1;
     }
+
     for (u32 b = 0; b < blocks && r >= 0; b++) {
         for (u32 i = 0; i < NT_BLOCK / 4; i++) buf[i] = nt_word(b * (NT_BLOCK / 4) + i);
         r = ISFS_Write(fd, buf, NT_BLOCK);
@@ -102,22 +112,32 @@ static int nand_write_test(u32 mb, char *msg, size_t mn, FILE *lg)
         free(buf);
         return -1;
     }
+
     t0 = ticks_to_millisecs(gettime());
     fd = ISFS_Open(NT_PATH, ISFS_OPEN_READ);
     for (u32 b = 0; b < blocks && fd >= 0; b++) {
-        if (ISFS_Read(fd, buf, NT_BLOCK) != NT_BLOCK) { bad += NT_BLOCK / 4; continue; }
-        for (u32 i = 0; i < NT_BLOCK / 4; i++) if (buf[i] != nt_word(b * (NT_BLOCK / 4) + i)) bad++;
+        if (ISFS_Read(fd, buf, NT_BLOCK) != NT_BLOCK) {
+            bad += NT_BLOCK / 4;
+            continue;
+        }
+        for (u32 i = 0; i < NT_BLOCK / 4; i++)
+            if (buf[i] != nt_word(b * (NT_BLOCK / 4) + i)) bad++;
         if (!lg && (b & 15) == 15) ui_busy_progress((u64)blocks + b + 1, (u64)blocks * 2);
     }
     u64 tr = ticks_to_millisecs(gettime()) - t0;
     if (fd >= 0) ISFS_Close(fd);
     s32 del = ISFS_Delete(NT_PATH);
     free(buf);
-    snprintf(msg, mn, "Wrote and read back %u MB in /tmp.\n\nWrite: %u KB/s\nRead:  %u KB/s\nWords that came back wrong: %u\n%s\n\n%s",
-             (unsigned)mb, tw ? (unsigned)((u64)mb * 1024 * 1000 / tw) : 0, tr ? (unsigned)((u64)mb * 1024 * 1000 / tr) : 0,
-             (unsigned)bad, del < 0 ? "The test file couldn't be deleted (it goes at the next boot: /tmp is cleared)." : "The test file was deleted.",
-             fd < 0 ? "The file couldn't be opened again to read it." :
-             bad ? "Data came back different from what was written: the NAND is failing. Back it up now." : "Everything came back as written.");
+
+    snprintf(msg, mn,
+             "Wrote and read back %u MB in /tmp.\n\nWrite: %u KB/s\nRead:  %u KB/s\nWords that came back wrong: %u\n%s\n\n%s",
+             (unsigned)mb, tw ? (unsigned)((u64)mb * 1024 * 1000 / tw) : 0,
+             tr ? (unsigned)((u64)mb * 1024 * 1000 / tr) : 0, (unsigned)bad,
+             del < 0 ? "The test file couldn't be deleted (it goes at the next boot: /tmp is cleared)."
+                     : "The test file was deleted.",
+             fd < 0 ? "The file couldn't be opened again to read it."
+                    : bad ? "Data came back different from what was written: the NAND is failing. Back it up now."
+                          : "Everything came back as written.");
     if (lg) fprintf(lg, "nandtest: mb %u bad %u fd %d del %d\n", (unsigned)mb, (unsigned)bad, fd, (int)del);
     return bad || fd < 0 ? 1 : 0;
 }
@@ -126,9 +146,11 @@ static void nand_test_menu(void)
 {
     const char *T = "NAND WRITE TEST";
     if (!risk_ensure_unlocked()) return;
-    if (!ui_confirm(T, C_YELLOW, "Write a test file to the NAND's /tmp, read it back, compare it and delete it. It shows "
+    if (!ui_confirm(T, C_YELLOW,
+                    "Write a test file to the NAND's /tmp, read it back, compare it and delete it. It shows "
                     "whether the NAND still keeps what is written and how fast it is.\n\nEvery write wears the NAND a little: "
-                    "run it when you suspect the NAND, not for fun. Nothing else on the NAND is touched.")) return;
+                    "run it when you suspect the NAND, not for fun. Nothing else on the NAND is touched."))
+        return;
     const char *sizes[] = { "4 MB (quick)", "16 MB", "64 MB" };
     static const u32 mbs[] = { 4, 16, 64 };
     int k = ui_menu("TEST SIZE", sizes, NULL, 3, 0);
@@ -164,19 +186,23 @@ static void bca_check(void)
     char m[500];
     int col = C_CYAN;
     if (!(r & 1)) {
-        snprintf(m, sizeof(m), "The drive wouldn't give the disc's format information, so there is nothing to conclude. A stock "
+        snprintf(m, sizeof(m),
+                 "The drive wouldn't give the disc's format information, so there is nothing to conclude. A stock "
                  "drive won't read a burned disc at all.");
     } else if (!recordable) {
-        snprintf(m, sizeof(m), "This is a pressed disc (book type %X), which has a BCA of its own when it is a Nintendo original. "
+        snprintf(m, sizeof(m),
+                 "This is a pressed disc (book type %X), which has a BCA of its own when it is a Nintendo original. "
                  "Run this on a burned disc that is not a Nintendo backup.", book);
     } else if ((r & 2) && any) {
-        snprintf(m, sizeof(m), "A recordable disc (book type %X) with a BCA: it starts %02X %02X %02X %02X %02X %02X %02X %02X.\n\n"
+        snprintf(m, sizeof(m),
+                 "A recordable disc (book type %X) with a BCA: it starts %02X %02X %02X %02X %02X %02X %02X %02X.\n\n"
                  "A burned disc has none, so the drive is making one up. That is how a modchip makes a burned Wii game pass "
                  "(the BCA of New Super Mario Bros. Wii is the usual one). Likely a modded drive.", book,
                  bca[0], bca[1], bca[2], bca[3], bca[4], bca[5], bca[6], bca[7]);
         col = C_YELLOW;
     } else {
-        snprintf(m, sizeof(m), "A recordable disc (book type %X) and no BCA from the drive, as it should be. No sign of a modchip "
+        snprintf(m, sizeof(m),
+                 "A recordable disc (book type %X) and no BCA from the drive, as it should be. No sign of a modchip "
                  "from this test (a chip that only fakes a BCA for Wii game discs would not show here).", book);
         col = C_GREEN;
     }
@@ -190,7 +216,8 @@ static void drive_info(void)
     bool disc;
     ui_splash("Asking the disc drive...");
     if (!virt_drive_info(&rev, &dev, &date, &disc)) {
-        ui_message("DISC DRIVE INFO", C_RED, "The disc drive can't be asked here (not available in vWii, and it needs the drive "
+        ui_message("DISC DRIVE INFO", C_RED,
+                   "The disc drive can't be asked here (not available in vWii, and it needs the drive "
                    "access GodModeWii gets on a Wii).");
         return;
     }
@@ -200,7 +227,8 @@ static void drive_info(void)
              "This is the drive's own ID. Compare it with another console of the same make, or with the drive chip databases "
              "(wiidrives.com). It can't say whether a modchip is fitted: a chip is patched firmware, and no documented value "
              "separates a chipped drive from a stock one.",
-             (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF), (unsigned)rev, (unsigned)dev,
+             (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF),
+             (unsigned)rev, (unsigned)dev,
              disc ? "inserted" : "none",
              date == 0x20081218 ? "no (firmware date 2008-12-18)" : "yes (firmware date isn't 2008-12-18)");
     ui_message("DISC DRIVE INFO", C_CYAN, m);
@@ -230,7 +258,8 @@ void sysinfo_run(void)
             "Disc drive info (firmware ID)",
             "NAND write test (Risky Mode)",
         };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, !g_is_vwii, true };
+        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, !g_is_dolphin,
+                      !g_is_dolphin, !g_is_vwii, true, true, !g_is_vwii, true };
         ui_clear();
         int r = ui_menu_ex("CONSOLE", items, on, 12, sel, "A Select   B Back");
         if (r < 0) return;

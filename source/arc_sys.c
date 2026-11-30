@@ -26,15 +26,21 @@ typedef struct {
     uint32_t n_targets;
 } hsd;
 
-static bool hsd_header(const uint8_t *d, uint64_t size, uint32_t *reloc_off, uint32_t *n_reloc, uint32_t *n_root, uint32_t *n_ref)
+static bool hsd_header(const uint8_t *d, uint64_t size, uint32_t *reloc_off, uint32_t *n_reloc, uint32_t *n_root,
+                       uint32_t *n_ref)
 {
     if (size < 0x40 || size > ARC_MAX_DECOMPRESSED) return false;
     uint32_t fsize = be32(d), ro = be32(d + 4) + HSD_BASE, nr = be32(d + 8), nroot = be32(d + 12), nref = be32(d + 16);
-    if (fsize != size || ro < HSD_BASE || ro > size || nroot < 1 || nroot > 0x10000 || nref > 0x10000 || nr > 0x400000) return false;
+    if (fsize != size || ro < HSD_BASE || ro > size || nroot < 1 || nroot > 0x10000 || nref > 0x10000 ||
+        nr > 0x400000)
+        return false;
     if ((uint64_t)ro + 4ull * nr + 8ull * ((uint64_t)nroot + nref) > size) return false;
     for (int i = 0x14; i < 0x18; i++)
         if (d[i] && (d[i] < 0x20 || d[i] > 0x7E)) return false;
-    *reloc_off = ro; *n_reloc = nr; *n_root = nroot; *n_ref = nref;
+    *reloc_off = ro;
+    *n_reloc = nr;
+    *n_root = nroot;
+    *n_ref = nref;
     return true;
 }
 
@@ -49,7 +55,9 @@ bool arc_hsd_probe(const src_t *file, const char *name)
     if (!hsd_header(h, file->size, &a, &b, &c, &d)) {
         /* hsd_header looks at the table bounds only, which the header-only read can't see: check them by size */
         uint32_t ro = be32(h + 4) + HSD_BASE, nr = be32(h + 8), nroot = be32(h + 12), nref = be32(h + 16);
-        if (ro < HSD_BASE || ro > file->size || nroot < 1 || nroot > 0x10000 || nref > 0x10000 || nr > 0x400000) return false;
+        if (ro < HSD_BASE || ro > file->size || nroot < 1 || nroot > 0x10000 || nref > 0x10000 ||
+            nr > 0x400000)
+            return false;
         if ((uint64_t)ro + 4ull * nr + 8ull * ((uint64_t)nroot + nref) > file->size) return false;
         for (int i = 0x14; i < 0x18; i++)
             if (h[i] && (h[i] < 0x20 || h[i] > 0x7E)) return false;
@@ -64,8 +72,16 @@ static int cmp_u32(const void *a, const void *b)
 }
 
 typedef struct { uint32_t loc, dst; } reloc_t;
-static int cmp_loc(const void *a, const void *b) { return cmp_u32(&((const reloc_t *)a)->loc, &((const reloc_t *)b)->loc); }
-static int cmp_dst(const void *a, const void *b) { return cmp_u32(&((const reloc_t *)a)->dst, &((const reloc_t *)b)->dst); }
+
+static int cmp_loc(const void *a, const void *b)
+{
+    return cmp_u32(&((const reloc_t *)a)->loc, &((const reloc_t *)b)->loc);
+}
+
+static int cmp_dst(const void *a, const void *b)
+{
+    return cmp_u32(&((const reloc_t *)a)->dst, &((const reloc_t *)b)->dst);
+}
 
 /* where the pointer stored at `l` points (rl sorted by location), or 0 */
 static uint32_t reloc_at(const reloc_t *rl, uint32_t n, uint32_t l)
@@ -183,7 +199,8 @@ static void hsd_destroy(archive_t *a)
     free(h);
 }
 
-static void add_blob(archive_t *a, int dir, const hsd *h, const char *prefix, uint32_t k, const char *name, uint32_t off)
+static void add_blob(archive_t *a, int dir, const hsd *h, const char *prefix, uint32_t k, const char *name,
+                     uint32_t off)
 {
     char nm[96];
     if (off < HSD_BASE || off >= h->reloc_off) return;
@@ -191,7 +208,8 @@ static void add_blob(archive_t *a, int dir, const hsd *h, const char *prefix, ui
     if (!sz) return;
     snprintf(nm, sizeof(nm), "%.80s.bin", name[0] ? name : prefix);
     tree_clean_name(nm);
-    if (tree_find_child(&a->tree, dir, nm) >= 0) snprintf(nm, sizeof(nm), "%.70s_%u.bin", name[0] ? name : prefix, (unsigned)k);
+    if (tree_find_child(&a->tree, dir, nm) >= 0)
+        snprintf(nm, sizeof(nm), "%.70s_%u.bin", name[0] ? name : prefix, (unsigned)k);
     tree_add(&a->tree, dir, nm, false, sz, off, 0, 0);
 }
 
@@ -200,12 +218,24 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
     (void)name;
     if (!arc_hsd_probe(file, name)) return NULL;
     uint8_t *d = malloc((size_t)file->size);
-    if (!d || !src_read_full(file, 0, d, (uint32_t)file->size)) { free(d); g_archive_err = "Read error"; return NULL; }
+    if (!d || !src_read_full(file, 0, d, (uint32_t)file->size)) {
+        free(d);
+        g_archive_err = "Read error";
+        return NULL;
+    }
     hsd *h = calloc(1, sizeof(*h));
-    if (!h) { free(d); return NULL; }
+    if (!h) {
+        free(d);
+        return NULL;
+    }
     h->data = d;
     h->size = (uint32_t)file->size;
-    if (!hsd_header(d, h->size, &h->reloc_off, &h->n_reloc, &h->n_root, &h->n_ref)) { free(d); free(h); return NULL; }
+    if (!hsd_header(d, h->size, &h->reloc_off, &h->n_reloc, &h->n_root, &h->n_ref)) {
+        free(d);
+        free(h);
+        return NULL;
+    }
+
     /* relocation destinations, and (for the textures) which locations hold pointers */
     uint32_t *dest = h->n_reloc ? malloc(h->n_reloc * 4) : NULL;
     uint32_t *loc = h->n_reloc ? malloc(h->n_reloc * 4) : NULL;
@@ -218,8 +248,15 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
         loc[nrel] = l;
         dest[nrel++] = t;
     }
+
     h->targets = malloc((nrel ? nrel : 1) * 4);
-    if (!h->targets) { free(dest); free(loc); free(d); free(h); return NULL; }
+    if (!h->targets) {
+        free(dest);
+        free(loc);
+        free(d);
+        free(h);
+        return NULL;
+    }
     memcpy(h->targets, dest, nrel * 4);
     qsort(h->targets, nrel, 4, cmp_u32);
     uint32_t nt = 0;
@@ -228,7 +265,14 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
     h->n_targets = nt;
 
     archive_t *a = archive_alloc("HSD");
-    if (!a) { free(dest); free(loc); free(h->targets); free(d); free(h); return NULL; }
+    if (!a) {
+        free(dest);
+        free(loc);
+        free(h->targets);
+        free(d);
+        free(h);
+        return NULL;
+    }
     a->priv = h;
     a->destroy = hsd_destroy;
     a->read = hsd_read;
@@ -250,6 +294,7 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
         bool is_root = i < h->n_root;
         add_blob(a, is_root ? roots : refs, h, is_root ? "root" : "ref", i, nm, off);
     }
+
     /* HSD_Image: { pixel pointer, u16 width, u16 height, u32 format, u32 mipmaps, f32, f32 } at a relocated
      * location. TV no Tomo packs the format into the high byte, with the mipmap count after it. */
     reloc_t *rl = malloc((nrel ? nrel : 1) * sizeof(*rl)), *byd = malloc((nrel ? nrel : 1) * sizeof(*byd));
@@ -258,6 +303,7 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
         qsort(rl, nrel, sizeof(*rl), cmp_loc);
         qsort(byd, nrel, sizeof(*byd), cmp_dst);
     }
+
     int texdir = -1, ntex = 0;
     for (uint32_t i = 0; rl && byd && i < nrel && ntex < MAX_ITEMS; i++) {
         uint32_t l = loc[i], pix = dest[i];
@@ -275,7 +321,8 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
         if (fmt >= 8 && fmt <= 10) {
             /* a TObj pointing at this image (+0x4C) and at a palette right after it (+0x50) */
             for (uint32_t k = find_dst(byd, nrel, l); k < nrel && byd[k].dst == l && !ncol; k++) {
-                uint32_t tl = reloc_at(rl, nrel, byd[k].loc + 4), pd = tl && tl + 0x0E <= h->reloc_off ? reloc_at(rl, nrel, tl) : 0;
+                uint32_t tl = reloc_at(rl, nrel, byd[k].loc + 4),
+                         pd = tl && tl + 0x0E <= h->reloc_off ? reloc_at(rl, nrel, tl) : 0;
                 if (!pd) continue;
                 uint32_t f = be32(d + tl + 4), c = be16(d + tl + 0x0C);
                 if (f <= 2 && c && c <= 16384 && (uint64_t)pd + 2 * c <= h->reloc_off) palat = pd, ncol = c, pf = f;
@@ -290,6 +337,7 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
                  0x100 | fmt | pf << 12 | ncol << 16);
         ntex++;
     }
+
     free(rl);
     free(byd);
     tree_add(&a->tree, 0, "data.bin", false, h->reloc_off - HSD_BASE, HSD_BASE, 0, 0);

@@ -139,7 +139,10 @@ static int sha_exploit(const void *entry, bool thumb, void *stack, u32 stack_siz
     int ret = sha_init((sha_ctx *)0xFFFE0028);
     if (ret == 0) {
         for (int t = 1000; !(ret = *tid); t--) {
-            if (!t) { ret = -1; break; }
+            if (!t) {
+                ret = -1;
+                break;
+            }
             usleep(1000);
         }
     }
@@ -156,11 +159,17 @@ static int realcode_init(void)
 {
     if (rc_fd >= 0) {
         int fd = IOS_Open("/dev/realcode", 0);              /* still there (no IOS reload since)? */
-        if (fd >= 0) { IOS_Close(fd); return 0; }
+        if (fd >= 0) {
+            IOS_Close(fd);
+            return 0;
+        }
         rc_fd = -1;
     }
     int fd = IOS_Open("/dev/realcode", 0);
-    if (fd >= 0) { rc_fd = fd; return 0; }
+    if (fd >= 0) {
+        rc_fd = fd;
+        return 0;
+    }
     int ret = sha_exploit(nd_realcode_bin, true, realcode_stack, sizeof(realcode_stack), 0x7F);
     if (ret < 0) return ret;
     for (int tries = 500; tries; tries--) {
@@ -220,13 +229,19 @@ static int patch_flash_access(char *err, size_t en)
     char *s = NULL;
     if (fd == -6) {
         s = memmem(text, 0x8000, "\0boot2", 7);
-        if (!s) { snprintf(err, en, "No \"boot2\" in the FS module"); return -3; }
+        if (!s) {
+            snprintf(err, en, "No \"boot2\" in the FS module");
+            return -3;
+        }
         s++;
         strcpy(s, "flash");
     } else if (fd == -106) {
         static const char both[16] = "flash\0\0\0boot2";
         s = memmem(text, 0x8000, both, 16);
-        if (!s) { snprintf(err, en, "No \"flash\" / \"boot2\" in the FS module"); return -4; }
+        if (!s) {
+            snprintf(err, en, "No \"flash\" / \"boot2\" in the FS module");
+            return -4;
+        }
         strcpy(s, "boot2");
         strcpy(s + 8, "flash");
     } else {
@@ -380,7 +395,8 @@ static void run(bool full)
     const char *T = full ? "NAND BACKUP" : "KEYS BACKUP";
     char err[200] = "";
     if (g_is_dolphin) {
-        ui_message(T, C_YELLOW, "Dolphin has no real NAND chip or IOS to read it with: this only works on a Wii or a Wii U.");
+        ui_message(T, C_YELLOW,
+                   "Dolphin has no real NAND chip or IOS to read it with: this only works on a Wii or a Wii U.");
         return;
     }
     int dev = pick_drive(T);
@@ -407,8 +423,14 @@ static void run(bool full)
     }
 
     u8 *keys = memalign(32, 0x400);
-    if (!keys) { snprintf(err, sizeof(err), "Out of memory"); goto fail; }
-    if (!build_keys(keys, err, sizeof(err))) { free(keys); goto fail; }
+    if (!keys) {
+        snprintf(err, sizeof(err), "Out of memory");
+        goto fail;
+    }
+    if (!build_keys(keys, err, sizeof(err))) {
+        free(keys);
+        goto fail;
+    }
 
     char serial[24], dir[VFS_PATH_MAX], kpath[VFS_PATH_MAX + 48], npath[VFS_PATH_MAX + 64];
     serial_of(serial);
@@ -423,7 +445,10 @@ static void run(bool full)
     if (!full) {
         memset(keys, 0, 0x400);
         free(keys);
-        if (!kok) { snprintf(err, sizeof(err), "Couldn't write %s", kpath); goto fail; }
+        if (!kok) {
+            snprintf(err, sizeof(err), "Couldn't write %s", kpath);
+            goto fail;
+        }
         char msg[VFS_PATH_MAX + 120];
         snprintf(msg, sizeof(msg), "Saved %s\n\nKeep it private: it holds this console's unique keys.", kpath);
         ui_message("KEYS SAVED", C_GREEN, msg);
@@ -432,7 +457,10 @@ static void run(bool full)
 
     /* --- /dev/flash */
     ui_splash("Opening the NAND...");
-    if (patch_flash_access(err, sizeof(err)) < 0) { free(keys); goto fail; }
+    if (patch_flash_access(err, sizeof(err)) < 0) {
+        free(keys);
+        goto fail;
+    }
     fl_fd = IOS_Open("/dev/flash", 0);
     if (fl_fd < 0 || IOS_Ioctl(fl_fd, 1, NULL, 0, &fl, sizeof(fl)) < 0) {
         snprintf(err, sizeof(err), "Couldn't open /dev/flash (%d)", fl_fd);
@@ -453,11 +481,13 @@ static void run(bool full)
     struct tm *tm = localtime(&now);
     char date[16];
     snprintf(date, sizeof(date), "%02d%02d%02d", tm->tm_year % 100, tm->tm_mon + 1, tm->tm_mday);
+
     struct stat st;
     for (int i = 0; i < 100; i++) {
         snprintf(npath, sizeof(npath), "%s/%s_%s_nand_%02d.bin", dir, date, serial, i);
         if (stat(npath, &st) < 0) break;
     }
+
     struct statvfs fs;
     FILE *fp = NULL;
     if (!buf) {
@@ -466,16 +496,19 @@ static void run(bool full)
         snprintf(err, sizeof(err), "%s needs at least %u MB free", g_devs[dev].name, (unsigned)(file_sz >> 20) + 1);
     } else if (!(fp = fopen(npath, "wb"))) {
         snprintf(err, sizeof(err), "Couldn't create %s", npath);
-    } else if (fseeko(fp, (off_t)file_sz, SEEK_SET) < 0 || fwrite(keys, 0x400, 1, fp) != 1 || fseeko(fp, 0, SEEK_SET) < 0) {
+    } else if (fseeko(fp, (off_t)file_sz, SEEK_SET) < 0 || fwrite(keys, 0x400, 1, fp) != 1 ||
+               fseeko(fp, 0, SEEK_SET) < 0) {
         snprintf(err, sizeof(err), "Couldn't make room for the backup (is the drive full?)");   /* sized up front */
     } else {
         static sha_ctx sha ATTRIBUTE_ALIGN(32);
         static u32 hash[5] ATTRIBUTE_ALIGN(32);
         memset(&sha, 0, sizeof(sha));
         sha_init(&sha);
+
         u32 bad = 0, corrected = 0, uncorrectable = 0, ioerr = 0;
         u64 began = ticks_to_millisecs(gettime()), last = 0;
         bool stop = false, wfail = false;
+
         for (u32 b = 0; b < blocks && !stop && !wfail; b++) {
             u8 *blk = buf + (b % group) * block_sz;
             for (u32 p = 0; p < pages; p++) {
@@ -493,6 +526,7 @@ static void run(bool full)
             sha_update(&sha, blk, block_sz);
             u32 cnt = b % group + 1;
             if ((cnt == group || b + 1 == blocks) && fwrite(buf, (size_t)block_sz * cnt, 1, fp) != 1) wfail = true;
+
             u64 t = ticks_to_millisecs(gettime());
             if (t - last >= 250 || b + 1 == blocks) {
                 last = t;
@@ -502,15 +536,18 @@ static void run(bool full)
                          (unsigned)corrected, (unsigned)uncorrectable);
                 bar(T, l1, l2, b + 1, blocks);
             }
+
             if (input_cancel_held() && ui_confirm(T, C_YELLOW, "Stop the NAND backup? The unfinished file is deleted."))
                 stop = true;
         }
+
         memcpy(buf, keys, 0x400);
         sha_update(&sha, buf, 0x400);
         sha_finish(&sha, hash);
         bool ok = !stop && !wfail && fwrite(keys, 0x400, 1, fp) == 1;
         ok = (fclose(fp) == 0) && ok;
         fp = NULL;
+
         if (!ok) {
             remove(npath);
             snprintf(err, sizeof(err), stop ? "Stopped. The unfinished backup was deleted."
@@ -519,7 +556,10 @@ static void run(bool full)
             char spath[VFS_PATH_MAX + 80];
             snprintf(spath, sizeof(spath), "%s.sha1", npath);
             FILE *s = fopen(spath, "wb");
-            if (s) { fwrite(hash, 20, 1, s); fclose(s); }
+            if (s) {
+                fwrite(hash, 20, 1, s);
+                fclose(s);
+            }
             const char *base = strrchr(npath, '/') + 1;
             snprintf(spath, sizeof(spath), "%s/sha1sums.txt", dir);
             if ((s = fopen(spath, "a"))) {
@@ -527,6 +567,7 @@ static void run(bool full)
                         (unsigned)hash[3], (unsigned)hash[4], base);
                 fclose(s);
             }
+
             char msg[VFS_PATH_MAX * 2 + 400];
             snprintf(msg, sizeof(msg),
                      "Saved %s\nand %s\n\nSHA-1 %08x%08x%08x%08x%08x\n%u bad block(s), %u page(s) ECC corrected, %u "
@@ -538,6 +579,7 @@ static void run(bool full)
             ui_message("NAND BACKED UP", uncorrectable || ioerr ? C_YELLOW : C_GREEN, msg);
         }
     }
+
     if (fp) {
         fclose(fp);
         remove(npath);
@@ -565,13 +607,20 @@ void nanddump_menu(void)
 /* SHA-1s that page 1 of a boot2 block holds at 0x6B8 (its content's hash in the boot2 TMD) for each
  * official boot2 and the two RGD loaders; BootMii as boot2 has "BM" and its version at 0x676. */
 static const struct { const char *name; u8 sha[20]; } boot2_ids[] = {
-    { "boot2v1",  { 0xFD,0x53,0x7E,0x4E,0xD7,0x9A,0x3F,0xB3,0xE0,0x35,0xC5,0x10,0x1A,0xCC,0x48,0xF1,0x9E,0x5D,0xE1,0x05 } },
-    { "boot2v2",  { 0xBD,0x0F,0x4F,0xC7,0xDF,0xE0,0xD8,0xF1,0x37,0x54,0x9E,0xB3,0x6F,0xBF,0xD5,0x6B,0x3D,0xAE,0x84,0xEE } },
-    { "boot2v3",  { 0xEA,0x5C,0x22,0x73,0xC8,0xAB,0xAD,0x2B,0x13,0x64,0x7B,0xB4,0xCB,0x2D,0x20,0xF0,0xF9,0x49,0x29,0x51 } },
-    { "boot2v4",  { 0xEB,0xFC,0x36,0x20,0x0D,0xDB,0x3E,0x32,0x8D,0xA1,0xC5,0x2B,0x23,0x3D,0xFC,0x8C,0xAF,0x60,0xB6,0x71 } },
-    { "boot2v5",  { 0x4F,0x99,0xBA,0xDF,0x98,0x8E,0x3F,0xD7,0xA8,0x21,0x2C,0xCA,0x35,0xD5,0x3C,0xBB,0x9E,0x7B,0x7C,0xBC } },
-    { "SDBoot (RGD)",   { 0xE5,0x30,0xDE,0xAF,0x73,0x0D,0x24,0xE0,0xA8,0xE0,0x8D,0xCA,0xC0,0x94,0x39,0x01,0x46,0x36,0x1A,0x5E } },
-    { "NANDBoot (RGD)", { 0xD3,0x84,0x29,0xDA,0xBB,0x18,0xF2,0x47,0xCC,0xF5,0x24,0x47,0x78,0xD4,0x66,0x6B,0x2E,0xFB,0x3F,0x29 } },
+    { "boot2v1",
+      { 0xFD,0x53,0x7E,0x4E,0xD7,0x9A,0x3F,0xB3,0xE0,0x35,0xC5,0x10,0x1A,0xCC,0x48,0xF1,0x9E,0x5D,0xE1,0x05 } },
+    { "boot2v2",
+      { 0xBD,0x0F,0x4F,0xC7,0xDF,0xE0,0xD8,0xF1,0x37,0x54,0x9E,0xB3,0x6F,0xBF,0xD5,0x6B,0x3D,0xAE,0x84,0xEE } },
+    { "boot2v3",
+      { 0xEA,0x5C,0x22,0x73,0xC8,0xAB,0xAD,0x2B,0x13,0x64,0x7B,0xB4,0xCB,0x2D,0x20,0xF0,0xF9,0x49,0x29,0x51 } },
+    { "boot2v4",
+      { 0xEB,0xFC,0x36,0x20,0x0D,0xDB,0x3E,0x32,0x8D,0xA1,0xC5,0x2B,0x23,0x3D,0xFC,0x8C,0xAF,0x60,0xB6,0x71 } },
+    { "boot2v5",
+      { 0x4F,0x99,0xBA,0xDF,0x98,0x8E,0x3F,0xD7,0xA8,0x21,0x2C,0xCA,0x35,0xD5,0x3C,0xBB,0x9E,0x7B,0x7C,0xBC } },
+    { "SDBoot (RGD)",
+      { 0xE5,0x30,0xDE,0xAF,0x73,0x0D,0x24,0xE0,0xA8,0xE0,0x8D,0xCA,0xC0,0x94,0x39,0x01,0x46,0x36,0x1A,0x5E } },
+    { "NANDBoot (RGD)",
+      { 0xD3,0x84,0x29,0xDA,0xBB,0x18,0xF2,0x47,0xCC,0xF5,0x24,0x47,0x78,0xD4,0x66,0x6B,0x2E,0xFB,0x3F,0x29 } },
 };
 
 int nanddump_boot_report(char *out, size_t n)

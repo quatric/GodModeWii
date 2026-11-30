@@ -62,8 +62,8 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
                 const u8 *p = src + ((dx + k) / scale) * 4;
                 int a = p[3];
                 /* what is under, back to RGB, then blended */
-                int c = oy[k] - 16, r0 = (298 * c + 409 * ov + 128) >> 8, g0 = (298 * c - 100 * ou - 208 * ov + 128) >> 8,
-                    b0 = (298 * c + 516 * ou + 128) >> 8;
+                int c = oy[k] - 16, r0 = (298 * c + 409 * ov + 128) >> 8,
+                    g0 = (298 * c - 100 * ou - 208 * ov + 128) >> 8, b0 = (298 * c + 516 * ou + 128) >> 8;
                 int r = (p[0] * a + r0 * (255 - a)) / 255, g = (p[1] * a + g0 * (255 - a)) / 255,
                     b = (p[2] * a + b0 * (255 - a)) / 255;
                 r = r < 0 ? 0 : r > 255 ? 255 : r, g = g < 0 ? 0 : g > 255 ? 255 : g, b = b < 0 ? 0 : b > 255 ? 255 : b;
@@ -598,6 +598,7 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
     for (int k = 0; code && k < code_n; k++)
         alt[k] = k == code_n - 1 ? code[k] : code[k] == WPAD_BUTTON_PLUS ? WPAD_BUTTON_MINUS
                : code[k] == WPAD_BUTTON_MINUS ? WPAD_BUTTON_PLUS : code[k];
+
     const u32 *codes[2] = { code, alt };
     int i = 0, tall = 0;
     for (int k = 0; k < n; k++) {                 /* every page in a window as tall as the longest */
@@ -605,6 +606,7 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
         int c = wrap_lines(pages[k], box_width() - 4, l, 16);
         if (c > tall) tall = c;
     }
+
     for (;;) {
         char strip[64], head[96];
         int left;
@@ -612,10 +614,15 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
         snprintf(strip, sizeof(strip), "L / R or - / +  Prev / Next    A  OK");
         draw_text_box_min(head, color, pages[i], strip, 0, tall, NULL, &left);
 #ifdef GMW_AUTOTEST
-        if (!code) { ui_test_dump(); return false; }     /* the first page, saved like a viewer's screen */
+        /* the first page, saved like a viewer's screen */
+        if (!code) {
+            ui_test_dump();
+            return false;
+        }
 #endif
         for (;;) {
             u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
+
             /* On the last page, presses that follow the code are kept for it instead of flipping the
              * page or closing; the first one off the code works as usual (so a second + in a row
              * still turns the page). A slip partway through can start the code over. */
@@ -633,6 +640,7 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
                 }
                 if (kept) continue;
             }
+
             if (p & (WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME))
                 return false;
             int to = -1;
@@ -725,8 +733,15 @@ bool ui_confirm(const char *title, int color, const char *text)
     sfx_play(SFX_ASK);                                  /* TiVo mode: alert */
     for (;;) {
         u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
-        if (p & WPAD_BUTTON_A) { sfx_play(SFX_YES); return true; }          /* TiVo mode: thumbs up */
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) { sfx_play(SFX_NO); return false; }
+        /* TiVo mode: thumbs up */
+        if (p & WPAD_BUTTON_A) {
+            sfx_play(SFX_YES);
+            return true;
+        }
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) {
+            sfx_play(SFX_NO);
+            return false;
+        }
     }
 }
 
@@ -1252,6 +1267,7 @@ bool ui_screenshot(char *out, size_t n)
         snprintf(out, n, "%s/shot_%03d.png", dir, i);
         if (access(out, F_OK) != 0) break;
     }
+
     u8 *rgb = malloc((size_t)w * 3);
     FILE *f = rgb ? fopen(out, "wb") : NULL;
     png_structp png = f ? png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL) : NULL;
@@ -1267,8 +1283,8 @@ bool ui_screenshot(char *out, size_t n)
             for (int x = 0; x < w; x += 2) {                 /* YUY2: Y0 U Y1 V */
                 int y0 = row[x * 2] - 16, u = row[x * 2 + 1] - 128, y1 = row[x * 2 + 2] - 16, v = row[x * 2 + 3] - 128;
                 for (int k = 0; k < 2; k++) {
-                    int yy = (k ? y1 : y0) * 298, r = (yy + 409 * v + 128) >> 8, g = (yy - 100 * u - 208 * v + 128) >> 8,
-                        b = (yy + 516 * u + 128) >> 8;
+                    int yy = (k ? y1 : y0) * 298, r = (yy + 409 * v + 128) >> 8,
+                        g = (yy - 100 * u - 208 * v + 128) >> 8, b = (yy + 516 * u + 128) >> 8;
                     u8 *p = rgb + (x + k) * 3;
                     p[0] = r < 0 ? 0 : r > 255 ? 255 : r;
                     p[1] = g < 0 ? 0 : g > 255 ? 255 : g;
@@ -1280,6 +1296,7 @@ bool ui_screenshot(char *out, size_t n)
         png_write_end(png, NULL);
         ok = true;
     }
+
     if (png) png_destroy_write_struct(&png, info ? &info : NULL);
     if (f) fclose(f);
     if (!ok && f) remove(out);
@@ -1309,9 +1326,17 @@ static int box_x, box_y, box_dx = 1, box_dy = 1, box_color = C_CYAN;   /* in pix
 static u32 box_px[BOX_H][BOX_W / 2];
 static u32 saver_seed = 0x1234567;
 
-static u32 saver_rand(void) { saver_seed = saver_seed * 1103515245u + 12345u; return saver_seed >> 8; }
+static u32 saver_rand(void)
+{
+    saver_seed = saver_seed * 1103515245u + 12345u;
+    return saver_seed >> 8;
+}
 static u64 saver_now(void) { return ticks_to_millisecs(gettime()); }
-static char saver_char(void) { static const char s[] = "0123456789ABCDEF<>#$%&*+=?@"; return s[saver_rand() % (sizeof(s) - 1)]; }
+static char saver_char(void)
+{
+    static const char s[] = "0123456789ABCDEF<>#$%&*+=?@";
+    return s[saver_rand() % (sizeof(s) - 1)];
+}
 
 static void drop_reset(int i, bool anywhere)
 {
@@ -1338,7 +1363,10 @@ void ui_saver_set_minutes(int m)
     mkdir("sd:/apps", 0777);
     mkdir("sd:/apps/GodModeWii", 0777);
     FILE *f = fopen(SAVER_SETTING, "w");
-    if (f) { fprintf(f, "%d\n", m); fclose(f); }
+    if (f) {
+        fprintf(f, "%d\n", m);
+        fclose(f);
+    }
 }
 
 static bool saver_pending;
@@ -1390,35 +1418,52 @@ void ui_saver_draw(void)
 {
     if (!saver_on) return;
     saver_frame++;
-    ptr_hide();                                 /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
+    /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
+    ptr_hide();
+
     VIDEO_ClearFrameBuffer(rmode, xfb, COLOR_BLACK);
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
     printf("\x1b[0m\x1b[2J");
+
     box_x += box_dx;                            /* 60 times a second, a pixel at a time */
     box_y += box_dy;
-    if (box_y <= g_y0 || box_y >= rmode->xfbHeight - g_y0 - BOX_H) { box_dy = -box_dy; box_color = 1 + (box_color % 6); }
-    if (box_x <= g_x0 || box_x >= rmode->fbWidth - g_x0 - BOX_W) { box_dx = -box_dx; box_color = 1 + (box_color % 6); }
+    if (box_y <= g_y0 || box_y >= rmode->xfbHeight - g_y0 - BOX_H) {
+        box_dy = -box_dy;
+        box_color = 1 + (box_color % 6);
+    }
+    if (box_x <= g_x0 || box_x >= rmode->fbWidth - g_x0 - BOX_W) {
+        box_dx = -box_dx;
+        box_color = 1 + (box_color % 6);
+    }
+
     time_t t = time(NULL);
     struct tm tmv;
     char clock[24] = "";
     if (t >= 1000000000 && localtime_r(&t, &tmv))
         strftime(clock, sizeof(clock), "%I:%M %p", &tmv);
+
     /* the box is drawn as text in the top corner, copied out, and put back at its pixel position over the rain */
     int fw, fh;
     u8 *fb = ui_framebuffer(&fw, &fh);
     ui_bg(C_BLACK);
     ui_color(box_color, true);
-    goto_raw(0, 0); fputs("+----------------+", stdout);
-    goto_raw(1, 0); printf("|%*s%-*s|", (16 - (int)strlen(SAVER_NAME)) / 2, "", 16 - (16 - (int)strlen(SAVER_NAME)) / 2, SAVER_NAME);
-    goto_raw(2, 0); printf("|%*s%-*s|", (16 - (int)strlen(clock)) / 2, "", 16 - (16 - (int)strlen(clock)) / 2, clock);
-    goto_raw(3, 0); fputs("+----------------+", stdout);
+    goto_raw(0, 0);
+    fputs("+----------------+", stdout);
+    goto_raw(1, 0);
+    printf("|%*s%-*s|", (16 - (int)strlen(SAVER_NAME)) / 2, "", 16 - (16 - (int)strlen(SAVER_NAME)) / 2, SAVER_NAME);
+    goto_raw(2, 0);
+    printf("|%*s%-*s|", (16 - (int)strlen(clock)) / 2, "", 16 - (16 - (int)strlen(clock)) / 2, clock);
+    goto_raw(3, 0);
+    fputs("+----------------+", stdout);
     ui_reset();
+
     for (int y = 0; y < BOX_H; y++) {
         u32 *row = (u32 *)(fb + (ui_cell_y(0) + y) * fw * 2) + ui_cell_x(0) / 2;
         memcpy(box_px[y], row, BOX_W * 2);
         for (int x = 0; x < BOX_W / 2; x++) row[x] = 0x10801080;
     }
+
     char one[2] = { 0, 0 };
     for (int i = 0; i < SAVER_DROPS; i++) {
         drop[i].y16 += drop[i].speed;
@@ -1452,7 +1497,10 @@ bool ui_saver_input(bool activity)
     u64 now = saver_now();
     if (activity) {
         saver_idle_since = now;
-        if (saver_on) { saver_stop(); return true; }
+        if (saver_on) {
+            saver_stop();
+            return true;
+        }
         return false;
     }
     if (!saver_on && (saver_pending || (saver_min && now - saver_idle_since >= (u64)saver_min * 60000))) saver_begin();

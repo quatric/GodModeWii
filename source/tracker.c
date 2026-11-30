@@ -196,7 +196,11 @@ static bool mod_sig_channels(const uint8_t *s, int *chans)
 
 static bool mod_channels(buf_t b, int *chans) { return b.n >= 1084 && mod_sig_channels(b.d + 1080, chans); }
 
-bool trk_is_mod_sig(const uint8_t *sig) { int c; return mod_sig_channels(sig, &c); }
+bool trk_is_mod_sig(const uint8_t *sig)
+{
+    int c;
+    return mod_sig_channels(sig, &c);
+}
 
 static void fx_mod(cell_t *c, int eff, int par)
 {
@@ -240,12 +244,14 @@ static bool load_mod(trk_t *t, buf_t b)
 {
     int chans;
     if (!mod_channels(b, &chans)) return false;
+
     t->fmt = FMT_MOD;
     t->nchan = chans;
     t->init_speed = 6;
     t->init_tempo = 125;
     t->init_gvol = 64;
     copy_name(t->title, sizeof(t->title), b, 0, 20);
+
     int song_len = r8(b, 950);
     if (song_len < 1 || song_len > 128) song_len = 128;
     t->norders = song_len;
@@ -256,6 +262,7 @@ static bool load_mod(trk_t *t, buf_t b)
         if (o > maxpat) maxpat = o;
         if (i < song_len) t->orders[i] = o;
     }
+
     t->npat = maxpat + 1;
     t->pats = calloc(t->npat, sizeof(pat_t));
     uint32_t pos = 1084;
@@ -275,6 +282,7 @@ static bool load_mod(trk_t *t, buf_t b)
             fx_mod(c, b2 & 15, b3);
         }
     }
+
     t->nsmp = 31;
     t->ninst = 31;
     t->smps = calloc(31, sizeof(smp_t));
@@ -301,8 +309,12 @@ static bool load_mod(trk_t *t, buf_t b)
         }
         pos += len;
         inst_t *in = &t->insts[i + 1];
-        for (int n = 0; n < 120; n++) { in->map_smp[n] = (uint16_t)(i + 1); in->map_note[n] = (uint8_t)n; }
+        for (int n = 0; n < 120; n++) {
+            in->map_smp[n] = (uint16_t)(i + 1);
+            in->map_note[n] = (uint8_t)n;
+        }
     }
+
     for (int c = 0; c < chans; c++) t->init_pan[c] = mod_vol_pan(c);
     return true;
 }
@@ -316,25 +328,43 @@ static void fx_s3m(cell_t *c, int cmd, int par, uint8_t *last)
     if (cmd == 0) return;
     char letter = (char)('A' + cmd - 1);
     /* most S3M effects remember the last parameter of their own letter */
-    if (par) last[cmd & 31] = (uint8_t)par; else if (cmd != 1 && cmd != 2 && cmd != 3 && cmd != 20) p = par = last[cmd & 31], x = par >> 4, y = par & 15;
+    if (par)
+        last[cmd & 31] = (uint8_t)par;
+    else if (cmd != 1 && cmd != 2 && cmd != 3 && cmd != 20)
+        p = par = last[cmd & 31], x = par >> 4, y = par & 15;
     switch (letter) {
     case 'A': if (par) code = FX_SPEED; break;
     case 'B': code = FX_JUMP; break;
     case 'C': code = FX_BREAK; p = (uint8_t)(x * 10 + y); break;
     case 'D':
-        if (y == 0xF && x) { code = FX_FINEVOLUP; p = (uint8_t)x; }
-        else if (x == 0xF && y) { code = FX_FINEVOLDN; p = (uint8_t)y; }
-        else code = FX_VOLSLIDE;
+        if (y == 0xF && x) {
+            code = FX_FINEVOLUP;
+            p = (uint8_t)x;
+        } else if (x == 0xF && y) {
+            code = FX_FINEVOLDN;
+            p = (uint8_t)y;
+        } else
+            code = FX_VOLSLIDE;
         break;
     case 'E':
-        if (par >= 0xF0) { code = FX_FINEDN; p = (uint8_t)y; }
-        else if (par >= 0xE0) { code = FX_FINEDN; p = (uint8_t)(y / 4); }
-        else code = FX_SLIDEDN;
+        if (par >= 0xF0) {
+            code = FX_FINEDN;
+            p = (uint8_t)y;
+        } else if (par >= 0xE0) {
+            code = FX_FINEDN;
+            p = (uint8_t)(y / 4);
+        } else
+            code = FX_SLIDEDN;
         break;
     case 'F':
-        if (par >= 0xF0) { code = FX_FINEUP; p = (uint8_t)y; }
-        else if (par >= 0xE0) { code = FX_FINEUP; p = (uint8_t)(y / 4); }
-        else code = FX_SLIDEUP;
+        if (par >= 0xF0) {
+            code = FX_FINEUP;
+            p = (uint8_t)y;
+        } else if (par >= 0xE0) {
+            code = FX_FINEUP;
+            p = (uint8_t)(y / 4);
+        } else
+            code = FX_SLIDEUP;
         break;
     case 'G': code = FX_PORTA; break;
     case 'H': code = FX_VIB; break;
@@ -374,6 +404,7 @@ static bool load_s3m(trk_t *t, buf_t b)
     t->init_tempo = r8(b, 0x32) >= 32 ? r8(b, 0x32) : 125;
     bool stereo = r8(b, 0x33) & 0x80;
     if (ordnum < 1 || ordnum > 256 || insnum > 99 || patnum > 256) return false;
+
     t->orders = malloc(ordnum);
     t->norders = 0;
     for (int i = 0; i < ordnum; i++) {
@@ -382,6 +413,7 @@ static bool load_s3m(trk_t *t, buf_t b)
         if (o < 254) t->orders[t->norders++] = o;
     }
     if (!t->norders) return false;
+
     uint32_t ins_at = 0x60 + ordnum, pat_at = ins_at + insnum * 2;
     int map[32], nch = 0;
     for (int c = 0; c < 32; c++) {
@@ -393,6 +425,7 @@ static bool load_s3m(trk_t *t, buf_t b)
         }
     }
     if (nch < 1) return false;
+
     t->nchan = nch;
     t->npat = patnum;
     t->pats = calloc(patnum ? patnum : 1, sizeof(pat_t));
@@ -409,7 +442,10 @@ static bool load_s3m(trk_t *t, buf_t b)
         uint8_t last[32] = { 0 };
         while (pos < end && row < 64) {
             uint8_t v = r8(b, pos++);
-            if (!v) { row++; continue; }
+            if (!v) {
+                row++;
+                continue;
+            }
             int chn = v & 31;
             cell_t tmp;
             memset(&tmp, 0, sizeof(tmp));
@@ -425,7 +461,10 @@ static bool load_s3m(trk_t *t, buf_t b)
             }
             if (v & 0x40) {
                 uint8_t vol = r8(b, pos++);
-                if (vol <= 64) { tmp.c1 = FX_SETVOL; tmp.p1 = vol; }
+                if (vol <= 64) {
+                    tmp.c1 = FX_SETVOL;
+                    tmp.p1 = vol;
+                }
             }
             if (v & 0x80) {
                 uint8_t cmd = r8(b, pos), par = r8(b, pos + 1);
@@ -435,6 +474,7 @@ static bool load_s3m(trk_t *t, buf_t b)
             if (map[chn] >= 0) pt->cells[row * nch + map[chn]] = tmp;
         }
     }
+
     t->nsmp = insnum;
     t->ninst = insnum;
     t->smps = calloc(insnum ? insnum : 1, sizeof(smp_t));
@@ -469,8 +509,12 @@ static bool load_s3m(trk_t *t, buf_t b)
         }
         if (flags & 1) set_loop(s, ls, le > len ? len : le, 1);
         inst_t *in = &t->insts[i + 1];
-        for (int n = 0; n < 120; n++) { in->map_smp[n] = (uint16_t)(i + 1); in->map_note[n] = (uint8_t)n; }
+        for (int n = 0; n < 120; n++) {
+            in->map_smp[n] = (uint16_t)(i + 1);
+            in->map_note[n] = (uint8_t)n;
+        }
     }
+
     return true;
 }
 
@@ -520,7 +564,11 @@ static void fx_xm(cell_t *c, int cmd, int par)
 static void vol_xm(cell_t *c, int v)
 {
     int x = v >> 4, y = v & 15;
-    if (v >= 0x10 && v <= 0x50) { c->c1 = FX_SETVOL; c->p1 = (uint8_t)(v - 0x10); return; }
+    if (v >= 0x10 && v <= 0x50) {
+        c->c1 = FX_SETVOL;
+        c->p1 = (uint8_t)(v - 0x10);
+        return;
+    }
     switch (x) {
     case 0x6: c->c1 = FX_VOLSLIDE; c->p1 = (uint8_t)y; break;                   /* down */
     case 0x7: c->c1 = FX_VOLSLIDE; c->p1 = (uint8_t)(y << 4); break;            /* up */
@@ -553,6 +601,7 @@ static void env_xm(env_t *e, buf_t b, uint32_t pts, int n, int sus, int ls, int 
 static bool load_xm(trk_t *t, buf_t b)
 {
     if (b.n < 80 || memcmp(b.d, "Extended Module: ", 17)) return false;
+
     t->fmt = FMT_XM;
     copy_name(t->title, sizeof(t->title), b, 17, 20);
     uint32_t hsize = r32(b, 60);
@@ -562,11 +611,13 @@ static bool load_xm(trk_t *t, buf_t b)
     t->init_tempo = r16(b, 78) >= 32 ? r16(b, 78) : 125;
     t->init_gvol = 64;
     if (chans < 1 || chans > 32 || song_len < 1 || song_len > 256 || npat > 256 || ninst > 128) return false;
+
     t->nchan = chans;
     t->norders = song_len;
     t->orders = malloc(song_len);
     if (!t->orders) return false;
     for (int i = 0; i < song_len; i++) t->orders[i] = r8(b, 80 + i);
+
     uint32_t pos = 60 + hsize;
     t->npat = npat > 0 ? npat : 1;
     t->pats = calloc(t->npat, sizeof(pat_t));
@@ -592,7 +643,11 @@ static bool load_xm(trk_t *t, buf_t b)
                 if (f & 8) cmd = r8(b, q++);
                 if (f & 16) par = r8(b, q++);
             } else {
-                note = f; inst = r8(b, q); vol = r8(b, q + 1); cmd = r8(b, q + 2); par = r8(b, q + 3);
+                note = f;
+                inst = r8(b, q);
+                vol = r8(b, q + 1);
+                cmd = r8(b, q + 2);
+                par = r8(b, q + 3);
                 q += 4;
             }
             if (note == 97) c->note = 255;
@@ -603,6 +658,7 @@ static bool load_xm(trk_t *t, buf_t b)
         }
         pos = end;
     }
+
     t->ninst = ninst;
     t->insts = calloc(ninst + 1, sizeof(inst_t));
     smp_t *all = NULL;
@@ -657,7 +713,10 @@ static bool load_xm(trk_t *t, buf_t b)
                         if (sixteen) sm->data[k] = (int16_t)acc;
                         else sm->data[k] = (int16_t)((int8_t)acc * 256);
                     }
-                    if (sixteen) { ls /= 2; ll /= 2; }
+                    if (sixteen) {
+                        ls /= 2;
+                        ll /= 2;
+                    }
                     set_loop(sm, ls, ls + ll > frames ? frames : ls + ll, type & 3);
                 }
                 data_at += len;
@@ -671,6 +730,7 @@ static bool load_xm(trk_t *t, buf_t b)
         }
         pos = next;
     }
+
     /* sample indexes were assigned while the list grew; keep it */
     t->smps = all;
     t->nsmp = nall;
@@ -684,25 +744,43 @@ static void fx_it(cell_t *c, int cmd, int par, uint8_t *last)
     uint8_t code = FX_NONE, p = (uint8_t)par;
     int x = par >> 4, y = par & 15;
     if (cmd == 0 || cmd > 26) return;
-    if (par) last[cmd] = (uint8_t)par; else if (cmd != 1 && cmd != 2 && cmd != 3 && cmd != 20) p = par = last[cmd], x = par >> 4, y = par & 15;
+    if (par)
+        last[cmd] = (uint8_t)par;
+    else if (cmd != 1 && cmd != 2 && cmd != 3 && cmd != 20)
+        p = par = last[cmd], x = par >> 4, y = par & 15;
     switch ('A' + cmd - 1) {
     case 'A': if (par) code = FX_SPEED; break;
     case 'B': code = FX_JUMP; break;
     case 'C': code = FX_BREAK; break;
     case 'D':
-        if (y == 0xF && x) { code = FX_FINEVOLUP; p = (uint8_t)x; }
-        else if (x == 0xF && y) { code = FX_FINEVOLDN; p = (uint8_t)y; }
-        else code = FX_VOLSLIDE;
+        if (y == 0xF && x) {
+            code = FX_FINEVOLUP;
+            p = (uint8_t)x;
+        } else if (x == 0xF && y) {
+            code = FX_FINEVOLDN;
+            p = (uint8_t)y;
+        } else
+            code = FX_VOLSLIDE;
         break;
     case 'E':
-        if (par >= 0xF0) { code = FX_FINEDN; p = (uint8_t)y; }
-        else if (par >= 0xE0) { code = FX_FINEDN; p = (uint8_t)(y / 4); }
-        else code = FX_SLIDEDN;
+        if (par >= 0xF0) {
+            code = FX_FINEDN;
+            p = (uint8_t)y;
+        } else if (par >= 0xE0) {
+            code = FX_FINEDN;
+            p = (uint8_t)(y / 4);
+        } else
+            code = FX_SLIDEDN;
         break;
     case 'F':
-        if (par >= 0xF0) { code = FX_FINEUP; p = (uint8_t)y; }
-        else if (par >= 0xE0) { code = FX_FINEUP; p = (uint8_t)(y / 4); }
-        else code = FX_SLIDEUP;
+        if (par >= 0xF0) {
+            code = FX_FINEUP;
+            p = (uint8_t)y;
+        } else if (par >= 0xE0) {
+            code = FX_FINEUP;
+            p = (uint8_t)(y / 4);
+        } else
+            code = FX_SLIDEUP;
         break;
     case 'G': code = FX_PORTA; break;
     case 'H': code = FX_VIB; break;
@@ -744,7 +822,12 @@ static void vol_it(cell_t *c, int v)
 }
 
 /* IT's compressed samples (IT 2.14 / 2.15): bit-packed deltas with a variable width. */
-typedef struct { const uint8_t *p; uint32_t n, pos; uint32_t bitbuf; int bits; } bits_t;
+typedef struct {
+    const uint8_t *p;
+    uint32_t n, pos;
+    uint32_t bitbuf;
+    int bits;
+} bits_t;
 
 static uint32_t get_bits(bits_t *b, int n)
 {
@@ -800,11 +883,17 @@ static bool it_decompress(buf_t b, uint32_t at, int16_t *out, uint32_t len, bool
             }
             int val;
             if (sixteen) {
-                if (width < 16) { int sh = 16 - width; val = (int16_t)(v << sh) >> sh; }
-                else val = (int16_t)v;
+                if (width < 16) {
+                    int sh = 16 - width;
+                    val = (int16_t)(v << sh) >> sh;
+                } else
+                    val = (int16_t)v;
             } else {
-                if (width < 8) { int sh = 8 - width; val = (int8_t)(v << sh) >> sh; }
-                else val = (int8_t)v;
+                if (width < 8) {
+                    int sh = 8 - width;
+                    val = (int8_t)(v << sh) >> sh;
+                } else
+                    val = (int8_t)v;
             }
             d1 += val;
             d2 += d1;
@@ -830,6 +919,7 @@ static bool load_it(trk_t *t, buf_t b)
     t->init_speed = r8(b, 50) ? r8(b, 50) : 6;
     t->init_tempo = r8(b, 51) >= 32 ? r8(b, 51) : 125;
     if (ordnum < 1 || ordnum > 256 || insnum > 255 || smpnum > 255 || patnum > 255) return false;
+
     t->orders = malloc(ordnum);
     t->norders = 0;
     for (int i = 0; i < ordnum; i++) {
@@ -838,11 +928,13 @@ static bool load_it(trk_t *t, buf_t b)
         if (o < 254) t->orders[t->norders++] = o;
     }
     if (!t->norders) return false;
+
     uint32_t base = 192 + ordnum;
     uint32_t ins_at = base, smp_at = ins_at + 4u * insnum, pat_at = smp_at + 4u * smpnum;
     t->nchan = 0;
     t->npat = patnum ? patnum : 1;
     t->pats = calloc(t->npat, sizeof(pat_t));
+
     /* the channel count is the highest channel any pattern uses: find it first */
     for (int p = 0; p < patnum; p++) {
         uint32_t o = r32(b, pat_at + 4u * p);
@@ -859,12 +951,14 @@ static bool load_it(trk_t *t, buf_t b)
             pos += (mask[chn] & 1) + ((mask[chn] >> 1) & 1) + ((mask[chn] >> 2) & 1) + ((mask[chn] >> 3) & 1) * 2;
         }
     }
+
     if (t->nchan < 1) t->nchan = 1;
     int nch = t->nchan;
     for (int c = 0; c < nch && c < MAX_CHAN; c++) {
         uint8_t pn = r8(b, 64 + c);
         t->init_pan[c] = pn <= 64 ? (uint8_t)(pn * 255 / 64) : 0x80;
     }
+
     for (int p = 0; p < patnum; p++) {
         pat_t *pt = &t->pats[p];
         uint32_t o = r32(b, pat_at + 4u * p);
@@ -883,14 +977,21 @@ static bool load_it(trk_t *t, buf_t b)
         int row = 0;
         while (pos < end && row < rows) {
             uint8_t v = r8(b, pos++);
-            if (!v) { row++; continue; }
+            if (!v) {
+                row++;
+                continue;
+            }
             int chn = (v - 1) & 63;
             if (v & 128) mask[chn] = r8(b, pos++);
             uint8_t m = mask[chn];
             if (m & 1) ln[chn] = r8(b, pos++);
             if (m & 2) li[chn] = r8(b, pos++);
             if (m & 4) lv[chn] = r8(b, pos++);
-            if (m & 8) { lc[chn] = r8(b, pos); lp[chn] = r8(b, pos + 1); pos += 2; }
+            if (m & 8) {
+                lc[chn] = r8(b, pos);
+                lp[chn] = r8(b, pos + 1);
+                pos += 2;
+            }
             if (chn >= nch) continue;
             cell_t *c = &pt->cells[row * nch + chn];
             if (m & 17) {
@@ -1104,8 +1205,16 @@ static void trigger(trk_t *t, chan_t *c, const cell_t *cell)
         c->inst_no = cell->inst;
         c->inst = cell->inst <= t->ninst ? &t->insts[cell->inst] : NULL;
     }
-    if (note == 254) { c->vol = 0; c->playing = false; c->key_on = false; return; }
-    if (note == 255) { key_off(t, c); return; }
+    if (note == 254) {
+        c->vol = 0;
+        c->playing = false;
+        c->key_on = false;
+        return;
+    }
+    if (note == 255) {
+        key_off(t, c);
+        return;
+    }
     if (note) {
         int pitch = note - 1;
         const smp_t *s = NULL;
@@ -1117,7 +1226,10 @@ static void trigger(trk_t *t, chan_t *c, const cell_t *cell)
         }
         if (!s) {
             if (has_porta(cell) && c->smp) s = c->smp;
-            else { c->playing = false; return; }
+            else {
+                c->playing = false;
+                return;
+            }
         }
         if (has_porta(cell) && c->playing) {
             c->target = (float)pitch;
@@ -1158,15 +1270,30 @@ static void fx_row(trk_t *t, chan_t *c, int code, int p)
     case FX_PAN: c->pan = p; break;
     case FX_SPEED: if (p) t->speed = p; break;
     case FX_TEMPO: if (p >= 32) t->tempo = p; break;
-    case FX_JUMP: t->nxt_order = p; if (t->nxt_row < 0) t->nxt_row = 0; break;
-    case FX_BREAK: t->nxt_row = p; if (t->nxt_order < 0) t->nxt_order = t->order + 1; break;
+    case FX_JUMP:
+        t->nxt_order = p;
+        if (t->nxt_row < 0) t->nxt_row = 0;
+        break;
+    case FX_BREAK:
+        t->nxt_row = p;
+        if (t->nxt_order < 0) t->nxt_order = t->order + 1;
+        break;
     case FX_GVOL: t->gvol = p > 64 ? 64 : p; break;
     case FX_FINEUP: slide(t, c, (float)(p ? p : c->mem[code]), true); break;
     case FX_FINEDN: slide(t, c, (float)(p ? p : c->mem[code]), false); break;
-    case FX_FINEVOLUP: c->vol += p ? p : c->mem[code]; if (c->vol > 64) c->vol = 64; break;
-    case FX_FINEVOLDN: c->vol -= p ? p : c->mem[code]; if (c->vol < 0) c->vol = 0; break;
+    case FX_FINEVOLUP:
+        c->vol += p ? p : c->mem[code];
+        if (c->vol > 64) c->vol = 64;
+        break;
+    case FX_FINEVOLDN:
+        c->vol -= p ? p : c->mem[code];
+        if (c->vol < 0) c->vol = 0;
+        break;
     case FX_CUT: c->cut_at = p; break;
-    case FX_KEYOFF: if (p == 0) key_off(t, c); else c->key_at = p; break;
+    case FX_KEYOFF:
+        if (p == 0) key_off(t, c);
+        else c->key_at = p;
+        break;
     case FX_PATDELAY: if (!t->delaying) t->patdelay = p; break;
     case FX_RETRIG: c->retrig = p; break;
     case FX_VIB:
@@ -1183,8 +1310,13 @@ static void fx_row(trk_t *t, chan_t *c, int code, int p)
     case FX_LOOP:
         if (p == 0) c->loop_row = t->row;
         else {
-            if (c->loop_cnt == 0) c->loop_cnt = p; else c->loop_cnt--;
-            if (c->loop_cnt > 0) { t->nxt_row = c->loop_row; t->nxt_order = t->order; t->loop_back = true; }
+            if (c->loop_cnt == 0) c->loop_cnt = p;
+            else c->loop_cnt--;
+            if (c->loop_cnt > 0) {
+                t->nxt_row = c->loop_row;
+                t->nxt_order = t->order;
+                t->loop_back = true;
+            }
         }
         break;
     default: break;
@@ -1246,8 +1378,14 @@ static void channel_tick(trk_t *t, chan_t *c, const cell_t *cell, bool row_start
             if (code == FX_TREM) c->trem_pos = (uint8_t)(c->trem_pos + c->trem_spd * 4);
         }
         if (c->retrig > 0 && t->tick % c->retrig == 0 && c->smp) restart(c);
-        if (c->cut_at >= 0 && t->tick == c->cut_at) { c->vol = 0; c->cut_at = -1; }
-        if (c->key_at >= 0 && t->tick == c->key_at) { key_off(t, c); c->key_at = -1; }
+        if (c->cut_at >= 0 && t->tick == c->cut_at) {
+            c->vol = 0;
+            c->cut_at = -1;
+        }
+        if (c->key_at >= 0 && t->tick == c->key_at) {
+            key_off(t, c);
+            c->key_at = -1;
+        }
         if (c->delay_at >= 0 && t->tick == c->delay_at) {
             cell_t pend = c->pending;
             c->delay_at = -1;
@@ -1292,6 +1430,7 @@ static void update_channel(trk_t *t, chan_t *c, int ci)
         c->dstl = c->dstr = 0;
         return;
     }
+
     const inst_t *in = c->inst;
     int env = 64;
     if (in && in->env.on) {
@@ -1313,11 +1452,16 @@ static void update_channel(trk_t *t, chan_t *c, int ci)
         }
         c->env_tick = next;
     }
+
     if (!c->key_on && in) {
         if (in->fadeout) c->fade -= in->fadeout;
         else if (in->env.on && c->env_tick >= in->env.tick[in->env.n - 1]) c->fade = 0;
-        if (c->fade <= 0) { c->fade = 0; c->playing = false; }
+        if (c->fade <= 0) {
+            c->fade = 0;
+            c->playing = false;
+        }
     }
+
     float semis = c->pitch + c->offs + c->smp->tune;
     if (c->vib_dep) {
         float depth = (t->fmt == FMT_IT ? 1.0f / 16.0f : 1.0f / 12.0f) * c->vib_dep;
@@ -1330,6 +1474,7 @@ static void update_channel(trk_t *t, chan_t *c, int ci)
         if (vol < 0) vol = 0;
         if (vol > 64) vol = 64;
     }
+
     float gain = vol / 64.0f * env / 64.0f * (c->fade / 65536.0f) * t->gvol / 64.0f;
     if (c->smp->gv) gain *= (c->smp->gv - 1) / 64.0f;
     if (in && in->gv) gain *= (in->gv - 1) / 128.0f;
@@ -1343,7 +1488,10 @@ static bool advance_tick(trk_t *t)
 {
     if (t->ended) return false;
     const pat_t *pt = cur_pat(t);
-    if (!pt) { t->ended = true; return false; }
+    if (!pt) {
+        t->ended = true;
+        return false;
+    }
     bool row_start = t->tick == 0;
     if (row_start) {
         t->nxt_order = t->nxt_row = -1;
@@ -1370,9 +1518,15 @@ static bool advance_tick(trk_t *t)
         } else if (t->nxt_order >= 0 || t->nxt_row >= 0 || t->row + 1 >= pt->rows) {
             t->order = t->nxt_order >= 0 ? t->nxt_order : t->order + 1;
             t->row = t->nxt_row >= 0 ? t->nxt_row : 0;
-            if (t->order >= t->norders) { t->ended = true; return true; }
+            if (t->order >= t->norders) {
+                t->ended = true;
+                return true;
+            }
             const pat_t *np = cur_pat(t);
-            if (!np) { t->ended = true; return true; }
+            if (!np) {
+                t->ended = true;
+                return true;
+            }
             if (t->row >= np->rows) t->row = 0;
         } else
             t->row++;
@@ -1414,10 +1568,16 @@ trk_t *trk_open(const uint8_t *data, uint32_t len, int rate)
     else if (len >= 4 && !memcmp(data, "IMPM", 4)) ok = load_it(t, b);
     else if (len >= 0x30 && !memcmp(data + 0x2C, "SCRM", 4)) ok = load_s3m(t, b);
     else ok = load_mod(t, b);
-    if (!ok || t->nchan < 1 || t->norders < 1) { free_module(t); return NULL; }
+    if (!ok || t->nchan < 1 || t->norders < 1) {
+        free_module(t);
+        return NULL;
+    }
     if (t->nchan > MAX_CHAN) t->nchan = MAX_CHAN;
     t->visited = calloc(1, (size_t)t->norders * MAX_ROWS / 8 + 1);
-    if (!t->visited) { free_module(t); return NULL; }
+    if (!t->visited) {
+        free_module(t);
+        return NULL;
+    }
     t->master = (int)(4096.0f * 0.5f * fminf(1.0f, sqrtf(4.0f / (t->nchan < 4 ? 4 : t->nchan))));
 
     /* the length: run the sequencer without mixing */
@@ -1462,10 +1622,17 @@ static void mix_chunk(trk_t *t, int32_t *mix, int frames)
         int64_t pos = c->pos;
         int curl = c->curl, curr = c->curr;
         for (int i = 0; i < frames; i++) {
-            if (curl != c->dstl) curl += curl < c->dstl ? (c->dstl - curl > 16 ? 16 : c->dstl - curl) : -(curl - c->dstl > 16 ? 16 : curl - c->dstl);
-            if (curr != c->dstr) curr += curr < c->dstr ? (c->dstr - curr > 16 ? 16 : c->dstr - curr) : -(curr - c->dstr > 16 ? 16 : curr - c->dstr);
+            if (curl != c->dstl)
+                curl += curl < c->dstl ? (c->dstl - curl > 16 ? 16 : c->dstl - curl)
+                                       : -(curl - c->dstl > 16 ? 16 : curl - c->dstl);
+            if (curr != c->dstr)
+                curr += curr < c->dstr ? (c->dstr - curr > 16 ? 16 : c->dstr - curr)
+                                       : -(curr - c->dstr > 16 ? 16 : curr - c->dstr);
             uint32_t idx = (uint32_t)(pos >> 16);
-            if (idx >= end || pos < 0) { c->playing = false; break; }
+            if (idx >= end || pos < 0) {
+                c->playing = false;
+                break;
+            }
             uint32_t nx = idx + 1;
             if (nx >= end) nx = s->loop ? s->loop_start : idx;
             int a = d[idx], bb = d[nx];
@@ -1483,7 +1650,10 @@ static void mix_chunk(trk_t *t, int32_t *mix, int frames)
                         pos = ((int64_t)end << 16) * 2 - pos - 65536;
                         c->dir = -1;
                         if (pos < ((int64_t)s->loop_start << 16)) pos = (int64_t)s->loop_start << 16;
-                    } else { c->playing = false; break; }
+                    } else {
+                        c->playing = false;
+                        break;
+                    }
                 }
             } else if (pos < ((int64_t)s->loop_start << 16)) {
                 pos = ((int64_t)s->loop_start << 16) * 2 - pos;

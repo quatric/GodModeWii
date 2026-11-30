@@ -806,6 +806,7 @@ static int32_t s16(seq_t *s, track_t *t)
     int h = cb(s, t);
     return (int16_t)(h << 8 | cb(s, t));
 }
+
 static uint32_t u24(seq_t *s, track_t *t)
 {
     uint32_t a = cb(s, t);

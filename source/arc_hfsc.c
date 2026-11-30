@@ -33,10 +33,14 @@ typedef struct {
 static uint16_t rd16(const uint8_t *p) { return be16(p); }
 
 static const char *const macroman[128] = {
-    "Ä","Å","Ç","É","Ñ","Ö","Ü","á","à","â","ä","ã","å","ç","é","è", "ê","ë","í","ì","î","ï","ñ","ó","ò","ô","ö","õ","ú","ù","û","ü",
-    "†","°","¢","£","§","•","¶","ß","®","©","™","´","¨","≠","Æ","Ø", "∞","±","≤","≥","¥","µ","∂","∑","∏","π","∫","ª","º","Ω","æ","ø",
-    "¿","¡","¬","√","ƒ","≈","∆","«","»","…"," ","À","Ã","Õ","Œ","œ", "–","—","“","”","‘","’","÷","◊","ÿ","Ÿ","⁄","€","‹","›","ﬁ","ﬂ",
-    "‡","·","‚","„","‰","Â","Ê","Á","Ë","È","Í","Î","Ï","Ì","Ó","Ô", "\xEF\xA3\xBF","Ò","Ú","Û","Ù","ı","ˆ","˜","¯","˘","˙","˚","¸","˝","˛","ˇ",
+    "Ä","Å","Ç","É","Ñ","Ö","Ü","á","à","â","ä","ã","å","ç","é","è",
+    "ê","ë","í","ì","î","ï","ñ","ó","ò","ô","ö","õ","ú","ù","û","ü",
+    "†","°","¢","£","§","•","¶","ß","®","©","™","´","¨","≠","Æ","Ø",
+    "∞","±","≤","≥","¥","µ","∂","∑","∏","π","∫","ª","º","Ω","æ","ø",
+    "¿","¡","¬","√","ƒ","≈","∆","«","»","…"," ","À","Ã","Õ","Œ","œ",
+    "–","—","“","”","‘","’","÷","◊","ÿ","Ÿ","⁄","€","‹","›","ﬁ","ﬂ",
+    "‡","·","‚","„","‰","Â","Ê","Á","Ë","È","Í","Î","Ï","Ì","Ó","Ô",
+    "\xEF\xA3\xBF","Ò","Ú","Û","Ù","ı","ˆ","˜","¯","˘","˙","˚","¸","˝","˛","ˇ",
 };
 
 static void mac_name(const uint8_t *s, uint32_t n, char *out, size_t outsz)
@@ -46,8 +50,11 @@ static void mac_name(const uint8_t *s, uint32_t n, char *out, size_t outsz)
         const char *rep = s[i] >= 0x80 ? macroman[s[i] - 0x80] : NULL;
         size_t l = rep ? strlen(rep) : 1;
         if (o + l + 1 > outsz) break;
-        if (rep) { memcpy(out + o, rep, l); o += l; }
-        else out[o++] = s[i] < 32 ? '_' : (char)s[i];
+        if (rep) {
+            memcpy(out + o, rep, l);
+            o += l;
+        } else
+            out[o++] = s[i] < 32 ? '_' : (char)s[i];
     }
     out[o] = 0;
     tree_clean_name(out);
@@ -105,11 +112,15 @@ static bool build(archive_t *a, uint32_t parent_id, int parent, int depth, int *
             int idx = tree_add(&a->tree, parent, c->name, true, 0, 0, 0, 0);
             if (idx < 0 || !build(a, c->id, idx, depth + 1, entries)) return false;
         } else {
-            if (tree_add(&a->tree, parent, c->name, false, c->len, c->e[0] | (uint64_t)c->e[1] << 32, c->e[2], 0) < 0) return false;
+            if (tree_add(&a->tree, parent, c->name, false, c->len, c->e[0] | (uint64_t)c->e[1] << 32,
+                         c->e[2], 0) < 0)
+                return false;
             if (c->rlen) {
                 char rn[48];
                 snprintf(rn, sizeof(rn), "%s.rsrc", c->name);
-                if (tree_add(&a->tree, parent, rn, false, c->rlen, c->re[0] | (uint64_t)c->re[1] << 32, c->re[2], 1) < 0) return false;
+                if (tree_add(&a->tree, parent, rn, false, c->rlen, c->re[0] | (uint64_t)c->re[1] << 32,
+                             c->re[2], 1) < 0)
+                    return false;
             }
         }
     }
@@ -119,14 +130,18 @@ static bool build(archive_t *a, uint32_t parent_id, int parent, int depth, int *
 static void hfsc_destroy(archive_t *a)
 {
     hfsc *h = a->priv;
-    if (h) { free(h->r); free(h); }
+    if (h) {
+        free(h->r);
+        free(h);
+    }
 }
 
 bool arc_hfsc_probe(const src_t *file, const char *name)
 {
     (void)name;
     uint8_t m[256];
-    return file->size > 1536 && src_read_full(file, 1024, m, sizeof(m)) && m[0] == 'B' && m[1] == 'D' && rd16(m + 124) != 0x482B;
+    return file->size > 1536 && src_read_full(file, 1024, m, sizeof(m)) && m[0] == 'B' && m[1] == 'D' &&
+           rd16(m + 124) != 0x482B;
 }
 
 archive_t *arc_hfsc_open(const src_t *file, const char *name)
@@ -141,7 +156,10 @@ archive_t *arc_hfsc_open(const src_t *file, const char *name)
 
     hfsc *h = calloc(1, sizeof(*h));
     archive_t *a = h ? archive_alloc("HFS") : NULL;
-    if (!a) { free(h); return NULL; }
+    if (!a) {
+        free(h);
+        return NULL;
+    }
     h->blk = blk;
     h->first = (uint64_t)rd16(m + 28) * 512;
     a->priv = h;
@@ -173,7 +191,10 @@ archive_t *arc_hfsc_open(const src_t *file, const char *name)
             if (h->n == cap) {
                 cap = cap ? cap * 2 : 1024;
                 crec *nr = realloc(h->r, (size_t)cap * sizeof(crec));
-                if (!nr) { ok = false; break; }
+                if (!nr) {
+                    ok = false;
+                    break;
+                }
                 h->r = nr;
             }
             crec *c = &h->r[h->n++];
@@ -181,8 +202,10 @@ archive_t *arc_hfsc_open(const src_t *file, const char *name)
             c->parent = be32(k + 2);
             mac_name(k + 7, nl, c->name, sizeof(c->name));
             const uint8_t *r = nb + ro;
-            if (type == 1) { c->dir = true; c->id = be32(r + 6); }
-            else {
+            if (type == 1) {
+                c->dir = true;
+                c->id = be32(r + 6);
+            } else {
                 c->len = be32(r + 26);
                 c->rlen = be32(r + 36);
                 for (int e = 0; e < 3; e++) {
@@ -192,6 +215,7 @@ archive_t *arc_hfsc_open(const src_t *file, const char *name)
             }
         }
     }
+
     free(cat);
     int entries = 0;
     if (ok && h->n) qsort(h->r, (size_t)h->n, sizeof(crec), cmp_parent);

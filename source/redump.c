@@ -39,7 +39,8 @@ static int dl_pg(void *ctx, long long done, long long total)
     if (t - last >= 250) {
         last = t;
         char l[96];
-        snprintf(l, sizeof(l), total > 0 ? "%lld of %lld KB   (hold B to stop)" : "%lld KB   (hold B to stop)", done / 1024, total / 1024);
+        snprintf(l, sizeof(l), total > 0 ? "%lld of %lld KB   (hold B to stop)" : "%lld KB   (hold B to stop)",
+                 done / 1024, total / 1024);
         int r = ui_rows() / 2 + 1, cols = ui_cols();
         ui_splash(T);
         ui_field(r, 0, cols - 1, "%*sDownloading the database", (cols - 24) / 2, "");
@@ -57,7 +58,10 @@ static u8 *read_file(const char *path, size_t *len)
     long n = ftell(f);
     rewind(f);
     u8 *b = n > 0 && (size_t)n <= DAT_MAX ? malloc((size_t)n) : NULL;
-    if (b && fread(b, 1, (size_t)n, f) != (size_t)n) { free(b); b = NULL; }
+    if (b && fread(b, 1, (size_t)n, f) != (size_t)n) {
+        free(b);
+        b = NULL;
+    }
     fclose(f);
     *len = b ? (size_t)n : 0;
     return b;
@@ -86,7 +90,10 @@ static int lookup(char *xml, u64 size, const char *sha1, char *name, size_t nn, 
     mxml_node_t *root = mxmlLoadString(NULL, xml, MXML_NO_CALLBACK);
     if (!root) return -1;
     mxml_node_t *df = mxmlFindElement(root, root, "datafile", NULL, NULL, MXML_DESCEND_FIRST);
-    if (!df) { mxmlDelete(root); return -1; }
+    if (!df) {
+        mxmlDelete(root);
+        return -1;
+    }
     version[0] = '\0';
     mxml_node_t *v = mxmlFindElement(df, df, "version", NULL, NULL, MXML_DESCEND);
     const char *vt = v ? mxmlGetText(v, NULL) : NULL;
@@ -124,10 +131,14 @@ void redump_verify_offer(const char *kind, u64 size, const char *sha1, const cha
     struct stat st;
     bool cached = stat(path, &st) == 0;
     char q[500];
-    if (cached) snprintf(q, sizeof(q), "Check this dump against Redump's database (redump.info)?\n\nThe saved copy of the %s "
-                         "datfile is used.", label);
-    else snprintf(q, sizeof(q), "Check this dump against Redump's database (redump.info)?\n\nThe %s datfile (a few hundred KB) "
-                  "is downloaded first and kept in GodModeWii/redump/.", label);
+    if (cached)
+        snprintf(q, sizeof(q),
+                 "Check this dump against Redump's database (redump.info)?\n\nThe saved copy of the %s "
+                 "datfile is used.", label);
+    else
+        snprintf(q, sizeof(q),
+                 "Check this dump against Redump's database (redump.info)?\n\nThe %s datfile (a few hundred KB) "
+                 "is downloaded first and kept in GodModeWii/redump/.", label);
     if (!ui_confirm(T, C_CYAN, q)) return;
 
     for (int attempt = 0; attempt < 2; attempt++) {
@@ -144,7 +155,8 @@ void redump_verify_offer(const char *kind, u64 size, const char *sha1, const cha
             if (WIIUPDATE_Get(url, NULL, NULL, &d, &zl, DAT_MAX, dl_pg, NULL) < 0) {
                 ui_alert_window(true);
                 ui_message(T, input_cancel_held() ? C_YELLOW : C_RED,
-                           input_cancel_held() ? "Stopped." : "Couldn't download the database from redump.info. Is the network up?");
+                           input_cancel_held() ? "Stopped."
+                                               : "Couldn't download the database from redump.info. Is the network up?");
                 ui_alert_window(false);
                 return;
             }
@@ -156,7 +168,10 @@ void redump_verify_offer(const char *kind, u64 size, const char *sha1, const cha
                 vfs_mkdir(dir);
             }
             FILE *f = fopen(path, "wb");           /* kept for next time; not fatal when it can't be */
-            if (f) { fwrite(zip, 1, zl, f); fclose(f); }
+            if (f) {
+                fwrite(zip, 1, zl, f);
+                fclose(f);
+            }
             cached = false;
         }
         ui_splash("Reading the database...");
@@ -180,11 +195,17 @@ void redump_verify_offer(const char *kind, u64 size, const char *sha1, const cha
             return;
         }
         char m[600];
-        snprintf(m, sizeof(m), "No match among Redump's %d %s entries (database %s).\n\nNot a dump in the database: the disc may be "
-                 "damaged, modified or trimmed, a homebrew or backup disc, or a game Redump hasn't added yet.", games, label, version);
+        snprintf(m, sizeof(m),
+                 "No match among Redump's %d %s entries (database %s).\n\nNot a dump in the database: the disc may be "
+                 "damaged, modified or trimmed, a homebrew or backup disc, or a game Redump hasn't added yet.",
+                 games, label, version);
         if (cached) {
-            snprintf(m + strlen(m), sizeof(m) - strlen(m), "\n\nThis was the saved copy. Download the latest database and check again?");
-            if (ui_confirm(T, C_YELLOW, m)) { cached = false; continue; }
+            snprintf(m + strlen(m), sizeof(m) - strlen(m),
+                     "\n\nThis was the saved copy. Download the latest database and check again?");
+            if (ui_confirm(T, C_YELLOW, m)) {
+                cached = false;
+                continue;
+            }
             return;
         }
         ui_message(T, C_YELLOW, m);

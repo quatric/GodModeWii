@@ -4,8 +4,9 @@
  * Reading a damaged disc follows CleanRip (emu_kidid; GPL-2.0-or-later): a block that fails is tried again
  * after a drive reset, then sector by sector, and a sector only counts once two reads of it agree (the second
  * made after reading elsewhere, so it can't come from the drive's cache). Sectors that still fail are
- * filled with 0x55 (redumper's mark for an unreadable sector) and listed, the way spycrab's CleanRip gets past the unreadable areas of Datel discs; or the
- * dump stops there, as CleanRip itself does. The drive's error codes are YAGCD's. The code is GodModeWii's own.
+ * filled with 0x55 (redumper's mark for an unreadable sector) and listed, the way spycrab's CleanRip gets past the
+ * unreadable areas of Datel discs; or the dump stops there, as CleanRip itself does. The drive's error codes are
+ * YAGCD's. The code is GodModeWii's own.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,7 +68,9 @@ static source_t S;
 static u8 *bb, *bb2;                /* 32-byte aligned, CHUNK sectors each */
 static bad_t *bads;
 static u32 bad_n, bad_cap, bad_secs, unconfirmed;
-static int retries = 0;             /* extra tries before a sector is given up on; + and - while dumping. 0, like CleanRip: a failed read is filled with 0x55 at once (ARccOS sectors hang the drive when they are retried) */
+/* extra tries before a sector is given up on; + and - while dumping. 0, like CleanRip: a failed read is filled with
+ * 0x55 at once (ARccOS sectors hang the drive when they are retried) */
+static int retries = 0;
 static u32 consec;                  /* unreadable sectors in a row: fewer retries on a dead stretch */
 static bool quiet;                  /* reads made to find DVD keys, not part of the image */
 static bool stop_on_bad, hit_bad;
@@ -106,7 +109,11 @@ static void bad_add(u32 lba, u32 err)
     if (bad_n == bad_cap) {
         u32 nc = bad_cap ? bad_cap * 2 : 64;
         bad_t *nb = realloc(bads, nc * sizeof(*nb));
-        if (!nb) { if (bad_n) bads[bad_n - 1].n++; return; }    /* out of memory: counted in the last range */
+        /* out of memory: counted in the last range */
+        if (!nb) {
+            if (bad_n) bads[bad_n - 1].n++;
+            return;
+        }
         bads = nb;
         bad_cap = nc;
     }
@@ -129,7 +136,9 @@ static void read_sectors(u32 lba, u32 n, u8 *out)
         consec = 0;
         return;
     }
-    if (retries <= 0) {                               /* no retries: the block is 0x55 and listed, nothing more is asked of the drive */
+
+    /* no retries: the block is 0x55 and listed, nothing more is asked of the drive */
+    if (retries <= 0) {
         memset(out, BAD_FILL, n * SEC);
         consec += n;
         if (!quiet) {
@@ -138,6 +147,7 @@ static void read_sectors(u32 lba, u32 n, u8 *out)
         }
         return;
     }
+
     for (int t = 0; t < 2 && consec < 8; t++) {      /* the whole block again, after a reset */
         reset();
         if (rd(lba, n, bb) && confirmed(lba, n, bb)) {
@@ -146,6 +156,7 @@ static void read_sectors(u32 lba, u32 n, u8 *out)
             return;
         }
     }
+
     for (u32 i = 0; i < n; i++) {                     /* then sector by sector, until two reads agree */
         u8 *o = out + i * SEC;
         bool have = false, ok = false, failed = false;
@@ -155,7 +166,10 @@ static void read_sectors(u32 lba, u32 n, u8 *out)
             failed = !rd(lba + i, 1, bb);
             if (failed) continue;
             if (have && !memcmp(o, bb, SEC)) ok = true;
-            else { memcpy(o, bb, SEC); have = true; }
+            else {
+                memcpy(o, bb, SEC);
+                have = true;
+            }
         }
         if (have) {                                   /* one good read with its EDC is still the best there is */
             if (!ok && !quiet) unconfirmed++;
@@ -175,15 +189,27 @@ static void read_sectors(u32 lba, u32 n, u8 *out)
 static void error_text(u32 e, char *out, size_t n)
 {
     static const struct { u32 code; const char *text; } errs[] = {
-        { 0x020400, "motor stopped" }, { 0x020401, "disc ID not read" }, { 0x023A00, "no disc / cover open" },
-        { 0x030200, "no seek complete" }, { 0x031100, "unrecovered read error" },
-        { 0x040800, "transfer protocol error" }, { 0x052000, "invalid command" },
-        { 0x052100, "block address out of range" }, { 0x052400, "invalid field in command" },
-        { 0x056300, "end of user area" }, { 0x062800, "disc may have changed" },
+        { 0x020400, "motor stopped" },
+        { 0x020401, "disc ID not read" },
+        { 0x023A00, "no disc / cover open" },
+        { 0x030200, "no seek complete" },
+        { 0x031100, "unrecovered read error" },
+        { 0x040800, "transfer protocol error" },
+        { 0x052000, "invalid command" },
+        { 0x052100, "block address out of range" },
+        { 0x052400, "invalid field in command" },
+        { 0x056300, "end of user area" },
+        { 0x062800, "disc may have changed" },
     };
-    if (S.usb >= 0) { snprintf(out, n, "read failed"); return; }
+    if (S.usb >= 0) {
+        snprintf(out, n, "read failed");
+        return;
+    }
     for (size_t i = 0; i < sizeof(errs) / sizeof(errs[0]); i++)
-        if ((e & 0xFFFFFF) == errs[i].code) { snprintf(out, n, "%s (%08X)", errs[i].text, (unsigned)e); return; }
+        if ((e & 0xFFFFFF) == errs[i].code) {
+            snprintf(out, n, "%s (%08X)", errs[i].text, (unsigned)e);
+            return;
+        }
     snprintf(out, n, "drive error %08X", (unsigned)e);
 }
 
@@ -236,6 +262,7 @@ static void dvd_layers(void)
 static bool identify(char *err, size_t en)
 {
     u8 *b = bb;
+
     /* A GameCube or Wii disc answers the unencrypted read at sector 0 */
     /* (a USB drive with OmniDrive firmware hands them out as plain 2048-byte sectors too) */
     if (rd(0, 1, b) && (be32(b + 0x18) == 0x5D1C9EA3 || be32(b + 0x1C) == 0xC2339F3D)) {
@@ -257,6 +284,7 @@ static bool identify(char *err, size_t en)
         }
         return true;
     }
+
     /* Anything else: a DVD (the drive's DVD read) or CD with an ISO 9660 / UDF bridge file system */
     S.dvd = S.usb < 0;
     if (!read_pvd(b) && S.usb < 0) {
@@ -267,6 +295,7 @@ static bool identify(char *err, size_t en)
         u64 cap = vfs_usb_raw_size(S.usb) / SEC;
         if (!S.sectors || S.sectors > cap) S.sectors = (u32)cap;      /* no PVD: what the drive reports */
     }
+
     if (!S.sectors) {
         snprintf(err, en, S.usb < 0
                  ? "The drive can't read this disc, or can't tell its size.\n\nThe Wii's drive reads GameCube and Wii "
@@ -274,6 +303,7 @@ static bool identify(char *err, size_t en)
                  : "The drive doesn't report a disc, or can't read it. Audio CDs are not supported.");
         return false;
     }
+
     snprintf(S.name, sizeof(S.name), "%s", S.label[0] ? S.label : "disc");
     u64 bytes = (u64)S.sectors * SEC;
     snprintf(S.kind, sizeof(S.kind), "%s", bytes > 900ull << 20 ? "DVD" : "CD (data)");
@@ -295,6 +325,7 @@ static void find_vobs(void)
     vob_n = 0;
     u8 *b = memalign(32, SEC);
     if (!b) return;
+
     quiet = true;
     read_sectors(16, 1, b);
     u32 dir = le32(b + 156 + 2), dsize = le32(b + 156 + 10), vts = 0, vsize = 0;
@@ -303,10 +334,14 @@ static void find_vobs(void)
         for (u32 o = 0; o < SEC && b[o];) {
             const u8 *r = b + o;
             if (r[0] < 34 || o + r[0] > SEC) break;
-            if ((r[25] & 2) && r[32] == 8 && !memcmp(r + 33, "VIDEO_TS", 8)) { vts = le32(r + 2); vsize = le32(r + 10); }
+            if ((r[25] & 2) && r[32] == 8 && !memcmp(r + 33, "VIDEO_TS", 8)) {
+                vts = le32(r + 2);
+                vsize = le32(r + 10);
+            }
             o += r[0];
         }
     }
+
     for (u32 s = 0; vts && s * SEC < vsize && s < 16; s++) {
         read_sectors(vts + s, 1, b);
         for (u32 o = 0; o < SEC && b[o] && vob_n < 64;) {
@@ -322,16 +357,25 @@ static void find_vobs(void)
             o += r[0];
         }
     }
+
     quiet = false;
     free(b);
+
     for (int i = 1; i < vob_n; i++)                   /* by position on the disc */
         for (int j = i; j > 0 && vobs[j].start < vobs[j - 1].start; j--) {
-            vob_t t = vobs[j]; vobs[j] = vobs[j - 1]; vobs[j - 1] = t;
+            vob_t t = vobs[j];
+            vobs[j] = vobs[j - 1];
+            vobs[j - 1] = t;
         }
 }
 
 static u32 css_pos;
-static int css_seek(void *p, uint64_t pos) { (void)p; css_pos = (u32)(pos / SEC); return 0; }
+static int css_seek(void *p, uint64_t pos)
+{
+    (void)p;
+    css_pos = (u32)(pos / SEC);
+    return 0;
+}
 static int css_read(void *p, void *buf, int n)
 {
     (void)p;
@@ -379,7 +423,10 @@ static bool out_write(out_t *o, const u8 *p, u64 n)
     while (n) {
         u64 room = o->part_size ? o->part_size - o->in_part : n;
         if (!room) {
-            if (fclose(o->f) != 0) { o->f = NULL; return false; }
+            if (fclose(o->f) != 0) {
+                o->f = NULL;
+                return false;
+            }
             o->part++;
             if (!out_open(o)) return false;
             continue;
@@ -488,9 +535,12 @@ static void progress(u32 done, u64 began)
     char l1[96], l2[96];
     u32 pm = S.sectors ? (u32)((u64)done * 1000 / S.sectors) : 0;                   /* per mille: 42.5% */
     snprintf(l1, sizeof(l1), "%u.%u%%   %u / %u MB   %u.%u MB/s   %u:%02u left   (hold B to stop)",
-             (unsigned)(pm / 10), (unsigned)(pm % 10), (unsigned)((u64)done * SEC >> 20), (unsigned)((u64)S.sectors * SEC >> 20),
-             (unsigned)(rate >> 20), (unsigned)((rate % (1 << 20)) * 10 >> 20), eta / 60, eta % 60);
-    snprintf(l2, sizeof(l2), "unreadable sectors: %u   retries: %d (+/-)   (1: %s the spiral)", (unsigned)bad_secs, retries, spiral_on ? "hide" : "show");
+             (unsigned)(pm / 10), (unsigned)(pm % 10), (unsigned)((u64)done * SEC >> 20),
+             (unsigned)((u64)S.sectors * SEC >> 20), (unsigned)(rate >> 20),
+             (unsigned)((rate % (1 << 20)) * 10 >> 20), eta / 60, eta % 60);
+    snprintf(l2, sizeof(l2), "unreadable sectors: %u   retries: %d (+/-)   (1: %s the spiral)", (unsigned)bad_secs,
+             retries, spiral_on ? "hide" : "show");
+
     int r = ui_rows() / 2 + 1, cols = ui_cols();
     if (spiral_on) {
         ui_clear();
@@ -507,25 +557,32 @@ static void progress(u32 done, u64 began)
     } else {
         ui_splash(T);
     }
+
     ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(l1)) / 2, "", l1);
     ui_field(r + 1, 0, cols - 1, "%*s%s", (cols - (int)strlen(l2)) / 2, "", l2);
-    ui_bar(r + 2, (cols - 50) / 2, 50, S.sectors ? (int)((u64)done * 100 / S.sectors) : 0, bad_secs ? C_YELLOW : C_GREEN);
+    ui_bar(r + 2, (cols - 50) / 2, 50, S.sectors ? (int)((u64)done * 100 / S.sectors) : 0,
+           bad_secs ? C_YELLOW : C_GREEN);
     {
         char l3[160];
         const char *nm = S.label[0] ? S.label : S.name;      /* the game title / volume label, else the file name */
         if (S.id[0]) snprintf(l3, sizeof(l3), "Game ID: %s   %.60s", S.id, nm);
         else snprintf(l3, sizeof(l3), "Disc: %.80s", nm);
-        ui_field(r + 3, 0, cols - 1, "%*s%s", (cols - (int)strlen(l3)) / 2 < 0 ? 0 : (cols - (int)strlen(l3)) / 2, "", l3);
+        ui_field(r + 3, 0, cols - 1, "%*s%s",
+                 (cols - (int)strlen(l3)) / 2 < 0 ? 0 : (cols - (int)strlen(l3)) / 2, "", l3);
     }
     if (spiral_on) spiral_draw();
 }
 
-static bool use_css = true;     /* off: a DVD-Video is dumped raw, scrambled, like CleanRip (ARccOS discs can stall libdvdcss) */
+/* off: a DVD-Video is dumped raw, scrambled, like CleanRip (ARccOS discs can stall libdvdcss) */
+static bool use_css = true;
 
 static void dump(out_t *o, result_t *res, bool ask_cancel)
 {
     u8 *buf = memalign(32, BATCH * SEC);
-    if (!buf) { res->wfail = true; return; }
+    if (!buf) {
+        res->wfail = true;
+        return;
+    }
     md5_t m;
     sha1_t sh;
     md5_init(&m);
@@ -554,9 +611,14 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
         bool in_vob = false;
         while (vi < vob_n && vobs[vi].end <= lba) vi++;
         if (vi < vob_n) {
-            if (lba < vobs[vi].start) { if (vobs[vi].start - lba < n) n = vobs[vi].start - lba; }
-            else { in_vob = true; if (vobs[vi].end - lba < n) n = vobs[vi].end - lba; }
+            if (lba < vobs[vi].start) {
+                if (vobs[vi].start - lba < n) n = vobs[vi].start - lba;
+            } else {
+                in_vob = true;
+                if (vobs[vi].end - lba < n) n = vobs[vi].end - lba;
+            }
         }
+
 #ifdef HAVE_DVDCSS
         if (in_vob && css) {
             if (lba == vobs[vi].start && vobs[vi].key) {
@@ -583,23 +645,34 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
         (void)in_vob;
         if (hit_bad && stop_on_bad) res->stopped = true;
         if (S.usb < 0 && virt_disc_raw_dead()) res->stopped = res->hung = true;      /* the drive stopped answering */
+
         md5_update(&m, buf, n * SEC);
         sha1_update(&sh, buf, n * SEC);
         crc = crc32(crc, buf, n * SEC);
         if (!out_write(o, buf, (u64)n * SEC)) res->wfail = true;
         lba += n;
+
         /* nothing at all read from the first 8 MB: this drive can't read this disc. Don't write gigabytes of 0x55. */
         if (lba >= 4096 && lba - n < 4096 && bad_secs >= lba && !stop_on_bad) {
             res->stopped = res->unreadable = true;
         }
+
         u64 t = ticks_to_millisecs(gettime());
-        if (t - last >= 500 || lba == S.sectors) { last = t; progress(lba, began); }
+        if (t - last >= 500 || lba == S.sectors) {
+            last = t;
+            progress(lba, began);
+        }
 #ifdef GMW_AUTOTEST
         if (!(lba & 0x7FFF) || lba == S.sectors) {           /* where a stuck test run got to */
             FILE *pf = fopen("sd:/gmwprog.txt", "w");
-            if (pf) { fprintf(pf, "lba %u of %u bad %u t %u\n", (unsigned)lba, (unsigned)S.sectors, (unsigned)bad_secs, (unsigned)(t - began)); fclose(pf); }
+            if (pf) {
+                fprintf(pf, "lba %u of %u bad %u t %u\n", (unsigned)lba, (unsigned)S.sectors, (unsigned)bad_secs,
+                        (unsigned)(t - began));
+                fclose(pf);
+            }
         }
 #endif
+
         if (ask_cancel && (INPUT_ButtonsDown() & WPAD_BUTTON_1)) {
             spiral_on = !spiral_on;
             last = 0;
@@ -610,15 +683,19 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
             last = 0;
         }
         if (ask_cancel && input_cancel_held() &&
-            ui_confirm(T, C_YELLOW, o->burn ? "Stop copying? The disc being written is left unfinished and is ruined."
-                                           : "Stop the dump? What was read so far is kept, with a .txt saying it is incomplete.")) {
+            ui_confirm(T, C_YELLOW,
+                       o->burn
+                           ? "Stop copying? The disc being written is left unfinished and is ruined."
+                           : "Stop the dump? What was read so far is kept, with a .txt saying it is incomplete.")) {
             res->stopped = res->cancelled = true;
         }
     }
+
 #ifdef HAVE_DVDCSS
     if (css) dvdcss_close(css);
 #endif
     free(buf);
+
     u8 h[20];
     md5_final(&m, h);
     hex(res->md5, h, 16);
@@ -631,7 +708,13 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
 
 /* <name>.mds: an Alcohol 120% / MDS v1.3 descriptor beside the ISO, laid out byte for byte like DVD Decrypter's,
  * with the physical format information of each layer (where ImgBurn and Alcohol read the layerbreak from). */
-static void put32(u8 *p, u32 v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
+static void put32(u8 *p, u32 v)
+{
+    p[0] = v;
+    p[1] = v >> 8;
+    p[2] = v >> 16;
+    p[3] = v >> 24;
+}
 
 static void write_mds(const out_t *o)
 {
@@ -644,41 +727,73 @@ static void write_mds(const out_t *o)
     size_t size = name + strlen(fn) + 1;
     u8 *m = calloc(1, size);
     if (!m) return;
+
     memcpy(m, "MEDIA DESCRIPTOR", 16);
-    m[16] = 1; m[17] = 3;                           /* version 1.3 */
+    /* version 1.3 */
+    m[16] = 1;
+    m[17] = 3;
     m[0x12] = 0x10;                                 /* DVD-ROM */
-    m[0x14] = 1; m[0x16] = 2;                       /* sessions; what DVD Decrypter puts after them */
+    /* sessions; what DVD Decrypter puts after them */
+    m[0x14] = 1;
+    m[0x16] = 2;
     put32(m + 0x40, ds);
     put32(m + 0x50, 0x58);
+
     u8 *se = m + 0x58;                              /* the session */
     put32(se + 4, S.sectors);
-    se[8] = 1; se[10] = 1; se[11] = 3;              /* session 1; 1 block, 3 that aren't tracks */
-    se[12] = 1; se[14] = 1;                         /* track 1 to 1 */
+    /* session 1; 1 block, 3 that aren't tracks */
+    se[8] = 1;
+    se[10] = 1;
+    se[11] = 3;
+    /* track 1 to 1 */
+    se[12] = 1;
+    se[14] = 1;
     put32(se + 20, 0x70);
+
     u8 *t = m + 0x70;                               /* the track */
-    t[0] = 0x02; t[2] = 0x14; t[4] = 1;
+    t[0] = 0x02;
+    t[2] = 0x14;
+    t[4] = 1;
     put32(t + 12, S.sectors);
     t[17] = 0x08;                                   /* 2048 bytes a sector */
     put32(t + 48, 1);                               /* one file */
     put32(t + 52, foot);
+
     /* the physical format information: layer 0, then layer 1, each after 4 + 0x800 bytes */
     u32 e0 = 0x30000 + (S.lb ? S.lb : S.sectors) - 1;
     u32 e1 = S.lb ? 0x30000 + (S.sectors - S.lb) - 1 : 0;
     for (int l = 0; l < layers; l++) {
         u8 *p = m + ds + l * 0x1004u + 0x804;
         if (S.pfi[5] == 0x03) memcpy(p, S.pfi, 4);
-        else { p[0] = 0x01; p[1] = 0x02; p[2] = 0x01; p[3] = 0x10; }
+        else {
+            p[0] = 0x01;
+            p[1] = 0x02;
+            p[2] = 0x01;
+            p[3] = 0x10;
+        }
         p[5] = 0x03;
-        p[8] = 0; p[9] = (l ? e1 : e0) >> 16; p[10] = (l ? e1 : e0) >> 8; p[11] = l ? e1 : e0;
+        p[8] = 0;
+        p[9] = (l ? e1 : e0) >> 16;
+        p[10] = (l ? e1 : e0) >> 8;
+        p[11] = l ? e1 : e0;
         p[12] = 0;
-        if (S.lb) { p[13] = e0 >> 16; p[14] = e0 >> 8; p[15] = e0; }
+        if (S.lb) {
+            p[13] = e0 >> 16;
+            p[14] = e0 >> 8;
+            p[15] = e0;
+        }
     }
+
     put32(m + foot, name);                          /* the footer: where the file name is */
     memcpy(m + name, fn, strlen(fn));
+
     char path[VFS_PATH_MAX + 112];
     snprintf(path, sizeof(path), "%s.mds", o->base);
     FILE *f = fopen(path, "wb");
-    if (f) { fwrite(m, 1, size, f); fclose(f); }
+    if (f) {
+        fwrite(m, 1, size, f);
+        fclose(f);
+    }
     free(m);
 }
 
@@ -688,6 +803,7 @@ static void write_info(const out_t *o, const result_t *r, const char *src_name)
     snprintf(path, sizeof(path), "%s.txt", o->base);
     FILE *f = fopen(path, "w");
     if (!f) return;
+
     time_t now = time(NULL);
     char date[32];
     strftime(date, sizeof(date), "%Y-%m-%d %H:%M", localtime(&now));
@@ -709,16 +825,20 @@ static void write_info(const out_t *o, const result_t *r, const char *src_name)
         fprintf(f, "%d DVD title key(s) weren't found: those VOB files are left scrambled.\n\n", r->keys_missing);
     fprintf(f, "Unreadable sectors: %u (filled with 0x55, listed in %s.log)\n", (unsigned)bad_secs, base);
     if (unconfirmed) fprintf(f, "Sectors read once only, after errors: %u\n", (unsigned)unconfirmed);
+
     for (u32 i = 0; i < bad_n; i++) {
         char e[64];
         error_text(bads[i].err, e, sizeof(e));
         if (bads[i].n == 1) fprintf(f, "  sector %u: %s\n", (unsigned)bads[i].lba, e);
         else fprintf(f, "  sectors %u-%u: %s\n", (unsigned)bads[i].lba, (unsigned)(bads[i].lba + bads[i].n - 1), e);
     }
+
     if (S.lb) fprintf(f, "\nLayerbreak: %u (layer 0 holds sectors 0-%u)\n", (unsigned)S.lb, (unsigned)(S.lb - 1));
-    else if (S.dl_unknown) fprintf(f, "\nDual layer: the drive wouldn't give the layerbreak, so no .mds was written.\n");
+    else if (S.dl_unknown)
+        fprintf(f, "\nDual layer: the drive wouldn't give the layerbreak, so no .mds was written.\n");
     fclose(f);
     if (r->secs_done == S.sectors && !strcmp(S.kind, "DVD")) write_mds(o);
+
     /* <name>.log: one line per unreadable sector, its byte offset and the drive's error */
     snprintf(path, sizeof(path), "%s.log", o->base);
     if (bad_secs && (f = fopen(path, "w"))) {
@@ -727,10 +847,12 @@ static void write_info(const out_t *o, const result_t *r, const char *src_name)
             char e[64];
             error_text(bads[i].err, e, sizeof(e));
             for (u32 k = 0; k < bads[i].n; k++)
-                fprintf(f, "%u  0x%llx  %s\n", (unsigned)(bads[i].lba + k), (unsigned long long)(bads[i].lba + k) * SEC, e);
+                fprintf(f, "%u  0x%llx  %s\n", (unsigned)(bads[i].lba + k),
+                        (unsigned long long)(bads[i].lba + k) * SEC, e);
         }
         fclose(f);
     }
+
     snprintf(path, sizeof(path), "%s.txt", o->base);
     if (!(f = fopen(path, "a"))) return;
     fprintf(f, "\nA good dump has no unreadable sectors: compare its hashes with the redump.info database\n"
@@ -745,7 +867,10 @@ static int pick_source(char *name, size_t n)
     const char *items[1 + USB_SLOTS];
     int code[1 + USB_SLOTS], k = 0;
     static char labels[USB_SLOTS][40];
-    if (!g_is_vwii && AHBPROT_DISABLED) { items[k] = "The Wii's disc drive"; code[k++] = -1; }
+    if (!g_is_vwii && AHBPROT_DISABLED) {
+        items[k] = "The Wii's disc drive";
+        code[k++] = -1;
+    }
     for (int s = 0; s < USB_SLOTS; s++)
         if (vfs_usb_sector_size(s) == SEC) {
             snprintf(labels[s], sizeof(labels[s]), "USB CD / DVD drive %d", s + 1);
@@ -753,10 +878,12 @@ static int pick_source(char *name, size_t n)
             code[k++] = s;
         }
     if (!k) {
-        ui_message(T, C_RED, g_is_vwii ? "The disc drive can't be read in vWii, and there is no USB CD / DVD drive with a disc "
-                                         "in it (put one in, then Remount drives)."
-                                       : "There is no drive to dump from. A USB CD / DVD drive shows up once it has a disc "
-                                         "in it and the drives are remounted.");
+        ui_message(T, C_RED,
+                   g_is_vwii
+                       ? "The disc drive can't be read in vWii, and there is no USB CD / DVD drive with a disc "
+                         "in it (put one in, then Remount drives)."
+                       : "There is no drive to dump from. A USB CD / DVD drive shows up once it has a disc "
+                         "in it and the drives are remounted.");
         return -2;
     }
     int r = k == 1 ? 0 : ui_menu("DUMP FROM", items, NULL, k, 0);
@@ -800,7 +927,11 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
 {
     char dir[VFS_PATH_MAX];
     snprintf(dir, sizeof(dir), "%sGodModeWii/dumps", g_devs[dev].root);
-    if (!mkdir_p(dir)) { snprintf(msg, mn, "Couldn't create %s", dir); return false; }
+    if (!mkdir_p(dir)) {
+        snprintf(msg, mn, "Couldn't create %s", dir);
+        return false;
+    }
+
     struct stat st;
     snprintf(o->base, sizeof(o->base), "%s/%s", dir, S.name);
     for (int i = 2; i < 100; i++) {                   /* never over an earlier dump */
@@ -809,6 +940,7 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
         if (stat(t, &st) < 0) break;
         snprintf(o->base, sizeof(o->base), "%s/%s (%d)", dir, S.name, i);
     }
+
     u64 bytes = (u64)S.sectors * SEC;
     bool fat = !g_devs[dev].exfat && !g_devs[dev].ntfs && !g_devs[dev].ext;
     if (!o->part_size && fat && bytes > FAT_PART) o->part_size = FAT_PART;
@@ -817,7 +949,12 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
         snprintf(msg, mn, "%s needs %u MB free for this disc.", g_devs[dev].name, (unsigned)(bytes >> 20) + 1);
         return false;
     }
-    if (!out_open(o)) { snprintf(msg, mn, "Couldn't create %s", o->path); return false; }
+
+    if (!out_open(o)) {
+        snprintf(msg, mn, "Couldn't create %s", o->path);
+        return false;
+    }
+
     dump(o, r, ask_cancel);
     bool closed = o->f && fclose(o->f) == 0;
     o->f = NULL;
@@ -835,11 +972,16 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
                  "drive may read it.");
         return false;
     }
+
     write_info(o, r, src_name);
     snprintf(msg, mn, "%s%s%s\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s\n\nUnreadable sectors: %u%s\n%s",
-             r->wfail ? "WRITE ERROR (is the drive full?)\n\n" : r->secs_done < S.sectors ? "STOPPED: the ISO is incomplete.\n\n" : "",
-             r->hung ? "The drive hung and did not come back after a reset (copy protection such as ARccOS can do this). "
-                       "Power the Wii off and on before dumping again.\n\n" : "",
+             r->wfail ? "WRITE ERROR (is the drive full?)\n\n"
+                      : r->secs_done < S.sectors ? "STOPPED: the ISO is incomplete.\n\n"
+                                                 : "",
+             r->hung
+                 ? "The drive hung and did not come back after a reset (copy protection such as ARccOS can do this). "
+                   "Power the Wii off and on before dumping again.\n\n"
+                 : "",
              o->part_size ? "Saved in 4 GB parts (FAT32):" : "Saved:", o->path, (unsigned)r->crc, r->md5, r->sha1,
              (unsigned)bad_secs, bad_secs ? " (filled with 0x55, listed in the .log)" : "",
              bad_secs || r->secs_done < S.sectors ? "" : "Compare the hashes with redump.info.");
@@ -874,12 +1016,18 @@ static bool raw_fallback(const char *err)
 static int quick_source(int which, char *name, size_t n)
 {
     if (which == 1) {
-        if (g_is_vwii || !AHBPROT_DISABLED) { ui_message(T, C_RED, "The Wii's disc drive can't be used here."); return -2; }
+        if (g_is_vwii || !AHBPROT_DISABLED) {
+            ui_message(T, C_RED, "The Wii's disc drive can't be used here.");
+            return -2;
+        }
         snprintf(name, n, "The Wii's disc drive");
         return -1;
     }
     for (int s = 0; s < USB_SLOTS; s++)
-        if (vfs_usb_sector_size(s) == SEC) { snprintf(name, n, "USB CD / DVD drive %d", s + 1); return s; }
+        if (vfs_usb_sector_size(s) == SEC) {
+            snprintf(name, n, "USB CD / DVD drive %d", s + 1);
+            return s;
+        }
     ui_message(T, C_RED, "No USB CD / DVD drive with a disc in it was found (put one in, then Remount drives).");
     return -2;
 }
@@ -888,7 +1036,9 @@ static int quick_target(int which)
 {
     for (int d = which == 1 ? DEV_SD : DEV_USB0; d <= (which == 1 ? DEV_SD : DEV_USB7); d++)
         if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) return d;
-    ui_message(T, C_RED, which == 1 ? "There is no writable SD card to save the ISO to." : "There is no writable USB drive to save the ISO to.");
+    ui_message(T, C_RED,
+               which == 1 ? "There is no writable SD card to save the ISO to."
+                          : "There is no writable USB drive to save the ISO to.");
     return -1;
 }
 
@@ -908,7 +1058,10 @@ void discdump_run_preset(const dump_preset_t *p)
     }
     if (!bb) bb = memalign(32, CHUNK * SEC);
     if (!bb2) bb2 = memalign(32, CHUNK * SEC);
-    if (!bb || !bb2) { ui_message(T, C_RED, "Out of memory."); return; }
+    if (!bb || !bb2) {
+        ui_message(T, C_RED, "Out of memory.");
+        return;
+    }
     if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
 
     int dev = p && p->target ? quick_target(p->target) : pick_target();
@@ -926,7 +1079,8 @@ void discdump_run_preset(const dump_preset_t *p)
         snprintf(q, sizeof(q), "%s%s%s\n%u MB, %u sectors\n\nSave it as GodModeWii/dumps/%s.iso on %s?%s%s\n\nWhat to do with a sector that "
                  "can't be read even after retries:",
                  S.kind, S.label[0] ? ": " : "", S.label, (unsigned)(bytes >> 20), (unsigned)S.sectors, S.name,
-                 g_devs[dev].name, fat && bytes > FAT_PART ? "\n(FAT32: split into 4 GB parts, .part0.iso, .part1.iso...)" : "",
+                 g_devs[dev].name,
+                 fat && bytes > FAT_PART ? "\n(FAT32: split into 4 GB parts, .part0.iso, .part1.iso...)" : "",
 #ifdef HAVE_DVDCSS
                  S.dvd || S.usb >= 0 ? "\nA DVD-Video is decrypted (CSS) with libdvdcss." : ""
 #else
@@ -969,9 +1123,11 @@ void discdump_copy_run(void)
 {
     const char *C = "COPY A DISC";
     if (vfs_usb_blank_count() < 1) {
-        ui_message(C, C_RED, "No USB DVD burner with a blank DVD-R / DVD+R was found. Put a blank disc in it, then Remount drives.");
+        ui_message(C, C_RED,
+            "No USB DVD burner with a blank DVD-R / DVD+R was found. Put a blank disc in it, then Remount drives.");
         return;
     }
+
     reset_state();
     char src_name[48], err[400] = "";
     S.usb = pick_source(src_name, sizeof(src_name));
@@ -981,14 +1137,20 @@ void discdump_copy_run(void)
         ui_message(C, C_RED, "There is no disc in the drive, or the drive can't be used.");
         return;
     }
+
     if (!bb) bb = memalign(32, CHUNK * SEC);
     if (!bb2) bb2 = memalign(32, CHUNK * SEC);
-    if (!bb || !bb2) { ui_message(C, C_RED, "Out of memory."); return; }
-    if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
-    if (S.sectors > 2295104u) {
-        ui_message(C, C_RED, "This disc is bigger than a single-layer DVD-R holds (a two-layer disc), so it can't be copied to one.");
+    if (!bb || !bb2) {
+        ui_message(C, C_RED, "Out of memory.");
         return;
     }
+    if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
+    if (S.sectors > 2295104u) {
+        ui_message(C, C_RED,
+            "This disc is bigger than a single-layer DVD-R holds (a two-layer disc), so it can't be copied to one.");
+        return;
+    }
+
     char q[700];
     snprintf(q, sizeof(q), "%s%s%s\n%u MB\n\nCopy it straight to the blank disc in the USB burner?\n\nThe copy is sector for sector "
              "(a DVD-Video stays scrambled, as on the original). It runs at the burner's slowest speed, an hour or more, and "
@@ -996,6 +1158,7 @@ void discdump_copy_run(void)
              "the blank. Dump a doubtful disc to an ISO first.",
              S.kind, S.label[0] ? ": " : "", S.label, (unsigned)((u64)S.sectors * SEC >> 20));
     if (!ui_confirm(C, C_YELLOW, q)) return;
+
     const char *modes[] = { "Stop the copy there (the blank is ruined, but nothing wrong is written)",
                             "Fill it with 0x55 and go on (data recovery: a copy with holes)" };
     int m = ui_menu("IF A SECTOR CAN'T BE READ", modes, NULL, 2, 0);
@@ -1005,7 +1168,11 @@ void discdump_copy_run(void)
 
     char msg[600];
     burn_stream_t *bs = burn_stream_open(S.sectors, 1385, msg, sizeof(msg));
-    if (!bs) { ui_message(C, C_RED, msg); return; }
+    if (!bs) {
+        ui_message(C, C_RED, msg);
+        return;
+    }
+
     out_t o = { 0 };
     o.burn = bs;
     result_t r = { 0 };
@@ -1014,8 +1181,10 @@ void discdump_copy_run(void)
     char bm[400] = "";
     bool burned = burn_stream_close(bs, whole, bm, sizeof(bm));
     if (whole && burned) {
-        snprintf(msg, sizeof(msg), "Copied %u MB.%s\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s", (unsigned)((u64)S.sectors * SEC >> 20),
-                 bad_secs ? " Unreadable sectors were filled with 0x55 (see below)." : "", bm, (unsigned)r.crc, r.md5, r.sha1);
+        snprintf(msg, sizeof(msg), "Copied %u MB.%s\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s",
+                 (unsigned)((u64)S.sectors * SEC >> 20),
+                 bad_secs ? " Unreadable sectors were filled with 0x55 (see below)." : "",
+                 bm, (unsigned)r.crc, r.md5, r.sha1);
         if (bad_secs) {
             char t[80];
             snprintf(t, sizeof(t), "\n\n%u sectors couldn't be read.", (unsigned)bad_secs);
@@ -1023,13 +1192,16 @@ void discdump_copy_run(void)
         }
     } else
         snprintf(msg, sizeof(msg), "The copy did not finish%s: the blank disc is unfinished and can't be used.\n\n%s%s",
-                 r.hung ? " (the drive hung: power the Wii off and on)" : r.wfail ? " (the burner stopped taking data)" :
-                 bad_secs ? " (a sector couldn't be read)" : "", whole ? bm : "", whole ? "" : "Read as far as sector ");
+                 r.hung ? " (the drive hung: power the Wii off and on)"
+                 : r.wfail ? " (the burner stopped taking data)"
+                 : bad_secs ? " (a sector couldn't be read)" : "",
+                 whole ? bm : "", whole ? "" : "Read as far as sector ");
     if (!whole) {
         char t[40];
         snprintf(t, sizeof(t), "%u of %u.", (unsigned)r.secs_done, (unsigned)S.sectors);
         strncat(msg, t, sizeof(msg) - strlen(msg) - 1);
     }
+
     ui_message(whole && burned ? "DISC COPIED" : C, whole && burned ? C_GREEN : C_RED, msg);
     if (whole && burned && !bad_secs) {                     /* the database is kept on the first writable drive */
         for (int dv = DEV_SD; dv <= DEV_USB7; dv++)
@@ -1043,7 +1215,13 @@ void discdump_copy_run(void)
 /* ---------------------------------------------------------------- drive stress test */
 
 static u32 rng = 0x12345678;
-static u32 rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+static u32 rnd(void)
+{
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    return rng;
+}
 
 /* Reads all over the disc for a while: random seeks, full-stroke seeks and the odd stop / spin-up, timing each
  * read and counting the drive's errors. secs 0: until B. */
@@ -1053,23 +1231,35 @@ static void stress(u32 secs, bool spin, FILE *lg)
     u32 reads = 0, errs = 0, spins = 0, worst = 0, last_err = 0;
     bool dead = false;
     rng ^= (u32)began;
+
     for (u32 i = 0;; i++) {
         u64 now = ticks_to_millisecs(gettime());
         if (secs ? now - began >= (u64)secs * 1000 : input_cancel_held()) break;
-        if (spin && i % 200 == 199) { virt_disc_raw_stop(); virt_disc_raw_reset(); spins++; }
+        if (spin && i % 200 == 199) {
+            virt_disc_raw_stop();
+            virt_disc_raw_reset();
+            spins++;
+        }
         u32 lba = (i & 7) == 0 ? ((i & 8) ? S.sectors - CHUNK : 0) : rnd() % (S.sectors - CHUNK);
+
         u64 t0 = ticks_to_microsecs(gettime());
         bool ok = rd(lba & ~(CHUNK - 1), CHUNK, bb);
         u32 us = (u32)(ticks_to_microsecs(gettime()) - t0);
         reads++;
         sum += us;
         if (us > worst) worst = us;
+
         if (!ok) {
             errs++;
             last_err = drive_error();
             reset();
-            if (S.usb < 0 && virt_disc_raw_dead()) { dead = true; break; }      /* it won't answer: nothing more is sent */
+            /* it won't answer: nothing more is sent */
+            if (S.usb < 0 && virt_disc_raw_dead()) {
+                dead = true;
+                break;
+            }
         }
+
         if (!lg && now - last >= 500) {
             last = now;
             char l1[96], l2[96], e[64] = "none";
@@ -1085,15 +1275,20 @@ static void stress(u32 secs, bool spin, FILE *lg)
             ui_field(r + 1, 0, cols - 1, "%*s%s", (cols - (int)strlen(l2)) / 2, "", l2);
         }
     }
+
     virt_disc_raw_stop();
     char msg[300], e[64] = "none";
     if (errs) error_text(last_err, e, sizeof(e));
-    snprintf(msg, sizeof(msg), "%u reads of 32 KB over %u MB, %u spin-ups.\n\nErrors: %u (last: %s)\nAverage read: %u ms, "
-             "slowest: %u ms\n\n%s", (unsigned)reads, (unsigned)((u64)S.sectors * SEC >> 20), (unsigned)spins,
-             (unsigned)errs, e, reads ? (unsigned)(sum / reads / 1000) : 0, (unsigned)(worst / 1000),
+    snprintf(msg, sizeof(msg),
+             "%u reads of 32 KB over %u MB, %u spin-ups.\n\nErrors: %u (last: %s)\nAverage read: %u ms, "
+             "slowest: %u ms\n\n%s",
+             (unsigned)reads, (unsigned)((u64)S.sectors * SEC >> 20), (unsigned)spins, (unsigned)errs, e,
+             reads ? (unsigned)(sum / reads / 1000) : 0, (unsigned)(worst / 1000),
              dead ? "The drive stopped answering and did not come back after a reset (a bad scratch can do this). Power the "
-                   "Wii off and on before using the drive again." :
-             errs ? "Errors on a clean disc point at a worn laser or a dirty lens." : "The drive read everything it was asked.");
+                    "Wii off and on before using the drive again."
+                  : errs ? "Errors on a clean disc point at a worn laser or a dirty lens."
+                         : "The drive read everything it was asked.");
+
     if (lg) fprintf(lg, "stress: reads %u errors %u spins %u\n", (unsigned)reads, (unsigned)errs, (unsigned)spins);
     else ui_message("DISC DRIVE STRESS TEST", errs || dead ? C_YELLOW : C_GREEN, msg);
 }
@@ -1101,12 +1296,16 @@ static void stress(u32 secs, bool spin, FILE *lg)
 void discdump_stress_test(void)
 {
     const char *T2 = "DISC DRIVE STRESS TEST";
-    if (g_is_vwii || !AHBPROT_DISABLED) { ui_message(T2, C_RED, "The disc drive can't be used here."); return; }
+    if (g_is_vwii || !AHBPROT_DISABLED) {
+        ui_message(T2, C_RED, "The disc drive can't be used here.");
+        return;
+    }
     if (!risk_ensure_unlocked()) return;
-    if (!ui_confirm(T2, C_YELLOW, "Read all over the disc in the drive for a while: random and full-stroke seeks, and a "
-                    "stop and spin-up every 200 reads. It works the laser sled and the motor hard, which is the point: "
-                    "use it to find a failing drive, not every day. The disc is only read.\n\nPut in a disc you don't mind "
-                    "spinning, then go on.")) return;
+    if (!ui_confirm(T2, C_YELLOW,
+            "Read all over the disc in the drive for a while: random and full-stroke seeks, and a "
+            "stop and spin-up every 200 reads. It works the laser sled and the motor hard, which is the point: "
+            "use it to find a failing drive, not every day. The disc is only read.\n\nPut in a disc you don't mind "
+            "spinning, then go on.")) return;
     const char *lens[] = { "1 minute", "5 minutes", "15 minutes", "Until I hold B" };
     int l = ui_menu("HOW LONG", lens, NULL, 4, 0);
     if (l < 0) return;
@@ -1154,7 +1353,8 @@ void discdump_autotest(const char *args)
     o.part_size = (u64)part << 20;
     result_t r = { 0 };
     bool good = run_dump(DEV_SD, &o, &r, "The Wii's disc drive", false, msg, sizeof(msg));
-    fprintf(lg, "discdump: kind %s name %s sectors %u good %d parts %d done %u bad %u ranges %u crc %08x md5 %s sha1 %s\n",
+    fprintf(lg,
+            "discdump: kind %s name %s sectors %u good %d parts %d done %u bad %u ranges %u crc %08x md5 %s sha1 %s\n",
             S.kind, S.name, (unsigned)S.sectors, good, o.part + 1, (unsigned)r.secs_done, (unsigned)bad_secs,
             (unsigned)bad_n, (unsigned)r.crc, r.md5, r.sha1);
     fprintf(lg, "discdump: unreadable %d msg %.80s\n", r.unreadable, msg);

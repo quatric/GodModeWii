@@ -5,8 +5,8 @@
  *   fog              64 big rotating translucent quads, depth-fogged to a drifting colour
  *   overdraw         48 full-screen translucent layers a frame
  *   gradients        smooth ramps, where dithering and banding show
- *   textures         24 full-screen layers of noise textures (RGBA8, RGB565, CMPR; 3 MB of them in main memory), blended:
- *                    the chip reading texture memory flat out
+ *   textures         24 full-screen layers of noise textures (RGBA8, RGB565, CMPR; 3 MB of them in main memory),
+ *                    blended: the chip reading texture memory flat out
  *   textured fog     40 perspective textured quads, fogged
  *   EFB feedback     the picture copied to a texture and drawn back over itself, again and again
  *   depth fight      intersecting planes with the depth buffer on, fogged
@@ -101,12 +101,15 @@ static void fog(const GXRModeObj *rm, u32 ms)
     Mtx44 p;
     guPerspective(p, 60, (f32)rm->fbWidth / rm->efbHeight, 1, 1000);
     GX_LoadProjectionMtx(p, GX_PERSPECTIVE);
-    GX_SetFog(GX_FOG_PERSP_LIN, 20, 900, 1, 1000, col((u8)(128 + 127 * sinf(t)), (u8)(128 + 127 * sinf(t * 1.3f + 2)), (u8)(128 + 127 * sinf(t * 0.7f + 4)), 255));
+    GX_SetFog(GX_FOG_PERSP_LIN, 20, 900, 1, 1000,
+              col((u8)(128 + 127 * sinf(t)), (u8)(128 + 127 * sinf(t * 1.3f + 2)),
+                  (u8)(128 + 127 * sinf(t * 0.7f + 4)), 255));
     GX_SetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     for (int i = 0; i < 64; i++) {
         float z = -20.0f - i * 14.0f, a = t * 0.5f + i * 0.12f, r = 420.0f;
         float cs = cosf(a) * r, sn = sinf(a) * r;
-        GXColor c = col((u8)(128 + 127 * sinf(i * 0.3f + t)), (u8)(128 + 127 * sinf(i * 0.5f)), (u8)(128 + 127 * cosf(i * 0.2f - t)), 150);
+        GXColor c = col((u8)(128 + 127 * sinf(i * 0.3f + t)), (u8)(128 + 127 * sinf(i * 0.5f)),
+                        (u8)(128 + 127 * cosf(i * 0.2f - t)), 150);
         GX_Begin(GX_QUADS, GX_VTXFMT0, 4);
         GX_Position3f32(-cs - sn, -sn + cs, z); GX_Color4u8(c.r, c.g, c.b, c.a);
         GX_Position3f32(cs - sn, sn + cs, z);   GX_Color4u8(c.r, c.g, c.b, c.a);
@@ -121,7 +124,8 @@ static void overdraw(const GXRModeObj *rm, u32 ms)
     GX_SetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     ortho(rm);
     for (int i = 0; i < 48; i++) {
-        GXColor c = col((u8)((i * 53 + ms / 8) & 255), (u8)((i * 91 + ms / 5) & 255), (u8)((i * 29 + ms / 11) & 255), 60 + (i & 3) * 20);
+        GXColor c = col((u8)((i * 53 + ms / 8) & 255), (u8)((i * 91 + ms / 5) & 255), (u8)((i * 29 + ms / 11) & 255),
+                        60 + (i & 3) * 20);
         quad(0, 0, rm->fbWidth, rm->efbHeight, -10, c, c);
     }
 }
@@ -155,7 +159,13 @@ static u16 fb_w, fb_h;
 static bool tex_ready;
 
 static u32 rs = 0x9E3779B9;
-static u32 rnd32(void) { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return rs; }
+static u32 rnd32(void)
+{
+    rs ^= rs << 13;
+    rs ^= rs >> 17;
+    rs ^= rs << 5;
+    return rs;
+}
 
 /* Noise textures in main memory (any bytes are a valid texture in these formats) and the feedback buffer. */
 static bool tex_init(const GXRModeObj *rm)
@@ -218,7 +228,9 @@ static void perspective(const GXRModeObj *rm, u32 ms, bool fogon)
     guPerspective(p, 60, (f32)rm->fbWidth / rm->efbHeight, 1, 1000);
     GX_LoadProjectionMtx(p, GX_PERSPECTIVE);
     if (fogon)
-        GX_SetFog(GX_FOG_PERSP_LIN, 20, 900, 1, 1000, col((u8)(128 + 127 * sinf(t)), (u8)(128 + 127 * sinf(t * 1.3f + 2)), (u8)(128 + 127 * sinf(t * 0.7f + 4)), 255));
+        GX_SetFog(GX_FOG_PERSP_LIN, 20, 900, 1, 1000,
+                  col((u8)(128 + 127 * sinf(t)), (u8)(128 + 127 * sinf(t * 1.3f + 2)),
+                      (u8)(128 + 127 * sinf(t * 0.7f + 4)), 255));
     else
         GX_SetFog(GX_FOG_NONE, 0, 0, 0, 0, col(0, 0, 0, 255));
 }
@@ -231,7 +243,8 @@ static void textures(const GXRModeObj *rm, u32 ms)
     for (int i = 0; i < 24; i++) {
         GX_LoadTexObj(&tx[i & 3].obj, GX_TEXMAP0);
         float sc = 1.0f + (i % 3), o = ms * 0.0004f * (i + 1);
-        quadt(0, 0, rm->fbWidth, rm->efbHeight, -10, o, o, o + sc, o + sc * 0.75f, col(255, 255, 255, 70 + (i & 3) * 25));
+        quadt(0, 0, rm->fbWidth, rm->efbHeight, -10, o, o, o + sc, o + sc * 0.75f,
+              col(255, 255, 255, 70 + (i & 3) * 25));
     }
 }
 
@@ -309,7 +322,8 @@ static void geometry(const GXRModeObj *rm, u32 ms)
                 float x = (ii - nx / 2) * 16.0f, y = (jj - ny / 2) * 16.0f;
                 float z = -300.0f + 40.0f * sinf(ii * 0.4f + t) * cosf(jj * 0.35f - t);
                 GX_Position3f32(x, y, z);
-                GX_Color4u8((u8)(128 + 127 * sinf(ii * 0.2f + t)), (u8)(128 + 127 * sinf(jj * 0.25f)), (u8)(128 + 127 * cosf((ii + jj) * 0.1f - t)), 190);
+                GX_Color4u8((u8)(128 + 127 * sinf(ii * 0.2f + t)), (u8)(128 + 127 * sinf(jj * 0.25f)),
+                            (u8)(128 + 127 * cosf((ii + jj) * 0.1f - t)), 190);
             }
     GX_End();
 }
@@ -320,12 +334,12 @@ static const char *const NAMES[PATTERNS] = { "flat fields", "fog and blending", 
 void gputest_run(void)
 {
     if (!ui_confirm(T, C_YELLOW,
-                    "Draws full-screen patterns with the graphics chip flat out: flat colours, fog and blending, overdraw, "
-                    "gradients, big textures read from main memory, the picture fed back into itself, intersecting planes "
-                    "and a heavy mesh, 8 seconds each in turn. Watch the whole screen for dots, specks, flicker or lines "
-                    "that aren't part of the pattern: on some old consoles they show up under load, often only on the "
-                    "texture and feedback patterns. The patterns can flash fast: not for anyone sensitive to that.\n\n"
-                    "A: next   2: previous   1: stay on this one   Hold B: stop")) return;
+        "Draws full-screen patterns with the graphics chip flat out: flat colours, fog and blending, overdraw, "
+        "gradients, big textures read from main memory, the picture fed back into itself, intersecting planes "
+        "and a heavy mesh, 8 seconds each in turn. Watch the whole screen for dots, specks, flicker or lines "
+        "that aren't part of the pattern: on some old consoles they show up under load, often only on the "
+        "texture and feedback patterns. The patterns can flash fast: not for anyone sensitive to that.\n\n"
+        "A: next   2: previous   1: stay on this one   Hold B: stop")) return;
     model_gx_setup();
     int fw, fh;
     void *xfb = ui_framebuffer(&fw, &fh);
@@ -342,6 +356,7 @@ void gputest_run(void)
     u32 frames[PATTERNS] = { 0 }, fps_frames = 0, fps = 0;
     u64 spent[PATTERNS] = { 0 };
     bool hold = false;
+
     while (!input_cancel_held()) {
         u64 now = ticks_to_millisecs(gettime());
         u32 down = INPUT_ButtonsDown();
@@ -353,6 +368,7 @@ void gputest_run(void)
             pat = (pat + step) % PATTERNS;
             pat_began = now;
         }
+
         u32 ms = (u32)(now - pat_began);
         state(rm);
         if (pat == 0) flat(rm, ms);
@@ -364,6 +380,7 @@ void gputest_run(void)
         else if (pat == 6) feedback(rm, ms);
         else if (pat == 7) depth_fight(rm, ms);
         else geometry(rm, ms);
+
         GX_DrawDone();
         GX_CopyDisp(xfb, GX_TRUE);
         GX_Flush();
@@ -375,22 +392,26 @@ void gputest_run(void)
             fps_frames = 0;
             fps_at = now;
         }
+
         ui_color(C_WHITE, true);
-        ui_field(ui_rows() - 1, 0, ui_cols() - 1, " %d/%d %s   %u fps   %s", pat + 1, PATTERNS, NAMES[pat], (unsigned)fps,
-                 hold ? "held (1 to go on)" : "");
+        ui_field(ui_rows() - 1, 0, ui_cols() - 1, " %d/%d %s   %u fps   %s", pat + 1, PATTERNS, NAMES[pat],
+                 (unsigned)fps, hold ? "held (1 to go on)" : "");
         ui_reset();
         if (pat == 0 || pat == 3) VIDEO_WaitVSync();        /* the light patterns: no tearing, no need to race */
     }
+
     spent[pat] += ticks_to_millisecs(gettime()) - pat_began;
     GX_SetFog(GX_FOG_NONE, 0, 0, 0, 0, col(0, 0, 0, 255));
     GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
     GX_SetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
+
     u64 total = ticks_to_millisecs(gettime()) - began;
     char msg[700] = "";
     int len = snprintf(msg, sizeof(msg), "Ran %u:%02u.\n\n", (unsigned)(total / 60000), (unsigned)(total / 1000 % 60));
     for (int i = 0; i < PATTERNS && len < (int)sizeof(msg) - 60; i++)
         if (spent[i])
-            len += snprintf(msg + len, sizeof(msg) - len, "%s: %u fps\n", NAMES[i], (unsigned)((u64)frames[i] * 1000 / spent[i]));
+            len += snprintf(msg + len, sizeof(msg) - len, "%s: %u fps\n", NAMES[i],
+                            (unsigned)((u64)frames[i] * 1000 / spent[i]));
     ui_clear();
     ui_message(T, C_CYAN, msg);
 }
@@ -404,7 +425,9 @@ static u32 mt_word(int pass, u32 *addr, u32 *lfsr)
     static const u32 fixed[4] = { 0x00000000, 0xFFFFFFFF, 0x55555555, 0xAAAAAAAA };
     if (pass < 4) return fixed[pass];
     if (pass == 4) return (u32)(uintptr_t)addr;                      /* each word holds its own address */
-    *lfsr ^= *lfsr << 13; *lfsr ^= *lfsr >> 17; *lfsr ^= *lfsr << 5;
+    *lfsr ^= *lfsr << 13;
+    *lfsr ^= *lfsr >> 17;
+    *lfsr ^= *lfsr << 5;
     return *lfsr;
 }
 
@@ -412,19 +435,26 @@ void memtest_run(void)
 {
     const char *M = "RAM TEST";
     if (!ui_confirm(M, C_YELLOW,
-                    "Writes patterns (all zeros, all ones, 55 / AA, each word's own address and random data) over as much "
-                    "free memory as it can get, flushes them out of the cache and reads them back, 6 passes. Bad memory (a "
-                    "failing chip or a bad solder joint) shows as words that read back wrong: dots on the screen, crashes "
-                    "and corrupted textures come from it. It tests the memory the program can get, not all of it.\n\n"
-                    "Hold B to stop.")) return;
+        "Writes patterns (all zeros, all ones, 55 / AA, each word's own address and random data) over as much "
+        "free memory as it can get, flushes them out of the cache and reads them back, 6 passes. Bad memory (a "
+        "failing chip or a bad solder joint) shows as words that read back wrong: dots on the screen, crashes "
+        "and corrupted textures come from it. It tests the memory the program can get, not all of it.\n\n"
+        "Hold B to stop.")) return;
+
     u32 sz = 0;
     u32 *buf = NULL;
     for (sz = 56u << 20; sz >= (4u << 20) && !buf; sz -= 4u << 20) buf = memalign(32, sz);
-    if (!buf) { ui_message(M, C_RED, "Couldn't get any memory to test."); return; }
-    sz += 4u << 20;                                                  /* the loop took one step past the size that worked */
+    if (!buf) {
+        ui_message(M, C_RED, "Couldn't get any memory to test.");
+        return;
+    }
+    /* the loop took one step past the size that worked */
+    sz += 4u << 20;
+
     u32 errs = 0, first[8], nfirst = 0;
     bool stopped = false;
     u32 words = sz / 4, chunk_words = MT_CHUNK / 4;
+
     for (int pass = 0; pass < 6 && !stopped; pass++) {
         u32 lfsr = 0x2545F491;
         for (u32 w = 0; w < words; w += chunk_words) {
@@ -432,6 +462,7 @@ void memtest_run(void)
             for (u32 k = 0; k < n; k++) buf[w + k] = mt_word(pass, &buf[w + k], &lfsr);
             DCFlushRange(&buf[w], n * 4);
         }
+
         lfsr = 0x2545F491;
         for (u32 w = 0; w < words; w += chunk_words) {
             u32 n = words - w < chunk_words ? words - w : chunk_words;
@@ -445,21 +476,29 @@ void memtest_run(void)
             }
             if (!(w & 0x3FFFF) || w + n >= words) {
                 char l[80];
-                snprintf(l, sizeof(l), "pass %d of 6   %u MB   %u errors   (hold B to stop)", pass + 1, (unsigned)(sz >> 20), (unsigned)errs);
+                snprintf(l, sizeof(l), "pass %d of 6   %u MB   %u errors   (hold B to stop)", pass + 1,
+                         (unsigned)(sz >> 20), (unsigned)errs);
                 int r = ui_rows() / 2 + 1, cols = ui_cols();
                 ui_splash(M);
                 ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(l)) / 2, "", l);
-                ui_bar(r + 1, (cols - 50) / 2, 50, (int)((pass * 100 + (u64)(w + n) * 100 / words) / 6), errs ? C_RED : C_GREEN);
+                ui_bar(r + 1, (cols - 50) / 2, 50, (int)((pass * 100 + (u64)(w + n) * 100 / words) / 6),
+                       errs ? C_RED : C_GREEN);
             }
-            if (input_cancel_held()) { stopped = true; break; }
+            if (input_cancel_held()) {
+                stopped = true;
+                break;
+            }
         }
     }
+
     u32 lo = (u32)(uintptr_t)buf, hi = lo + sz;
     free(buf);
     char msg[600];
-    int len = snprintf(msg, sizeof(msg), "%s\n\nTested %u MB at %08X-%08X (%s).\nErrors: %u words.\n", stopped ? "STOPPED\n" : "Finished.",
-                       (unsigned)(sz >> 20), (unsigned)lo, (unsigned)hi, lo < 0x81800000 ? "MEM1" : "MEM2", (unsigned)errs);
-    for (u32 i = 0; i < nfirst && len < (int)sizeof(msg) - 24; i++) len += snprintf(msg + len, sizeof(msg) - len, "  at %08X\n", (unsigned)first[i]);
+    int len = snprintf(msg, sizeof(msg), "%s\n\nTested %u MB at %08X-%08X (%s).\nErrors: %u words.\n",
+                       stopped ? "STOPPED\n" : "Finished.", (unsigned)(sz >> 20), (unsigned)lo, (unsigned)hi,
+                       lo < 0x81800000 ? "MEM1" : "MEM2", (unsigned)errs);
+    for (u32 i = 0; i < nfirst && len < (int)sizeof(msg) - 24; i++)
+        len += snprintf(msg + len, sizeof(msg) - len, "  at %08X\n", (unsigned)first[i]);
     if (!errs) snprintf(msg + len, sizeof(msg) - len, "\nNo bad words in what could be tested.");
     ui_message(M, errs ? C_RED : C_GREEN, msg);
 }

@@ -528,6 +528,7 @@ static void draw_home(void)
             ui_reset();
             continue;
         }
+
         bool sel = idx == home_cursor;
         if (devs[idx] >= DEV_COUNT) {          /* an emulated NAND */
             int e = devs[idx] - DEV_COUNT;
@@ -542,6 +543,7 @@ static void draw_home(void)
             ui_reset();
             continue;
         }
+
         vfs_dev *d = &g_devs[devs[idx]];
         if (sel) {
             ui_bg(flag ? C_WHITE : C_CYAN);
@@ -564,6 +566,7 @@ static void draw_home(void)
             snprintf(note, sizeof(note), "NTFS");
         else if (d->ext)
             snprintf(note, sizeof(note), "ext%d  read-only", d->ext);
+
         ui_field(row, 0, cols - 1, " [%-4s]  %-20s %-10s %s", d->tag, d->name, d->root, note);
         ui_reset();
     }
@@ -913,42 +916,58 @@ static void format_menu(void)
         names[n] = labels[n];
         devs[n++] = d;
     }
+
     if (!n) {
-        ui_message(T, C_GREEN, "Every SD card and USB drive here is FAT already (or isn't connected), which the Homebrew "
-                   "Channel, RiftWii and the USB loaders read. Nothing needs formatting.\n\nOnly a drive in another format "
-                   "(exFAT, NTFS, ext, WBFS, HFS+, unreadable...) is offered here.");
+        ui_message(T, C_GREEN,
+            "Every SD card and USB drive here is FAT already (or isn't connected), which the Homebrew "
+            "Channel, RiftWii and the USB loaders read. Nothing needs formatting.\n\nOnly a drive in another format "
+            "(exFAT, NTFS, ext, WBFS, HFS+, unreadable...) is offered here.");
         return;
     }
+
     int r = ui_menu("FORMAT WHICH DRIVE?", names, NULL, n, 0);
     if (r < 0) return;
     int dev = devs[r];
     const DISC_INTERFACE *io;
     u64 secs;
     u32 ss;
-    if (!vfs_drive_io(dev, &io, &secs, &ss)) { ui_message(T, C_RED, "The drive can't be reached."); return; }
+    if (!vfs_drive_io(dev, &io, &secs, &ss)) {
+        ui_message(T, C_RED, "The drive can't be reached.");
+        return;
+    }
+
     fat32_plan p;
     char sz[24], q[700];
     ui_fmt_size(sz, sizeof(sz), secs * ss);
-    if (!fat32_layout(secs, ss, &p)) { ui_message(T, C_RED, "This drive is too small or too big for FAT32."); return; }
-    snprintf(q, sizeof(q), "%s is %s, which the Homebrew Channel can't load apps from.\n\nFormat it as FAT32 (%s, one "
-             "partition, %u KB clusters)%s?\n\nEVERYTHING ON THE DRIVE IS ERASED: every partition and every file. Copy off "
-             "what you want to keep first.", g_devs[dev].name, vfs_foreign_fs(dev), sz, (unsigned)(p.spc * ss / 1024),
-             (u64)p.vol + p.start < secs ? " (FAT32 tops out at 2 TB: the rest stays unused)" : "");
+    if (!fat32_layout(secs, ss, &p)) {
+        ui_message(T, C_RED, "This drive is too small or too big for FAT32.");
+        return;
+    }
+    snprintf(q, sizeof(q),
+        "%s is %s, which the Homebrew Channel can't load apps from.\n\nFormat it as FAT32 (%s, one "
+        "partition, %u KB clusters)%s?\n\nEVERYTHING ON THE DRIVE IS ERASED: every partition and every file. Copy off "
+        "what you want to keep first.",
+        g_devs[dev].name, vfs_foreign_fs(dev), sz, (unsigned)(p.spc * ss / 1024),
+        (u64)p.vol + p.start < secs ? " (FAT32 tops out at 2 TB: the rest stays unused)" : "");
     if (!ui_confirm(T, C_RED, q)) return;
     snprintf(q, sizeof(q), "Last chance: erase all of %s (%s) and format it?", g_devs[dev].name, sz);
     if (!ui_confirm(T, C_RED, q)) return;
+
     char err[160] = "";
     ui_busy_begin("Formatting...");
     vfs_unmount_all();
-    bool ok = fat32_format(fmt_write, (void *)io, secs, ss, dev == DEV_SD ? "WII SD" : "WII USB", fmt_progress, NULL, err, sizeof(err));
+    bool ok = fat32_format(fmt_write, (void *)io, secs, ss, dev == DEV_SD ? "WII SD" : "WII USB", fmt_progress, NULL,
+                           err, sizeof(err));
     if (io->flush) io->flush((DISC_INTERFACE *)io);
     ui_busy_end();
+
     ui_splash("Looking for drives...");
     vfs_remount();
     emu_n = -1;
     free_dir();
     cwd[0] = '\0';
-    ui_message(ok ? "FORMATTED" : T, ok ? C_GREEN : C_RED, ok ? "The drive is FAT32 now, empty and ready for apps/ and wbfs/." : err);
+    ui_message(ok ? "FORMATTED" : T, ok ? C_GREEN : C_RED,
+               ok ? "The drive is FAT32 now, empty and ready for apps/ and wbfs/." : err);
 }
 
 static void show_credits(void)
@@ -1117,9 +1136,10 @@ static void pride_check(const char *name)
     if (!first && colors_current() == colors_pride()) return;
     char msg[400];
     snprintf(msg, sizeof(msg), "%s%s\n\nSwitch to it now?",
-             first ? "Happy Pride! You've unlocked the Pride theme: the colours of the rainbow flag (with the trans flag's "
-                     "pink and light blue), in the HOME menu's Theme list from now on."
-                   : "Happy Pride! The Pride theme is waiting in the HOME menu's Theme list.",
+             first
+             ? "Happy Pride! You've unlocked the Pride theme: the colours of the rainbow flag (with the trans flag's "
+               "pink and light blue), in the HOME menu's Theme list from now on."
+             : "Happy Pride! The Pride theme is waiting in the HOME menu's Theme list.",
              saved ? "" : "\n\n(It couldn't be saved on the SD card, so it's here until GodModeWii exits.)");
     if (ui_confirm("HAPPY PRIDE!", C_MAGENTA, msg))
         colors_apply(colors_pride(), true);
@@ -1134,7 +1154,9 @@ static bool on_game_disc(const char *path)
     snprintf(outer, sizeof(outer), "%s", path);
     char *bar = strstr(outer, "|/");
     if (bar) *bar = '\0';
-    static const char *const exts[] = { ".iso", ".rvz", ".wbfs", ".wia", ".gcm", ".ciso", ".gcz", ".wdf", ".wud", ".wux" };
+    static const char *const exts[] = {
+        ".iso", ".rvz", ".wbfs", ".wia", ".gcm", ".ciso", ".gcz", ".wdf", ".wud", ".wux"
+    };
     for (unsigned i = 0; i < sizeof(exts) / sizeof(exts[0]); i++)
         if (arc_name_has_ext(outer, exts[i])) return true;
     return false;
@@ -1142,7 +1164,8 @@ static bool on_game_disc(const char *path)
 
 static void game_disc_message(void)
 {
-    ui_message("", C_CYAN, "The Game Disc could not be deleted. Please refer to the Wii Operations Manual for more information.");
+    ui_message("", C_CYAN,
+               "The Game Disc could not be deleted. Please refer to the Wii Operations Manual for more information.");
 }
 
 static void do_delete(void)
@@ -1151,7 +1174,10 @@ static void do_delete(void)
     char **t = targets(&n);
     if (!n) return;
     for (int i = 0; i < n; i++)                 /* what would brick the Wii isn't even asked about */
-        if (!risk_authorize_brick_only(t[i], "delete")) { free_paths(t, n); return; }
+        if (!risk_authorize_brick_only(t[i], "delete")) {
+            free_paths(t, n);
+            return;
+        }
     char msg[300];
     if (n == 1)
         snprintf(msg, sizeof(msg), "Delete \"%s\"?\n\nThis cannot be undone.", vfs_basename(t[0]));
@@ -1299,7 +1325,10 @@ static void do_zip(char **paths, int n)
     bool here = dev >= 0 && dev != DEV_NAND && !vfs_is_virtual(dev) && !vfs_is_archive(cwd) && !vfs_is_readonly(cwd);
     if (here) snprintf(dir, sizeof(dir), "%s", cwd);
     else if (g_devs[DEV_SD].mounted) snprintf(dir, sizeof(dir), "%s", g_devs[DEV_SD].root);
-    else { ui_message("ZIP", C_YELLOW, "This folder can't be written, and there's no SD card to put the zip on."); return; }
+    else {
+        ui_message("ZIP", C_YELLOW, "This folder can't be written, and there's no SD card to put the zip on.");
+        return;
+    }
     if (n == 1) {
         bool is_dir = false;
         vfs_stat(paths[0], &is_dir, NULL);
@@ -1505,6 +1534,7 @@ static int actions_pick(const char **items, const bool *en, const int *code, int
         const char *pi[A_COUNT + 3];
         bool pe[A_COUNT + 3];
         int at[A_COUNT + 3], pn = 0;
+
         for (int i = 0; i < n; i++) {
             if (action_rank[code[i]] / 100 != page) continue;
             int k = pn++;
@@ -1517,12 +1547,14 @@ static int actions_pick(const char **items, const bool *en, const int *code, int
             pe[k] = en[i];
             at[k] = i;
         }
+
         if (!page)
             for (int k = 0; k < 3; k++) {
                 pi[pn] = subs[k];
                 pe[pn] = true;
                 at[pn++] = -1 - k;
             }
+
         int s = ui_menu(titles[page], pi, pe, pn, page ? 0 : back_to);
         if (s == UI_MENU_HOME || (s < 0 && !page))
             return -1;
@@ -1619,7 +1651,8 @@ static void actions_menu(void)
         vfs_join(mii_dir, sizeof(mii_dir), cwd, ents[e].name);
     else
         snprintf(mii_dir, sizeof(mii_dir), "%s", cwd);
-    snprintf(mii_label, sizeof(mii_label), "Import Miis in %s", on_entry && !nmarks && ents[e].is_dir ? "this folder" : "here");
+    snprintf(mii_label, sizeof(mii_label), "Import Miis in %s",
+             on_entry && !nmarks && ents[e].is_dir ? "this folder" : "here");
     items[n] = mii_label;
     en[n] = mii_dir[0] && !vfs_is_archive(mii_dir) && dev >= 0 && !vfs_is_virtual(dev);
     code[n++] = A_MIIDIR;
@@ -1642,7 +1675,10 @@ static void actions_menu(void)
 
     /* with one copied file on the clipboard: compare / replace / inject against this one */
     bool clip_file = false;
-    if (clip_n == 1) { bool d; clip_file = vfs_stat(clip[0], &d, NULL) && !d; }
+    if (clip_n == 1) {
+        bool d;
+        clip_file = vfs_stat(clip[0], &d, NULL) && !d;
+    }
     bool this_file = on_entry && !nmarks && !ents[e].is_dir;
     if (clip_file && this_file) {
         items[n] = "Compare with the copied file (hex)";
@@ -1734,14 +1770,17 @@ static void actions_menu(void)
     case A_COPY:    do_copy_cut(false); break;
     case A_CUT:     do_copy_cut(true); break;
     case A_DELETE:  do_delete(); break;
+
     case A_DELWAD:
         wad_set_delete_after(!wad_delete_after());
         status(C_GREEN, wad_delete_after() ? "WADs will be deleted after they install."
                                            : "WADs are kept after they install.");
         break;
+
     case A_RENAME:  do_rename(); break;
     case A_MKDIR:   do_mkdir(); break;
     case A_MKFILE:  do_mkfile(); break;
+
     case A_INFO:
         tp = targets(&t);
         if (t) {
@@ -1749,6 +1788,7 @@ static void actions_menu(void)
             free_paths(tp, t);
         }
         break;
+
     case A_WADDUMP: {
         tp = targets(&t);
         bool any = false;
@@ -1763,10 +1803,12 @@ static void actions_menu(void)
         reload_keep();
         break;
     }
+
     case A_USAGE:
         usage_browse(cwd);
         reload_keep();
         break;
+
     case A_COMPARE:
     case A_REPLACE:
     case A_INJECT: {
@@ -1776,17 +1818,20 @@ static void actions_menu(void)
         else if (code[r] == A_REPLACE ? file_replace(p, clip[0]) : file_inject(p, clip[0])) reload_keep();
         break;
     }
+
     case A_SEARCH: {
         char hit[VFS_PATH_MAX], dir[VFS_PATH_MAX];
         if (file_search(cwd, hit, sizeof(hit)) && vfs_parent(hit, dir, sizeof(dir)))
             load_dir(dir, vfs_basename(hit));
         break;
     }
+
     case A_ZIP:
         tp = targets(&t);
         if (t) do_zip(tp, t);
         free_paths(tp, t);
         break;
+
     case A_FAV:
         if (fav_at >= 0) {
             fav_remove(fav_at);
@@ -1798,9 +1843,11 @@ static void actions_menu(void)
                                               : "Couldn't save the favorites to the SD card.");
         }
         break;
+
     case A_TITLEINFO:
         titleinfo_show(here_path[0] && titleinfo_can(here_path) ? here_path : cwd);
         break;
+
     case A_HEX:
         tp = targets(&t);
         if (t) {
@@ -1808,6 +1855,7 @@ static void actions_menu(void)
             free_paths(tp, t);
         }
         break;
+
     case A_TEXT:
         tp = targets(&t);
         if (t) {
@@ -1815,6 +1863,7 @@ static void actions_menu(void)
             free_paths(tp, t);
         }
         break;
+
     case A_EDIT_TEXT:
         tp = targets(&t);
         if (t) {
@@ -1823,6 +1872,7 @@ static void actions_menu(void)
             reload_keep();
         }
         break;
+
     case A_EDIT_HEX:
         tp = targets(&t);
         if (t) {
@@ -1831,10 +1881,12 @@ static void actions_menu(void)
             reload_keep();
         }
         break;
+
     case A_MIIDIR:
         miiimport_folder(mii_dir);
         reload_keep();
         break;
+
     case A_ALL:     select_all(true); break;
     case A_NONE:    select_all(false); break;
     case A_INVERT:  invert_marks(); break;
@@ -1995,11 +2047,15 @@ static bool system_menu(void)
         case G_SETTINGS:
             snprintf(theme_item, sizeof(theme_item), "Theme: %s", colors_name(colors_current()));
             ITEM(theme_item, M_THEME);
-            ITEM(sfx_enabled() ? "Sound effects: ON (select to turn off)" : "Sound effects: OFF (select to turn on)", M_SFX);
+            ITEM(sfx_enabled() ? "Sound effects: ON (select to turn off)"
+                               : "Sound effects: OFF (select to turn on)", M_SFX);
             ITEM(wiilight_enabled() ? "Disc slot light: ON (select to turn off)"
                                     : "Disc slot light: OFF (select to turn on)", M_LIGHT);
-            if (ui_saver_minutes()) snprintf(saver_item, sizeof(saver_item), "Screensaver: after %d min (select to change)", ui_saver_minutes());
-            else snprintf(saver_item, sizeof(saver_item), "Screensaver: off (select to change)");
+            if (ui_saver_minutes())
+                snprintf(saver_item, sizeof(saver_item), "Screensaver: after %d min (select to change)",
+                         ui_saver_minutes());
+            else
+                snprintf(saver_item, sizeof(saver_item), "Screensaver: off (select to change)");
             ITEM(saver_item, M_SAVER);
             ITEM("Show the screensaver now", M_SAVER_NOW);
             ITEM(input_console_mode() == 1 ? "Console buttons work the menus: always"
@@ -2014,13 +2070,15 @@ static bool system_menu(void)
         default:
             ITEM("Exit to the Homebrew Channel", M_LOADER);
             ITEM("Exit to the Wii Menu", M_WIIMENU);
-            ITEM(priiloader_present() ? "Boot Priiloader (its menu)" : "Boot Priiloader (not detected here)", M_PRIILOADER);
+            ITEM(priiloader_present() ? "Boot Priiloader (its menu)"
+                                      : "Boot Priiloader (not detected here)", M_PRIILOADER);
             if (bootmii_ios_present()) ITEM("Boot BootMii (IOS254)", M_BOOTMII);
             ITEM(g_is_vwii ? "Restart Wii (to Wii U menu)" : "Restart Wii", M_RESTART);
             ITEM("Power off", M_POWER);
             break;
         }
 #undef ITEM
+
         int *at = &sel[g + 2];
         if (*at >= n) *at = 0;
         int r = ui_menu_ex(g == G_HOME ? "HOME" : g == G_MORE ? "More" : groups[g], items, NULL, n, *at,
@@ -2031,31 +2089,38 @@ static bool system_menu(void)
             g = g == G_MORE || g == G_EXIT ? G_HOME : G_MORE;
             continue;
         }
+
         *at = r;
         if (g == G_MORE) {
             g = code[r];
             continue;
         }
+
         if (code[r] != M_MORE && code[r] != M_EXITS) {     /* the tool starts on a clean screen, not over this menu */
             if (cwd[0])
                 draw_browser();
             else
                 draw_home();
         }
+
         switch (code[r]) {
         case M_MORE:
             g = G_MORE;
             break;
+
         case M_EXITS:
             g = G_EXIT;
             break;
+
         case M_FAV:
             if (favorites_menu()) return true;
             break;
+
         case M_LOCK:
             risk_lock();
             status(C_GREEN, "Risky options locked.");
             return false;
+
         case M_REMOUNT:
             ui_splash("Looking for drives...");
             vfs_remount();
@@ -2066,6 +2131,7 @@ static bool system_menu(void)
             cwd[0] = '\0';
             status(C_GREEN, "Drives re-scanned.");
             return false;
+
         case M_FTP: {
             const char *modes[] = {
                 "Read-only (browse and download)",
@@ -2091,6 +2157,7 @@ static bool system_menu(void)
             reload_keep_safe();
             return false;
         }
+
         case M_WIILOAD: {
             sfx_cancel();
             char prog[VFS_PATH_MAX];
@@ -2102,6 +2169,7 @@ static bool system_menu(void)
             reload_keep_safe();
             return false;
         }
+
         case M_GAME:
             if (nanddump_ios_busy()) {
                 ui_message("BOOT GAME DISC", C_YELLOW,
@@ -2110,8 +2178,8 @@ static bool system_menu(void)
                 return false;
             }
             if (!ui_confirm("BOOT GAME DISC", C_CYAN,
-                            "Start the Wii game disc in the drive with TinyLoad? It ignores the disc's region, loads the IOS the "
-                            "game asks for and doesn't install updates. GodModeWii closes.")) {
+                    "Start the Wii game disc in the drive with TinyLoad? It ignores the disc's region, loads the IOS the "
+                    "game asks for and doesn't install updates. GodModeWii closes.")) {
                 return false;
             }
             if (launch_prepare_memory(tinyload_elf, tinyload_elf_size, "tinyload")) {
@@ -2120,6 +2188,7 @@ static bool system_menu(void)
                 return true;
             }
             return false;
+
         case M_GAME_USB: {
             if (nanddump_ios_busy()) {
                 ui_message("USB DVD GAME", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
@@ -2128,7 +2197,8 @@ static bool system_menu(void)
             }
             int cios = usbdvd_cios();
             if (!cios) {
-                ui_message("USB DVD GAME", C_RED, "This needs a cIOS: Hermes' 222 / 223 / 224 (rev 4 or later, as uLoader "
+                ui_message("USB DVD GAME", C_RED,
+                           "This needs a cIOS: Hermes' 222 / 223 / 224 (rev 4 or later, as uLoader "
                            "uses), or d2x in 245 - 251. None is installed.");
                 return false;
             }
@@ -2138,7 +2208,8 @@ static bool system_menu(void)
                            "Remount drives.");
                 return false;
             }
-            snprintf(q, sizeof(q), "Start %s from the USB DVD drive? GodModeWii loads cIOS %d%s, then TinyLoad runs the "
+            snprintf(q, sizeof(q),
+                     "Start %s from the USB DVD drive? GodModeWii loads cIOS %d%s, then TinyLoad runs the "
                      "game on it.%s GodModeWii closes.", id, cios,
                      cios >= 222 && cios <= 224 ? " with uLoader's USB and DVD modules" : "",
                      (cios >= 222 && cios <= 224) || (AHBPROT_DISABLED && !g_is_vwii) ? ""
@@ -2151,6 +2222,7 @@ static bool system_menu(void)
             }
             return false;
         }
+
         case M_EJECT: {
             int n = vfs_usb_eject();
             ui_splash("Looking for drives...");
@@ -2164,9 +2236,11 @@ static bool system_menu(void)
             else ui_message("EJECT", C_RED, "No USB DVD drive took the eject command.");
             return false;
         }
+
         case M_FORMAT:
             format_menu();
             return false;
+
         case M_DUMP:
             if (nanddump_ios_busy()) {
                 ui_message("DUMP A DISC", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
@@ -2176,10 +2250,12 @@ static bool system_menu(void)
             discdump_run();
             reload_keep_safe();
             return false;
+
         case M_BURN:
             burn_run();
             reload_keep_safe();
             return false;
+
         case M_QUICK:
             if (nanddump_ios_busy()) {
                 ui_message("QUICK ACTIONS", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
@@ -2189,6 +2265,7 @@ static bool system_menu(void)
             quick_actions_run();
             reload_keep_safe();
             return false;
+
         case M_COPY:
             if (nanddump_ios_busy()) {
                 ui_message("COPY A DISC", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
@@ -2198,50 +2275,63 @@ static bool system_menu(void)
             discdump_copy_run();
             reload_keep_safe();
             return false;
+
         case M_MIIS:
             mii_export();
             return false;
+
         case M_DRAW:
             draw_run();
             reload_keep_safe();
             return false;
+
         case M_MEMOS:
             memo_run();
             reload_keep_safe();
             return false;
+
         case M_IR:
             irremote_run(false);
             reload_keep_safe();
             return false;
+
         case M_SAVER: {
             static const int MIN[] = { 5, 10, 30, 0, 1, 2 };
             int k = 0;
             while (k < 6 && MIN[k] != ui_saver_minutes()) k++;
             ui_saver_set_minutes(MIN[(k + 1) % 6]);
-            status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved on the card)." : "Screensaver off (saved on the card).");
+            status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved on the card)."
+                                               : "Screensaver off (saved on the card).");
             return false;
         }
+
         case M_SAVER_NOW:
             ui_saver_start();
             return false;
+
         case M_SFX:
             sfx_set_enabled(!sfx_enabled());      /* saved on the card (sd:/apps/GodModeWii/sfx_on) */
             sfx_play(SFX_CLICK);
             status(C_GREEN, sfx_enabled() ? "Sound effects on (saved on the card)." : "Sound effects off.");
             return false;
+
         case M_SAVES:
             savemgr_run();
             reload_keep_safe();
             return false;
+
         case M_CONSOLE:
             sysinfo_run();
             return false;
+
         case M_NAND:
             nanddump_menu();
             reload_keep_safe();
             return false;
+
         /* Only shows a box, so B comes back to the SYSTEM menu, redrawn over the browser. */
         case M_ABOUT: show_credits(); break;
+
         case M_UPDATE: {
             extern bool update_manual(void), install_update(void);
             if (update_manual() && install_update()) {
@@ -2250,15 +2340,19 @@ static bool system_menu(void)
             }
             break;
         }
+
         case M_ALARM:
             alarm_menu();
             return false;
+
         case M_CLOCK:
             clock_run();
             return false;
+
         case M_CALC:
             calc_run();
             return false;
+
         case M_THEME: {
             const char *names[16];
             int nt = colors_count();
@@ -2267,20 +2361,27 @@ static bool system_menu(void)
             if (pick >= 0) colors_apply(pick, true);
             break;
         }
+
         case M_POINTER:
             ptr_ir_set_enabled(!ptr_ir_enabled());
-            status(C_GREEN, ptr_ir_enabled() ? "Wii Remote pointer on." : "Wii Remote pointer off (saved on the card).");
+            status(C_GREEN, ptr_ir_enabled() ? "Wii Remote pointer on."
+                                             : "Wii Remote pointer off (saved on the card).");
             return false;
+
         case M_LIGHT:
             wiilight_set_enabled(!wiilight_enabled());    /* saved on the card (sd:/apps/GodModeWii/light_off) */
             status(C_GREEN, wiilight_enabled() ? "Disc slot light on." : "Disc slot light off (saved on the card).");
             return false;
+
         case M_LOADER: exit_req = EXIT_LOADER; return true;
+
         case M_BOOTMII:
             if (!ui_confirm("BOOTMII", C_CYAN, "Leave GodModeWii and start BootMii (installed as IOS254)?")) break;
             exit_req = EXIT_BOOTMII;
             return true;
+
         case M_PRIILOADER: exit_req = EXIT_PRIILOADER; return true;
+
         case M_CONBTN: {
             const char *m[] = {
                 "With no controller connected (Auto)",
@@ -2296,12 +2397,26 @@ static bool system_menu(void)
             if (c >= 0) input_console_set_mode(c);
             break;
         }
+
         case M_SNTP:
             sntp_run();
             return false;
+
         case M_WIIMENU: exit_req = EXIT_MENU; return true;
-        case M_RESTART: sfx_play(SFX_POWEROFF); wiilight_pulse(); sfx_wait(); exit_req = EXIT_RESTART; return true;
-        default: sfx_play(SFX_POWEROFF); wiilight_pulse(); sfx_wait(); exit_req = EXIT_POWEROFF; return true;
+
+        case M_RESTART:
+            sfx_play(SFX_POWEROFF);
+            wiilight_pulse();
+            sfx_wait();
+            exit_req = EXIT_RESTART;
+            return true;
+
+        default:
+            sfx_play(SFX_POWEROFF);
+            wiilight_pulse();
+            sfx_wait();
+            exit_req = EXIT_POWEROFF;
+            return true;
         }
     }
 }
@@ -2374,14 +2489,19 @@ int app_run(void)
                 draw_home();
             dirty = false;
         }
+
         {
             extern bool update_poll(void), install_update(void);
             if (update_poll()) {                          /* the background check found one, and A was pressed */
-                if (install_update()) { exit_req = EXIT_LOADER; break; }
+                if (install_update()) {
+                    exit_req = EXIT_LOADER;
+                    break;
+                }
                 dirty = true;
                 continue;
             }
         }
+
         u32 p = input_pressed() | ptr_ui_buttons();
         {
             char clk[12];
@@ -2391,6 +2511,7 @@ int app_run(void)
                 draw_header();
             }
         }
+
         {
             /* the pointer / mouse: hovering a row selects it, A (or a click) on it acts on it */
             int devs_tmp[HOME_MAX];
@@ -2412,6 +2533,7 @@ int app_run(void)
             if ((p & WPAD_BUTTON_A) && hit >= 0 && base + hit < count)
                 *cur = base + hit;
         }
+
         if (alarm_ringing()) {
             const char *opts[] = { "Stop", "Snooze (5 minutes)" };
             int r = ui_menu("ALARM", opts, NULL, 2, 0);
@@ -2420,6 +2542,7 @@ int app_run(void)
             dirty = true;
             continue;
         }
+
         if (!p)
             continue;
         status_msg[0] = '\0';
@@ -2438,12 +2561,20 @@ int app_run(void)
             int n = home_list(devs);
             /* several drives at a time, like a page of files */
             int jump = home_rows() > 2 ? home_rows() - 1 : 1;
+
             if (!tivo_bonk(p, home_cursor, n)) {
                 if (p & WPAD_BUTTON_UP)   home_cursor = (home_cursor + n - 1) % n;
                 if (p & WPAD_BUTTON_DOWN) home_cursor = (home_cursor + 1) % n;
-                if (p & WPAD_BUTTON_LEFT)  { home_cursor -= jump; if (home_cursor < 0) home_cursor = 0; }
-                if (p & WPAD_BUTTON_RIGHT) { home_cursor += jump; if (home_cursor >= n) home_cursor = n - 1; }
+                if (p & WPAD_BUTTON_LEFT) {
+                    home_cursor -= jump;
+                    if (home_cursor < 0) home_cursor = 0;
+                }
+                if (p & WPAD_BUTTON_RIGHT) {
+                    home_cursor += jump;
+                    if (home_cursor >= n) home_cursor = n - 1;
+                }
             }
+
             /* the easter egg: the Konami code (no START) here opens Bad Block Sweeper instead of the drive */
             static const u32 konami[] = { WPAD_BUTTON_UP, WPAD_BUTTON_UP, WPAD_BUTTON_DOWN, WPAD_BUTTON_DOWN,
                                           WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT, WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT,
@@ -2456,6 +2587,7 @@ int app_run(void)
                 cursor_only = false;
                 continue;
             }
+
             /* and the TiVo code (+ A - 1 2 -, or - A + 1 2 -) switches TiVo mode, as on the last
              * credits page; while it is under way its A doesn't open the drive */
             static const u32 tivo[2][6] = {
@@ -2476,6 +2608,7 @@ int app_run(void)
                 cursor_only = false;
                 continue;
             }
+
             if ((p & WPAD_BUTTON_A) && !tivo_kept) {
                 if (devs[home_cursor] >= DEV_COUNT)
                     load_dir(emu_root[devs[home_cursor] - DEV_COUNT], NULL);

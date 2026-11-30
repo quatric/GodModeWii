@@ -2,8 +2,9 @@
  * setting.txt, the Wii Menu's console settings. See setting.h.
  *
  * The file is always 0x100 bytes: the text XORed with a key that starts at 0x73B5DBFA and is rotated left by
- * one bit after each byte, then zeros (as stored: the first zero byte ends the text). That key repeats every 32 bytes, so it is applied as eight
- * big-endian words. It is written back in place (same file, same owner and permissions).
+ * one bit after each byte, then zeros (as stored: the first zero byte ends the text). That key repeats
+ * every 32 bytes, so it is applied as eight big-endian words. It is written back in place (same file,
+ * same owner and permissions).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +31,10 @@ static void crypt(u8 *buf)
     for (int i = 0; i < SETTING_SIZE / 4; i++) {
         u32 w = ((u32)buf[i * 4] << 24 | (u32)buf[i * 4 + 1] << 16 | (u32)buf[i * 4 + 2] << 8 | buf[i * 4 + 3]) ^
                 key[i % 8];
-        buf[i * 4] = w >> 24; buf[i * 4 + 1] = w >> 16; buf[i * 4 + 2] = w >> 8; buf[i * 4 + 3] = w;
+        buf[i * 4] = w >> 24;
+        buf[i * 4 + 1] = w >> 16;
+        buf[i * 4 + 2] = w >> 8;
+        buf[i * 4 + 3] = w;
     }
 }
 
@@ -164,14 +168,30 @@ static const char *const DVDS[] = { "0", "1", NULL };
 static const char *about(const char *key, const char *const **choices)
 {
     *choices = NULL;
-    if (!strcmp(key, "AREA"))  { *choices = AREAS;  return "The console's region: the Wii Shop and region checks use it."; }
-    if (!strcmp(key, "GAME"))  { *choices = GAMES;  return "Which discs and channels the Wii Menu treats as this region's."; }
-    if (!strcmp(key, "VIDEO")) { *choices = VIDEOS; return "The video standard games are told the TV uses."; }
-    if (!strcmp(key, "DVD"))   { *choices = DVDS;   return "1 on Wiis whose drive can read DVD-Video (early models)."; }
-    if (!strcmp(key, "MODEL")) return "The model shown in Wii Settings. RVL-201 is a Wii mini, RVL-101 a Family Edition.";
-    if (!strcmp(key, "SERNO")) return "The serial number (without its letters, which are CODE). The Wii Shop uses it.";
-    if (!strcmp(key, "CODE"))  return "The serial number's letters (LU, LE, LJ...).";
-    if (!strcmp(key, "MPCH"))  return "Which Wi-Fi channels may be used, as a bit mask (0x7FFE: 1 to 14).";
+    if (!strcmp(key, "AREA")) {
+        *choices = AREAS;
+        return "The console's region: the Wii Shop and region checks use it.";
+    }
+    if (!strcmp(key, "GAME")) {
+        *choices = GAMES;
+        return "Which discs and channels the Wii Menu treats as this region's.";
+    }
+    if (!strcmp(key, "VIDEO")) {
+        *choices = VIDEOS;
+        return "The video standard games are told the TV uses.";
+    }
+    if (!strcmp(key, "DVD")) {
+        *choices = DVDS;
+        return "1 on Wiis whose drive can read DVD-Video (early models).";
+    }
+    if (!strcmp(key, "MODEL"))
+        return "The model shown in Wii Settings. RVL-201 is a Wii mini, RVL-101 a Family Edition.";
+    if (!strcmp(key, "SERNO"))
+        return "The serial number (without its letters, which are CODE). The Wii Shop uses it.";
+    if (!strcmp(key, "CODE"))
+        return "The serial number's letters (LU, LE, LJ...).";
+    if (!strcmp(key, "MPCH"))
+        return "Which Wi-Fi channels may be used, as a bit mask (0x7FFE: 1 to 14).";
     return "";
 }
 
@@ -258,7 +278,8 @@ void setting_editor(void)
             dirty |= strcmp(f[i].val, orig[i].val) != 0;
         for (int i = 0; i < n; i++) {
             bool changed = strcmp(f[i].val, orig[i].val) != 0;
-            snprintf(labels[i], sizeof(labels[i]), "%-6.15s %.47s%s", f[i].key, f[i].val, changed ? "   (changed)" : "");
+            snprintf(labels[i], sizeof(labels[i]), "%-6.15s %.47s%s", f[i].key, f[i].val,
+                     changed ? "   (changed)" : "");
             items[i] = labels[i];
         }
         snprintf(labels[n], sizeof(labels[n]), dirty ? "Save the changes to the NAND" : "(nothing changed yet)");
@@ -299,7 +320,8 @@ void setting_editor(void)
                 if (!ui_text_edit(f[r].key, v, (int)sizeof(v) - 1)) continue;
             }
             if (!valid(v)) {
-                ui_message("SETTING.TXT", C_YELLOW, "Use letters, digits and punctuation only (no \"=\"), and not nothing.");
+                ui_message("SETTING.TXT", C_YELLOW,
+                           "Use letters, digits and punctuation only (no \"=\"), and not nothing.");
                 continue;
             }
             char before[sizeof(v)];
@@ -334,9 +356,12 @@ void setting_editor(void)
         if (why) {
             /* put the old file back */
             s32 fd = ISFS_Open(SETTING_PATH, ISFS_OPEN_WRITE);
-            if (fd >= 0) { ISFS_Write(fd, raw, SETTING_SIZE); ISFS_Close(fd); }
-            snprintf(msg, sizeof(msg), "Couldn't save setting.txt: %s. The old one was written back.\n\nBackup: %s", why,
-                     where);
+            if (fd >= 0) {
+                ISFS_Write(fd, raw, SETTING_SIZE);
+                ISFS_Close(fd);
+            }
+            snprintf(msg, sizeof(msg), "Couldn't save setting.txt: %s. The old one was written back.\n\nBackup: %s",
+                     why, where);
             ui_message("SETTING.TXT", C_RED, msg);
             setting_reload();
             n = parse(f);
@@ -386,7 +411,10 @@ void setting_autotest(void)
             for (size_t i = tl; i < SETTING_SIZE; i++) z += back[i] == 0;
         fprintf(lg, "setting padding zeros %u of %u\n", (unsigned)z, (unsigned)(SETTING_SIZE - tl));
         s32 fd = ISFS_Open(SETTING_PATH, ISFS_OPEN_WRITE);
-        if (fd >= 0) { ISFS_Write(fd, raw, SETTING_SIZE); ISFS_Close(fd); }
+        if (fd >= 0) {
+            ISFS_Write(fd, raw, SETTING_SIZE);
+            ISFS_Close(fd);
+        }
         setting_reload();
         fprintf(lg, "setting restored %d\n", !strcmp(text, before));
     }

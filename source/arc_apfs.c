@@ -45,7 +45,10 @@ static bool ap_block(apfs *f, uint64_t blk, uint8_t *buf)
     return fsc_read(&f->c, blk * f->bs, buf, f->bs);
 }
 
-static bool nx_ok(const uint8_t *b) { return le32(b + 32) == NX_MAGIC && le32(b + 36) >= 4096 && le32(b + 36) <= 65536; }
+static bool nx_ok(const uint8_t *b)
+{
+    return le32(b + 32) == NX_MAGIC && le32(b + 36) >= 4096 && le32(b + 36) <= 65536;
+}
 
 bool arc_apfs_probe(const src_t *file, const char *name)
 {
@@ -76,7 +79,8 @@ static bool btn_open(btn *n, const uint8_t *node, uint32_t bs)
 }
 
 /* key / value of entry i; lengths are 0 when out of range */
-static bool btn_entry(const btn *n, uint32_t i, const uint8_t **k, uint32_t *kl, const uint8_t **v, uint32_t *vl, uint32_t fixed_k, uint32_t fixed_v)
+static bool btn_entry(const btn *n, uint32_t i, const uint8_t **k, uint32_t *kl, const uint8_t **v, uint32_t *vl,
+                      uint32_t fixed_k, uint32_t fixed_v)
 {
     const uint8_t *toc = n->node + 56 + le16(n->node + 40);
     uint32_t ko, kn, vo, vn;
@@ -116,7 +120,10 @@ static bool omap_lookup(apfs *f, uint64_t tree, uint64_t oid, uint64_t xid, uint
             if (!btn_entry(&n, i, &k, &kl, &v, &vl, 16, 16)) continue;
             uint64_t ko = le64(k), kx = le64(k + 8);
             if (n.flags & BT_LEAF) {
-                if (ko == oid && kx <= xid && (pick < 0 || kx >= best_xid)) { pick = (int)i; best_xid = kx; }
+                if (ko == oid && kx <= xid && (pick < 0 || kx >= best_xid)) {
+                    pick = (int)i;
+                    best_xid = kx;
+                }
             } else if (ko < oid || (ko == oid && kx <= xid))
                 pick = (int)i;
         }
@@ -125,7 +132,10 @@ static bool omap_lookup(apfs *f, uint64_t tree, uint64_t oid, uint64_t xid, uint
         uint32_t kl, vl;
         btn_entry(&n, (uint32_t)pick, &k, &kl, &v, &vl, 16, 16);
         if (n.flags & BT_LEAF) {
-            if (vl >= 16) { *paddr = le64(v + 8); ok = true; }
+            if (vl >= 16) {
+                *paddr = le64(v + 8);
+                ok = true;
+            }
             break;
         }
         cur = le64(v);
@@ -154,7 +164,8 @@ static int cmp_prefix(const uint8_t *k, const want_t *w)
 typedef bool (*rec_fn)(void *ctx, const uint8_t *key, uint32_t kl, const uint8_t *val, uint32_t vl);
 
 /* Calls fn for every record whose (id, type) equals w, in tree order; false from fn stops. */
-static bool fs_walk(apfs *f, const apvol *vol, uint64_t vol_omap_tree, uint64_t oid_or_blk, bool virt, const want_t *w, rec_fn fn, void *ctx, int depth, bool *stop)
+static bool fs_walk(apfs *f, const apvol *vol, uint64_t vol_omap_tree, uint64_t oid_or_blk, bool virt, const want_t *w,
+                    rec_fn fn, void *ctx, int depth, bool *stop)
 {
     if (depth > 12 || *stop) return true;
     uint64_t blk = oid_or_blk;
@@ -179,7 +190,9 @@ static bool fs_walk(apfs *f, const apvol *vol, uint64_t vol_omap_tree, uint64_t 
                 if (i + 1 < n.nkeys) {
                     const uint8_t *k2, *v2;
                     uint32_t kl2, vl2;
-                    if (btn_entry(&n, i + 1, &k2, &kl2, &v2, &vl2, fk, fv) && kl2 >= 8 && cmp_prefix(k2, w) < 0) continue;
+                    if (btn_entry(&n, i + 1, &k2, &kl2, &v2, &vl2, fk, fv) && kl2 >= 8 &&
+                        cmp_prefix(k2, w) < 0)
+                        continue;
                 }
                 if (vl < 8) continue;
                 fs_walk(f, vol, vol_omap_tree, le64(v), true, w, fn, ctx, depth + 1, stop);
@@ -203,7 +216,11 @@ static bool ap_walk(apctx *c, const want_t *w, rec_fn fn, void *ctx)
 }
 
 /* inode: mode, size, private id */
-typedef struct { bool found; uint16_t mode; uint64_t size, private_id, parent; } inode_t;
+typedef struct {
+    bool found;
+    uint16_t mode;
+    uint64_t size, private_id, parent;
+} inode_t;
 
 static bool inode_rec(void *ctx, const uint8_t *k, uint32_t kl, const uint8_t *v, uint32_t vl)
 {
@@ -239,7 +256,13 @@ static bool ap_inode(apctx *c, uint64_t id, inode_t *out)
     return out->found;
 }
 
-typedef struct { archive_t *a; apctx *c; int parent; int vol; int count; } dirctx;
+typedef struct {
+    archive_t *a;
+    apctx *c;
+    int parent;
+    int vol;
+    int count;
+} dirctx;
 
 static bool drec_rec(void *ctx, const uint8_t *k, uint32_t kl, const uint8_t *v, uint32_t vl)
 {
@@ -248,8 +271,15 @@ static bool drec_rec(void *ctx, const uint8_t *k, uint32_t kl, const uint8_t *v,
     uint32_t nl;
     const uint8_t *nm;
     uint32_t hashed = le32(k + 8);
-    if (kl == 12 + (hashed & 0x3FF)) { nl = hashed & 0x3FF; nm = k + 12; }     /* hashed key (case-insensitive volumes) */
-    else { nl = le16(k + 8); nm = k + 10; if (10 + nl > kl) return true; }
+    /* hashed key (case-insensitive volumes) */
+    if (kl == 12 + (hashed & 0x3FF)) {
+        nl = hashed & 0x3FF;
+        nm = k + 12;
+    } else {
+        nl = le16(k + 8);
+        nm = k + 10;
+        if (10 + nl > kl) return true;
+    }
     if (nl && nm[nl - 1] == 0) nl--;
     if (!nl) return true;
     uint64_t fid = le64(v);
@@ -259,7 +289,10 @@ static bool drec_rec(void *ctx, const uint8_t *k, uint32_t kl, const uint8_t *v,
     fs_name(name, sizeof(name), nm, nl, "unnamed");
     inode_t in;
     uint64_t size = 0, priv = fid;
-    if (ap_inode(d->c, fid, &in)) { size = in.size; priv = in.private_id; }
+    if (ap_inode(d->c, fid, &in)) {
+        size = in.size;
+        priv = in.private_id;
+    }
     int idx = tree_add(&d->a->tree, d->parent, name, dtype == 4, dtype == 4 ? 0 : size, fid, priv, (uint32_t)d->vol);
     (void)idx;
     return ++d->count < FS_MAX_DIR_ENTRIES;
@@ -327,7 +360,10 @@ static int32_t apfs_read(archive_t *a, const tnode *n, uint64_t off, void *buf, 
         uint64_t lo = x.e[i].logical, hi = lo + x.e[i].len;
         if (hi <= off || lo >= off + len || !x.e[i].phys) continue;
         uint64_t from = lo > off ? lo : off, to = hi < off + len ? hi : off + len;
-        if (!fsc_read(&f->c, x.e[i].phys * f->bs + (from - lo), out + (from - off), (uint32_t)(to - from))) { free(x.e); return -1; }
+        if (!fsc_read(&f->c, x.e[i].phys * f->bs + (from - lo), out + (from - off), (uint32_t)(to - from))) {
+            free(x.e);
+            return -1;
+        }
     }
     free(x.e);
     return (int32_t)len;
@@ -348,7 +384,10 @@ static bool find_superblock(apfs *f, uint8_t *sb)
 {
     uint8_t *tmp = malloc(f->bs);
     if (!tmp) return false;
-    if (!ap_block(f, 0, sb)) { free(tmp); return false; }
+    if (!ap_block(f, 0, sb)) {
+        free(tmp);
+        return false;
+    }
     uint64_t best = le64(sb + 16);
     uint32_t nblocks = le32(sb + 104);
     int64_t base = (int64_t)le64(sb + 112);
@@ -358,7 +397,10 @@ static bool find_superblock(apfs *f, uint8_t *sb)
             if (!nx_ok(tmp) || (le32(tmp + 24) & 0xFFFF) != 1) continue;
             if (le32(tmp + 36) != f->bs) continue;
             uint64_t xid = le64(tmp + 16);
-            if (xid > best) { best = xid; memcpy(sb, tmp, f->bs); }
+            if (xid > best) {
+                best = xid;
+                memcpy(sb, tmp, f->bs);
+            }
         }
     }
     free(tmp);
@@ -376,6 +418,7 @@ archive_t *arc_apfs_open(const src_t *file, const char *name)
     uint8_t *sb = malloc(f->bs), *vb = malloc(f->bs), *ob = malloc(f->bs);
     archive_t *a = NULL;
     const char *err = "Can't read the APFS container";
+
     if (sb && vb && ob && fsc_init(&f->c, file) && find_superblock(f, sb)) {
         f->xid = le64(sb + 16);
         uint64_t omap_oid = le64(sb + 160);
@@ -385,10 +428,12 @@ archive_t *arc_apfs_open(const src_t *file, const char *name)
         if (maxfs > 100) maxfs = 100;
         f->vols = calloc(maxfs ? maxfs : 1, sizeof(apvol));
         a = f->vols ? archive_alloc("APFS") : NULL;
+
         for (uint32_t i = 0; a && i < maxfs && omap_tree; i++) {
             uint64_t voloid = le64(sb + 184 + i * 8), paddr;
             if (!voloid || !omap_lookup(f, omap_tree, voloid, f->xid, &paddr) || !ap_block(f, paddr, vb)) continue;
             if (le32(vb + 32) != APSB_MAGIC) continue;
+
             apvol *v = &f->vols[f->nvols];
             v->xid = le64(vb + 16);
             v->incompat = (uint32_t)le64(vb + 56);
@@ -399,6 +444,7 @@ archive_t *arc_apfs_open(const src_t *file, const char *name)
             v->omap_tree = le64(ob + 48);
             memcpy(v->name, vb + 704, 255);
             v->name[255] = 0;
+
             char label[300];
             snprintf(label, sizeof(label), "%s%s", v->name[0] ? v->name : "Volume", v->encrypted ? " (encrypted)" : "");
             tree_clean_name(label);
@@ -408,12 +454,24 @@ archive_t *arc_apfs_open(const src_t *file, const char *name)
                 size_t l = strlen(label);
                 snprintf(label + (l < 280 ? l : 280), 16, " %d", f->nvols + 1);
             }
+
             int idx = tree_add(&a->tree, 0, label, true, 0, 2 /* root directory id */, 0, (uint32_t)f->nvols);
-            if (idx >= 0) { a->tree.n[idx].loaded = v->encrypted ? true : false; f->nvols++; }
+            if (idx >= 0) {
+                a->tree.n[idx].loaded = v->encrypted ? true : false;
+                f->nvols++;
+            }
         }
-        if (a && !f->nvols) { archive_close(a); a = NULL; err = "No readable APFS volume"; }
+
+        if (a && !f->nvols) {
+            archive_close(a);
+            a = NULL;
+            err = "No readable APFS volume";
+        }
     }
-    free(sb); free(vb); free(ob);
+
+    free(sb);
+    free(vb);
+    free(ob);
     if (!a) {
         g_archive_err = err;
         fsc_free(&f->c);
@@ -421,6 +479,7 @@ archive_t *arc_apfs_open(const src_t *file, const char *name)
         free(f);
         return NULL;
     }
+
     a->priv = f;
     a->destroy = apfs_destroy;
     a->read = apfs_read;

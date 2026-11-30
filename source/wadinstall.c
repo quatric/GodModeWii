@@ -254,7 +254,10 @@ static u8 *retail_certs(u32 *len)
     u8 *b = memalign(32, 0xA00);
     s32 n = b ? ISFS_Read(fd, b, 0xA00) : -1;
     ISFS_Close(fd);
-    if (n < 0x400) { free(b); return NULL; }
+    if (n < 0x400) {
+        free(b);
+        return NULL;
+    }
     *len = (u32)n;
     return b;
 }
@@ -570,8 +573,9 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
         goto out;
     }
     if (tid == TID(1, 2)) {
-        snprintf(msg, msz,
-                 "This is a Wii Menu WAD. Install it with YAWM ModMii Edition, which checks the region and keeps Priiloader.");
+        snprintf(
+            msg, msz,
+            "This is a Wii Menu WAD. Install it with YAWM ModMii Edition, which checks the region and keeps Priiloader.");
         ret = -999;
         goto out;
     }
@@ -615,8 +619,9 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
             }
             if (!g_is_vwii && (tid == TID(1, 70) || tid == TID(1, 80)) &&
                 !cios_base60(&f, tik, tmd, data_off) && has_korean_key()) {
-                snprintf(msg, msz,
-                         "Installing this Wii Menu IOS will brick a Wii with the Korean key. Remove it with KoreanKii first.");
+                snprintf(
+                    msg, msz,
+                    "Installing this Wii Menu IOS will brick a Wii with the Korean key. Remove it with KoreanKii first.");
                 ret = -999;
                 goto out;
             }
@@ -740,7 +745,8 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
             if (r2 >= 0) r2 = ES_AddTitleFinish();
             if (r2 < 0) {
                 ES_AddTitleCancel();
-                snprintf(msg, msz, "Ticket installed. The TMD wasn't kept (%d); the Wii Menu takes it from content.bin.",
+                snprintf(msg, msz,
+                         "Ticket installed. The TMD wasn't kept (%d); the Wii Menu takes it from content.bin.",
                          (int)r2);
             } else
                 snprintf(msg, msz, "Ticket and TMD installed.");
@@ -972,7 +978,8 @@ bool wad_console_keys(w2b_keys_t *k, char *why, size_t wn)
     memset(k, 0, sizeof(*k));
     u8 otp[OTP_SIZE] ATTRIBUTE_ALIGN(32);
     if (!AHBPROT_DISABLED || !otp_read_all(otp)) {
-        snprintf(why, wn, "Can't read this console's keys: start GodModeWii from the Homebrew Channel (HW_AHBPROT off).");
+        snprintf(why, wn,
+                 "Can't read this console's keys: start GodModeWii from the Homebrew Channel (HW_AHBPROT off).");
         return false;
     }
     const otp_t *o = (const otp_t *)otp;
@@ -1009,9 +1016,11 @@ static int32_t vsrc_read(void *ctx, uint64_t off, void *buf, uint32_t len)
     }
     return (int32_t)done;
 }
+
 static void vsrc_close(void *ctx) { (void)ctx; }
 
 static bool vio_mkdirs(void *ctx, const char *dir) { (void)ctx; return mkdirs(dir); }
+
 static void *vio_open(void *ctx, const char *path)
 {
     (void)ctx;
@@ -1023,6 +1032,7 @@ static void *vio_open(void *ctx, const char *path)
     if (f) vfs_unbuffered(f);
     return f;
 }
+
 static bool vio_write(void *ctx, void *fh, const void *p, uint32_t n)
 {
     static u8 *wb;
@@ -1036,6 +1046,7 @@ static bool vio_write(void *ctx, void *fh, const void *p, uint32_t n)
     }
     return true;
 }
+
 static bool vio_close(void *ctx, void *fh)
 {
     (void)ctx;
@@ -1043,7 +1054,9 @@ static bool vio_close(void *ctx, void *fh)
     free(fh);
     return ok;
 }
+
 static void vio_remove(void *ctx, const char *path) { (void)ctx; vfs_remove(path, false); }
+
 static bool vio_progress(void *ctx, const char *what, uint64_t done, uint64_t total)
 {
     static u64 last;
@@ -1079,7 +1092,8 @@ int wad_install_sd(char **paths, int n)
         return 0;
     }
     if (!g_devs[DEV_SD].mounted || vfs_is_readonly(vfs_dev_root(DEV_SD))) {
-        ui_message("INSTALL TO SD", C_RED, "Insert a writable SD card: titles on the SD card only run from the SD card.");
+        ui_message("INSTALL TO SD", C_RED,
+                   "Insert a writable SD card: titles on the SD card only run from the SD card.");
         return 0;
     }
     char why[160];
@@ -1151,8 +1165,9 @@ int wad_install_sd(char **paths, int n)
             char msg[200] = "", note[300] = "";
             if (!unlocked) unlocked = risk_ensure_unlocked();
             r2 = unlocked ? install_one(paths[i], msg, sizeof(msg), note, sizeof(note), true) : -998;
-            if (!unlocked) snprintf(msg, sizeof(msg), "Ticket not installed (NAND locked). Install %s with a WAD manager.",
-                                    res.bogus[0] ? vfs_basename(res.bogus) : "its ticket");
+            if (!unlocked)
+                snprintf(msg, sizeof(msg), "Ticket not installed (NAND locked). Install %s with a WAD manager.",
+                         res.bogus[0] ? vfs_basename(res.bogus) : "its ticket");
             if (r2 == 0) {
                 ok++;
                 drop_wad(paths[i]);
@@ -1168,7 +1183,8 @@ int wad_install_sd(char **paths, int n)
                        rc ? C_RED : r2 ? C_YELLOW : C_GREEN, line);
             return ok;
         }
-        if (rl < sizeof(report) - 1) rl += snprintf(report + rl, sizeof(report) - rl, "%s %s\n", rc ? "FAIL" : r2 ? "PART" : "OK  ", line);
+        if (rl < sizeof(report) - 1)
+            rl += snprintf(report + rl, sizeof(report) - rl, "%s %s\n", rc ? "FAIL" : r2 ? "PART" : "OK  ", line);
         if (rl >= sizeof(report)) rl = sizeof(report) - 1;
     }
     memset(&keys, 0, sizeof(keys));
@@ -1400,7 +1416,9 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
     }
 
     if (arc_key_is_dev(tik + 0x140) && !dev_to_retail(&certs, &h.certs_len, tik, tmd, h.tmd_len)) {
-        snprintf(msg, msz, "This WAD is for development consoles (RVT), and this Wii's certificates couldn't be read to convert it.");
+        snprintf(
+            msg, msz,
+            "This WAD is for development consoles (RVT), and this Wii's certificates couldn't be read to convert it.");
         goto out;
     }
     /* the title key, to decrypt the contents (an emulated NAND keeps them decrypted) */
@@ -1673,7 +1691,8 @@ int wad_install_emunand(char **paths, int n)
             drop_wad(paths[i]);
         }
         snprintf(line, sizeof(line), "%s: %s", vfs_basename(paths[i]), msg);
-        if (rl < sizeof(report) - 1) rl += snprintf(report + rl, sizeof(report) - rl, "%s %s\n", rc ? "FAIL" : "OK  ", line);
+        if (rl < sizeof(report) - 1)
+            rl += snprintf(report + rl, sizeof(report) - rl, "%s %s\n", rc ? "FAIL" : "OK  ", line);
         if (rl >= sizeof(report)) rl = sizeof(report) - 1;
         if (rc == -998) break;                                  /* canceled */
     }
@@ -1722,6 +1741,7 @@ void wad2bin_autotest(const char *wad, const char *keyfile, bool null_key)
         fclose(lg);
     }
 }
+
 /* "@wadsplit <wad> <dir> <per>": a split, logged. */
 void wadsplit_autotest(const char *wad, const char *dir, int per)
 {

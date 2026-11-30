@@ -638,6 +638,7 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
     if (len < 0x10 || memcmp(b, "bres", 4) || !tlen) return 0;
     u32 root = be16(b + 0x0C);
     if (root + 16 > len || memcmp(b + root, "root", 4)) return 0;
+
     u32 g = root + 8, n = be32(b + g + 4), pals = 0, models = 0;
     for (u32 i = 1; i <= n && g + 8 + (i + 1) * 16 <= len; i++) {
         const u8 *e = b + g + 8 + i * 16;
@@ -646,6 +647,7 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
         if (!strncmp((const char *)b + fn, "Palettes(NW4R)", len - fn)) pals = sub;
         if (!strncmp((const char *)b + fn, "3DModels(NW4R)", len - fn)) models = sub;
     }
+
     if (!pals) return 0;
     for (u32 k = 1; models && k <= be32(b + models + 4) && models + 8 + (k + 1) * 16 <= len; k++) {
         u32 mo = models + be32(b + models + 8 + k * 16 + 12);
@@ -678,6 +680,7 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
             }
         }
     }
+
     u32 at = brres_palette(b, len, NULL, 0, tex, tlen);
     if (at) return at;
     if (be32(b + pals + 4) == 1 && pals + 8 + 32 <= len) {
@@ -711,8 +714,10 @@ static int ext_get(const char *path)
     for (int i = 0; i < g_next; i++)
         if (!strcmp(g_ext[i].path, path)) return g_ext[i].buf ? i : -1;
     if (g_next >= EXT_MAX) return -1;
-    bool st_dir = false; u64 sz = 0;
-    u8 *b = NULL; u32 n = 0;
+    bool st_dir = false;
+    u64 sz = 0;
+    u8 *b = NULL;
+    u32 n = 0;
     if (vfs_stat(path, &st_dir, &sz) && !st_dir && sz <= EXT_FILE_MAX) b = load_file(path, &n);
     extbuf_t *e = &g_ext[g_next];
     snprintf(e->path, sizeof(e->path), "%s", path);
@@ -730,11 +735,14 @@ static bool name_is(const char *a, const char *want, u32 wlen, const char *ext)
 
 /* Looks for the TEX0 called `name` outside the model's own file. On success: the buffer holding it, its
  * offset in there, a palette (pointer into some buffer, or NULL), and a number that tells buffers apart. */
-static bool ext_texture(const char *name, u32 nlen, const char *pname, u32 plen, const u8 **buf, u32 *blen, u32 *tex, const u8 **pal, u32 *pallen, int *id)
+static bool ext_texture(const char *name, u32 nlen, const char *pname, u32 plen, const u8 **buf, u32 *blen,
+                        u32 *tex, const u8 **pal, u32 *pallen, int *id)
 {
-    *pal = NULL; *pallen = 0;
+    *pal = NULL;
+    *pallen = 0;
     if (!g_ext_dir[0]) return false;
-    vfs_entry *list; int n;
+    vfs_entry *list;
+    int n;
     if (!vfs_list(g_ext_dir, &list, &n)) return false;
     bool found = false;
     char p[VFS_PATH_MAX];
@@ -744,16 +752,23 @@ static bool ext_texture(const char *name, u32 nlen, const char *pname, u32 plen,
         if (!vfs_join(p, sizeof(p), g_ext_dir, list[i].name)) continue;
         int k = ext_get(p);
         if (k < 0 || g_ext[k].len < 0x40 || memcmp(g_ext[k].buf, "TEX0", 4)) continue;
-        *buf = g_ext[k].buf; *blen = g_ext[k].len; *tex = 0; *id = k + 1; found = true;
+        *buf = g_ext[k].buf;
+        *blen = g_ext[k].len;
+        *tex = 0;
+        *id = k + 1;
+        found = true;
         for (int pass = 0; pass < 2 && !*pal; pass++) {
             const char *pn = pass ? name : pname;
             u32 pl = pass ? nlen : plen;
             if (!pn || !pl) continue;
             for (int j = 0; j < n; j++) {
-                if (list[j].is_dir || !name_is(list[j].name, pn, pl, ".plt0") || !vfs_join(p, sizeof(p), g_ext_dir, list[j].name)) continue;
+                if (list[j].is_dir || !name_is(list[j].name, pn, pl, ".plt0") ||
+                    !vfs_join(p, sizeof(p), g_ext_dir, list[j].name))
+                    continue;
                 int pk = ext_get(p);
                 if (pk >= 0 && g_ext[pk].len >= 0x20 && !memcmp(g_ext[pk].buf, "PLT0", 4)) {
-                    *pal = g_ext[pk].buf; *pallen = g_ext[pk].len;
+                    *pal = g_ext[pk].buf;
+                    *pallen = g_ext[pk].len;
                 }
                 break;
             }
@@ -762,15 +777,24 @@ static bool ext_texture(const char *name, u32 nlen, const char *pname, u32 plen,
     /* 2: a BRRES in the folder that has it in "Textures(NW4R)" */
     int tried = 0;
     for (int i = 0; i < n && !found && tried < 12; i++) {
-        if (list[i].is_dir || !arc_name_has_ext(list[i].name, ".brres") || list[i].size > EXT_FILE_MAX || !vfs_join(p, sizeof(p), g_ext_dir, list[i].name)) continue;
+        if (list[i].is_dir || !arc_name_has_ext(list[i].name, ".brres") || list[i].size > EXT_FILE_MAX ||
+            !vfs_join(p, sizeof(p), g_ext_dir, list[i].name))
+            continue;
         tried++;
         int k = ext_get(p);
         if (k < 0 || g_ext[k].len < 0x20 || memcmp(g_ext[k].buf, "bres", 4)) continue;
         u32 t = brres_find(g_ext[k].buf, g_ext[k].len, "Textures(NW4R)", name, nlen);
         if (!t || memcmp(g_ext[k].buf + t, "TEX0", 4)) continue;
-        *buf = g_ext[k].buf; *blen = g_ext[k].len; *tex = t; *id = k + 1; found = true;
+        *buf = g_ext[k].buf;
+        *blen = g_ext[k].len;
+        *tex = t;
+        *id = k + 1;
+        found = true;
         u32 pl = brres_palette(g_ext[k].buf, g_ext[k].len, pname, plen, name, nlen);
-        if (pl) { *pal = g_ext[k].buf + pl; *pallen = g_ext[k].len - pl; }
+        if (pl) {
+            *pal = g_ext[k].buf + pl;
+            *pallen = g_ext[k].len - pl;
+        }
     }
     free(list);
     return found;
@@ -780,9 +804,11 @@ static bool ext_texture(const char *name, u32 nlen, const char *pname, u32 plen,
  * file, or a PLT0 in a BRRES of the folder (by the material's palette name, then the texture's). */
 static void ext_palette(const char *pname, u32 plen, const char *name, u32 nlen, const u8 **pal, u32 *pallen)
 {
-    *pal = NULL; *pallen = 0;
+    *pal = NULL;
+    *pallen = 0;
     if (!g_ext_dir[0]) return;
-    vfs_entry *list; int n;
+    vfs_entry *list;
+    int n;
     if (!vfs_list(g_ext_dir, &list, &n)) return;
     char p[VFS_PATH_MAX];
     for (int pass = 0; pass < 2 && !*pal; pass++) {
@@ -790,19 +816,29 @@ static void ext_palette(const char *pname, u32 plen, const char *name, u32 nlen,
         u32 pl = pass ? nlen : plen;
         if (!pn || !pl) continue;
         for (int i = 0; i < n && !*pal; i++) {
-            if (list[i].is_dir || !name_is(list[i].name, pn, pl, ".plt0") || !vfs_join(p, sizeof(p), g_ext_dir, list[i].name)) continue;
+            if (list[i].is_dir || !name_is(list[i].name, pn, pl, ".plt0") ||
+                !vfs_join(p, sizeof(p), g_ext_dir, list[i].name))
+                continue;
             int k = ext_get(p);
-            if (k >= 0 && g_ext[k].len >= 0x20 && !memcmp(g_ext[k].buf, "PLT0", 4)) { *pal = g_ext[k].buf; *pallen = g_ext[k].len; }
+            if (k >= 0 && g_ext[k].len >= 0x20 && !memcmp(g_ext[k].buf, "PLT0", 4)) {
+                *pal = g_ext[k].buf;
+                *pallen = g_ext[k].len;
+            }
         }
     }
     int tried = 0;
     for (int i = 0; i < n && !*pal && tried < 12; i++) {
-        if (list[i].is_dir || !arc_name_has_ext(list[i].name, ".brres") || list[i].size > EXT_FILE_MAX || !vfs_join(p, sizeof(p), g_ext_dir, list[i].name)) continue;
+        if (list[i].is_dir || !arc_name_has_ext(list[i].name, ".brres") || list[i].size > EXT_FILE_MAX ||
+            !vfs_join(p, sizeof(p), g_ext_dir, list[i].name))
+            continue;
         tried++;
         int k = ext_get(p);
         if (k < 0 || g_ext[k].len < 0x20 || memcmp(g_ext[k].buf, "bres", 4)) continue;
         u32 pl = brres_palette(g_ext[k].buf, g_ext[k].len, pname, plen, name, nlen);
-        if (pl) { *pal = g_ext[k].buf + pl; *pallen = g_ext[k].len - pl; }
+        if (pl) {
+            *pal = g_ext[k].buf + pl;
+            *pallen = g_ext[k].len - pl;
+        }
     }
     free(list);
 }
@@ -815,12 +851,17 @@ static int tex_by_name(model_t *m, const u8 *f, u32 flen, const char *nm, u32 nl
     const u8 *tf = f;                           /* the buffer the texture is in */
     u32 tflen = flen, tex = brres_find(f, flen, "Textures(NW4R)", nm, nlen);
     int id = 0;
-    const u8 *pal = NULL; int palfmt = 0, palcount = 0;
-    const u8 *palbuf = NULL; u32 pallen = 0;
+    const u8 *pal = NULL;
+    int palfmt = 0, palcount = 0;
+    const u8 *palbuf = NULL;
+    u32 pallen = 0;
     if (tex && !memcmp(f + tex, "TEX0", 4)) {
         u32 pl = brres_palette(f, flen, pn, plen, nm, nlen);
-        if (pl) { palbuf = f + pl; pallen = flen - pl; }
-        else ext_palette(pn, plen, nm, nlen, &palbuf, &pallen);
+        if (pl) {
+            palbuf = f + pl;
+            pallen = flen - pl;
+        } else
+            ext_palette(pn, plen, nm, nlen, &palbuf, &pallen);
     } else if (!ext_texture(nm, nlen, pn, plen, &tf, &tflen, &tex, &palbuf, &pallen, &id))
         return -1;
     const u8 *t = tf + tex;
@@ -828,8 +869,11 @@ static int tex_by_name(model_t *m, const u8 *f, u32 flen, const char *nm, u32 nl
     if (fmt >= 8 && fmt <= 10 && palbuf) {
         u32 psize = be32(palbuf + 4), doff = be32(palbuf + 0x10);
         palcount = be16(palbuf + 0x1C);
-        if (doff + palcount * 2u <= pallen && doff + palcount * 2u <= psize) { pal = palbuf + doff; palfmt = be32(palbuf + 0x18); }
-        else palcount = 0;
+        if (doff + palcount * 2u <= pallen && doff + palcount * 2u <= psize) {
+            pal = palbuf + doff;
+            palfmt = be32(palbuf + 0x18);
+        } else
+            palcount = 0;
     }
     /* the textures of a model are told apart by where they are; another file gets its own range */
     return add_texture(m, tf, tflen, tex + be32(t + 0x10), fmt, w, h, pal, palfmt, palcount,
@@ -905,12 +949,29 @@ typedef struct { int bone; u8 constant, value; const u8 *bits; } avis_t;
  * u move, v move */
 typedef struct { int mat; trk_t t[5]; } asrt_t;
 /* CLR0: a material's color per frame (words 0xRRGGBBAA; the bytes of `fixed` are left alone) */
-typedef struct { int mat; const u8 *words; u32 n; u32 fixed; u32 constant; bool is_const; } aclr_t;
+typedef struct {
+    int mat;
+    const u8 *words;
+    u32 n;
+    u32 fixed;
+    u32 constant;
+    bool is_const;
+} aclr_t;
 
 /* PAT0: a material's texture swapped by frame: key i from frame fr[i] shows m->tex[tex[i]] */
-typedef struct { int mat; int nk; float *fr; int *tex; } apat_t;
+typedef struct {
+    int mat;
+    int nk;
+    float *fr;
+    int *tex;
+} apat_t;
 /* SCN0: the scene's ambient light color, one color or one per frame (words 0xRRGGBBAA) */
-typedef struct { bool on, is_const; u32 constant; const u8 *words; u32 n; } ascn_t;
+typedef struct {
+    bool on, is_const;
+    u32 constant;
+    const u8 *words;
+    u32 n;
+} ascn_t;
 
 typedef struct anim_s {
     char name[48];
@@ -1033,6 +1094,7 @@ static float trk_eval(const trk_t *t, float f)
 static void mdl_skeleton(const mdl_t *d, model_t *m, u32 g_bone, int nb)
 {
     if (!g_bone || nb <= 0 || nb > 512 || d->nmtx <= 0) return;
+
     bone_t *bn = calloc(nb, sizeof(*bn));
     int *n2b = malloc(d->nmtx * sizeof(int));
     if (!bn || !n2b) {
@@ -1040,6 +1102,7 @@ static void mdl_skeleton(const mdl_t *d, model_t *m, u32 g_bone, int nb)
         free(n2b);
         return;
     }
+
     for (int i = 0; i < d->nmtx; i++) n2b[i] = -1;
     int ok = 0;
     for (int i = 0; i < nb; i++) {
@@ -1065,12 +1128,14 @@ static void mdl_skeleton(const mdl_t *d, model_t *m, u32 g_bone, int nb)
         if (b->node >= 0 && b->node < d->nmtx) n2b[b->node] = ok;
         ok++;
     }
+
     for (int i = 0; i < ok; i++) {
         bn[i].parent = -1;
         if (bn[i].parent_src)
             for (int j = 0; j < ok; j++)
                 if (bn[j].src == bn[i].parent_src) bn[i].parent = j;
     }
+
     m->skel = bn;
     m->nskel = ok;
     m->node2bone = n2b;
@@ -1176,7 +1241,10 @@ static bool chr_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
                 an->t[c].fixed = 1;
             }
         } else if (fl & 0x10) {
-            if (w + 4 > flen) { nn--; continue; }
+            if (w + 4 > flen) {
+                nn--;
+                continue;
+            }
             chr_track(&an->t[0], f, flen, e, w, (fl >> 13) & 1, (fl >> 25) & 3, false, 1, nframes);
             an->t[1] = an->t[2] = an->t[0];
             w += 4;
@@ -1203,6 +1271,7 @@ static bool chr_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
             }
         }
     }
+
     if (!nn) {
         free(nodes);
         return false;
@@ -1212,6 +1281,7 @@ static bool chr_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
         free(nodes);
         return false;
     }
+
     free(a->n);
     if (nframes > a->frames) a->frames = nframes;
     a->rule = (int)be32(f + at + (ver == 5 ? 0x28 : 0x24));
@@ -1291,8 +1361,10 @@ static bool srt_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
     int nframes = be16(f + at + 0x20);
     u32 data = at + doff;
     if (doff <= 0 || (u64)data + 8 > flen) return false;
+
     u32 cnt = be32(f + data + 4);
     if (cnt > 1024 || (u64)data + 8 + (cnt + 1) * 16 > flen) return false;
+
     asrt_t *sr = calloc(cnt * 8 + 1, sizeof(*sr));
     if (!sr) return false;
     int ns = 0;
@@ -1341,11 +1413,13 @@ static bool srt_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
             ns++;
         }
     }
+
     anim_t *a = ns ? anim_get(m, name) : NULL;
     if (!a) {
         free(sr);
         return false;
     }
+
     free(a->srt);
     a->srt = sr;
     a->nsrt = ns;
@@ -1364,8 +1438,10 @@ static bool clr_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
     int nframes = be16(f + at + 0x20);
     u32 data = at + doff;
     if (doff <= 0 || (u64)data + 8 > flen) return false;
+
     u32 cnt = be32(f + data + 4);
     if (cnt > 1024 || (u64)data + 8 + (cnt + 1) * 16 > flen) return false;
+
     aclr_t *cl = calloc(cnt ? cnt : 1, sizeof(*cl));
     if (!cl) return false;
     int nc = 0;
@@ -1398,11 +1474,13 @@ static bool clr_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
             break;                                                 /* the first one tints */
         }
     }
+
     anim_t *a = nc ? anim_get(m, name) : NULL;
     if (!a) {
         free(cl);
         return false;
     }
+
     free(a->clr);
     a->clr = cl;
     a->nclr = nc;
@@ -1422,8 +1500,10 @@ static bool pat_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
     int nframes = be16(f + at + 0x30), ntex = be16(f + at + 0x34), nplt = be16(f + at + 0x36);
     u32 data = at + doff, ttab = at + be32(f + at + 0x14), ptab = at + be32(f + at + 0x18);
     if (doff <= 0 || (u64)data + 8 > flen || ntex <= 0 || ntex > 64 || (u64)ttab + ntex * 4 > flen) return false;
+
     u32 cnt = be32(f + data + 4);
     if (cnt > 256 || (u64)data + 8 + (cnt + 1) * 16 > flen) return false;
+
     apat_t *pt = calloc(cnt ? cnt : 1, sizeof(*pt));
     if (!pt) return false;
     int np = 0;
@@ -1451,7 +1531,11 @@ static bool pat_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
         apat_t *p = &pt[np];
         p->fr = malloc(nk * sizeof(float));
         p->tex = malloc(nk * sizeof(int));
-        if (!p->fr || !p->tex) { free(p->fr); free(p->tex); continue; }
+        if (!p->fr || !p->tex) {
+            free(p->fr);
+            free(p->tex);
+            continue;
+        }
         p->mat = mi;
         p->nk = nk;
         for (int q = 0; q < nk; q++) {
@@ -1471,13 +1555,20 @@ static bool pat_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
         }
         np++;
     }
+
     anim_t *a = np ? anim_get(m, name) : NULL;
     if (!a) {
-        for (int i = 0; i < np; i++) { free(pt[i].fr); free(pt[i].tex); }
+        for (int i = 0; i < np; i++) {
+            free(pt[i].fr);
+            free(pt[i].tex);
+        }
         free(pt);
         return false;
     }
-    for (int i = 0; i < a->npat; i++) { free(a->pat[i].fr); free(a->pat[i].tex); }
+    for (int i = 0; i < a->npat; i++) {
+        free(a->pat[i].fr);
+        free(a->pat[i].tex);
+    }
     free(a->pat);
     a->pat = pt;
     a->npat = np;
@@ -1551,7 +1642,10 @@ static void chr_load(model_t *m, const u8 *f, u32 flen, const char *name)
     bool named = false;                         /* some animation is named after some model */
     u32 root = be16(f + 0x0C);
     if (root + 16 > flen || memcmp(f + root, "root", 4)) return;
-    static const struct { const char *folder; bool (*load)(model_t *, const u8 *, u32, u32, const char *); } kinds[] = {
+    static const struct {
+        const char *folder;
+        bool (*load)(model_t *, const u8 *, u32, u32, const char *);
+    } kinds[] = {
         { "AnmChr(NW4R)", chr_load_one }, { "AnmVis(NW4R)", vis_load_one },
         { "AnmTexSrt(NW4R)", srt_load_one }, { "AnmClr(NW4R)", clr_load_one },
         { "AnmTexPat(NW4R)", pat_load_one }, { "AnmScn(NW4R)", scn_load_one },
@@ -1572,7 +1666,10 @@ static void chr_load(model_t *m, const u8 *f, u32 flen, const char *name)
                 char nm[48];
                 snprintf(nm, sizeof(nm), "%.*s", (int)(flen - no < 47 ? flen - no : 47), (const char *)f + no);
                 int owner = anim_owner(nm, mnames, nmodels);
-                if (pass == 0) { if (owner >= 0) named = true; continue; }
+                if (pass == 0) {
+                    if (owner >= 0) named = true;
+                    continue;
+                }
                 if (named && owner != self) continue;
                 kinds[kd].load(m, f, flen, at, nm);
             }
@@ -2004,7 +2101,10 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
 {
     if (len < 0xB0 || memcmp(b, "HSFV037", 7)) return false;
     u32 eo[20], ec[20];
-    for (int i = 0; i < 20; i++) { eo[i] = be32(b + 8 + i * 8); ec[i] = be32(b + 12 + i * 8); }
+    for (int i = 0; i < 20; i++) {
+        eo[i] = be32(b + 8 + i * 8);
+        ec[i] = be32(b + 12 + i * 8);
+    }
     u32 strs = be32(b + 0xA8);
     u32 np = ec[4], nn = ec[5], nu = ec[6], nf = ec[7];
     if (!np || !nf || strs >= len || np > 512 || nn > 512 || nu > 512 || nf > 512) return false;
@@ -2037,18 +2137,40 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
         for (u32 j = 0; j < mi && !dup; j++) dup = !strcmp(hsf_str(b, len, strs, fh[j].name), mname);
         if (dup) continue;
         int pi = -1, ni = -1, ui = -1;
-        for (u32 j = 0; j < np; j++) if (!strcmp(hsf_str(b, len, strs, ph[j].name), mname)) { pi = j; break; }
+        for (u32 j = 0; j < np; j++)
+            if (!strcmp(hsf_str(b, len, strs, ph[j].name), mname)) {
+                pi = j;
+                break;
+            }
         if (pi < 0 && mi < np) pi = mi;
         if (pi < 0) continue;
-        if (have_n) for (u32 j = 0; j < nn; j++) if (!strcmp(hsf_str(b, len, strs, nh[j].name), mname)) { ni = j; break; }
-        if (have_u) for (u32 j = 0; j < nu; j++) if (!strcmp(hsf_str(b, len, strs, uh[j].name), mname)) { ui = j; break; }
+        if (have_n)
+            for (u32 j = 0; j < nn; j++)
+                if (!strcmp(hsf_str(b, len, strs, nh[j].name), mname)) {
+                    ni = j;
+                    break;
+                }
+        if (have_u)
+            for (u32 j = 0; j < nu; j++)
+                if (!strcmp(hsf_str(b, len, strs, uh[j].name), mname)) {
+                    ui = j;
+                    break;
+                }
         u32 pc = ph[pi].count;
         u64 pdata = (u64)pbase + ph[pi].off;
         if (!pc || pdata + (u64)pc * 12 > len) continue;
         u32 ncnt = 0, ucnt = 0;
         u64 ndata = 0, udata = 0;
-        if (ni >= 0) { ncnt = nh[ni].count; ndata = (u64)nbase + nh[ni].off; if (ndata + (u64)ncnt * nstride > len) ncnt = 0; }
-        if (ui >= 0) { ucnt = uh[ui].count; udata = (u64)ubase + uh[ui].off; if (udata + (u64)ucnt * 8 > len) ucnt = 0; }
+        if (ni >= 0) {
+            ncnt = nh[ni].count;
+            ndata = (u64)nbase + nh[ni].off;
+            if (ndata + (u64)ncnt * nstride > len) ncnt = 0;
+        }
+        if (ui >= 0) {
+            ucnt = uh[ui].count;
+            udata = (u64)ubase + uh[ui].off;
+            if (udata + (u64)ucnt * 8 > len) ucnt = 0;
+        }
         u32 nprim = fh[mi].count;
         u64 fdata = (u64)fbase + fh[mi].off;
         if (!nprim || fdata + (u64)nprim * 48 > len) continue;
@@ -2072,25 +2194,44 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
             s16 pidx[64], nidx[64], uidx[64];
             int ng = type == 4 ? 3 : 4, tot = ng;
             const u8 *gp = rp + 4;
-            for (int g = 0; g < ng; g++, gp += 8) { pidx[g] = (s16)be16(gp); nidx[g] = (s16)be16(gp + 2); uidx[g] = (s16)be16(gp + 6); }
+            for (int g = 0; g < ng; g++, gp += 8) {
+                pidx[g] = (s16)be16(gp);
+                nidx[g] = (s16)be16(gp + 2);
+                uidx[g] = (s16)be16(gp + 6);
+            }
             if (type == 4) {
                 s32 ecount = (s32)be32(gp);
                 u32 eoff = be32(gp + 4);
-                pidx[3] = pidx[1]; nidx[3] = nidx[1]; uidx[3] = uidx[1];
+                pidx[3] = pidx[1];
+                nidx[3] = nidx[1];
+                uidx[3] = uidx[1];
                 tot = 4;
                 if (ecount > 0 && ecount <= 60 && ext + (u64)eoff * 8 + (u64)ecount * 8 <= len) {
                     const u8 *ep = b + ext + (u64)eoff * 8;
-                    for (int g = 0; g < ecount; g++, ep += 8) { pidx[4 + g] = (s16)be16(ep); nidx[4 + g] = (s16)be16(ep + 2); uidx[4 + g] = (s16)be16(ep + 6); }
+                    for (int g = 0; g < ecount; g++, ep += 8) {
+                        pidx[4 + g] = (s16)be16(ep);
+                        nidx[4 + g] = (s16)be16(ep + 2);
+                        uidx[4 + g] = (s16)be16(ep + 6);
+                    }
                     tot = 4 + ecount;
                 }
             }
             int seq[3 * 64], ns = 0;
-            if (type == 2) { seq[0] = 0; seq[1] = 1; seq[2] = 2; ns = 3; }
-            else if (type == 3) { int q[6] = { 0, 1, 2, 1, 3, 2 }; for (int k = 0; k < 6; k++) seq[k] = q[k]; ns = 6; }
-            else for (int c = 2; c < tot; c++) {
+            if (type == 2) {
+                seq[0] = 0;
+                seq[1] = 1;
+                seq[2] = 2;
+                ns = 3;
+            } else if (type == 3) {
+                int q[6] = { 0, 1, 2, 1, 3, 2 };
+                for (int k = 0; k < 6; k++) seq[k] = q[k];
+                ns = 6;
+            } else for (int c = 2; c < tot; c++) {
                 int i0 = (c & 1) ? c - 1 : c - 2, i1 = (c & 1) ? c - 2 : c - 1;
                 if (pidx[i0] == pidx[i1] || pidx[i1] == pidx[c] || pidx[i0] == pidx[c]) continue;
-                seq[ns++] = i0; seq[ns++] = i1; seq[ns++] = c;
+                seq[ns++] = i0;
+                seq[ns++] = i1;
+                seq[ns++] = c;
             }
             for (int k = 0; k + 2 < ns + 0 && ns; k += 3) {
                 vert_t v[3];
@@ -2098,18 +2239,30 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
                     int g = seq[k + q];
                     u32 pidv = pidx[g] >= 0 && (u32)pidx[g] < pc ? (u32)pidx[g] : 0;
                     const u8 *pp = b + pdata + (u64)pidv * 12;
-                    v[q].p[0] = bef(pp); v[q].p[1] = bef(pp + 4); v[q].p[2] = bef(pp + 8);
-                    v[q].n[0] = 0; v[q].n[1] = 1; v[q].n[2] = 0;
+                    v[q].p[0] = bef(pp);
+                    v[q].p[1] = bef(pp + 4);
+                    v[q].p[2] = bef(pp + 8);
+                    v[q].n[0] = 0;
+                    v[q].n[1] = 1;
+                    v[q].n[2] = 0;
                     if (ncnt) {
                         u32 nv = nidx[g] >= 0 && (u32)nidx[g] < ncnt ? (u32)nidx[g] : 0;
                         const u8 *np_ = b + ndata + (u64)nv * nstride;
-                        if (packed) { v[q].n[0] = (s8)np_[0] / 127.f; v[q].n[1] = (s8)np_[1] / 127.f; v[q].n[2] = (s8)np_[2] / 127.f; }
-                        else { v[q].n[0] = bef(np_); v[q].n[1] = bef(np_ + 4); v[q].n[2] = bef(np_ + 8); }
+                        if (packed) {
+                            v[q].n[0] = (s8)np_[0] / 127.f;
+                            v[q].n[1] = (s8)np_[1] / 127.f;
+                            v[q].n[2] = (s8)np_[2] / 127.f;
+                        } else {
+                            v[q].n[0] = bef(np_);
+                            v[q].n[1] = bef(np_ + 4);
+                            v[q].n[2] = bef(np_ + 8);
+                        }
                     }
                     v[q].t[0] = v[q].t[1] = 0;
                     if (ucnt) {
                         u32 uv = uidx[g] >= 0 && (u32)uidx[g] < ucnt ? (u32)uidx[g] : 0;
-                        v[q].t[0] = bef(b + udata + (u64)uv * 8); v[q].t[1] = bef(b + udata + (u64)uv * 8 + 4);
+                        v[q].t[0] = bef(b + udata + (u64)uv * 8);
+                        v[q].t[1] = bef(b + udata + (u64)uv * 8 + 4);
                     }
                     if (mt && mt->tex >= 0) {   /* the texture's own colors */
                         v[q].t[0] = v[q].t[0] * mt->ss + mt->ts;
@@ -2154,11 +2307,17 @@ static bool mod_dl(const u8 *dl, u32 n, u32 bpv, modprim_t *pr, u32 *np, u32 *to
     *have70 = false;
     while (p < n) {
         u8 op = dl[p];
-        if (op == 0x00) { p++; continue; }
+        if (op == 0x00) {
+            p++;
+            continue;
+        }
         if (op == 0xE3) break;
         if (op == 0x08) {
             if (p + 6 > n) return false;
-            if (dl[p + 1] == 0x70) { *vat70 = be32(dl + p + 2); *have70 = true; }
+            if (dl[p + 1] == 0x70) {
+                *vat70 = be32(dl + p + 2);
+                *have70 = true;
+            }
             p += 6;
             continue;
         }
@@ -2234,6 +2393,7 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
         free(best);
         return false;
     }
+
     static const u32 CAND[8] = { 3, 2, 4, 5, 6, 7, 8, 1 };
     bool excluded[9] = { false }, ok = false, padded = false;
     int tbyte = -1;
@@ -2262,6 +2422,7 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
         tex_fmt = va >> 22 & 7;
         u32 tex_shift = va >> 25 & 31;
         pos_n = (va & 1 ? 3 : 2) + (padded ? 1 : 0);    /* some NDL2 files pad XYZ to four floats */
+
         /* NDL2 names its arrays: positions at h[8], the next array at h[9] (so the gap says whether
          * positions are padded), texcoords at h[10] */
         bool n2arr = ndl2 && h[8] >= at + 0x40 && h[9] > h[8] && h[9] <= dls && !((h[9] - h[8]) % npos) &&
@@ -2275,6 +2436,7 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
         }
         pscale = pos_fmt == 4 ? 1 : 1.0f / (1u << pos_shift);
         tscale = tex_fmt == 4 ? 1 : 1.0f / (1u << tex_shift);
+
         /* NDL3 names its arrays at h[9..11]; NDL2's positions follow the header */
         u32 pbytes = npos * pos_n * FSZ[pos_fmt];
         pos_off = !ndl2 && h[9] >= at + 0x40 && h[9] < dls && h[9] + pbytes <= dls ? h[9] : at + 0x40;
@@ -2285,6 +2447,7 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
             pos_off = h[8];
             if (h[10] >= h[9] && h[10] < dls) tex_off = h[10];
         }
+
         /* which byte of a vertex is its texcoord index (the last one; -1: none) */
         tbyte = bpv == 3 && (n2arr || third || (second && second != tex_off)) ? 2
               : bpv == 5 ? 4 : n2arr && bpv > 1 ? (int)bpv - 1 : -1;
@@ -2300,6 +2463,7 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
             continue;
         }
         if (tex_fmt > 4 || (u64)tex_off + (u64)ntex * tex_n * FSZ[tex_fmt] > len) ntex = 0;
+
         /* a misread shows as huge or broken positions */
         float max_abs = 0;
         ok = true;
@@ -2308,6 +2472,7 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
             if (!isfinite(v) || fabsf(v) > 1e9f) ok = false;
             else if (fabsf(v) > max_abs) max_abs = fabsf(v);
         }
+
         /* the header's radius is no use as a bound (tracks have tiny ones), but a misread runs away */
         if (ok && max_abs > 1e6f) ok = false;
         if (!ok && ndl2 && !padded && !n2arr) {
@@ -2318,6 +2483,7 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
         padded = false;
         if (!ok) excluded[bpv] = true;
     }
+
     free(pr);
     if (!ok) {
         free(best);
@@ -2363,7 +2529,10 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
             }
             /* no normals in the file: the face's own */
             float e1[3], e2[3], n[3];
-            for (int k = 0; k < 3; k++) { e1[k] = v[1].p[k] - v[0].p[k]; e2[k] = v[2].p[k] - v[0].p[k]; }
+            for (int k = 0; k < 3; k++) {
+                e1[k] = v[1].p[k] - v[0].p[k];
+                e2[k] = v[2].p[k] - v[0].p[k];
+            }
             n[0] = e1[1] * e2[2] - e1[2] * e2[1];
             n[1] = e1[2] * e2[0] - e1[0] * e2[2];
             n[2] = e1[0] * e2[1] - e1[1] * e2[0];
@@ -2488,7 +2657,8 @@ static bool load_mod(model_t *m, const u8 *b, u32 len, const char *name)
     u32 count = len >= 8 ? le32(b) : 0, table = len >= 8 ? le32(b + 4) : 0;
     if (count && count < 2000 && table >= 0x40 && (u64)table + (u64)count * 16 <= len) {
         for (u32 i = 0; i < count; i++)
-            mod_chunk(m, b, len, le32(b + table + i * 16 + 12), (int)i, mod_texture(m, b, len, le32(b + table + i * 16 + 8)));
+            mod_chunk(m, b, len, le32(b + table + i * 16 + 12), (int)i,
+                      mod_texture(m, b, len, le32(b + table + i * 16 + 8)));
     }
     if (!m->n)
         for (u32 q = 0, i = 0; q + 0x40 <= len; q++) {
@@ -3057,6 +3227,7 @@ static void hsd_material(model_t *m, const hsdm_t *h, u32 mobj, hsdmat_t *mt)
     mt->rgba[0] = mt->rgba[1] = mt->rgba[2] = 200;
     mt->rgba[3] = 255;
     mt->ss = mt->st = 1;
+
     if (!hsd_in(h, mobj, 0x18)) return;
     u32 mode = be32(h->d + mobj + 4), mat = hp(h, mobj + 0x0C);
     if (hsd_in(h, mat, 0x14)) {
@@ -3065,6 +3236,7 @@ static void hsd_material(model_t *m, const hsdm_t *h, u32 mobj, hsdmat_t *mt)
         if (al > 0 && al < 1) mt->rgba[3] = (u8)(al * 255);
     }
     mt->xlu = (mode & (1u << 30)) && mt->rgba[3] < 255;
+
     u32 t = hp(h, mobj + 0x08);
     for (int layer = 0; layer < 8 && hsd_in(h, t, 0x58) && mt->tex < 0; layer++) {
         const u8 *to = h->d + t;
@@ -3198,7 +3370,10 @@ static void hsd_pobj(model_t *m, const hsdm_t *h, u32 pobj, const float *rigid, 
     static hsdv_t vs[4096];
     while (p < end) {
         u8 op = *p;
-        if (!op) { p++; continue; }
+        if (!op) {
+            p++;
+            continue;
+        }
         if (op == 0x61 || op == 0x08 || op == 0x10) {   /* BP / CP / XF register loads */
             p += op == 0x08 ? 6 : op == 0x61 ? 5 : 5 + (be16(p + 1) + 1) * 4;
             continue;
@@ -3218,10 +3393,17 @@ static void hsd_pobj(model_t *m, const hsdm_t *h, u32 pobj, const float *rigid, 
             ;
         if (!ok) break;
         const float *M[3];
-        #define HSD_MTX(v) (env ? ((v).env >= 0 && (v).env < 256 && (have[(v).env] || (have[(v).env] = hsd_envelope(h, pobj, (v).env, envm[(v).env]))) ? envm[(v).env] : \
-                          (have[0] || (have[0] = hsd_envelope(h, pobj, 0, envm[0]))) ? envm[0] : rigid) : rigid)
-        #define HSD_T(i0, i1, i2) do { M[0] = HSD_MTX(vs[i0]); M[1] = HSD_MTX(vs[i1]); M[2] = HSD_MTX(vs[i2]); \
-                                     hsd_tri(m, &vs[i0], &vs[i1], &vs[i2], M, mt); } while (0)
+        #define HSD_MTX(v) (env ? ((v).env >= 0 && (v).env < 256 && \
+                                   (have[(v).env] || (have[(v).env] = hsd_envelope(h, pobj, (v).env, envm[(v).env]))) \
+                                       ? envm[(v).env] \
+                                       : (have[0] || (have[0] = hsd_envelope(h, pobj, 0, envm[0]))) ? envm[0] : rigid) \
+                         : rigid)
+        #define HSD_T(i0, i1, i2) do { \
+            M[0] = HSD_MTX(vs[i0]); \
+            M[1] = HSD_MTX(vs[i1]); \
+            M[2] = HSD_MTX(vs[i2]); \
+            hsd_tri(m, &vs[i0], &vs[i1], &vs[i2], M, mt); \
+        } while (0)
         /* GX winding, reversed as for the other formats */
         if (prim == 0x90)
             for (u32 i = 0; i + 2 < n; i += 3) HSD_T(i + 2, i + 1, i);
@@ -3504,7 +3686,8 @@ static void ocn_dl(model_t *m, const u8 *dl, u32 size, const ocnv_t *pool, u32 n
                 if (i & 1) ocn_tri(m, pool, np, txcd, nt, v + 6 * (i + 1), v + 6 * i, v + 6 * (i + 2));
                 else ocn_tri(m, pool, np, txcd, nt, v + 6 * i, v + 6 * (i + 1), v + 6 * (i + 2));
         else if (op == 0x90)
-            for (u32 i = 0; i + 2 < cnt; i += 3) ocn_tri(m, pool, np, txcd, nt, v + 6 * i, v + 6 * (i + 1), v + 6 * (i + 2));
+            for (u32 i = 0; i + 2 < cnt; i += 3)
+                ocn_tri(m, pool, np, txcd, nt, v + 6 * i, v + 6 * (i + 1), v + 6 * (i + 2));
         else if (op == 0xA0)
             for (u32 i = 1; i + 1 < cnt; i++) ocn_tri(m, pool, np, txcd, nt, v, v + 6 * i, v + 6 * (i + 1));
         else if (op == 0x80)
@@ -3583,8 +3766,10 @@ static bool load_ocn(model_t *m, const u8 *d, u32 len, const char *name)
                 for (u32 t = e + OCN_HDR, tn; t && t < en; t = tn) {
                     tn = ocn_next(d, en, t);
                     if (!tn || ocn_tag(d + t, "ENDE")) break;
-                    if (ocn_tag(d + t, "VERT") && tn - t >= OCN_HDR + 12ull * nv[nelem]) vert[nelem] = d + t + OCN_HDR;
-                    else if (ocn_tag(d + t, "NORM") && tn - t >= OCN_HDR + 12ull * nv[nelem]) norm[nelem] = d + t + OCN_HDR;
+                    if (ocn_tag(d + t, "VERT") && tn - t >= OCN_HDR + 12ull * nv[nelem])
+                        vert[nelem] = d + t + OCN_HDR;
+                    else if (ocn_tag(d + t, "NORM") && tn - t >= OCN_HDR + 12ull * nv[nelem])
+                        norm[nelem] = d + t + OCN_HDR;
                     else if (ocn_tag(d + t, "TXCD")) {
                         txcd[nelem] = d + t + OCN_HDR;
                         ntx[nelem] = (tn - t - OCN_HDR) / 4;
@@ -3753,7 +3938,11 @@ static void render(const model_t *m, float yaw, float pitch, float dist, int sha
     guVector lp = { -dist * r, dist * r, dist * r };
     GX_InitLightPos(&light, lp.x, lp.y, lp.z);
     GXColor white = { 255, 255, 255, 255 }, amb = { 70, 70, 70, 255 };
-    if (m->amb_set) { amb.r = m->amb[0]; amb.g = m->amb[1]; amb.b = m->amb[2]; }
+    if (m->amb_set) {
+        amb.r = m->amb[0];
+        amb.g = m->amb[1];
+        amb.b = m->amb[2];
+    }
     GX_InitLightColor(&light, white);
     GX_LoadLightObj(&light, GX_LIGHT0);
     GX_SetChanAmbColor(GX_COLOR0A0, amb);
@@ -3916,7 +4105,6 @@ static bool load_model(model_t *m, const u8 *b, u32 len, u32 off, const char *na
     if (memcmp(b, "J3D", 3) && mod_is(b, len)) return load_mod(m, b, len, name);
     return load_j3d(m, b, len, name);
 }
-
 
 bool model_view(const char *path)
 {

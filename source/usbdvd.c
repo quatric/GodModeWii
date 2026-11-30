@@ -37,8 +37,10 @@ static bool is_hermes(int ios) { return ios >= 222 && ios <= 224; }
 int usbdvd_cios(void)
 {
     ncands = 0;
-    for (unsigned i = 0; i < sizeof(hermes); i++) if (!ios_is_stub(hermes[i])) cands[ncands++] = hermes[i];
-    for (unsigned i = 0; i < sizeof(d2x); i++) if (!ios_is_stub(d2x[i])) cands[ncands++] = d2x[i];
+    for (unsigned i = 0; i < sizeof(hermes); i++)
+        if (!ios_is_stub(hermes[i])) cands[ncands++] = hermes[i];
+    for (unsigned i = 0; i < sizeof(d2x); i++)
+        if (!ios_is_stub(d2x[i])) cands[ncands++] = d2x[i];
     return ncands ? cands[0] : 0;
 }
 
@@ -62,14 +64,22 @@ bool usbdvd_find(char id[7])
 
 /* --- uLoader mload_modules.c: load_ehc_module() --- */
 
-typedef struct { int base; u32 dvd_read_controlling_data, reentry, alloc, sfree, memcpy_, fatal, hash, printf_, enable; } dip_addrs;
+typedef struct {
+    int base;
+    u32 dvd_read_controlling_data, reentry, alloc, sfree, memcpy_, fatal, hash, printf_, enable;
+} dip_addrs;
 
 static const dip_addrs dip_table[] = {
-    { 36, 0x2022DDAC, 0x20201010 + 1, 0x20200b9c + 1, 0x20200b70 + 1, 0x20205dc0 + 1, 0x20200048 + 1, 0x20202b4c + 1, 0x20203934 + 1, 0x20209040 },
-    { 37, 0x2022DD60, 0x20200F04 + 1, 0x2020096C + 1, 0x2020093C + 1, 0x20205E54 + 1, 0x20200048 + 1, 0x20202A70 + 1, 0x2020387C + 1, 0x20209030 },
-    { 38, 0x2022cdac, 0x20200d38 + 1, 0x202008c4 + 1, 0x20200898 + 1, 0x20205b80 + 1, 0x20200048 + 1, 0x20202874 + 1, 0x2020365c + 1, 0x20208030 },
-    { 57, 0x2022cd60, 0x20200f04 + 1, 0x2020096c + 1, 0x2020093C + 1, 0x20205EF0 + 1, 0x20200048 + 1, 0x20202944 + 1, 0x20203750 + 1, 0x20208030 },
-    { 60, 0x2022cd60, 0x20200f04 + 1, 0x2020096c + 1, 0x2020093C + 1, 0x20205e00 + 1, 0x20200048 + 1, 0x20202944 + 1, 0x20203750 + 1, 0x20208030 },
+    { 36, 0x2022DDAC, 0x20201010 + 1, 0x20200b9c + 1, 0x20200b70 + 1,
+      0x20205dc0 + 1, 0x20200048 + 1, 0x20202b4c + 1, 0x20203934 + 1, 0x20209040 },
+    { 37, 0x2022DD60, 0x20200F04 + 1, 0x2020096C + 1, 0x2020093C + 1,
+      0x20205E54 + 1, 0x20200048 + 1, 0x20202A70 + 1, 0x2020387C + 1, 0x20209030 },
+    { 38, 0x2022cdac, 0x20200d38 + 1, 0x202008c4 + 1, 0x20200898 + 1,
+      0x20205b80 + 1, 0x20200048 + 1, 0x20202874 + 1, 0x2020365c + 1, 0x20208030 },
+    { 57, 0x2022cd60, 0x20200f04 + 1, 0x2020096c + 1, 0x2020093C + 1,
+      0x20205EF0 + 1, 0x20200048 + 1, 0x20202944 + 1, 0x20203750 + 1, 0x20208030 },
+    { 60, 0x2022cd60, 0x20200f04 + 1, 0x2020096c + 1, 0x2020093C + 1,
+      0x20205e00 + 1, 0x20200048 + 1, 0x20202944 + 1, 0x20203750 + 1, 0x20208030 },
 };
 
 /* uLoader's test_and_patch_for_port1(): EHCI port 0's device handed to the USB 1.1 controller, port 1's taken. */
@@ -95,7 +105,10 @@ static bool load_ehc_module(int port)
     memcpy(ehc, ehcmodule_bin, ehcmodule_bin_size);
     memcpy(dip, dip_plugin_bin, dip_plugin_bin_size);
     for (u32 n = 0; n + 13 < ehcmodule_bin_size; n++) {
-        if (!memcmp(ehc + n, "EHC_CFG\0\x12\x34\x00\x01", 12)) { ehc[n + 12] = port; break; }
+        if (!memcmp(ehc + n, "EHC_CFG\0\x12\x34\x00\x01", 12)) {
+            ehc[n + 12] = port;
+            break;
+        }
     }
     DCFlushRange(ehc, ehcmodule_bin_size);
 

@@ -51,10 +51,14 @@ static int n_items, view;
 static void px5a3(u16 v, u8 *o)
 {
     if (v & 0x8000) {
-        o[0] = (u8)(((v >> 10) & 31) * 255 / 31), o[1] = (u8)(((v >> 5) & 31) * 255 / 31), o[2] = (u8)((v & 31) * 255 / 31);
+        o[0] = (u8)(((v >> 10) & 31) * 255 / 31),
+            o[1] = (u8)(((v >> 5) & 31) * 255 / 31),
+            o[2] = (u8)((v & 31) * 255 / 31);
         o[3] = 255;
     } else {
-        o[0] = (u8)(((v >> 8) & 15) * 17), o[1] = (u8)(((v >> 4) & 15) * 17), o[2] = (u8)((v & 15) * 17);
+        o[0] = (u8)(((v >> 8) & 15) * 17),
+            o[1] = (u8)(((v >> 4) & 15) * 17),
+            o[2] = (u8)((v & 15) * 17);
         o[3] = (u8)(((v >> 12) & 7) * 255 / 7);
     }
 }
@@ -179,7 +183,10 @@ static u8 *read_file(const char *path, u32 *len, u32 max)
     if (!vfs_open_read(&f, path)) return NULL;
     u32 n = f.size < max ? (u32)f.size : max;
     u8 *b = memalign(32, n + 32);
-    if (b && vfs_read(&f, b, n) != (s32)n) { free(b); b = NULL; }
+    if (b && vfs_read(&f, b, n) != (s32)n) {
+        free(b);
+        b = NULL;
+    }
     vfs_close(&f);
     if (b) *len = n;
     return b;
@@ -195,7 +202,8 @@ static bool gci_load(const char *path, item_t *it, pics_t *p, bool banner)
     if (ok && it) {
         memcpy(it->id6, h, 6);
         it->id6[6] = 0;
-        for (int i = 0; i < 6; i++) if (!isalnum((unsigned char)it->id6[i])) it->id6[i] = '_';
+        for (int i = 0; i < 6; i++)
+            if (!isalnum((unsigned char)it->id6[i])) it->id6[i] = '_';
         it->size = f.size;
     }
     u32 io = be32(h + 0x2C), co = be32(h + 0x3C);
@@ -259,19 +267,23 @@ static void load_wii(void)
             u32 f = 0, d = 0;
             bool is_dir;
             if (!vfs_stat(data, &is_dir, NULL) || !is_dir || !ops_tree_info(data, &b, &f, &d) || !f) continue;
+
             item_t *it = add_item();
             if (!it) break;
             snprintf(it->path, sizeof(it->path), "%s", data);
             it->tid = strtoull(KINDS[k], NULL, 16) << 32 | strtoul(l[i].name, NULL, 16);
             it->size = b;
             for (int c = 0; c < 4; c++) it->id6[c] = (char)(it->tid >> (24 - 8 * c));
+
             /* the save folder's group is the maker code: the rest of the six-character ID */
             u32 uid;
             u16 gid = 0;
             u8 a, o, g, t;
             ISFS_GetAttr(data + 5, &uid, &gid, &a, &o, &g, &t);
             it->id6[4] = (char)(gid >> 8), it->id6[5] = (char)gid;
-            for (int c = 0; c < 6; c++) if (!isalnum((unsigned char)it->id6[c])) it->id6[c] = c < 4 ? '_' : 0;
+            for (int c = 0; c < 6; c++)
+                if (!isalnum((unsigned char)it->id6[c])) it->id6[c] = c < 4 ? '_' : 0;
+
             snprintf(bpath, sizeof(bpath), "%s/banner.bin", data);
             u32 bl = 0;
             u8 *bn = read_file(bpath, &bl, 0xF0A0);
@@ -302,7 +314,10 @@ static void load_card(int dev)
         if (!it) break;
         snprintf(it->path, sizeof(it->path), "%s%s", g_devs[dev].root, l[i].name);
         pics_t p;
-        if (!gci_load(it->path, it, &p, false)) { n_items--; continue; }
+        if (!gci_load(it->path, it, &p, false)) {
+            n_items--;
+            continue;
+        }
         icon_from(it, &p);
         if (!it->title[0]) snprintf(it->title, sizeof(it->title), "%s", l[i].name);
     }
@@ -324,7 +339,10 @@ static void scan_databins(const char *titles)
         u32 bl;
         if (!databin_banner(p, &tid, &bn, &bl)) continue;
         item_t *it = add_item();
-        if (!it) { free(bn); break; }
+        if (!it) {
+            free(bn);
+            break;
+        }
         snprintf(it->path, sizeof(it->path), "%s", p);
         it->tid = tid;
         for (int c = 0; c < 4; c++) it->id6[c] = (char)(tid >> (24 - 8 * c));
@@ -362,6 +380,7 @@ static void load_files(bool gci)
             }
             continue;
         }
+
         static const char *const dirs[] = { "GodModeWii/gci", "gci", "card", "" };   /* "card": GCMM's folder */
         for (int k = 0; k < 4; k++) {
             snprintf(d, sizeof(d), "%s%s", root, dirs[k]);
@@ -375,7 +394,10 @@ static void load_files(bool gci)
                 if (!it) break;
                 snprintf(it->path, sizeof(it->path), "%s%s%s", d, dirs[k][0] ? "/" : "", l[i].name);
                 pics_t p;
-                if (!gci_load(it->path, it, &p, false)) { n_items--; continue; }
+                if (!gci_load(it->path, it, &p, false)) {
+                    n_items--;
+                    continue;
+                }
                 icon_from(it, &p);
                 if (!it->title[0]) snprintf(it->title, sizeof(it->title), "%s", l[i].name);
             }
@@ -410,13 +432,17 @@ static void draw_list(int cursor, int top, int per_page)
     ui_field(1, 1, cols - 2, "%d save(s)%s", n_items,
              view == V_WII && !g_nand_full ? "   (NAND permission patch off: launch from the Homebrew Channel)" : "");
     ui_reset();
+
     for (int i = 0; i < per_page && top + i < n_items; i++) {
         const item_t *it = &items[top + i];
         int r = 3 + i * ROWS_PER;
         bool sel = top + i == cursor;
         char sz[24];
         ui_fmt_size(sz, sizeof(sz), it->size);
-        if (sel) { ui_bg(C_CYAN); ui_color(C_BLACK, false); } else ui_color(C_WHITE, true);
+        if (sel) {
+            ui_bg(C_CYAN);
+            ui_color(C_BLACK, false);
+        } else ui_color(C_WHITE, true);
         ui_field(r, 8, cols - 9, " %s", it->title);
         if (!sel) ui_color(C_WHITE, false);
         ui_field(r + 1, 8, cols - 9, " %s", it->sub);
@@ -428,6 +454,7 @@ static void draw_list(int cursor, int top, int per_page)
     ui_field(ui_rows() - 2, 1, cols - 2, "A Open  + Next list  1 Box art  2 Disc art%s  B Back",
              view == V_WII ? "  - Export all" : "");
     ui_reset();
+
     for (int i = 0; i < per_page && top + i < n_items; i++) {      /* pictures last: text would draw over them */
         const item_t *it = &items[top + i];
         if (!it->icon) continue;
@@ -456,6 +483,7 @@ static void show_banner(const item_t *it)
     } else {
         gci_load(it->path, NULL, &p, true);
     }
+
     int cols = ui_cols(), f = 0, tick = 0;
     bool full = true;
     for (;;) {
@@ -471,8 +499,11 @@ static void show_banner(const item_t *it)
             ui_field(14, 2, cols - 4, "%s", it->title);
             ui_field(15, 2, cols - 4, "%s", it->sub);
             ui_color(C_CYAN, false);
-            if (it->tid) ui_field(17, 2, cols - 4, "Title %08x-%08x   ID %s   %s", (unsigned)(it->tid >> 32), (unsigned)it->tid, it->id6, sz);
-            else ui_field(17, 2, cols - 4, "ID %s   %s", it->id6, sz);
+            if (it->tid)
+                ui_field(17, 2, cols - 4, "Title %08x-%08x   ID %s   %s", (unsigned)(it->tid >> 32),
+                         (unsigned)it->tid, it->id6, sz);
+            else
+                ui_field(17, 2, cols - 4, "ID %s   %s", it->id6, sz);
             ui_field(18, 2, cols - 4, "%s", it->path);
             ui_color(C_CYAN, true);
             ui_field(ui_rows() - 2, 1, cols - 2, "1 Box art  2 Disc art  B Back");
@@ -483,11 +514,16 @@ static void show_banner(const item_t *it)
             }
             full = false;
         }
+
         if (p.frames) {
-            if (++tick >= p.delay[f] * 4) { tick = 0; f = (f + 1) % p.frames; }
+            if (++tick >= p.delay[f] * 4) {
+                tick = 0;
+                f = (f + 1) % p.frames;
+            }
             int s = p.iw == 32 ? 3 : 2;
             ui_blit_rgba(ui_cell_x(2), ui_cell_y(14) - p.iw * s - 8, p.frame[f], p.iw, p.iw, s);
         }
+
         u32 b = input_pressed();
         if (b & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         if (b & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) {
@@ -509,7 +545,10 @@ static int pick_drive(const char *title)
         names[n] = g_devs[d].name;
         devs[n++] = d;
     }
-    if (!n) { ui_message(title, C_RED, "There is no writable SD card or USB drive."); return -1; }
+    if (!n) {
+        ui_message(title, C_RED, "There is no writable SD card or USB drive.");
+        return -1;
+    }
     if (n == 1) return devs[0];
     int r = ui_menu(title, names, NULL, n, 0);
     return r < 0 ? -1 : devs[r];
@@ -542,20 +581,33 @@ static void export_wii(const item_t *it, bool as_bin)
         snprintf(out, sizeof(out), "%s/data.bin", dir);
         char tmp[VFS_PATH_MAX + 64];
         snprintf(tmp, sizeof(tmp), "%s", dir);
-        for (char *s = strchr(tmp + strlen(g_devs[dev].root), '/'); s; s = strchr(s + 1, '/')) { *s = 0; vfs_mkdir(tmp); *s = '/'; }
+        for (char *s = strchr(tmp + strlen(g_devs[dev].root), '/'); s; s = strchr(s + 1, '/')) {
+            *s = 0;
+            vfs_mkdir(tmp);
+            *s = '/';
+        }
         vfs_mkdir(tmp);
+
         ui_splash("Making the data.bin...");
         int rc = databin_export(it->tid, it->path, out, &keys, err, sizeof(err));
         memset(&keys, 0, sizeof(keys));
-        if (rc) { ui_message(T, C_RED, err); return; }
+        if (rc) {
+            ui_message(T, C_RED, err);
+            return;
+        }
         snprintf(msg, sizeof(msg), "Saved %s\n\nCopy its private folder to the SD card's root to restore it in Data "
                  "Management, here or on another Wii.", out);
     } else {
         char dst[VFS_PATH_MAX + 48], tmp[VFS_PATH_MAX + 48];
         snprintf(dst, sizeof(dst), "%s/%08x-%08x %s", base, (unsigned)(it->tid >> 32), (unsigned)it->tid, it->id6);
         snprintf(tmp, sizeof(tmp), "%s", dst);
-        for (char *s = strchr(tmp + strlen(g_devs[dev].root), '/'); s; s = strchr(s + 1, '/')) { *s = 0; vfs_mkdir(tmp); *s = '/'; }
+        for (char *s = strchr(tmp + strlen(g_devs[dev].root), '/'); s; s = strchr(s + 1, '/')) {
+            *s = 0;
+            vfs_mkdir(tmp);
+            *s = '/';
+        }
         vfs_mkdir(tmp);
+
         char *src[1] = { (char *)it->path }, *dd[1] = { dst };
         if (!ops_copy_each(src, dd, 1, "EXPORTING THE SAVE")) return;
         snprintf(msg, sizeof(msg), "Copied the save's files to\n%s", dst);
@@ -574,7 +626,8 @@ static bool delete_wii(const item_t *it)
     u32 before = 0;
     ui_splash("Backing up the save...");
     if (wad_backup_save(it->tid, where, sizeof(where), &before) < 0) {
-        ui_message("DELETE SAVE", C_RED, "Couldn't back the save up (no writable SD card or USB drive?), so nothing was deleted.");
+        ui_message("DELETE SAVE", C_RED,
+                   "Couldn't back the save up (no writable SD card or USB drive?), so nothing was deleted.");
         return false;
     }
     vfs_entry *l;
@@ -590,7 +643,8 @@ static bool delete_wii(const item_t *it)
     for (int i = 0; i < k; i++) free(paths[i]);
     free(paths);
     char msg[VFS_PATH_MAX + 120];
-    snprintf(msg, sizeof(msg), "%s\n\nThe backup is in %s", ok ? "The save was deleted." : "Not everything could be deleted.", where);
+    snprintf(msg, sizeof(msg), "%s\n\nThe backup is in %s",
+             ok ? "The save was deleted." : "Not everything could be deleted.", where);
     ui_message("DELETE SAVE", ok ? C_GREEN : C_RED, msg);
     return ok;
 }
@@ -638,7 +692,8 @@ static bool open_item(int idx)
         if (view == V_WII) return delete_wii(it);
         else {
             char q[200];
-            snprintf(q, sizeof(q), "Delete \"%s\" from the memory card? Export it first if you want to keep it.", it->title);
+            snprintf(q, sizeof(q), "Delete \"%s\" from the memory card? Export it first if you want to keep it.",
+                     it->title);
             if (!ui_confirm("DELETE SAVE", C_RED, q) || !risk_ensure_unlocked()) return false;
             char *src[1] = { it->path };
             return ops_delete(src, 1);
@@ -656,16 +711,28 @@ static bool open_item(int idx)
     }
     case A_OTHER: {
         int other = view == V_GCA ? DEV_GCB : DEV_GCA;
-        if (!g_devs[other].mounted) { ui_message("COPY SAVE", C_YELLOW, "There is no card in the other slot."); return false; }
+        if (!g_devs[other].mounted) {
+            ui_message("COPY SAVE", C_YELLOW, "There is no card in the other slot.");
+            return false;
+        }
         copy_gci(it, g_devs[other].root, "SAVE COPIED");
         return false;
     }
     case A_TOCARD: {
         const char *cards[2];
         int dv[2], k = 0;
-        if (g_devs[DEV_GCA].mounted) { cards[k] = "Memory card A"; dv[k++] = DEV_GCA; }
-        if (g_devs[DEV_GCB].mounted) { cards[k] = "Memory card B"; dv[k++] = DEV_GCB; }
-        if (!k) { ui_message("COPY SAVE", C_YELLOW, "There is no memory card in either slot."); return false; }
+        if (g_devs[DEV_GCA].mounted) {
+            cards[k] = "Memory card A";
+            dv[k++] = DEV_GCA;
+        }
+        if (g_devs[DEV_GCB].mounted) {
+            cards[k] = "Memory card B";
+            dv[k++] = DEV_GCB;
+        }
+        if (!k) {
+            ui_message("COPY SAVE", C_YELLOW, "There is no memory card in either slot.");
+            return false;
+        }
         int c = k == 1 ? 0 : ui_menu("COPY TO", cards, NULL, k, 0);
         if (c >= 0) copy_gci(it, g_devs[dv[c]].root, "SAVE COPIED");
         return false;
@@ -694,9 +761,17 @@ void savemgr_run(void)
         if (b & WPAD_BUTTON_UP) cursor = cursor ? cursor - 1 : (n_items ? n_items - 1 : 0);
         if (b & WPAD_BUTTON_DOWN) cursor = n_items ? (cursor + 1) % n_items : 0;
         if (b & WPAD_BUTTON_LEFT) cursor = cursor > per_page ? cursor - per_page : 0;
-        if (b & WPAD_BUTTON_RIGHT) cursor = cursor + per_page < n_items ? cursor + per_page : (n_items ? n_items - 1 : 0);
-        if (b & WPAD_BUTTON_PLUS) { view = (view + 1) % V_COUNT; cursor = top = 0; load_view(); }
-        if ((b & WPAD_BUTTON_MINUS) && view == V_WII) { saves_export_all(); load_view(); }
+        if (b & WPAD_BUTTON_RIGHT)
+            cursor = cursor + per_page < n_items ? cursor + per_page : (n_items ? n_items - 1 : 0);
+        if (b & WPAD_BUTTON_PLUS) {
+            view = (view + 1) % V_COUNT;
+            cursor = top = 0;
+            load_view();
+        }
+        if ((b & WPAD_BUTTON_MINUS) && view == V_WII) {
+            saves_export_all();
+            load_view();
+        }
         if (!n_items) continue;
         if (b & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) covers_show(items[cursor].id6, b & WPAD_BUTTON_2);
         if ((b & WPAD_BUTTON_A) && open_item(cursor)) load_view();

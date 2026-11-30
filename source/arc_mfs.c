@@ -5,8 +5,9 @@
  * lists them), the zone maps (only the inode zones are needed), the inode table (fsid * 0x106d9 hashing, chained
  * inodes) and the directory objects. Folders are read when opened. A file is an MFS object: a recording
  * (tyStream, in the media region) or a plain file, read as its raw bytes, or a database object (tyDb) shown as its
- * dump, like mfs-utils' dump object by ID (the raw bytes of one only point into the database). Only the first drive of a two-drive TiVo can be read (a partition on hdb is missing, so what lives
- * there fails). Not tested against a real TiVo drive.
+ * dump, like mfs-utils' dump object by ID (the raw bytes of one only point into the database). Only the first
+ * drive of a two-drive TiVo can be read (a partition on hdb is missing, so what lives there fails). Not tested
+ * against a real TiVo drive.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -78,7 +79,11 @@ static uint64_t m64s(const mfs_t *m, const uint8_t *p)
 
 static void swab16(uint8_t *d, uint32_t n)
 {
-    for (uint32_t i = 0; i + 1 < n; i += 2) { uint8_t t = d[i]; d[i] = d[i + 1]; d[i + 1] = t; }
+    for (uint32_t i = 0; i + 1 < n; i += 2) {
+        uint8_t t = d[i];
+        d[i] = d[i + 1];
+        d[i + 1] = t;
+    }
 }
 
 /* sectors of the drive (a Series 1 drive's bytes are swapped in pairs) */
@@ -127,6 +132,7 @@ static bool read_map(const archive_t *a, mfs_t *m)
         if ((c[0] == 'M' || c[0] == 'N') && c[1] == 'P') m->plsb = true;
         else if (!(c[0] == 'P' && (c[1] == 'M' || c[1] == 'N'))) return false;
     }
+
     uint32_t maxsec = 1;
     for (uint32_t s = 1; s <= maxsec && m->nparts < MAX_PARTS; s++) {
         if (!dread(a, m, s, 1, c)) return false;
@@ -140,8 +146,15 @@ static bool read_map(const archive_t *a, mfs_t *m)
         if (s == 1) maxsec = r32(c + 4);
         part_t *p = &m->parts[m->nparts++];
         memset(p, 0, sizeof(*p));
-        if (big) { p->start = r64(c + 8); p->sectors = r64(c + 16); memcpy(p->type, c + 56, 32); }
-        else { p->start = r32(c + 8); p->sectors = r32(c + 12); memcpy(p->type, c + 48, 32); }
+        if (big) {
+            p->start = r64(c + 8);
+            p->sectors = r64(c + 16);
+            memcpy(p->type, c + 56, 32);
+        } else {
+            p->start = r32(c + 8);
+            p->sectors = r32(c + 12);
+            memcpy(p->type, c + 48, 32);
+        }
         p->type[32] = 0;
         if (maxsec > MAX_PARTS) maxsec = MAX_PARTS;
     }
@@ -164,9 +177,21 @@ static bool load_volumes(const archive_t *a, mfs_t *m)
         if (strncmp(m->parts[i].type, "MFS", 3) || m->parts[i].sectors < VOL_ROUND) continue;
         if (!dread(a, m, m->parts[i].start, 1, h)) continue;
         uint32_t s0 = be32(h), s1 = be32(h + 4);
-        if (s0 == 0 && s1) { m->mlsb = false; if (magic_ok(s1)) { m->is64 = s1 & 0x40000000u; first = i; } }
-        else if (s1 == 0 && s0) { m->mlsb = true; if (magic_ok(le32x(h))) { m->is64 = le32x(h) & 0x40000000u; first = i; } }
+        if (s0 == 0 && s1) {
+            m->mlsb = false;
+            if (magic_ok(s1)) {
+                m->is64 = s1 & 0x40000000u;
+                first = i;
+            }
+        } else if (s1 == 0 && s0) {
+            m->mlsb = true;
+            if (magic_ok(le32x(h))) {
+                m->is64 = le32x(h) & 0x40000000u;
+                first = i;
+            }
+        }
     }
+
     if (first < 0) return false;
     m->nvols = 1;
     m->vols[0] = (vol_t){ 0, m->parts[first].sectors & ~(uint64_t)(VOL_ROUND - 1), first };
@@ -175,6 +200,7 @@ static bool load_volumes(const archive_t *a, mfs_t *m)
     char list[140];
     memcpy(list, l, ll);
     list[ll] = 0;
+
     char *t = list + strcspn(list, " \t\r\n");                     /* the first one is the volume read already */
     for (;;) {
         t += strspn(t, " \t\r\n");
@@ -185,26 +211,43 @@ static bool load_volumes(const archive_t *a, mfs_t *m)
         for (size_t i = 8; i < tl && t[i] >= '0' && t[i] <= '9'; i++) num = num * 10 + t[i] - '0';
         vol_t *v = &m->vols[m->nvols];
         v->start = m->vols[m->nvols - 1].start + m->vols[m->nvols - 1].sectors;
-        v->part = drv == 'a' && num > 0 && num <= m->nparts ? num - 1 : -1;       /* hdb and on: another drive, not here */
+        /* hdb and on: another drive, not here */
+        v->part = drv == 'a' && num > 0 && num <= m->nparts ? num - 1 : -1;
         v->sectors = v->part >= 0 ? m->parts[v->part].sectors & ~(uint64_t)(VOL_ROUND - 1) : 0;
         m->nvols++;
         t += tl;
     }
+
     /* zone maps: a chain from the volume header; the inode zones, in order, hold the inodes */
     uint64_t ptr, back, len;
-    if (m->is64) { ptr = m64(m, h + 208); back = m64(m, h + 216); len = m64(m, h + 224); }
-    else { ptr = m32(m, h + 196); back = m32(m, h + 200); len = m32(m, h + 204); }
+    if (m->is64) {
+        ptr = m64(m, h + 208);
+        back = m64(m, h + 216);
+        len = m64(m, h + 224);
+    } else {
+        ptr = m32(m, h + 196);
+        back = m32(m, h + 200);
+        len = m32(m, h + 204);
+    }
     uint8_t z[512];
     for (int guard = 0; ptr && back != 0xdeadbeef && len && guard < 4096; guard++) {
         if (!vread(a, m, ptr, 1, z)) return false;
         uint32_t type;
         uint64_t first, size;
         if (m->is64) {
-            type = m32(m, z + 92); first = m64(m, z + 40); size = m64(m, z + 56);
-            ptr = m64(m, z + 16); back = m64(m, z + 24); len = m32(m, z + 72);
+            type = m32(m, z + 92);
+            first = m64(m, z + 40);
+            size = m64(m, z + 56);
+            ptr = m64(m, z + 16);
+            back = m64(m, z + 24);
+            len = m32(m, z + 72);
         } else {
-            type = m32(m, z + 32); first = m32(m, z + 44); size = m32(m, z + 52);
-            ptr = m32(m, z + 12); back = m32(m, z + 16); len = m32(m, z + 20);
+            type = m32(m, z + 32);
+            first = m32(m, z + 44);
+            size = m32(m, z + 52);
+            ptr = m32(m, z + 12);
+            back = m32(m, z + 16);
+            len = m32(m, z + 20);
         }
         if (type == 0) {
             if (m->nz >= MAX_ZONES) return false;
@@ -213,6 +256,7 @@ static bool load_volumes(const archive_t *a, mfs_t *m)
             m->icount += size / 2;
         }
     }
+
     return m->nz > 0 && m->icount > 0;
 }
 
@@ -230,7 +274,11 @@ static uint32_t inode_crc(const mfs_t *m, const uint8_t *d)
 }
 
 static bool inode_good(const mfs_t *m, const uint8_t *d) { return m32(m, d + 48) == inode_crc(m, d); }
-static bool inode_sig(const mfs_t *m, const uint8_t *d) { uint32_t s = m32(m, d + 44); return s == SIG32 || s == SIG64; }
+static bool inode_sig(const mfs_t *m, const uint8_t *d)
+{
+    uint32_t s = m32(m, d + 44);
+    return s == SIG32 || s == SIG64;
+}
 
 /* inode number to its sector (and the backup is the next one) */
 static bool inode_sector(const mfs_t *m, uint64_t inode, uint64_t *sec)
@@ -238,7 +286,10 @@ static bool inode_sector(const mfs_t *m, uint64_t inode, uint64_t *sec)
     if (inode >= m->icount) return false;
     uint64_t s = inode * 2;
     for (int i = 0; i < m->nz; i++) {
-        if (s < m->zsize[i]) { *sec = s + m->zfirst[i]; return true; }
+        if (s < m->zsize[i]) {
+            *sec = s + m->zfirst[i];
+            return true;
+        }
         s -= m->zsize[i];
     }
     return false;
@@ -250,14 +301,21 @@ static bool read_inode(const archive_t *a, const mfs_t *m, uint64_t inode, uint8
     uint8_t alt[512];
     if (!inode_sector(m, inode, &s) || !vread(a, m, s, 1, out)) return false;
     if (inode_good(m, out)) return true;
-    if (vread(a, m, s + 1, 1, alt) && inode_good(m, alt)) { memcpy(out, alt, 512); return true; }
-    return inode_sig(m, out);                           /* neither copy's checksum holds: take it if it looks like one */
+    if (vread(a, m, s + 1, 1, alt) && inode_good(m, alt)) {
+        memcpy(out, alt, 512);
+        return true;
+    }
+    /* neither copy's checksum holds: take it if it looks like one */
+    return inode_sig(m, out);
 }
 
 /* the inode of a fsid: hashed to a slot, then on through the chained ones */
 static bool find_inode(const archive_t *a, mfs_t *m, uint32_t fsid, uint8_t *out)
 {
-    if (m->cache_ok && m->cache_fsid == fsid) { memcpy(out, m->cache, 512); return true; }
+    if (m->cache_ok && m->cache_fsid == fsid) {
+        memcpy(out, m->cache, 512);
+        return true;
+    }
     uint64_t base = ((uint64_t)fsid * 0x106d9u) & (m->icount - 1), ino = base;
     for (uint32_t guard = 0; guard < 65536; guard++) {
         if (!read_inode(a, m, ino, out)) return false;
@@ -289,7 +347,8 @@ static uint64_t inode_bytes(const mfs_t *m, const uint8_t *in)
 }
 
 /* bytes of the object's data, from off */
-static int32_t inode_read(const archive_t *a, const mfs_t *m, const uint8_t *in, uint64_t size, uint64_t off, uint8_t *buf, uint32_t len)
+static int32_t inode_read(const archive_t *a, const mfs_t *m, const uint8_t *in, uint64_t size, uint64_t off,
+                          uint8_t *buf, uint32_t len)
 {
     if (off >= size) return 0;
     if (len > size - off) len = (uint32_t)(size - off);
@@ -301,6 +360,7 @@ static int32_t inode_read(const archive_t *a, const mfs_t *m, const uint8_t *in,
         memcpy(buf, in + 0x3c + off, len);
         return (int32_t)len;
     }
+
     static uint8_t tmp[64 * 512];
     uint32_t nb = m32(m, in + 56), stride = m->is64 ? 12 : 8, cap = (512 - 0x3c) / stride, done = 0;
     if (nb > cap) nb = cap;
@@ -313,7 +373,10 @@ static int32_t inode_read(const archive_t *a, const mfs_t *m, const uint8_t *in,
             const uint8_t *e = in + 0x3c + i * stride;
             bs = m->is64 ? m64s(m, e) : m32(m, e);
             cnt = m->is64 ? m32(m, e + 8) : m32(m, e + 4);
-            if (si < cum + cnt) { found = true; break; }
+            if (si < cum + cnt) {
+                found = true;
+                break;
+            }
             cum += cnt;
         }
         if (!found) break;
@@ -353,16 +416,24 @@ static void sb_add(sb_t *s, const char *f, ...)
 static void dump_object(const mfs_t *m, uint32_t fsid, const uint8_t *buf, uint32_t n, sb_t *o)
 {
     sb_add(o, "fsid %u, tyDb, %u bytes\n", (unsigned)fsid, (unsigned)n);
-    if (n < 8) { sb_add(o, "(no object data)\n"); return; }
+    if (n < 8) {
+        sb_add(o, "(no object data)\n");
+        return;
+    }
     uint32_t size = m32(m, buf + 4);
     if (size > n) size = n;
     int idx = 0;
     for (uint32_t ofs = 8; ofs + 16 <= size; idx++) {
         uint32_t sl = m16(m, buf + ofs), ot = m16(m, buf + ofs + 4), id = m32(m, buf + ofs + 12);
         if (sl < 16 || ofs + sl > size) break;
-        const struct mfs_db_object_schema_s *os = ot < (uint32_t)mfs_db_schema_nobjects && mfs_db_schema[ot].name ? &mfs_db_schema[ot] : NULL;
-        if (os) sb_add(o, "\n%s  (sub-object %d, id %u, flags 0x%x)\n", os->name, idx, (unsigned)id, (unsigned)m16(m, buf + ofs + 6));
-        else sb_add(o, "\ntype %u  (sub-object %d, id %u, flags 0x%x)\n", (unsigned)ot, idx, (unsigned)id, (unsigned)m16(m, buf + ofs + 6));
+        const struct mfs_db_object_schema_s *os =
+            ot < (uint32_t)mfs_db_schema_nobjects && mfs_db_schema[ot].name ? &mfs_db_schema[ot] : NULL;
+        if (os)
+            sb_add(o, "\n%s  (sub-object %d, id %u, flags 0x%x)\n", os->name, idx, (unsigned)id,
+                   (unsigned)m16(m, buf + ofs + 6));
+        else
+            sb_add(o, "\ntype %u  (sub-object %d, id %u, flags 0x%x)\n", (unsigned)ot, idx, (unsigned)id,
+                   (unsigned)m16(m, buf + ofs + 6));
         for (uint32_t a = ofs + 16; a + 4 <= ofs + sl;) {
             uint32_t at = m16(m, buf + a), al = m16(m, buf + a + 2), ty = at >> 14, aid = at & 0x3fff;
             if (al < 4 || a + al > ofs + sl) break;
@@ -379,7 +450,8 @@ static void dump_object(const mfs_t *m, uint32_t fsid, const uint8_t *buf, uint3
                     i++;
                 }
             } else if (ty == 2) {                            /* object references: fsid / sub-object */
-                for (uint32_t i = 0; i + 8 <= dl; i += 8) sb_add(o, "%s%u/%d", i ? ", " : "", (unsigned)m32(m, d + i), (int)m32(m, d + i + 4));
+                for (uint32_t i = 0; i + 8 <= dl; i += 8)
+                    sb_add(o, "%s%u/%d", i ? ", " : "", (unsigned)m32(m, d + i), (int)m32(m, d + i + 4));
             } else {                                         /* integers, and file fsids */
                 for (uint32_t i = 0; i + 4 <= dl; i += 4) sb_add(o, "%s%d", i ? ", " : "", (int)m32(m, d + i));
                 if (ty == 3) sb_add(o, "   (file fsid)");
@@ -394,7 +466,10 @@ static void dump_object(const mfs_t *m, uint32_t fsid, const uint8_t *buf, uint3
 /* the dump text of a fsid, kept for the reads that follow */
 static char *dump_text(archive_t *a, mfs_t *m, uint32_t fsid, size_t *len)
 {
-    if (m->dump && m->dump_fsid == fsid) { *len = m->dump_n; return m->dump; }
+    if (m->dump && m->dump_fsid == fsid) {
+        *len = m->dump_n;
+        return m->dump;
+    }
     uint8_t in[512];
     if (!find_inode(a, m, fsid, in)) return NULL;
     uint64_t size = inode_bytes(m, in);
@@ -402,9 +477,15 @@ static char *dump_text(archive_t *a, mfs_t *m, uint32_t fsid, size_t *len)
     uint8_t *d = malloc((size_t)size + 8);
     if (!d) return NULL;
     memset(d, 0, (size_t)size + 8);
-    if (size && inode_read(a, m, in, size, 0, d, (uint32_t)size) < 0) { free(d); return NULL; }
+    if (size && inode_read(a, m, in, size, 0, d, (uint32_t)size) < 0) {
+        free(d);
+        return NULL;
+    }
     if (!m->dump) m->dump = malloc(DUMP_MAX + 4096);
-    if (!m->dump) { free(d); return NULL; }
+    if (!m->dump) {
+        free(d);
+        return NULL;
+    }
     sb_t o = { m->dump, 0, DUMP_MAX + 4096 };
     dump_object(m, fsid, d, (uint32_t)size, &o);
     free(d);
@@ -441,10 +522,14 @@ static bool add_kids(archive_t *a, mfs_t *m, uint32_t fsid, int parent, int dept
     if (size < 8 || size > MAX_DIR) return true;
     uint8_t *d = malloc((size_t)size + 512);
     if (!d) return false;
-    if (inode_read(a, m, in, size, 0, d, (uint32_t)size) != (int32_t)size) { free(d); return true; }
+    if (inode_read(a, m, in, size, 0, d, (uint32_t)size) != (int32_t)size) {
+        free(d);
+        return true;
+    }
     uint32_t dsize = m16(m, d), flags = m16(m, d + 2);
     if (dsize > size) dsize = (uint32_t)size;
     bool ok = true;
+
     for (uint32_t o = 4; ok && o + 8 <= dsize;) {
         const uint8_t *e = d + o, *s = e + 4;
         uint32_t el = s[0], kid = m32(m, e), ty = s[1];
@@ -456,7 +541,10 @@ static bool add_kids(archive_t *a, mfs_t *m, uint32_t fsid, int parent, int dept
         }
         char name[64];
         size_t nl = 0;
-        while (4 + 2 + nl < el && s[2 + nl] && nl < sizeof(name) - 1) { name[nl] = (char)s[2 + nl]; nl++; }
+        while (4 + 2 + nl < el && s[2 + nl] && nl < sizeof(name) - 1) {
+            name[nl] = (char)s[2 + nl];
+            nl++;
+        }
         name[nl] = 0;
         tree_clean_name(name);
         if (!name[0] || ++*count > MAX_KIDS) continue;
@@ -472,6 +560,7 @@ static bool add_kids(archive_t *a, mfs_t *m, uint32_t fsid, int parent, int dept
         }
         if (tree_add(&a->tree, parent, name, ty == tyDir, fsz, kid, 0, ty) < 0) ok = false;
     }
+
     free(d);
     return ok;
 }
@@ -505,7 +594,11 @@ archive_t *arc_mfs_open(const src_t *file, const char *name)
     crc_init();
     mfs_t *m = calloc(1, sizeof(*m));
     archive_t *a = m ? archive_alloc("TiVo MFS") : NULL;
-    if (!a) { free(m); return NULL; }
+    if (!a) {
+        free(m);
+        return NULL;
+    }
+
     a->priv = m;
     a->read = mfs_read;
     a->expand = mfs_expand;

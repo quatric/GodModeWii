@@ -70,10 +70,23 @@ static s64 find_diff(vfs_file *a, vfs_file *b, u64 from, bool back, u8 *ba, u8 *
 void hexcompare(const char *pa, const char *pb)
 {
     vfs_file a, b;
-    if (!vfs_open_read(&a, pa)) { ui_message("COMPARE", C_RED, "The first file can't be opened."); return; }
-    if (!vfs_open_read(&b, pb)) { vfs_close(&a); ui_message("COMPARE", C_RED, "The copied file can't be opened."); return; }
+    if (!vfs_open_read(&a, pa)) {
+        ui_message("COMPARE", C_RED, "The first file can't be opened.");
+        return;
+    }
+    if (!vfs_open_read(&b, pb)) {
+        vfs_close(&a);
+        ui_message("COMPARE", C_RED, "The copied file can't be opened.");
+        return;
+    }
     u8 *ba = memalign(32, CHUNK), *bb = memalign(32, CHUNK);
-    if (!ba || !bb) { free(ba); free(bb); vfs_close(&a); vfs_close(&b); return; }
+    if (!ba || !bb) {
+        free(ba);
+        free(bb);
+        vfs_close(&a);
+        vfs_close(&b);
+        return;
+    }
 
     /* how many bytes differ (B stops the count) */
     ui_splash("Comparing...   (hold B to skip the count)");
@@ -81,10 +94,16 @@ void hexcompare(const char *pa, const char *pb)
     bool counted = true;
     for (u64 off = 0; off < common;) {
         u32 n = common - off < CHUNK ? (u32)(common - off) : CHUNK;
-        if (read_at(&a, off, ba, n) != (s32)n || read_at(&b, off, bb, n) != (s32)n) { counted = false; break; }
+        if (read_at(&a, off, ba, n) != (s32)n || read_at(&b, off, bb, n) != (s32)n) {
+            counted = false;
+            break;
+        }
         for (u32 i = 0; i < n; i++) ndiff += ba[i] != bb[i];
         off += n;
-        if (input_cancel_held()) { counted = false; break; }
+        if (input_cancel_held()) {
+            counted = false;
+            break;
+        }
     }
     ndiff += (a.size > b.size ? a.size : b.size) - common;
     input_flush();
@@ -110,6 +129,7 @@ void hexcompare(const char *pa, const char *pb)
         else
             ui_field(2, 0, cols - 1, " %s / %s", sz[0], sz[1]);
         ui_reset();
+
         u32 want = (u32)L * ROWB;
         s32 na = read_at(&a, off, ra, want), nb = read_at(&b, off, rb, want);
         for (int r = 0; r < L; r++) {
@@ -122,16 +142,27 @@ void hexcompare(const char *pa, const char *pb)
                 int k = r * ROWB + i;
                 bool ha = k < na, hb = k < nb, diff = ha != hb || (ha && ra[k] != rb[k]);
                 ui_color(diff ? C_RED : C_WHITE, diff);
-                if (ha) ui_field(row, 10 + i * 3, 3, "%02X", ra[k]); else ui_field(row, 10 + i * 3, 3, "--");
-                if (hb) ui_field(row, 37 + i * 3, 3, "%02X", rb[k]); else ui_field(row, 37 + i * 3, 3, "--");
+                if (ha)
+                    ui_field(row, 10 + i * 3, 3, "%02X", ra[k]);
+                else
+                    ui_field(row, 10 + i * 3, 3, "--");
+                if (hb)
+                    ui_field(row, 37 + i * 3, 3, "%02X", rb[k]);
+                else
+                    ui_field(row, 37 + i * 3, 3, "--");
                 char ca = ha && isprint(ra[k]) ? ra[k] : '.', cb = hb && isprint(rb[k]) ? rb[k] : '.';
-                if (cols >= 80) { ui_field(row, 63 + i, 1, "%c", ca); ui_field(row, 72 + i, 1, "%c", cb); }
+                if (cols >= 80) {
+                    ui_field(row, 63 + i, 1, "%c", ca);
+                    ui_field(row, 72 + i, 1, "%c", cb);
+                }
             }
         }
+
         ui_reset();
         ui_color(C_CYAN, false);
         ui_field(rows - 2, 1, cols - 2, "Up/Down Scroll  Left/Right Page  A Next difference  1 Previous  B Back");
         ui_reset();
+
         u32 p;
         do p = input_pressed(); while (!p);
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
@@ -161,11 +192,17 @@ static u8 *read_all(const char *path, u32 *len)
 {
     vfs_file f;
     if (!vfs_open_read(&f, path)) return NULL;
-    if (f.size > MEM_MAX) { vfs_close(&f); return NULL; }
+    if (f.size > MEM_MAX) {
+        vfs_close(&f);
+        return NULL;
+    }
     u8 *b = memalign(32, (u32)f.size + 32);
     s32 n = b ? read_at(&f, 0, b, (u32)f.size) : -1;
     vfs_close(&f);
-    if (n != (s32)f.size) { free(b); return NULL; }
+    if (n != (s32)f.size) {
+        free(b);
+        return NULL;
+    }
     *len = (u32)f.size;
     return b;
 }
@@ -226,10 +263,14 @@ static bool stream_replace(const char *dst, const char *src, u64 at, bool inject
 bool file_replace(const char *dst, const char *src)
 {
     const char *T = "REPLACE";
-    if (!strcmp(dst, src)) { ui_message(T, C_YELLOW, "That's the same file."); return false; }
+    if (!strcmp(dst, src)) {
+        ui_message(T, C_YELLOW, "That's the same file.");
+        return false;
+    }
     if (!risk_authorize(dst, "replace")) return false;
     char q[VFS_PATH_MAX * 2 + 120];
-    snprintf(q, sizeof(q), "Replace the contents of\n%s\nwith those of\n%s?\n\nThe name and place stay; what was in it is lost.",
+    snprintf(q, sizeof(q),
+             "Replace the contents of\n%s\nwith those of\n%s?\n\nThe name and place stay; what was in it is lost.",
              vfs_basename(dst), vfs_basename(src));
     if (!ui_confirm(T, C_YELLOW, q)) return false;
     ui_busy_begin("Replacing...");
@@ -238,14 +279,18 @@ bool file_replace(const char *dst, const char *src)
     bool ok = b ? write_all(dst, b, len) : vfs_dev_of(dst) != DEV_NAND && stream_replace(dst, src, 0, false);
     free(b);
     ui_busy_end();
-    ui_message(T, ok ? C_GREEN : C_RED, ok ? "Replaced." : "It couldn't be replaced (the file may be too big for the NAND).");
+    ui_message(T, ok ? C_GREEN : C_RED,
+               ok ? "Replaced." : "It couldn't be replaced (the file may be too big for the NAND).");
     return ok;
 }
 
 bool file_inject(const char *dst, const char *src)
 {
     const char *T = "INJECT";
-    if (!strcmp(dst, src)) { ui_message(T, C_YELLOW, "That's the same file."); return false; }
+    if (!strcmp(dst, src)) {
+        ui_message(T, C_YELLOW, "That's the same file.");
+        return false;
+    }
     bool d1, d2;
     u64 dsz = 0, ssz = 0;
     if (!vfs_stat(dst, &d1, &dsz) || !vfs_stat(src, &d2, &ssz) || d1 || d2) return false;
@@ -369,14 +414,23 @@ static void tid_text(char *out, size_t n, u64 tid)
     a[4] = 0;
     bool txt = isalnum((unsigned char)a[0]) && isalnum((unsigned char)a[1]) && isalnum((unsigned char)a[2]) &&
                isalnum((unsigned char)a[3]);
-    snprintf(out, n, "%08X-%08X%s%s%s", (unsigned)(tid >> 32), (unsigned)lo, txt ? "  (" : "", txt ? a : "", txt ? ")" : "");
+    snprintf(out, n, "%08X-%08X%s%s%s", (unsigned)(tid >> 32), (unsigned)lo, txt ? "  (" : "", txt ? a : "",
+             txt ? ")" : "");
 }
 
-static bool zero(const u8 *p, u32 n) { while (n--) if (*p++) return false; return true; }
+static bool zero(const u8 *p, u32 n)
+{
+    while (n--)
+        if (*p++) return false;
+    return true;
+}
 
 static void sig_text(strbuf_t *s, const u8 *b, u32 len, const char *what)
 {
-    if (len < 0x180 || g32(b) != 0x00010001) { add(s, "%s signature: type %08X\n", what, len >= 4 ? (unsigned)g32(b) : 0); return; }
+    if (len < 0x180 || g32(b) != 0x00010001) {
+        add(s, "%s signature: type %08X\n", what, len >= 4 ? (unsigned)g32(b) : 0);
+        return;
+    }
     char iss[65];
     memcpy(iss, b + 0x140, 64);
     iss[64] = 0;
@@ -386,7 +440,10 @@ static void sig_text(strbuf_t *s, const u8 *b, u32 len, const char *what)
 
 static void tmd_text(strbuf_t *s, const u8 *t, u32 len)
 {
-    if (len < 0x1E4) { add(s, "The TMD is too short.\n"); return; }
+    if (len < 0x1E4) {
+        add(s, "The TMD is too short.\n");
+        return;
+    }
     bool wiiu = t[0x180] == 1;              /* version 1: a Wii U TMD, its contents after a 64-entry info table */
     u32 base = wiiu ? 0xB04 : 0x1E4, rsz = wiiu ? 0x30 : 0x24;
     u64 tid = g64(t + 0x18C), sysver = g64(t + 0x184);
@@ -416,14 +473,17 @@ static void tmd_text(strbuf_t *s, const u8 *t, u32 len)
         char sz[16];
         ui_fmt_size(sz, sizeof(sz), g64(r + 8));
         add(s, "  %08X  %5u  %-6s  %-10s  %02x%02x%02x%02x%02x%02x...\n", (unsigned)g32(r), g16(r + 4),
-            ty & 0x8000 ? "shared" : ty & 0x4000 ? "DLC" : wiiu && (ty & 2) ? "hashed" : ty & 1 ? "normal" : "other", sz, r[16], r[17], r[18], r[19],
-            r[20], r[21]);
+            ty & 0x8000 ? "shared" : ty & 0x4000 ? "DLC" : wiiu && (ty & 2) ? "hashed" : ty & 1 ? "normal" : "other",
+            sz, r[16], r[17], r[18], r[19], r[20], r[21]);
     }
 }
 
 static void tik_text(strbuf_t *s, const u8 *k, u32 len)
 {
-    if (len < 0x2A4) { add(s, "The ticket is too short.\n"); return; }
+    if (len < 0x2A4) {
+        add(s, "The ticket is too short.\n");
+        return;
+    }
     char id[40];
     tid_text(id, sizeof(id), g64(k + 0x1DC));
     static const char *const keys[] = { "Wii", "Korean Wii", "vWii (Wii U)" };
@@ -460,7 +520,10 @@ static void show(const char *title, strbuf_t *s)
     pages[np++] = s->t;
     for (char *p = s->t; *p && np < 64; p++) {
         if (*p != '\n') continue;
-        if (++line % per == 0 && p[1]) { *p = 0; pages[np++] = p + 1; }
+        if (++line % per == 0 && p[1]) {
+            *p = 0;
+            pages[np++] = p + 1;
+        }
     }
     ui_message_pages(title, C_CYAN, pages, np);
 }
