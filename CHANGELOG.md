@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.3
 
 - Disc dump from the Wii's drive: after an unreadable sector, once 8 MB read well in a row the drive is spun up again, so it can get back to full speed instead of staying slow. Not yet tried on a real Wii.
 - The disc dump spiral is stretched sideways on a 4:3 TV (the picture only covers 640 of the line's 720 pixels), so it is a circle again instead of an egg. Not yet tried on a real TV.
@@ -190,3 +190,113 @@ Booting from a USB DVD drive and burning are untested on real hardware.
 - Relicensed to GPL-3.0-or-later. The credits page lists everyone and where their work is used.
 
 **Full Changelog**: https://github.com/quatric/GodModeWii/compare/v0.16.0...v0.17.0
+
+## 0.16.0
+
+- Remote control: the IR remote in the HOME menu sends TV and AV codes from the sensor bar, mapped to any controller's buttons in named presets. One irdb.dat holds all of Flipper-IRDB.
+- Wiiload over a USB Gecko, an overscan safe zone, and gold pants for Miis.
+- Photo Channel formats: Motion-JPEG AVI and MOV videos, 3DS MPO photos, M4A (AAC) music.
+- BRSAR: every wave sound is listed by name and plays; the sequence player has a reverb.
+- A 2-menu option deletes WADs after they install. The UI is double-buffered, so redraws no longer show as blips.
+
+## 0.15.1
+
+- Importing saves no longer starts the game first; Miis import into the plaza or the Mii Parade, from files or a folder.
+- The drive list repaints after leaving a folder, and a WAD install that only backed up the save doesn't wait for A.
+
+## 0.15.0
+
+- HAL HPS streams, HAL SSM sound banks and standalone BRWAR wave archives open.
+- Wii Remotes are disconnected before the Wii shuts the controller library down on exit.
+- The README was rewritten shorter and plainer, with reference material moved to docs/.
+
+## 0.14.0
+
+- WAD and NAND backups, data.bin saves, and file-operation fixes (moves no longer delete skipped files).
+- Easter eggs: TiVo sounds and a TiVo mode, the Pride theme, Bad Block Sweeper, the Game Disc and "Oh hi Mark".
+- Alarm sleep noise; big BRRES files show every model with only its own animations.
+
+## 0.13.0
+
+- Clock and calendar, alarm clock, calculator, sketchpad, voice memos (Wii Speak) and a time in the top bar.
+- Colour themes, sound effects, a pointer, and the disc slot light.
+- Boot game discs with TinyLoad; pen tablets and microphones through libwiiinput.
+
+## 0.12.0
+
+- Wii Menu themes: install .csm and .mym themes (dangerous), and build a mym on the original Wii Menu downloaded from NUS.
+- Wiiload puts any other file at the root of the drive, asking before replacing one, and installs zips only when the name ends in .zip.
+- The image viewer opens Photoshop .psd / .psb; the audio viewer plays tracker modules (.mod, .s3m, .xm, .it).
+
+## 0.11.0
+
+- BRRES animations (CHR0 bones, PAT0, SCN0, VIS0, SRT0, CLR0), BMP and TGA images, a BMG message viewer, and Donkey Kong: Barrel Blast models.
+- wad2bin keeps the banner's IMET header whole; Disk usage no longer carries another tool's name.
+
+## 0.10.2
+
+- The Miis screens show each Mii's head and shoulders again, as in 0.10.0, drawn by MiiKit.
+
+## 0.10.1
+
+- Miis are drawn on the Wii by MiiKit from its own face models and bodies, instead of being fetched from a server. American spelling throughout.
+
+## 0.10.0
+
+- Miis with their faces: the Miis list and a viewer for .miigx / .mii / .rcd / .rsd files and RFL_DB.dat.
+- HSF and HSD models and textures, Excite Truck / Excitebots models, Mario Party 4 - 8 .bin archives, and looping BRSAR sequences.
+- WADs install to the SD card the wad2bin way; the drive list pages with D-Pad Left / Right.
+- One failed read no longer silences the rest of a file; Mobiclip plays without dropping frames.
+
+## 0.9.1
+
+- AHBPROT stays off after opening a Wii disc's partition, so the keys, SEEPROM and disc stay readable.
+
+## 0.9.0
+
+- A alone installs WADs and launches programs, and installs every marked WAD at once.
+- The splash says what it is waiting for, the Konami screen no longer blinks, problem pages turn with the D-pad, and the source was tidied with no change to behaviour.
+
+## 0.8.0
+
+- Reads ext2 / ext3 / ext4 (read-only) and mounts NTFS (read and write) on SD cards and USB drives.
+- UTF-8 names show in ASCII; FTP shows client addresses the right way round and sends downloads without losing bytes; the network comes up without blocking.
+
+## 0.7.0
+
+- Reads USBHide drives, restarts to the Wii U menu, has a browsable problem list, deletes read-only FAT files, and remembers the risk override.
+- Input moved to libwiiinput; the README has a Download section.
+
+## 0.6.0
+
+- Checks GitHub for a newer release at boot and offers to install it (B skips).
+- Ships a compressed self-extracting boot.dol; controller and keyboard input through libwiiinput; the FTP screen redraws in place and always shows the port.
+
+## 0.5.0
+
+- The clipboard can be cleared from the actions menu, or with 1 on the Paste row.
+
+## 0.4.0
+
+- The FTP install server unpacks uploaded zip / 7z / rar files onto the SD card or USB drive in the right folders.
+- Reads Wii U WFS volumes, read-only, from raw USB drives and images (keys from sd:/wfs).
+
+## 0.3.0
+
+- Opens U8, LZ10 / LZ11, WAD, content.bin, data.bin and VFF files read-only.
+- Disc copies tolerate read errors and write a log; GameCube sys/ and raw disc.iso.
+
+## 0.2.2
+
+- FTP sends data in adaptive slices so larger listings and files don't stall, shuts the data connection down gracefully, and logs commands on screen.
+
+## 0.2.1
+
+- A new icon (the in-app logo), and AHBPROT is requested in meta.xml.
+
+## 0.2.0
+
+- USB: every drive gets its own transfer buffer, up to 8 volumes behind hubs, and drives that can't be read are shown with the reason.
+- GameCube memory cards: read-only drives with GCI saves, and restore / delete.
+- Optional Wii U GamePad, Wii U Pro Controller and PS3 SIXAXIS support; a text viewer; Homebrew Channel icon.
+- OS junk files and dotfiles are hidden in listings; one Konami prompt on the first risky action.
