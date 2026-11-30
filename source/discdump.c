@@ -996,7 +996,11 @@ void discdump_copy_run(void)
              "the blank. Dump a doubtful disc to an ISO first.",
              S.kind, S.label[0] ? ": " : "", S.label, (unsigned)((u64)S.sectors * SEC >> 20));
     if (!ui_confirm(C, C_YELLOW, q)) return;
-    stop_on_bad = true;                 /* a sector that can't be read stops the copy rather than burning 0x55s into the disc */
+    const char *modes[] = { "Stop the copy there (the blank is ruined, but nothing wrong is written)",
+                            "Fill it with 0x55 and go on (data recovery: a copy with holes)" };
+    int m = ui_menu("IF A SECTOR CAN'T BE READ", modes, NULL, 2, 0);
+    if (m < 0) return;
+    stop_on_bad = m == 0;
     use_css = false;
 
     char msg[600];
@@ -1006,12 +1010,17 @@ void discdump_copy_run(void)
     o.burn = bs;
     result_t r = { 0 };
     dump(&o, &r, true);
-    bool whole = !r.wfail && !r.stopped && r.secs_done == S.sectors && !bad_secs;
+    bool whole = !r.wfail && !r.stopped && r.secs_done == S.sectors && (!bad_secs || !stop_on_bad);
     char bm[400] = "";
     bool burned = burn_stream_close(bs, whole, bm, sizeof(bm));
     if (whole && burned)
-        snprintf(msg, sizeof(msg), "Copied %u MB.\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s", (unsigned)((u64)S.sectors * SEC >> 20), bm,
-                 (unsigned)r.crc, r.md5, r.sha1);
+        snprintf(msg, sizeof(msg), "Copied %u MB.%s\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s", (unsigned)((u64)S.sectors * SEC >> 20),
+                 bad_secs ? " Unreadable sectors were filled with 0x55 (see below)." : "", bm, (unsigned)r.crc, r.md5, r.sha1);
+        if (bad_secs) {
+            char t[80];
+            snprintf(t, sizeof(t), "\n\n%u sectors couldn't be read.", (unsigned)bad_secs);
+            strncat(msg, t, sizeof(msg) - strlen(msg) - 1);
+        }
     else
         snprintf(msg, sizeof(msg), "The copy did not finish%s: the blank disc is unfinished and can't be used.\n\n%s%s",
                  r.hung ? " (the drive hung: power the Wii off and on)" : r.wfail ? " (the burner stopped taking data)" :
@@ -1022,7 +1031,7 @@ void discdump_copy_run(void)
         strncat(msg, t, sizeof(msg) - strlen(msg) - 1);
     }
     ui_message(whole && burned ? "DISC COPIED" : C, whole && burned ? C_GREEN : C_RED, msg);
-    if (whole && burned) {                                  /* the database is kept on the first writable drive */
+    if (whole && burned && !bad_secs) {                     /* the database is kept on the first writable drive */
         for (int dv = DEV_SD; dv <= DEV_USB7; dv++)
             if (g_devs[dv].mounted && !vfs_is_readonly(g_devs[dv].root)) {
                 redump_verify_offer(S.kind, (u64)S.sectors * SEC, r.sha1, g_devs[dv].root);
