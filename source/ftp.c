@@ -1075,7 +1075,7 @@ static void run_command(sess_t *s, char *line)
                 reply(s, "553 Can't move between drives");
                 return;
             }
-            if (!can_write(real, dev, &why)) {
+            if (!can_write(s->rnfr, dev, &why) || !can_write(real, dev, &why)) {
                 reply(s, "550 %s", why);
                 return;
             }
