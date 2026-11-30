@@ -1069,7 +1069,7 @@ void ui_splash(const char *status)
         snprintf(l2, sizeof l2, "%s", l1 + k + 1);
         l1[k] = '\0';
     }
-    ui_color(C_YELLOW, false);
+    ui_color(C_MAGENTA, true);
     ui_field(r + 10, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
     if (l2[0]) ui_field(r + 11, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l2)) / 2, "", l2);
     ui_reset();
