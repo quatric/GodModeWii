@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.4
+
+- Two zips on every release again: GodModeWii.zip for the SD card (extract to its root) and GodModeWii_wiiload.zip for `wiiload`, which doesn't take an app inside a folder called apps. 0.20.0 to 0.20.3 were repacked the same way.
+
 ## 0.20.3
 
 - Disc dump from the Wii's drive: after an unreadable sector, once 8 MB read well in a row the drive is spun up again, so it can get back to full speed instead of staying slow. Not yet tried on a real Wii.
