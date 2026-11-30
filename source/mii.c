@@ -552,18 +552,28 @@ static void to_remote(const mii_t *src, int skip)
     else ui_message("DONE", C_GREEN, "Copied. The Mii Channel shows it on the Wii Remote's page.");
 }
 
-/* A Mii put into this Wii's database (asks plaza or parade), through a file as any import. */
-static void to_wii(const mii_t *m)
+/* The marked Miis (the one under the cursor when none is marked) put into this Wii's database (asks plaza or
+ * parade once), through files as any import. */
+static void to_wii(const mii_t *cur)
 {
     char dir[VFS_PATH_MAX], path[VFS_PATH_MAX];
-    if (!pda_dir("miis", dir, sizeof(dir), true)) return;
-    snprintf(path, sizeof(path), "%s/%s%s", dir, m->file, MII_EXT);
-    vfs_file f;
-    if (!vfs_open_write(&f, path)) return;
-    bool ok = vfs_write(&f, m->data, MII_SIZE) == MII_SIZE;
-    if (vfs_close_checked(&f) && ok)
-        miiimport_file(path);
-    vfs_remove(path, false);
+    if (!pda_dir("miis-put", dir, sizeof(dir), true)) return;
+    char (*made)[VFS_PATH_MAX] = malloc((size_t)nmiis * VFS_PATH_MAX);
+    if (!made) return;
+    int n = 0;
+    for (int i = 0; i < nmiis; i++) {
+        if (marked_count() ? !miis[i].marked : &miis[i] != cur) continue;
+        vfs_file f;
+        if (!unique_path(path, sizeof(path), dir, miis[i].file) || !vfs_open_write(&f, path)) continue;
+        bool ok = vfs_write(&f, miis[i].data, MII_SIZE) == MII_SIZE;
+        if (vfs_close_checked(&f) && ok) snprintf(made[n++], VFS_PATH_MAX, "%s", path);
+        else vfs_remove(path, false);
+    }
+    if (n == 1) miiimport_file(made[0]);
+    else if (n > 1) miiimport_folder(dir);
+    for (int i = 0; i < n; i++) vfs_remove(made[i], false);
+    vfs_remove(dir, true);
+    free(made);
 }
 
 /* What - does for the Mii under the cursor. True: the list changed (load it again). */
@@ -575,7 +585,10 @@ static bool actions(int src, bool nand, mii_t *m)
     items[n] = "Show as a QR code";               act[n++] = A_QR;
     items[n] = "Save the QR code as a PNG";       act[n++] = A_PNG;
     items[n] = "Copy to a Wii Remote...";         act[n++] = A_REMOTE;
-    if (!nand || src != SRC_PLAZA) { items[n] = "Put on this Wii...";  act[n++] = A_WII; }
+    char put[48];
+    if (marked_count()) snprintf(put, sizeof(put), "Put the %d marked Miis on this Wii...", marked_count());
+    else snprintf(put, sizeof(put), "Put on this Wii...");
+    if (!nand || src != SRC_PLAZA) { items[n] = put;  act[n++] = A_WII; }
     if (src == SRC_REMOTE)         { items[n] = "Remove from this Wii Remote"; act[n++] = A_REMOVE; }
     if (nand && src == SRC_PLAZA)  { items[n] = "Gold pants on / off"; act[n++] = A_GOLD; }
     int r = ui_menu(m->name, items, NULL, n, 0);
