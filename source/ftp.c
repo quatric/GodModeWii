@@ -679,6 +679,8 @@ static void do_retr(sess_t *s, const char *arg)
 {
     char v[VFS_PATH_MAX], real[VFS_PATH_MAX];
     int dev;
+    u64 rest = s->rest;                 /* REST only ever applies to this one RETR, even if it fails */
+    s->rest = 0;
     if (!*arg || !canon(s->cwd, arg, v, sizeof(v)) || !to_real(v, real, sizeof(real), &dev) ||
         dev < 0) {
         reply(s, "550 No such file");
@@ -713,14 +715,12 @@ static void do_retr(sess_t *s, const char *arg)
     }
 
     s->f_open = true;
-    if (s->rest && !vfs_seek(&s->f, s->rest)) {
+    if (rest && !vfs_seek(&s->f, rest)) {
         transfer_cleanup(s, false);
         reply(s, "554 Can't seek");
-        s->rest = 0;
         return;
     }
 
-    s->rest = 0;
     s->t_total = size;
     snprintf(s->t_name, sizeof(s->t_name), "%s", vfs_basename(real));
     begin_data(s, OP_RETR, real);
