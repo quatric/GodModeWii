@@ -1,3 +1,4 @@
+#include <ogc/conf.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +31,14 @@ static int g_cols = 72, g_rows = 27;
 static int g_x0 = 32, g_y0 = 24; /* the console's corner: a TV's overscan crops up to ~5% a side */
 static vu32 frames, flipped_at;
 static vu8 flipping;
+
+/* How much wider than tall a pixel is on the screen: a 4:3 TV shows the 640-wide picture in 640 of the 720 pixels
+ * of the line, so a drawn circle comes out an egg unless it is stretched by 720 / 640. The 16:9 mode is left alone. */
+float ui_x_stretch(void)
+{
+    if (!rmode || rmode->viWidth >= 720 || CONF_GetAspectRatio() != CONF_ASPECT_4_3) return 1.0f;
+    return 720.0f / rmode->viWidth;
+}
 
 void *ui_framebuffer(int *w, int *h)
 {

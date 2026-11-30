@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Disc dump from the Wii's drive: after an unreadable sector, once 8 MB read well in a row the drive is spun up again, so it can get back to full speed instead of staying slow. Not yet tried on a real Wii.
+- The disc dump spiral is stretched sideways on a 4:3 TV (the picture only covers 640 of the line's 720 pixels), so it is a circle again instead of an egg. Not yet tried on a real TV.
+
 ## 0.20.2
 
 - The tip on the splash screen holds still for 8 seconds, so it no longer changes with every percent while updating or downloading.

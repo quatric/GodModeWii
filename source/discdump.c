@@ -41,6 +41,7 @@
 
 #define T         "DUMP A DISC"
 #define SEC       2048u
+#define GOOD_RUN_RESPIN 4096u       /* 8 MB */
 #define CHUNK     16u               /* sectors per read: one DVD ECC block */
 #define BATCH     (CHUNK * 16)      /* sectors per write */
 #define FAT_PART  0xFFFF8000ull     /* biggest part a FAT32 file can hold, in whole ECC blocks */
@@ -71,6 +72,8 @@ static u32 bad_n, bad_cap, bad_secs, unconfirmed;
 /* extra tries before a sector is given up on; + and - while dumping. 0, like CleanRip: a failed read is filled with
  * 0x55 at once (ARccOS sectors hang the drive when they are retried) */
 static int retries = 0;
+static u32 good_run;                /* sectors read well since the last unreadable one */
+static bool slowed;                 /* an unreadable sector was hit: the drive may have dropped its speed */
 static u32 consec;                  /* unreadable sectors in a row: fewer retries on a dead stretch */
 static bool quiet;                  /* reads made to find DVD keys, not part of the image */
 static bool stop_on_bad, hit_bad;
@@ -487,7 +490,7 @@ static void spiral_layout(int cx, int cy, int r0, int r1)
     for (int i = 0; i < SPIRAL_N; i++) {
         float s = len * i / (SPIRAL_N - 1);
         float t = (-a + sqrtf(a * a + 2 * b * s)) / b, r = a + b * t;
-        seg_x[i] = (short)(cx + r * cosf(t - 1.5708f));
+        seg_x[i] = (short)(cx + r * cosf(t - 1.5708f) * ui_x_stretch());
         seg_y[i] = (short)(cy + r * sinf(t - 1.5708f));
     }
     spiral_ready = true;
@@ -641,6 +644,14 @@ static void dump(out_t *o, result_t *res, bool ask_cancel)
             for (u32 k = 0; k < n; k += CHUNK)
                 read_sectors(lba + k, n - k < CHUNK ? n - k : CHUNK, buf + k * SEC);
             spiral_mark(lba, n, bad_secs > b0 ? 3 : unconfirmed > u0 ? 2 : 1);
+            if (bad_secs > b0) {
+                slowed = true;
+                good_run = 0;
+            } else if (slowed && (good_run += n) >= GOOD_RUN_RESPIN) {
+                reset();                    /* many sectors read well after a bad one: spin the drive up to full speed again */
+                slowed = false;
+                good_run = 0;
+            }
         }
         (void)in_vob;
         if (hit_bad && stop_on_bad) res->stopped = true;
@@ -914,7 +925,8 @@ static void reset_state(void)
 {
     free(bads);
     bads = NULL;
-    bad_n = bad_cap = bad_secs = unconfirmed = consec = 0;
+    bad_n = bad_cap = bad_secs = unconfirmed = consec = good_run = 0;
+    slowed = false;
     quiet = hit_bad = false;
     vob_n = 0;
     memset(&S, 0, sizeof(S));
