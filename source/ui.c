@@ -18,11 +18,12 @@
 #include "sfx.h"
 #include "wiilight.h"
 
-/* Everything draws into xfb, a back buffer; ui_flip copies it to `front`, the one the video
- * hardware scans out, once per vertical retrace. Drawing straight into the displayed buffer
- * showed every wipe and half-redrawn screen as a blip. */
+/* Everything draws into xfb, a back buffer; ui_flip copies it into whichever of `fronts` is off
+ * screen and switches to it at the next retrace, so the TV never shows a wipe, a half-drawn screen
+ * or a copy racing the beam. `front` is the newest whole frame. */
 static void *xfb = NULL;
 static void *front = NULL;
+static void *fronts[2];
 static u32 fb_bytes;
 static GXRModeObj *rmode = NULL;
 static int g_cols = 72, g_rows = 27;
@@ -75,17 +76,20 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
     }
 }
 
-/* Shows what has been drawn. At most once per frame; the caller should come straight after a
- * VIDEO_WaitVSync so the copy runs ahead of the beam. */
+/* Shows what has been drawn, from the next retrace. At most once per frame. */
 void ui_flip(void)
 {
     if (!front || flipping || frames == flipped_at) return;
     flipping = 1;
     flipped_at = frames;
+    void *next = fronts[front == fronts[0]];
     /* K1 writes and GX copies bypass the cache: drop stale lines before reading */
     DCInvalidateRange(MEM_K1_TO_K0(xfb), fb_bytes);
-    memcpy(MEM_K1_TO_K0(front), MEM_K1_TO_K0(xfb), fb_bytes);
-    DCFlushRange(MEM_K1_TO_K0(front), fb_bytes);
+    memcpy(MEM_K1_TO_K0(next), MEM_K1_TO_K0(xfb), fb_bytes);
+    DCFlushRange(MEM_K1_TO_K0(next), fb_bytes);
+    VIDEO_SetNextFramebuffer(next);
+    VIDEO_Flush();
+    front = next;
     flipping = 0;
 }
 
@@ -125,10 +129,13 @@ void ui_init(void)
     VIDEO_Init();
     rmode = VIDEO_GetPreferredMode(NULL);
     xfb = MEM_K0_TO_K1(SYS_AllocateFramebuffer(rmode));
-    front = MEM_K0_TO_K1(SYS_AllocateFramebuffer(rmode));
     fb_bytes = VIDEO_GetFrameBufferSize(rmode);
     VIDEO_ClearFrameBuffer(rmode, xfb, COLOR_BLACK);
-    VIDEO_ClearFrameBuffer(rmode, front, COLOR_BLACK);
+    for (int i = 0; i < 2; i++) {
+        fronts[i] = MEM_K0_TO_K1(SYS_AllocateFramebuffer(rmode));
+        VIDEO_ClearFrameBuffer(rmode, fronts[i], COLOR_BLACK);
+    }
+    front = fronts[0];
     g_x0 = (rmode->fbWidth * 5 / 100 + 7) & ~7;
     g_y0 = (rmode->xfbHeight * 5 / 100 + 1) & ~1;
 #ifdef _LIBOGC2_REVISION_
