@@ -2036,6 +2036,12 @@ static bool system_menu(void)
             g = code[r];
             continue;
         }
+        if (code[r] != M_MORE && code[r] != M_EXITS) {     /* the tool starts on a clean screen, not over this menu */
+            if (cwd[0])
+                draw_browser();
+            else
+                draw_home();
+        }
         switch (code[r]) {
         case M_MORE:
             g = G_MORE;
