@@ -26,7 +26,7 @@ Version 0.20.0, by quatric & cmyksoda. Looking for the Wii U version? See [GodMo
 ## Install
 
 1. Download `GodModeWii.zip` from the [latest release](../../releases/latest).
-2. Extract it to the root of your SD card or USB drive. This puts `boot.dol` and `meta.xml` in `apps/GodModeWii/`.
+2. Extract the `GodModeWii` folder from it into the `apps` folder of your SD card or USB drive, so `boot.dol` and `meta.xml` end up in `apps/GodModeWii/`. (Or send the zip with `wiiload GodModeWii.zip`.)
 3. Start GodModeWii from the **Homebrew Channel**.
 
 Starting from the Homebrew Channel (IOS58 with HW_AHBPROT disabled) gives GodModeWii full NAND permissions and access to the

@@ -65,17 +65,14 @@ jobs:
           cp GodModeWii-xz.dol dist/apps/GodModeWii/boot.dol
           cp apps/GodModeWii/meta.xml apps/GodModeWii/icon.png dist/apps/GodModeWii/
           cp README.md LICENSE dist/apps/GodModeWii/
-          (cd dist && apt-get update -qq && apt-get install -y -qq zip >/dev/null && zip -qr ../GodModeWii.zip apps)
-          # the same app for wiiload (the Homebrew Channel's zip layout: one folder, with boot.dol in it)
-          mkdir -p dist-wiiload && cp -r dist/apps/GodModeWii dist-wiiload/GodModeWii
-          (cd dist-wiiload && zip -qr ../GodModeWii-wiiload.zip GodModeWii)
+          # one zip, the Homebrew Channel / wiiload layout: one folder with boot.dol in it
+          (apt-get update -qq && apt-get install -y -qq zip >/dev/null && cd dist/apps && zip -qr ../../GodModeWii.zip GodModeWii)
 
       - uses: actions/upload-artifact@v4
         with:
           name: GodModeWii
           path: |
             GodModeWii.zip
-            GodModeWii-wiiload.zip
           if-no-files-found: error
 
   # Tags like v1.2.0 get their own release.
@@ -100,7 +97,6 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            Extract GodModeWii.zip to the root of your SD card (or USB drive) and open GodModeWii from the Homebrew Channel (or send GodModeWii-wiiload.zip with `wiiload`). **Modifying the NAND can brick your console** - read the README first.
+            Extract the GodModeWii folder from GodModeWii.zip into the apps folder of your SD card (or USB drive) and open GodModeWii from the Homebrew Channel (or send the zip with `wiiload GodModeWii.zip`). **Modifying the NAND can brick your console** - read the README first.
           files: |
             out/GodModeWii.zip
-            out/GodModeWii-wiiload.zip
