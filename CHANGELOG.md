@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Releases also carry GodModeWii-wiiload.zip: the same app laid out the way wiiload wants it (one GodModeWii folder holding boot.dol, meta.xml and icon.png), for `wiiload GodModeWii-wiiload.zip`. GodModeWii.zip is unchanged, so updating from inside the app still works.
 - Disc copy to a burner: before it starts it asks what to do when a sector can't be read: stop (as before) or fill it with 0x55 and go on, for recovering what can be read of a damaged disc. The result says how many sectors were lost. Not yet tried on a real burner or a damaged disc.
 - Disc drive info: says whether the drive reads DVDs, going by its firmware date (2008-12-18 doesn't, any other date does).
 - USB burners: a blank disc is now found even when the drive answers "not ready" or reports no size for it (many burners do with a blank disc), so the burn and copy items see it. Not yet tried on a real burner.
