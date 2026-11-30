@@ -202,7 +202,7 @@ static void drive_info(void)
              "separates a chipped drive from a stock one.",
              (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF), (unsigned)rev, (unsigned)dev,
              disc ? "inserted" : "none",
-             date == 0x20081218 ? "yes (firmware date 2008-12-18)" : "not known to (firmware date isn't 2008-12-18)");
+             date == 0x20081218 ? "no (firmware date 2008-12-18)" : "yes (firmware date isn't 2008-12-18)");
     ui_message("DISC DRIVE INFO", C_CYAN, m);
     if (disc && ui_confirm("BCA CHECK", C_CYAN,
                            "Run the BCA check on the disc in the drive?\n\nPut in a burned disc that is not a copy of a "

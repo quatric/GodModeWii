@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Disc copy to a burner: before it starts it asks what to do when a sector can't be read: stop (as before) or fill it with 0x55 and go on, for recovering what can be read of a damaged disc. The result says how many sectors were lost. Not yet tried on a real burner or a damaged disc.
-- Disc drive info: says whether the drive reads DVDs, going by its firmware date (2008-12-18 does, anything else is shown as not known to).
+- Disc drive info: says whether the drive reads DVDs, going by its firmware date (2008-12-18 doesn't, any other date does).
 - USB burners: a blank disc is now found even when the drive answers "not ready" or reports no size for it (many burners do with a blank disc), so the burn and copy items see it. Not yet tried on a real burner.
 
 ## Unreleased
