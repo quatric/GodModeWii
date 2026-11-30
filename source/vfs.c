@@ -929,7 +929,7 @@ static int list_parts(const DISC_INTERFACE *io, part_info *out, int max)
     int n = 0;
     if (!buf || !tab || !io->readSectors((DISC_INTERFACE *)io, 0, 1, tab) || tab[510] != 0x55 || tab[511] != 0xAA)
         goto done;
-    if (part_kind(io, 0, buf) >= 0 || !memcmp(tab + 3, "NTFS    ", 8) ||
+    if (is_fat_vbr(tab) || !memcmp(tab + 3, "NTFS    ", 8) ||
         !memcmp(tab + 3, "EXFAT   ", 8))
         goto done;                                   /* no partition table: one volume */
 
