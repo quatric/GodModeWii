@@ -258,8 +258,8 @@ The menu is in groups: drives and network, discs, saves and backups, console and
   in `apps/GodModeWii/ir_presets.txt`. Hold **1** (Y on other pads) at start-up to open it straight away. Your own devices and
   buttons go in `apps/GodModeWii/irdb_custom.xml`, made on first use with commented examples to copy; updates never replace it. No sounds play in
   the remote, and the sensor bar is switched back on after each code so the pointer keeps working.
-* **Sound effects** (MoonShell 2.10's) and the **disc slot light** (as in GlowWii). Each can be turned off in HOME and is
-  remembered.
+* **Sound effects** (MoonShell 2.10's) and the **disc slot light** (as in GlowWii). The sounds start off and can be turned on
+  in Settings; the light can be turned off there. Both are remembered.
 * **Mail:** a MIME message (Wii Message Board mail, an `.eml` / `.msg`, or any file that starts with mail headers) opens in
   the text viewer as its From / To / Date / Subject and its decoded text (base64 or quoted-printable; UTF-8, UTF-16 or
   Latin-1; HTML without its tags), with its attachments listed.
@@ -292,4 +292,4 @@ The menu is in groups: drives and network, discs, saves and backups, console and
 * **Screenshots:** **1** and **2** together save the screen as `GodModeWii/screenshots/shot_NNN.png`.
 * Lock the NAND again, remount drives, credits, exit, and **Restart Wii** (on a Wii U it returns to the Wii U Menu).
 
-Settings are kept on the SD card in `apps/GodModeWii/` (`sfx_off`, `light_off`, `alarm`, `theme`).
+Settings are kept on the SD card in `apps/GodModeWii/` (`sfx_on`, `light_off`, `alarm`, `theme`).

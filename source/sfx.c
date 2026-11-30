@@ -12,10 +12,10 @@
 #include "tivo_bin.h"
 
 #define DIR "sd:/apps/GodModeWii"
-#define SETTING DIR "/sfx_off"
+#define SETTING DIR "/sfx_on"
 #define TIVO_SETTING DIR "/tivo"
 
-static bool asnd_on, enabled = true, tivo;
+static bool asnd_on, enabled, tivo;
 static int last_voice = -1;
 
 /* the order of the sounds in res/sfx.bin (scripts/make_sfx.py) */
@@ -77,12 +77,12 @@ static bool flag_file(const char *path, bool on)
 void sfx_set_enabled(bool on)
 {
     enabled = on;
-    flag_file(SETTING, !on);
+    flag_file(SETTING, on);
 }
 
 void sfx_load_setting(void)
 {
-    enabled = access(SETTING, F_OK) != 0;
+    enabled = access(SETTING, F_OK) == 0;
     tivo = access(TIVO_SETTING, F_OK) == 0;
 }
 

@@ -174,7 +174,7 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Sleep timer with white noise, for 15 to 90 minutes or until you turn it off
 * Scientific calculator
 * Colour themes
-* Sound effects and the disc slot light (each can be turned off)
+* Sound effects (off until you turn them on) and the disc slot light (can be turned off)
 * A clock in the top bar of the browser
 * Lock the NAND again, remount drives, restart, exit
 * The HOME menu is grouped: drives and network, discs, saves and backups, console and system, tools, settings, and exit and power
