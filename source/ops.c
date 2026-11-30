@@ -564,10 +564,18 @@ static void unique_name(char *out, size_t outsz, const char *dir, const char *na
 {
     char base[VFS_NAME_MAX], ext[32] = "";
     snprintf(base, sizeof(base), "%s", name);
+    /* an extension is a short tail with no spaces: "Vol. 1 - Best Of" has none */
     char *dot = strrchr(base, '.');
-    if (dot && dot != base) {
+    if (dot && dot != base && strlen(dot) <= 10 && !strchr(dot, ' ')) {
         snprintf(ext, sizeof(ext), "%s", dot);
         *dot = '\0';
+    }
+    /* room for " - Copy (999)" and the extension, cut on a UTF-8 character boundary, so the result can't be
+     * cut back to the original name */
+    size_t room = outsz - 1 - strlen(" - Copy (999)") - strlen(ext);
+    if (strlen(base) > room) {
+        while (room > 0 && ((unsigned char)base[room] & 0xC0) == 0x80) room--;
+        base[room] = '\0';
     }
     char path[VFS_PATH_MAX];
     for (int i = 1; i < 1000; i++) {
@@ -733,6 +741,11 @@ bool ops_paste(char **srcs, int n, bool cut, const char *dst_dir)
         char dst[VFS_PATH_MAX];
         if (!vfs_join(dst, sizeof(dst), dst_dir, newname)) {
             fail("Path too long", srcs[i]);
+            all_ok = false;
+            continue;
+        }
+        if (!strcasecmp(dst, srcs[i])) {        /* never copy a file over itself */
+            fail("Couldn't find a free name for the copy", srcs[i]);
             all_ok = false;
             continue;
         }
