@@ -27,7 +27,7 @@ These open like folders (read-only). **B** goes back out, and **+** or the actio
 * A Wii disc image shows each partition (DATA, UPDATE, CHANNEL) with `ticket.bin`, `tmd.bin`, `sys/` and `files/`, decrypted on the
   fly. RVZ / WIA are decompressed on the fly (Zstandard, bzip2, LZMA, LZMA2, purge, RVZ packing).
 * zip / 7z / RAR files up to 16 MiB are unpacked whole when first read; bigger ones are streamed.
-* *Open as archive* in the actions menu opens a file as an archive explicitly (a `.brres` instead of the model viewer, say).
+* *Open as archive* in Actions > More opens a file as an archive explicitly (a `.brres` instead of the model viewer, say).
 
 ## Viewers and players
 

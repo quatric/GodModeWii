@@ -1465,6 +1465,63 @@ static void theme_menu(const vfs_entry *en)
     }
 }
 
+/* Where each action sits: page * 100 + its place there. Page 0 is the everyday list, 1-3 its submenus. */
+static const short action_rank[A_COUNT] = {
+    [A_PASTE] = 0, [A_CLIP_CLEAR] = 1, [A_COPY] = 2, [A_CUT] = 3, [A_DELETE] = 4, [A_RENAME] = 5, [A_MKDIR] = 6,
+    [A_INFO] = 7,
+    [A_TEXT] = 100, [A_HEX] = 101, [A_EDIT_TEXT] = 102, [A_EDIT_HEX] = 103, [A_COMPARE] = 104, [A_REPLACE] = 105,
+    [A_INJECT] = 106,
+    [A_ALL] = 200, [A_NONE] = 201, [A_INVERT] = 202,
+    [A_OPEN] = 300, [A_ZIP] = 301, [A_SEARCH] = 302, [A_MKFILE] = 303, [A_USAGE] = 304, [A_TITLEINFO] = 305,
+    [A_WADDUMP] = 306, [A_MIIDIR] = 307, [A_FAV] = 308, [A_DELWAD] = 309, [A_REFRESH] = 310,
+};
+
+/* The everyday actions with View / edit..., Select... and More... under them; B in a submenu goes back to it.
+ * Returns the chosen action's index in items, or -1. */
+static int actions_pick(const char **items, const bool *en, const int *code, int n)
+{
+    static const char *const titles[] = { "ACTIONS", "VIEW / EDIT", "SELECT", "MORE" };
+    static const char *const subs[] = { "View / edit...", "Select...", "More..." };
+    int page = 0, back_to = 0;
+    for (;;) {
+        const char *pi[A_COUNT + 3];
+        bool pe[A_COUNT + 3];
+        int at[A_COUNT + 3], pn = 0;
+        for (int i = 0; i < n; i++) {
+            if (action_rank[code[i]] / 100 != page) continue;
+            int k = pn++;
+            for (; k > 0 && action_rank[code[at[k - 1]]] > action_rank[code[i]]; k--) {
+                pi[k] = pi[k - 1];
+                pe[k] = pe[k - 1];
+                at[k] = at[k - 1];
+            }
+            pi[k] = items[i];
+            pe[k] = en[i];
+            at[k] = i;
+        }
+        if (!page)
+            for (int k = 0; k < 3; k++) {
+                pi[pn] = subs[k];
+                pe[pn] = true;
+                at[pn++] = -1 - k;
+            }
+        int s = ui_menu(titles[page], pi, pe, pn, page ? 0 : back_to);
+        if (s == UI_MENU_HOME || (s < 0 && !page))
+            return -1;
+        draw_browser();
+        if (s < 0) {
+            page = 0;
+            continue;
+        }
+        if (at[s] < 0) {
+            back_to = s;
+            page = -at[s];
+            continue;
+        }
+        return at[s];
+    }
+}
+
 static void actions_menu(void)
 {
     int off = clip_n ? 1 : 0;
@@ -1637,7 +1694,7 @@ static void actions_menu(void)
     en[n] = true;
     code[n++] = A_REFRESH;
 
-    int r = ui_menu("ACTIONS", items, en, n, 0);
+    int r = actions_pick(items, en, code, n);
     if (r < 0)
         return;
     if (!en[r]) {

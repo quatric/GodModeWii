@@ -13,21 +13,21 @@
   prompts, and **hold B to cancel**. Half-written files are removed.
 * Multi-select, select all / invert, rename, new folder, new empty file, folder size and info.
 * Copying from a disc keeps going on read errors. Bad sectors become zeros and are listed in `<file>.errors.txt`.
-* **Disk usage** (Actions menu) lists a folder's entries by total size with a share bar. **A** opens a folder, **B** goes up,
+* **Disk usage** (Actions > More) lists a folder's entries by total size with a share bar. **A** opens a folder, **B** goes up,
   **1** flips size / name order, **2** deletes.
 * Text viewer, hex viewer, and in-place editors (*Edit as text*, *Edit as hex*). Edits are only written when you save.
 * Read-only FAT files and folders can be deleted.
-* With exactly one file copied (**+**) and the cursor on another file, the Actions menu adds:
+* With exactly one file copied (**+**) and the cursor on another file, Actions > View / edit adds:
   * **Compare with the copied file:** both in hex side by side, the bytes that differ in red; **A** / **1** jump to the next /
     previous difference, and the top line counts them.
   * **Replace with the copied file:** this file's contents become the copied file's; the name and place stay.
   * **Inject the copied file at an offset** (GodMode9's "inject data"): written over this file from a hex offset you type, in
     place. Big files go through a temporary file that is swapped in only once it's whole.
-* **Zip** (Actions menu): the marked items, or the one under the cursor, as `<name>.zip` beside them (on the SD card's top
+* **Zip** (Actions > More): the marked items, or the one under the cursor, as `<name>.zip` beside them (on the SD card's top
   when that folder can't be written, such as the NAND or a disc). Folders go in with everything in them. Files are deflated,
   except ones that are compressed already (zip, 7z, PNG, JPEG, MP3, RVZ, WBFS...), which are stored. Each file and the zip
   must stay under 4 GB (no ZIP64). Hold **B** to stop; a part-made zip is removed.
-* **Title info** (Actions menu, on a `.wad`, `.tmd`, `.tik`, `tmd.*`, `cetk` or a title's folder on the NAND): the title ID and
+* **Title info** (Actions > More, on a `.wad`, `.tmd`, `.tik`, `tmd.*`, `cetk` or a title's folder on the NAND): the title ID and
   name, version, IOS, region, access rights, boot index, every content (ID, index, type, size, SHA-1) and the ticket (title key
   index, console ID, time limits), with whether each signature is real, fakesigned or from a development console.
 * **The brick guard:** whatever the Konami code or Risky Mode allows, GodModeWii refuses to delete or overwrite the Wii Menu, its
@@ -97,7 +97,7 @@ drive). It works on DLC WADs with pieces missing too, and on any DLC title (dlc-
 ### Titles as WADs (YABDM style)
 
 In `nand:/title/<type>/` (or the same folder inside a BootMii `nand.bin`), put the cursor on a title's folder, or mark several, and
-pick *Back up as WAD* in the Actions menu. It is also offered inside a title's folder and on a `content.bin` the Wii Menu wrote to
+pick *Back up as WAD* in Actions > More. It is also offered inside a title's folder and on a `content.bin` the Wii Menu wrote to
 `private/wii/title/<ID>/`.
 
 The WAD is built the way [Yet Another BlueDump MOD](https://github.com/DarkMatterCore/bluedump-mod) does it: the certificates from
@@ -206,7 +206,7 @@ copy them off. Nothing current needs WBFS; USB Loader GX, WiiFlow and others rea
 
 ## Launching things
 
-**Favorite apps.** On a `.dol`, an `.elf` or an app's folder (one with `boot.dol` or `boot.elf`), the Actions menu has *Add
+**Favorite apps.** On a `.dol`, an `.elf` or an app's folder (one with `boot.dol` or `boot.elf`), Actions > More has *Add
 to HOME menu favorites*. They are listed by their `meta.xml` name under HOME > Favorite apps (up to 16), and **A** starts one
 with its arguments, as from the browser. The same Actions item removes one, as does *Remove a favorite...* in the list. They
 are kept in `apps/GodModeWii/favorites.txt` on the SD card.
@@ -268,7 +268,7 @@ backups, console and system, tools and settings groups, and **Exit / power...** 
 * **Screensaver:** after a few idle minutes (5 by default; Settings changes it, or turns it off), a rain of characters
   with the name and the time bouncing over it. Settings > Show the screensaver now starts it at once. Music keeps playing, the
   first press only wakes the screen, and the screen comes back exactly as it was.
-* **Find files** (Actions > Find files in this folder): every file and folder below whose name has the text in it, in any
+* **Find files** (Actions > More > Find files in this folder): every file and folder below whose name has the text in it, in any
   case, or matches `*` / `?` wildcards; hold B to stop. Picking one opens its folder on it.
 * **Clock and calendar**, after MoonShell's: big digits with the seconds and AM / PM, the date, and the month with today marked
   (Left / Right or - / + change the month, **A** returns to today). The top bar of the browser shows the time too.
