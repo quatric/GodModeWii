@@ -730,6 +730,7 @@ static void mii_sources(const char *path, bool remotes)
             snprintf(title, sizeof(title), "WII REMOTE %d", r - 1);
             mii_list(SRC_REMOTE, NULL, r - 2, title);
         }
+        ui_clear();                      /* a message box ("...is empty") leaves its window behind otherwise */
     }
 }
 

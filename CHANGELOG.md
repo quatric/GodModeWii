@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Miis: after a message such as "The Mii Parade is empty", the screen is cleared before the Miis menu comes back, so the message box no longer stays behind it.
 - d2x cIOS install: only wiidev/d2x-cios's release is used now; the fallback to xperia64's installer release is gone (the cIOS was already made inside GodModeWii, the release only supplies the modules and the recipe).
 - Connecting to the network gives up after 45 seconds with a message instead of staying on "Connecting..." for ever.
 - Releases also carry GodModeWii-wiiload.zip: the same app laid out the way wiiload wants it (one GodModeWii folder holding boot.dol, meta.xml and icon.png), for `wiiload GodModeWii-wiiload.zip`. GodModeWii.zip is unchanged, so updating from inside the app still works.
