@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0
 
 - Deleting something that would brick the Wii (the NAND's /title and the other top folders, the Wii Menu, its IOS, /sys, /shared1) is now refused straight away, before the "Delete?" question, and a path written with doubled slashes (nand://title) can no longer slip past the brick guard.
 - Miis: "Put on this Wii" puts every marked Mii (all of them after marking all), asking plaza or parade once; it used to put only the one under the cursor. With none marked it still puts the highlighted one.
@@ -11,8 +11,6 @@
 - Disc copy to a burner: before it starts it asks what to do when a sector can't be read: stop (as before) or fill it with 0x55 and go on, for recovering what can be read of a damaged disc. The result says how many sectors were lost. Not yet tried on a real burner or a damaged disc.
 - Disc drive info: says whether the drive reads DVDs, going by its firmware date (2008-12-18 doesn't, any other date does).
 - USB burners: a blank disc is now found even when the drive answers "not ready" or reports no size for it (many burners do with a blank disc), so the burn and copy items see it. Not yet tried on a real burner.
-
-## Unreleased
 
 - Tips: 100+ now (was 13), covering most of what GodModeWii does.
 
