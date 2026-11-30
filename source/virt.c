@@ -212,6 +212,8 @@ static bool read_retry(u64 off, void *buf, u32 len, bool in_partition)
 
 /* ---- the whole disc as sectors, for the disc dumper (discdump.c) ---- */
 
+static bool cold = true;              /* nothing read since the drive was started or reset */
+
 bool virt_disc_raw_begin(void)
 {
     if (g_is_vwii || !AHBPROT_DISABLED) return false;
@@ -219,6 +221,7 @@ bool virt_disc_raw_begin(void)
     if (di_fd < 0) return false;
     g_devs[DEV_DISC].mounted = false;   /* read in again when it is next opened */
     disc_forget();
+    cold = true;
     if (!di_buf) di_buf = memalign(32, DI_BLOCK);
     u32 cover = 0;
     if (!di_buf || DI_GetCoverRegister(&cover) != 0 || !(cover & DVD_COVER_DISC_INSERTED)) return false;
@@ -239,6 +242,7 @@ bool virt_disc_raw_begin(void)
 #define RR_MAX  (128u * 1024)
 #define RR_FIRST_MS 10000
 #define RR_NEXT_MS  3000
+#define RR_COLD_MS  30000                /* the first read after the drive was started or reset: a DVD-Video takes its time */
 
 static vu32 *const dvd_regs = (vu32 *)0xCD806000;
 static u8 *rr_buf;
@@ -258,6 +262,7 @@ static bool dvd_wait(u32 ms)
 /* CleanRip's drive reset: spin-up GPIO on, DI reset line low then high, then read the disc ID to wake the drive */
 static bool di_recover(void)
 {
+    cold = true;
     static u8 *id;
     if (!id) id = memalign(32, 32);
     if (!id) return false;
@@ -332,12 +337,13 @@ static bool reg_read(u32 cmd, u32 a, u32 b, void *buf, u32 len)
     dvd_regs[6] = len;
     DCInvalidateRange(rr_buf, len);
     dvd_regs[7] = 3;                    /* DMA, start */
-    if (!dvd_wait(hang_run ? RR_NEXT_MS : RR_FIRST_MS)) {          /* the drive hung */
+    if (!dvd_wait(hang_run ? RR_NEXT_MS : cold ? RR_COLD_MS : RR_FIRST_MS)) {          /* the drive hung */
         hang_run++;
         if (!di_recover()) di_dead = true;
         return false;
     }
     hang_run = 0;
+    cold = false;
     if (dvd_regs[0] & 0x4) return false;
     DCInvalidateRange(rr_buf, len);
     memcpy(buf, rr_buf, len);
