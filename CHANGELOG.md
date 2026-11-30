@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.1
 
 - Dumping a DVD-Video (or any non-Nintendo disc) in the Wii's own drive works again, as it did in 0.17.4: the first read after the drive starts waits up to 30 seconds again (0.18.0 cut it to 10, too short for a DVD to spin up, so the disc was reported unreadable). Not yet tried on a real Wii.
 
