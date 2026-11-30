@@ -1434,10 +1434,15 @@ static bool net_bring_up(void)
     }
     ui_splash("Connecting to the network...   B  Cancel");
     bool started = false;
-    u64 quiet_since = now_ms();
+    u64 quiet_since = now_ms(), began = quiet_since;
     for (;;) {
         if (DetectInput(IN_DOWN) & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
             return false;
+        if (now_ms() - began > 45000) {           /* a connection that never settles (weak Wi-Fi) must not hang the screen */
+            ui_message("NETWORK", C_RED, "Still no connection after 45 seconds.\n\nCheck the Wi-Fi signal and the connection "
+                       "in Wii Settings > Internet, then try again.");
+            return false;
+        }
         s32 st = net_get_status();
         if (st == -EBUSY) {
             quiet_since = now_ms();

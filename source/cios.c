@@ -936,9 +936,9 @@ void cios_install(void)
     u8 sum[32];
     bool have_sum = false;
     size_t zl = 0;
-    static const char *const REPOS[] = { "wiidev/d2x-cios", "xperia64/d2x-cios-installer" };
+    static const char *const REPOS[] = { "wiidev/d2x-cios" };
     u8 *zip = NULL;
-    for (int r = 0; r < 2 && !zip; r++) {
+    for (int r = 0; r < 1 && !zip; r++) {
         zip = get_release_zip(REPOS[r], g_is_vwii, &zl, tag, sizeof(tag), &have_sum, sum);
         if (!zip && input_cancel_held()) {
             fail("Stopped. Nothing was installed.");
@@ -946,7 +946,7 @@ void cios_install(void)
         }
     }
     if (!zip) {
-        fail("Couldn't download the d2x cIOS release from GitHub (wiidev/d2x-cios, or xperia64's installer release). Is the network up?");
+        fail("Couldn't download the d2x cIOS release from GitHub (wiidev/d2x-cios). Is the network up?");
         return;
     }
     if (have_sum) {
