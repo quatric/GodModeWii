@@ -681,7 +681,6 @@ static void apply(lyt_t *L, const anim_t *a, float f)
 
 static void bind_material(lyt_t *L, const mat_t *m)
 {
-    /* texture maps */
     for (int i = 0; i < m->ntm && i < 8; i++) {
         int s = m->tm[i].tex;
         tex_t *t = s < L->ntex ? &L->tex[s] : NULL;

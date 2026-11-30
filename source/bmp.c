@@ -94,7 +94,6 @@ uint8_t *bmp_decode(const uint8_t *d, uint32_t n, int *wp, int *hp)
     if (!parse(d, n, n, &hd)) return NULL;
     int w = hd.w, h = hd.h, bits = hd.bits;
 
-    /* the palette */
     uint8_t pal[256][4];
     memset(pal, 0, sizeof(pal));
     for (int i = 0; i < 256; i++) pal[i][3] = 255;
@@ -110,7 +109,6 @@ uint8_t *bmp_decode(const uint8_t *d, uint32_t n, int *wp, int *hp)
         }
     }
 
-    /* the masks */
     uint32_t mr = 0, mg = 0, mb = 0, ma = 0;
     if (hd.comp == BI_BITFIELDS || hd.comp == BI_ALPHABITFIELDS) {
         uint32_t at = 14 + 40;                  /* in the V2+ header, or right after the 40-byte one */

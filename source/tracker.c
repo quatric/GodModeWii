@@ -1006,7 +1006,6 @@ static bool load_it(trk_t *t, buf_t b)
     }
     (void)cmwt;
 
-    /* samples */
     t->nsmp = smpnum;
     t->smps = calloc(smpnum ? smpnum : 1, sizeof(smp_t));
     uint32_t budget = MAX_SAMPLE_BYTES;

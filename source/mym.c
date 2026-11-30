@@ -600,7 +600,6 @@ static uint8_t *resize_rgba(const uint8_t *in, int w, int h, int nw, int nh)
     /* rows: each row's 4 * w values, x stride 4 */
     for (int y = 0; y < h; y++)
         resample_axis(a + y * w * 4, b + y * nw * 4, w, nw, 4, 4, 4, 1);
-    /* columns */
     for (int x = 0; x < nw; x++)
         resample_axis(b + x * 4, c + x * 4, h, nh, 4, nw * 4, nw * 4, 1);
     for (int i = 0; i < nw * nh; i++) {
