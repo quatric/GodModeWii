@@ -1123,6 +1123,7 @@ static bool sd_read(DISC_INTERFACE *d, sec_t sector, sec_t n, void *buf)
 static void mount_sd(void)
 {
     static DISC_INTERFACE sd_iface;
+    g_devs[DEV_SD].note[0] = '\0';                /* last card's problem, as mount_gecko does */
     /* libogc2 fills in the card's size on startup: start it before copying, or the copy says 0 sectors */
     __io_wiisd.startup(&__io_wiisd);
     memcpy(&sd_iface, &__io_wiisd, sizeof(sd_iface));
