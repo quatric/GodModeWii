@@ -950,7 +950,9 @@ static void draw_window(lyt_t *L, const pane_t *p, u8 alpha)
 
 static void *gx_xfb;
 
-static void render(lyt_t *L, float vx, float vy, float vw, float vh)
+/* Draws the layout into EFB lines band0 .. band1 - 1 and copies just those to the screen, so the text rows above and
+ * below are never painted over. */
+static void render(lyt_t *L, float vx, float vy, float vw, float vh, int band0, int band1)
 {
     GXRModeObj *rm = VIDEO_GetPreferredMode(NULL);
     GX_SetViewport(vx, vy, vw, vh, 0, 1);
@@ -1022,7 +1024,10 @@ static void render(lyt_t *L, float vx, float vy, float vw, float vh)
     }
 
     GX_DrawDone();
-    GX_CopyDisp(gx_xfb, GX_TRUE);
+    f32 ys = GX_GetYScaleFactor(rm->efbHeight, rm->xfbHeight);
+    GX_SetDispCopySrc(0, band0, rm->fbWidth, band1 - band0);
+    GX_SetDispCopyYScale(ys);
+    GX_CopyDisp((u8 *)gx_xfb + (size_t)(band0 * ys + 0.5f) * rm->fbWidth * VI_DISPLAY_PIX_SZ, GX_TRUE);
     GX_Flush();
     GX_DrawDone();
 }
@@ -1033,6 +1038,8 @@ static void restore_gx(void)
     GXRModeObj *rm = VIDEO_GetPreferredMode(NULL);
     GX_SetViewport(0, 0, rm->fbWidth, rm->efbHeight, 0, 1);
     GX_SetScissor(0, 0, rm->fbWidth, rm->efbHeight);
+    GX_SetDispCopySrc(0, 0, rm->fbWidth, rm->efbHeight);
+    GX_SetDispCopyYScale(GX_GetYScaleFactor(rm->efbHeight, rm->xfbHeight));
     GX_SetClipMode(GX_CLIP_ENABLE);
     GX_SetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
     for (int s = 0; s < 4; s++) {
@@ -1222,18 +1229,19 @@ bool lyt_view(const char *path)
         anim_t *a = cur >= 0 ? &L->anim[cur] : NULL;
         if (a) apply(L, a, frame);
 
-        /* fit the layout's canvas in the screen, under the title lines when they show */
-        /* the console's text starts 16 pixels in, 16 pixels a row: keep clear of rows 0, 1 and the
-         * last */
-        float top = info ? ui_cell_y(2) : 0,
-              bottom = info ? rm->efbHeight - ui_cell_y(ui_rows() - 1) : 0;
-        float aw = rm->fbWidth, ah = rm->efbHeight - top - bottom;
+        /* fit the layout's canvas between the title rows (0, 1) and the hint row, in EFB lines: the copy
+         * stretches the EFB to the screen's height (528 to 576 at 50 Hz) */
+        f32 ys = GX_GetYScaleFactor(rm->efbHeight, rm->xfbHeight);
+        int top = info ? ((int)ceilf(ui_cell_y(2) / ys) + 1) & ~1 : 0,
+            end = info ? (int)(ui_cell_y(ui_rows() - 1) / ys) & ~1 : rm->efbHeight;
+        float aw = rm->fbWidth, ah = end - top;
         float sc = (aw / L->W < ah / L->H ? aw / L->W : ah / L->H) * zoom;
         float vw = L->W * sc, vh = L->H * sc;
 
-        render(L, (rm->fbWidth - vw) / 2, top + (ah - vh) / 2, vw, vh);
+        if (first) ui_clear();
+        render(L, (rm->fbWidth - vw) / 2, top + (ah - vh) / 2, vw, vh, top, end);
         if (first) {
-            render(L, (rm->fbWidth - vw) / 2, top + (ah - vh) / 2, vw, vh);
+            render(L, (rm->fbWidth - vw) / 2, top + (ah - vh) / 2, vw, vh, top, end);
             first = false;
         }
         if (ntex_ok < 0) {
@@ -1279,7 +1287,10 @@ bool lyt_view(const char *path)
                 paused = !paused;
         }
 
-        if (p & WPAD_BUTTON_2) info = !info;
+        if (p & WPAD_BUTTON_2) {
+            info = !info;
+            if (info) ui_clear();                   /* the rows the layout covered until now */
+        }
         if ((p & WPAD_BUTTON_PLUS) && zoom < 8) zoom *= 1.25f;
         if ((p & WPAD_BUTTON_MINUS) && zoom > 0.3f) zoom /= 1.25f;
         if (p & WPAD_BUTTON_1) looping = !looping;
