@@ -193,6 +193,7 @@ bool burn_stream_write(burn_stream_t *s, const u8 *buf, u32 bytes)
         u32 n = left < WCHUNK ? left : WCHUNK;
         if (s->lba + n > s->total) return false;
         u32 lba = s->lba;
+        if (!lba) ui_splash("Writing the lead-in...   the drive is preparing the disc, this takes a minute");
         u8 w[9] = { 0, lba >> 24, lba >> 16, lba >> 8, lba, 0, 0, n, 0 };
         if (!scsi(s->b, 0x2A, w, 10, (void *)buf, n * SEC, false)) return false;
         s->lba += n;

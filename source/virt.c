@@ -666,7 +666,7 @@ static void refresh_disc(void)
     }
     if (!drive_up()) {
         motor_off();
-        set_note(DEV_DISC, "disc not readable");
+        set_note(DEV_DISC, "unreadable or blank disc");
         return;
     }
 
@@ -677,7 +677,7 @@ static void refresh_disc(void)
 
     if (!read_retry(0, di_buf, 0x440, false)) {
         motor_off();
-        set_note(DEV_DISC, "disc not readable");
+        set_note(DEV_DISC, "unreadable or blank disc");
         return;
     }
 

@@ -1045,8 +1045,12 @@ void ui_splash(const char *status)
     ui_reset();
     ui_field(r + 7, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
     static unsigned tip = 0;
-    if (!tip) tip = (unsigned)(ticks_to_millisecs(gettime()) / 7) % (sizeof(TIPS) / sizeof(TIPS[0])) + 1;
-    const char *t = TIPS[(tip++ - 1) % (sizeof(TIPS) / sizeof(TIPS[0]))];
+    static u64 tip_at;                                  /* a progress screen redraws often: the tip holds still */
+    u64 now = ticks_to_millisecs(gettime());
+    if (!tip) tip = (unsigned)(now / 7) % (sizeof(TIPS) / sizeof(TIPS[0])) + 1;
+    else if (now - tip_at >= 8000) tip++;
+    if (!tip_at || now - tip_at >= 8000) tip_at = now;
+    const char *t = TIPS[(tip - 1) % (sizeof(TIPS) / sizeof(TIPS[0]))];
     char l1[128], l2[128] = "";
     snprintf(l1, sizeof l1, "Tip: %s", t);
     int lim = g_cols - 4;
