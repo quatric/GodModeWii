@@ -11,8 +11,9 @@
 #include "quickact.h"
 #include "discdump.h"
 #include "ui.h"
+#include "vfs.h"
 
-#define FILE_NAME "sd:/apps/GodModeWii/quick_actions.txt"
+#define FILE_NAME GMW_DIR "/quick_actions.txt"
 #define MAXQ      12
 #define T         "QUICK ACTIONS"
 
@@ -45,7 +46,7 @@ static void load(void)
 static bool save(void)
 {
     FILE *f = fopen(FILE_NAME, "w");
-    if (!f) { ui_message(T, C_RED, "Couldn't save the list on the SD card (sd:/apps/GodModeWii/)."); return false; }
+    if (!f) { ui_message(T, C_RED, "Couldn't save the list on the SD card (" GMW_DIR "/)."); return false; }
     for (int i = 0; i < nqa; i++) fprintf(f, "dump %d %d %d %d\n", qa[i].src, qa[i].target, qa[i].stop_on_bad, qa[i].css);
     return fclose(f) == 0;
 }

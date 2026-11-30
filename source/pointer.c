@@ -7,6 +7,7 @@
 
 #include "pointer.h"
 #include "ui.h"
+#include "vfs.h"
 
 #define AW 12
 #define AH 16
@@ -24,7 +25,7 @@ static int sx = -1, sy, sw_n, sh_n;
 
 static bool overlay = true;
 
-#define IR_SETTING "sd:/apps/GodModeWii/pointer_off"
+#define IR_SETTING GMW_DIR "/pointer_off"
 static bool ir_on = true;
 
 static void set_modes(void)
@@ -43,7 +44,7 @@ void ptr_ir_set_enabled(bool on)
         unlink(IR_SETTING);
     } else {
         mkdir("sd:/apps", 0777);
-        mkdir("sd:/apps/GodModeWii", 0777);
+        mkdir(GMW_DIR, 0777);
         FILE *f = fopen(IR_SETTING, "wb");
         if (f) fclose(f);
     }

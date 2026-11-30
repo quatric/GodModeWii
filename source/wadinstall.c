@@ -861,7 +861,7 @@ out:
 }
 
 /* "Delete WADs after installing" (the 2 menu): on while this file exists, like the other settings. */
-#define DELWAD_FLAG "sd:/apps/GodModeWii/delete_wads"
+#define DELWAD_FLAG GMW_DIR "/delete_wads"
 
 bool wad_delete_after(void) { return access(DELWAD_FLAG, F_OK) == 0; }
 
@@ -872,7 +872,7 @@ void wad_set_delete_after(bool on)
         return;
     }
     mkdir("sd:/apps", 0777);
-    mkdir("sd:/apps/GodModeWii", 0777);
+    mkdir(GMW_DIR, 0777);
     FILE *f = fopen(DELWAD_FLAG, "wb");
     if (f) fclose(f);
 }

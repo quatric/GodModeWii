@@ -1309,7 +1309,7 @@ bool ui_screenshot(char *out, size_t n)
  * After a few idle minutes (Settings), text rain with the name and the time bouncing over it. Drawn into the back
  * buffer at each input poll, so the screen underneath keeps running (music keeps playing); the first press only
  * wakes it, and the screen comes back exactly as it was (its pixels, the draw cache and the footer hints). */
-#define SAVER_SETTING "sd:/apps/GodModeWii/screensaver"
+#define SAVER_SETTING GMW_DIR "/screensaver"
 #define SAVER_NAME "GodModeWii"
 #define SAVER_DROPS 40
 static int saver_min = 5;                     /* 0: never by itself */
@@ -1361,7 +1361,7 @@ void ui_saver_set_minutes(int m)
 {
     saver_min = m;
     mkdir("sd:/apps", 0777);
-    mkdir("sd:/apps/GodModeWii", 0777);
+    mkdir(GMW_DIR, 0777);
     FILE *f = fopen(SAVER_SETTING, "w");
     if (f) {
         fprintf(f, "%d\n", m);

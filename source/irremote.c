@@ -35,7 +35,7 @@
 #include <input_wii.h>
 #include <ir_wii.h>
 #include "wiilight.h"
-#define APP_DIR "sd:/apps/GodModeWii"
+#define APP_DIR GMW_DIR
 #define SENDER "the sensor bar"
 #endif
 
@@ -43,6 +43,7 @@
 #include "irremote.h"
 #include "sfx.h"
 #include "ui.h"
+#include "vfs.h"
 
 #define PRESETS_FILE APP_DIR "/ir_presets.txt"
 #define MAX_PRESETS  32

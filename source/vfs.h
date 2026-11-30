@@ -41,6 +41,8 @@ enum {
 };
 
 #define VFS_PATH_MAX 512
+/* where GodModeWii keeps its settings */
+#define GMW_DIR "sd:/apps/GodModeWii"
 #define VFS_NAME_MAX 256
 #define NAND_NAME_MAX 12
 

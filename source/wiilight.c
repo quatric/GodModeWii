@@ -8,7 +8,7 @@
 #include "vfs.h"
 #include "wiilight_patterns.h"
 
-#define SETTING "sd:/apps/GodModeWii/light_off"
+#define SETTING GMW_DIR "/light_off"
 #define PERIOD_US 10200                     /* one switching period, as GlowWii's */
 
 enum { M_OFF, M_GLOW, M_PULSE, M_PATTERN, M_BREATHE };
@@ -170,7 +170,7 @@ void wiilight_set_enabled(bool on)
         unlink(SETTING);
     } else {
         mkdir("sd:/apps", 0777);
-        mkdir("sd:/apps/GodModeWii", 0777);
+        mkdir(GMW_DIR, 0777);
         FILE *f = fopen(SETTING, "wb");
         if (f) fclose(f);
     }

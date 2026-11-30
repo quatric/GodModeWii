@@ -12,11 +12,12 @@
 #include "sfx.h"
 #include "wiilight.h"
 #include "alarm.h"
+#include "vfs.h"
 
 /* ---- the console's own buttons, for using GodModeWii without a controller ----
  * Power: down.  Reset: A (a tap), 2 (held about a second), HOME (held 2.5 s).  Power while Reset is held: B.
  * A disc ejected: HOME.  Auto: only while no controller, keyboard or mouse is there. */
-#define CONBTN_SETTING "sd:/apps/GodModeWii/console_buttons"
+#define CONBTN_SETTING GMW_DIR "/console_buttons"
 static int conbtn_mode;                 /* 0 auto, 1 always, 2 off */
 static volatile int power_presses;
 

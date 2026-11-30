@@ -11,7 +11,7 @@
 #include "favorites.h"
 #include "vfs.h"
 
-#define SETTING "sd:/apps/GodModeWii/favorites.txt"
+#define SETTING GMW_DIR "/favorites.txt"
 
 static char favs[FAV_MAX][VFS_PATH_MAX];
 static char names[FAV_MAX][64];
@@ -60,7 +60,7 @@ static void load(void)
 static bool save(void)
 {
     mkdir("sd:/apps", 0777);
-    mkdir("sd:/apps/GodModeWii", 0777);
+    mkdir(GMW_DIR, 0777);
     if (!nfav) return remove(SETTING) == 0 || !vfs_exists(SETTING);
     FILE *f = fopen(SETTING, "w");
     if (!f) return false;

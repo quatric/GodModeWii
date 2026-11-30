@@ -10,10 +10,10 @@
 #include "sfx.h"
 #include "sfx_bin.h"
 #include "tivo_bin.h"
+#include "vfs.h"
 
-#define DIR "sd:/apps/GodModeWii"
-#define SETTING DIR "/sfx_on"
-#define TIVO_SETTING DIR "/tivo"
+#define SETTING GMW_DIR "/sfx_on"
+#define TIVO_SETTING GMW_DIR "/tivo"
 
 static bool asnd_on, enabled, tivo;
 static int last_voice = -1;
@@ -67,7 +67,7 @@ static bool flag_file(const char *path, bool on)
     if (!on)
         return unlink(path) == 0 || access(path, F_OK) != 0;
     mkdir("sd:/apps", 0777);
-    mkdir(DIR, 0777);
+    mkdir(GMW_DIR, 0777);
     FILE *f = fopen(path, "wb");
     if (!f) return false;
     fclose(f);
