@@ -1013,7 +1013,7 @@ void discdump_copy_run(void)
     bool whole = !r.wfail && !r.stopped && r.secs_done == S.sectors && (!bad_secs || !stop_on_bad);
     char bm[400] = "";
     bool burned = burn_stream_close(bs, whole, bm, sizeof(bm));
-    if (whole && burned)
+    if (whole && burned) {
         snprintf(msg, sizeof(msg), "Copied %u MB.%s\n\n%s\n\nCRC32 %08x\nMD5   %s\nSHA-1 %s", (unsigned)((u64)S.sectors * SEC >> 20),
                  bad_secs ? " Unreadable sectors were filled with 0x55 (see below)." : "", bm, (unsigned)r.crc, r.md5, r.sha1);
         if (bad_secs) {
@@ -1021,7 +1021,7 @@ void discdump_copy_run(void)
             snprintf(t, sizeof(t), "\n\n%u sectors couldn't be read.", (unsigned)bad_secs);
             strncat(msg, t, sizeof(msg) - strlen(msg) - 1);
         }
-    else
+    } else
         snprintf(msg, sizeof(msg), "The copy did not finish%s: the blank disc is unfinished and can't be used.\n\n%s%s",
                  r.hung ? " (the drive hung: power the Wii off and on)" : r.wfail ? " (the burner stopped taking data)" :
                  bad_secs ? " (a sector couldn't be read)" : "", whole ? bm : "", whole ? "" : "Read as far as sector ");
