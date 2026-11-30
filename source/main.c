@@ -475,7 +475,6 @@ int main(int argc, char **argv)
                 }
                 continue;
             }
-            /* "@setting": setting.txt read, a field written and put back; "@hbcreborn <ID>": that install */
             /* "@discdump [part MB] [bad lba] [bad count] [stop]": the disc dumper */
             if (!strncmp(line, "@discdump", 9)) {
                 extern void discdump_autotest(const char *args);
@@ -502,6 +501,7 @@ int main(int argc, char **argv)
                 virt_disc_autotest();
                 continue;
             }
+            /* "@setting": setting.txt read, a field written and put back; "@hbcreborn <ID>": that install */
             if (!strcmp(line, "@setting")) {
                 extern void setting_autotest(void);
                 setting_autotest();

@@ -1903,7 +1903,6 @@ static void reload_keep_safe(void)
         reload_keep();
 }
 
-/* Returns true if the user wants to leave the program. */
 /* HOME > Favorite apps: A starts one; the last item takes one off the list. True: leave to start it. */
 static bool favorites_menu(void)
 {
@@ -1935,6 +1934,7 @@ static bool favorites_menu(void)
     }
 }
 
+/* Returns true if the user wants to leave the program. */
 static bool system_menu(void)
 {
     enum {
