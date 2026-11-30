@@ -35,6 +35,7 @@
 #include "arcfs.h"
 #include "irremote.h"
 #include "bootopts.h"
+#include "pointer.h"
 
 /* Stay on the IOS the loader started us with (IOS58 under the Homebrew
  * Channel). Reloading IOS would drop the HW_AHBPROT access the NAND
@@ -230,6 +231,7 @@ int main(int argc, char **argv)
     sfx_load_setting();
     ui_saver_load();
     input_console_load();
+    ptr_ir_load_setting();
     wiilight_load_setting();
     colors_load();
     alarm_load();

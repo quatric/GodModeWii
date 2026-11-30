@@ -1905,6 +1905,7 @@ static bool system_menu(void)
         M_PRIILOADER,
         M_SNTP,
         M_CONBTN,
+        M_POINTER,
         M_FAV,
         M_MORE,
         M_EXITS
@@ -1986,6 +1987,8 @@ static bool system_menu(void)
             ITEM(input_console_mode() == 1 ? "Console buttons work the menus: always"
                  : input_console_mode() == 2 ? "Console buttons work the menus: off"
                  : "Console buttons work the menus: with no controller", M_CONBTN);
+            ITEM(ptr_ir_enabled() ? "Wii Remote pointer: ON (select to turn off)"
+                                  : "Wii Remote pointer: OFF (select to turn on)", M_POINTER);
             ITEM("Set the clock from the internet (SNTP)", M_SNTP);
             ITEM("Check for updates now", M_UPDATE);
             ITEM("About / credits", M_ABOUT);
@@ -2240,6 +2243,10 @@ static bool system_menu(void)
             if (pick >= 0) colors_apply(pick, true);
             break;
         }
+        case M_POINTER:
+            ptr_ir_set_enabled(!ptr_ir_enabled());
+            status(C_GREEN, ptr_ir_enabled() ? "Wii Remote pointer on." : "Wii Remote pointer off (saved on the card).");
+            return false;
         case M_LIGHT:
             wiilight_set_enabled(!wiilight_enabled());    /* saved on the card (sd:/apps/GodModeWii/light_off) */
             status(C_GREEN, wiilight_enabled() ? "Disc slot light on." : "Disc slot light off (saved on the card).");

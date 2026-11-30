@@ -46,6 +46,12 @@ int ptr_hover_item(int top, int n, int c0, int c1, int *last);
 /* A mouse click as A and the wheel as UP / DOWN, for list screens. */
 u32 ptr_ui_buttons(void);
 
+/* Settings > Wii Remote pointer: off leaves the cursor to a USB mouse (the sketchpad still uses the remote).
+ * Kept as sd:/apps/GodModeWii/pointer_off. */
+bool ptr_ir_enabled(void);
+void ptr_ir_set_enabled(bool on);
+void ptr_ir_load_setting(void);
+
 /* Mouse wheel steps since the last poll (positive: toward the user). */
 int ptr_wheel(void);
 

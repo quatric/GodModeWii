@@ -281,6 +281,8 @@ backups, console and system, tools and settings groups, and **Exit / power...** 
   Aerogel (or the original colours).
 * **Audio player** fast-forward / rewind (WAV, MP3, FLAC, Ogg): Left / Right jump 5 seconds, and held they keep scrubbing.
 * The hints along the bottom of a screen ("A Pause", "B Stop"...) can be clicked with the pointer or mouse.
+* **Wii Remote pointer:** Settings turns it off for the browser, menus and viewers (a USB mouse still works, and the
+  sketchpad still draws with the remote).
 * **FTP server**, **FTP install server** and **Wiiload**: see [Network](NETWORK.md).
 * **IR presets** can be deleted several at a time from a checklist. Codes go out the way OptimizeIR's blaster sends them:
   the frame worked out first, then whole carrier cycles timed from the time base, so the pulses don't drift.
@@ -294,4 +296,4 @@ backups, console and system, tools and settings groups, and **Exit / power...** 
 * **Screenshots:** **1** and **2** together save the screen as `GodModeWii/screenshots/shot_NNN.png`.
 * Lock the NAND again, remount drives, credits, exit, and **Restart Wii** (on a Wii U it returns to the Wii U Menu).
 
-Settings are kept on the SD card in `apps/GodModeWii/` (`sfx_on`, `light_off`, `alarm`, `theme`).
+Settings are kept on the SD card in `apps/GodModeWii/` (`sfx_on`, `light_off`, `pointer_off`, `alarm`, `theme`).
