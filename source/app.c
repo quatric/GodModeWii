@@ -2358,7 +2358,13 @@ static bool system_menu(void)
             int nt = colors_count();
             for (int t = 0; t < nt && t < 16; t++) names[t] = colors_name(t);
             int pick = ui_menu("THEME", names, NULL, nt, colors_current());
-            if (pick >= 0) colors_apply(pick, true);
+            if (pick >= 0) {
+                colors_apply(pick, true);       /* wipes the screen: repaint what is behind the menu in the new colours */
+                if (cwd[0])
+                    draw_browser();
+                else
+                    draw_home();
+            }
             break;
         }
 
