@@ -1035,7 +1035,10 @@ static const char *const TIPS[] = {
     "Back up your NAND first: changing it can brick the console.",
 };
 
-void ui_splash(const char *status)
+void ui_splash(const char *status) { ui_splash_gap(status, 0); }
+
+/* gap: extra rows between the status line and the tip, for a screen that writes its own lines under the status */
+void ui_splash_gap(const char *status, int gap)
 {
     ui_clear();
     int r = g_rows / 2 - 6;
@@ -1070,8 +1073,8 @@ void ui_splash(const char *status)
         l1[k] = '\0';
     }
     ui_color(C_MAGENTA, true);
-    ui_field(r + 10, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
-    if (l2[0]) ui_field(r + 11, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l2)) / 2, "", l2);
+    ui_field(r + 10 + gap, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
+    if (l2[0]) ui_field(r + 11 + gap, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l2)) / 2, "", l2);
     ui_reset();
 }
 

@@ -558,7 +558,7 @@ static void progress(u32 done, u64 began)
             spiral_layout(fw / 2, top + rad, 12, rad);
         }
     } else {
-        ui_splash(T);
+        ui_splash_gap(T, 4);                  /* the tip sits below the four progress lines, not under them */
     }
 
     ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(l1)) / 2, "", l1);
