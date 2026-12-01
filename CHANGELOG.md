@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.5
+
+- Changing the theme in Settings repaints the whole screen straight away; blank parts no longer keep the old theme's colour until you leave the menu. Not yet tried on a real Wii.
+
 ## 0.20.4
 
 - Two zips on every release again: GodModeWii.zip for the SD card (extract to its root) and GodModeWii_wiiload.zip for `wiiload`, which doesn't take an app inside a folder called apps. 0.20.0 to 0.20.3 were repacked the same way.
