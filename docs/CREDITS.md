@@ -1,6 +1,6 @@
 # Credits
 
-**GodModeWii is by quatric & cmyksoda.** It also stands on a lot of other people's work. Thank you!
+**GodModeWii is by quatric & cmyksoda**, with ideas and testing from 1nicboy and Sowden. It also stands on a lot of other people's work. Thank you!
 
 ## Code included
 

@@ -524,7 +524,7 @@ This writes `GodModeWii.dol` and a much smaller self-extracting `GodModeWii-xz.d
 
 ## Credits
 
-GodModeWii is by quatric & cmyksoda, and it stands on a lot of other people's work. Thank you! Details, licences and file names are
+GodModeWii is by quatric & cmyksoda, with ideas and testing from 1nicboy and Sowden, and it stands on a lot of other people's work. Thank you! Details, licences and file names are
 in [docs/CREDITS.md](docs/CREDITS.md).
 
 **Code included**
