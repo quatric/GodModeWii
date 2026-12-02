@@ -231,8 +231,8 @@ and the Wii's own certificates put in. The dev common key also opens development
 
 ## HOME menu
 
-The menu opens on the FTP server, Wiiload, Remount drives and your favorite apps. **More...** holds the discs, saves and
-backups, console and system, tools and settings groups, and **Exit / power...** the ways out. **B** goes back a level and
+The menu opens on the FTP server, Wiiload, Remount drives and your favorite apps, then the groups: discs, saves and
+backups, console and system, tools, settings, and **Exit / power...** with the ways out. **B** goes back to HOME and
 **HOME** closes the menu.
 
 * **Miis:** first pick where from: the Mii Channel's plaza, the **Mii Parade** (up to 10,000 Miis the Wii has met by mingling,

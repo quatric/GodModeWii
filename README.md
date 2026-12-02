@@ -177,7 +177,7 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Sound effects (off until you turn them on) and the disc slot light (can be turned off)
 * A clock in the top bar of the browser
 * Lock the NAND again, remount drives, restart, exit
-* The HOME menu keeps FTP, Wiiload and Remount drives up top; More... has discs, saves and backups, console and system, tools and settings, and Exit / power... the ways out
+* The HOME menu keeps FTP, Wiiload and Remount drives up top, then the groups: discs, saves and backups, console and system, tools, settings, and Exit / power... the ways out
 * Checking for an update runs in the background after start-up, so the Wii boots straight into the browser
 
 **Safety and input**
