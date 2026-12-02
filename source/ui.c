@@ -525,7 +525,7 @@ static int draw_window(const char *title, int color, int content_rows, int w,
     if (left < 0) left = 0;
 
     win_blank(top, left, w, color);
-    ui_color(title_fg(color), true);
+    ui_color(title_fg(color), title_fg(color) != C_BLACK);   /* bright black is gray in every theme */
     ui_field(top, left + 2, w - 4, "%s", title ? title : "");
     for (int r = 1; r < h - 1; r++)
         win_blank(top + r, left, w, body());
