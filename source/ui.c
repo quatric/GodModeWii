@@ -256,7 +256,10 @@ void ui_color(int fg, bool bold)
     cur_bold = bold;
     /* reset first: the console's "0" also puts the text colour back to white, so "30;0" drew black
      * as white (and every highlight's text in the plain text colour) */
-    if (!bold && colors_current() == 0) fg = C_WHITE;  /* Classic keeps how it always looked */
+    if (colors_current() == 0) {                       /* Classic keeps how it always looked, */
+        if (fg == C_BLACK) bold = false;                /* but black text on a bar is black, not gray */
+        else if (!bold) fg = C_WHITE;
+    }
 #ifdef _LIBOGC2_REVISION_
     printf("\x1b[%d%sm", 30 + fg, bold ? ";1" : "");   /* libogc2 takes only "3x" or "3x;1" (bright) */
 #else
