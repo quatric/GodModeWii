@@ -1438,7 +1438,7 @@ void ui_saver_draw(void)
     /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
     ptr_hide();
 
-    VIDEO_ClearFrameBuffer(rmode, xfb, COLOR_BLACK);
+    VIDEO_ClearFrameBuffer(rmode, xfb, wipe_color);     /* the theme's background, out to the edges */
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
     printf("\x1b[0m\x1b[2J");
@@ -1478,7 +1478,7 @@ void ui_saver_draw(void)
     for (int y = 0; y < BOX_H; y++) {
         u32 *row = (u32 *)(fb + (ui_cell_y(0) + y) * fw * 2) + ui_cell_x(0) / 2;
         memcpy(box_px[y], row, BOX_W * 2);
-        for (int x = 0; x < BOX_W / 2; x++) row[x] = 0x10801080;
+        for (int x = 0; x < BOX_W / 2; x++) row[x] = wipe_color;
     }
 
     char one[2] = { 0, 0 };
