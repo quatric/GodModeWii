@@ -76,7 +76,9 @@ static void ccm_encrypt(const uint8_t key[16], const uint8_t nonce[12], const ui
     uint8_t b[16], x[16], a[16], s[16];
     b[0] = 0x3A;                                            /* (16-2)/2 << 3 | (3-1) */
     memcpy(b + 1, nonce, 12);
-    b[13] = n >> 16; b[14] = n >> 8; b[15] = n;
+    /* the 3DS's CCM puts the length rounded up to 16 in B0 (MiiPort's ccm_3ds), not the real one */
+    size_t padded = (n + 15) & ~(size_t)15;
+    b[13] = padded >> 16; b[14] = padded >> 8; b[15] = padded;
     aes128_ecb_encrypt(key, b, x);
     for (size_t off = 0; off < n; off += 16) {
         for (int i = 0; i < 16; i++) x[i] ^= off + i < n ? in[off + i] : 0;
