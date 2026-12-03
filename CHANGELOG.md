@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0
+
+- Fixed a crash (Exception DSI) when leaving GodModeWii with a USB keyboard plugged in: the keyboard driver's state was freed while it was still waiting for a key, and the next key press hit freed memory. Also in this release: the HOME menu's groups, the screensaver and Mii QR code fixes, and the cIOS installers' unpatched-ES check. Not yet tried on a real Wii.
+
 ## 0.20.5
 
 - Changing the theme in Settings repaints the whole screen straight away; blank parts no longer keep the old theme's colour until you leave the menu. Not yet tried on a real Wii.
