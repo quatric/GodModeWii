@@ -541,6 +541,7 @@ archive_t *arc_lzop_open(const src_t *f, const char *name)
             if (flags & 0x200) p += 4;
         }
 
+        if (p > len) goto bad;                          /* the checksum skips above are unchecked: len - p would wrap */
         NEED(sl);
         if (op + dl > cap) {
             size_t nc = cap ? cap * 2 : 1u << 20;

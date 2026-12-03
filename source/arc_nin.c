@@ -117,7 +117,7 @@ static bool yay0_decode(const uint8_t *in, uint32_t len, uint8_t *out, uint32_t 
             if (chunk >= len) return false;
             out[op++] = in[chunk++];
         } else {
-            if (link + 2 > len) return false;
+            if (len < 2 || link > len - 2) return false;   /* link comes from the file: no 32-bit wrap */
             uint16_t l = be16(in + link);
             link += 2;
             uint32_t dist = (l & 0xFFF) + 1, n = l >> 12;
