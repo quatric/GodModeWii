@@ -146,7 +146,10 @@ static bool read_int(lex_t *l, uint32_t *at, long *out)
     uint32_t p = *at;
     long v = 0;
     if (p >= l->len || l->b[p] < '0' || l->b[p] > '9') return false;
-    while (p < l->len && l->b[p] >= '0' && l->b[p] <= '9') v = v * 10 + (l->b[p++] - '0');
+    while (p < l->len && l->b[p] >= '0' && l->b[p] <= '9') {
+        if (v < 100000000L) v = v * 10 + (l->b[p] - '0');   /* saturate: a long digit run overflowed long */
+        p++;
+    }
     *out = v;
     *at = p;
     return true;
