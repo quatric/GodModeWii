@@ -638,14 +638,14 @@ static archive_t *ptd_open(const src_t *f, const char *name)
 
         for (uint32_t i = 0; i < files; i++) {
             uint32_t fo = be32(d + eo + i * 4);
-            if (!fo || fo + 24 > len) continue;
+            if (!fo || (uint64_t)fo + 24 > len) continue;  /* no 32-bit wrap */
             uint32_t fl = be32(d + fo), rate = be32(d + fo + 4), nib = be32(d + fo + 8),
                      loop = be32(d + fo + 12);
             bool st = fl & 0x01000000u;
             char nm[32];
             snprintf(nm, sizeof(nm), st ? "stream%03u_L.dsp" : "stream%03u.dsp", (unsigned)i);
             ptd_dsp(&m, nm, d, len, fl, rate, nib, loop, be32(d + fo + 16), be16(d + fo + 20), co);
-            if (st && fo + 32 <= len) {
+            if (st && (uint64_t)fo + 32 <= len) {
                 snprintf(nm, sizeof(nm), "stream%03u_R.dsp", (unsigned)i);
                 ptd_dsp(&m, nm, d, len, fl, rate, nib, loop, be32(d + fo + 24), be16(d + fo + 28),
                         co);
