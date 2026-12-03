@@ -306,7 +306,7 @@ static bool brres_name(const uint8_t *b, uint32_t len, uint32_t off, char *out, 
 static bool brres_group(archive_t *a, const uint8_t *b, uint32_t len, uint32_t grp, int parent,
                         int depth)
 {
-    if (depth > 2 || grp + 8 > len) return false;
+    if (depth > 2 || (uint64_t)grp + 8 > len) return false;
     uint32_t count = be32(b + grp + 4);
     if (count > 20000 || grp + 8 + (count + 1) * 16ull > len) return false;
     for (uint32_t i = 1; i <= count; i++) {
@@ -1187,7 +1187,7 @@ archive_t *arc_narc_open(const src_t *f, const char *name)
     uint32_t p = le16v(b + 12), fat_at = 0, fat_len = 0, fnt_at = 0, fnt_len = 0, gmif = 0;
     for (int k = 0; k < 3 && p + 8 <= len; k++) {
         uint32_t sz = le32(b + p + 4);
-        if (sz < 8 || p + sz > len) break;
+        if (sz < 8 || sz > len - p) break;   /* p + sz could wrap */
         if (!memcmp(b + p, "BTAF", 4)) fat_at = p + 12, fat_len = sz - 12;
         else if (!memcmp(b + p, "BTNF", 4)) fnt_at = p + 8, fnt_len = sz - 8;
         else if (!memcmp(b + p, "GMIF", 4)) gmif = p + 8;
