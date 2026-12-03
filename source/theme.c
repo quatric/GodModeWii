@@ -691,7 +691,12 @@ static void idx_walk(mymidx *ix, const char *dir, const char *rel, int depth)
         for (char *c = r; *c; c++) *c = *c == '\\' ? '/' : tolower((unsigned char)*c);
         ix->norm[ix->n] = strdup(r);
         ix->full[ix->n] = strdup(full);
-        if (ix->norm[ix->n] && ix->full[ix->n]) ix->n++;
+        if (ix->norm[ix->n] && ix->full[ix->n]) {
+            ix->n++;
+        } else {
+            free(ix->norm[ix->n]);
+            free(ix->full[ix->n]);
+        }
     }
     free(ents);
 }
