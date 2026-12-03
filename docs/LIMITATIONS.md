@@ -27,7 +27,7 @@ WAV / MP3 / FLAC / Ogg player, and the extra controllers.
   solid RAR5 can be too large for the Wii's memory. Split WBFS parts (`.wbf1` …) aren't joined. RVZ / WIA chunks are limited
   to 32 MiB (Dolphin's defaults fit). LZ files and IMD5 payloads are unpacked in memory (24 MiB at most). Archives can't be
   opened over FTP.
-* **Keys:** the vWii common key (index 2, Wii U era WADs) isn't included. `content.bin` needs this console's keys (OTP, so the
+* **Keys:** `content.bin` needs this console's keys (OTP, so the
   Homebrew Channel with AHBPROT) and only opens on the console that made it.
 * **VFF** is FAT12 / FAT16 with 8.3 names. **`data.bin`** is read the way Dolphin's WiiSave code does it.
 * **Disk file systems** (ext, XFS, HFS+, APFS, ZFS) are read-only and read without checking checksums. ext, HFS+ and APFS were

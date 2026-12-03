@@ -362,7 +362,7 @@ static bool cios_base60(vfs_file *f, const u8 *tik, const u8 *tmd, u64 data_off)
 }
 
 /* /shared1/content.map: 8-char name + SHA-1 per shared content. */
-static u8 *load_content_map(u32 *count)
+u8 *load_content_map(u32 *count)
 {
     *count = 0;
     s32 fd = ISFS_Open("/shared1/content.map", ISFS_OPEN_READ);

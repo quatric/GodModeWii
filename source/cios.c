@@ -31,6 +31,9 @@
 #include "aes.h"
 #include "sha1.h"
 #include "archive.h"
+#include "iospatch.h"
+#include "risk.h"
+#include "setting.h"
 #include <mxml.h>
 
 #define NUS_CAP   (12u * 1024 * 1024)
@@ -314,18 +317,49 @@ static int es_state(u32 slot)
     u8 *tmd = stored_tmd(slot);
     if (!tmd) return -1;
     int n = be16(tmd + 0x1DE), res = -1;
+    u32 mn = 0;
+    u8 *map = load_content_map(&mn);        /* a stock IOS's ES is a shared content (type 0x8001), in /shared1 */
     for (int i = n - 1; i >= 0 && res < 0; i--) {
+        const u8 *rec = tmd + RECS + REC * i;
         char path[80];
-        snprintf(path, sizeof(path), "/title/00000001/%08x/content/%08x.app", (unsigned)slot,
-                 (unsigned)be32(tmd + RECS + REC * i));
+        if (be16(rec + 6) & 0x8000) {
+            u32 k = 0;
+            while (k < mn && memcmp(map + k * 28 + 8, rec + 0x10, 20)) k++;
+            if (k == mn) continue;
+            snprintf(path, sizeof(path), "/shared1/%.8s.app", (const char *)(map + k * 28));
+        } else {
+            snprintf(path, sizeof(path), "/title/00000001/%08x/content/%08x.app", (unsigned)slot,
+                     (unsigned)be32(rec));
+        }
         u32 len;
         u8 *d = isfs_read(path, &len);
         if (!d) continue;
         if (is_es(d, len)) res = es_patch(d, len, false) == 0;
         free(d);
     }
+    free(map);
     free(tmd);
     return res;
+}
+
+/* Checks that need no download: refuse a Wii mini, an unreadable Wii Menu TMD (nothing would be protected) and
+ * a loader that left AHBPROT on (ES would refuse the ticket only after the download). */
+static bool nand_guards(int smi)
+{
+    if (setting_is_mini()) {
+        fail("This is a Wii mini; these installers aren't known to be safe there, so nothing was installed.");
+        return false;
+    }
+    if (smi < 0) {
+        fail("The Wii Menu's TMD can't be read, so its IOS can't be protected. Nothing was installed.");
+        return false;
+    }
+    if (!AHBPROT_DISABLED) {
+        fail("The hardware isn't unlocked (AHBPROT is on). Start GodModeWii from the Homebrew Channel, then try "
+             "again.");
+        return false;
+    }
+    return true;
 }
 
 /* ------------------------------------------------------------------ ciosmaps.xml */
@@ -732,8 +766,10 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
     if (!cx) {
         if (es_i < 0) FAIL("IOS%u has no ES module to patch.", (unsigned)ios);
         u8 *rec = tmd + RECS + REC * (u32)es_i;
-        if (!es_patch(cd[es_i], (u32)be64(rec + 8), true))
-            FAIL("IOS%u's ES module has nothing to patch.", (unsigned)ios);
+        /* every IOS in both version tables has exactly 4 spots; anything else is an unknown build */
+        if (es_patch(cd[es_i], (u32)be64(rec + 8), true) != 4)
+            FAIL("IOS%u's ES module isn't the build the patches were made for, so nothing was installed.",
+                 (unsigned)ios);
         sha1_t s;
         sha1_init(&s);
         sha1_update(&s, cd[es_i], (size_t)be64(rec + 8));
@@ -967,6 +1003,7 @@ void cios_install(void)
         fail("The WAD for each IOS is saved to the SD card or a USB drive first, and there is no writable one.");
         return;
     }
+    if (!nand_guards(sm_ios())) return;
     if (!net_up()) return;
 
     char tag[40] = "";
@@ -1088,7 +1125,7 @@ void cios_install(void)
         "251, as wii.hacks.guide/cios does. Slots 248 to 251 hold no official IOS.\n\nd2x cIOS by davebaol, Xflak and "
         "contributors; recipe and installer by davebaol and xperia64.%s",
         tag, grp->rev, g_is_vwii ? "vWii (the Wii U's)" : "Wii", list, BACKUP_TIP);
-    if (!ui_confirm(g_title, C_YELLOW, q)) goto done;
+    if (!ui_confirm(g_title, C_YELLOW, q) || !risk_ensure_unlocked()) goto done;
 
     char summary[700] = "";
     for (int i = 0; i < NCIOS; i++) {
@@ -1173,11 +1210,12 @@ void ios_patched_install(void)
     }
 
     ISFS_Initialize();
+    int run = IOS_GetVersion(), smi = sm_ios(), todo = 0;
+    if (!nand_guards(smi)) return;
     ui_splash("Checking the installed IOS...");
     scan_t sc[16];
     int ns = g_is_vwii ? (int)(sizeof(VWII_SET) / sizeof(VWII_SET[0])) : NWII;
-    int run = IOS_GetVersion(), smi = sm_ios(), todo = 0;
-    char list[600] = "";
+    char list[600] = "", skip[160] = "";
     for (int i = 0; i < ns; i++) {
         scan_t *s = &sc[i];
         s->ios = g_is_vwii ? VWII_SET[i].ios : WII_SET[i].ios;
@@ -1185,7 +1223,13 @@ void ios_patched_install(void)
         s->have = ios_ver((u32)s->ios);
         s->stub = s->have >= 0 && ios_is_stub((u8)s->ios);
         s->why = NULL;
-        if (s->ios == run || s->ios == smi) continue;   /* the IOS this runs on and the Wii Menu's are left alone */
+        if (s->ios == run || s->ios == smi) {           /* the IOS this runs on and the Wii Menu's are left alone */
+            char one[64];
+            snprintf(one, sizeof(one), "IOS%d skipped: %s\n", s->ios,
+                     s->ios == run ? "GodModeWii runs on it" : "the Wii Menu boots with it");
+            strncat(skip, one, sizeof(skip) - strlen(skip) - 1);
+            continue;
+        }
         int es = s->have >= 0 && !s->stub ? es_state((u32)s->ios) : 0;
         if (s->have < 0) s->why = "not installed";
         else if (s->stub) s->why = "a stub";
@@ -1200,9 +1244,10 @@ void ios_patched_install(void)
 
     char q[1100];
     if (!todo) {
-        ui_message(g_title, C_GREEN,
-                   "Every IOS this checks is installed and already patched (fakesign, ES_Identify, NAND permissions, "
-                   "version check). Nothing to do.");
+        snprintf(q, sizeof(q),
+                 "Every IOS this checks is installed and already patched (fakesign, ES_Identify, NAND permissions, "
+                 "version check). Nothing to do.%s%s", skip[0] ? "\n\nNot checked:\n" : "", skip);
+        ui_message(g_title, C_GREEN, q);
         return;
     }
     snprintf(
@@ -1211,12 +1256,12 @@ void ios_patched_install(void)
         "this console type, downloaded over the network and checked against its TMD, with the ES module patched "
         "(fakesign, ES_Identify, NAND permissions, version check), then installed over the old one. Never an older "
         "version; the IOS running now and the Wii Menu's IOS are skipped.\n\nPatches as in libWiiSharp / Sharpii, the "
-        "set as in ModMii.%s",
-        g_is_vwii ? "vWii (the Wii U's)" : "Wii", list, BACKUP_TIP);
-    if (!ui_confirm(g_title, C_YELLOW, q)) return;
+        "set as in ModMii.%s%s%s",
+        g_is_vwii ? "vWii (the Wii U's)" : "Wii", list, BACKUP_TIP, skip[0] ? "\n\n" : "", skip);
+    if (!ui_confirm(g_title, C_YELLOW, q) || !risk_ensure_unlocked()) return;
     if (!net_up()) return;
 
-    char done[600] = "", skipped[300] = "";
+    char done[600] = "", skipped[300] = "", unread[200] = "";
     int ok = 0;
     for (int i = 0; i < ns; i++) {
         scan_t *s = &sc[i];
@@ -1241,11 +1286,19 @@ void ios_patched_install(void)
         snprintf(file, sizeof(file), "%s-patched.wad", what);
         say("Installing...", 100);
         int r = save_and_install(dev, "patched-ios", file, wad, wl, msg, sizeof(msg));
-        if (r == 0 && (ios_ver((u32)s->ios) != s->ver || es_state((u32)s->ios) != 1)) {
-            /* read back like SysCheck: the version and the patches must be on the NAND */
-            snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show IOS%d v%d patched.",
-                     s->ios, s->ver);
-            r = -1;
+        if (r == 0) {
+            /* read back like SysCheck: the version and the patches must be on the NAND; -1 means the ISFS
+             * permissions don't allow reading the ES module back, which says nothing about the install */
+            int st = es_state((u32)s->ios);
+            if (ios_ver((u32)s->ios) != s->ver || st == 0) {
+                snprintf(msg, sizeof(msg),
+                         "The install reported success, but the NAND doesn't show IOS%d v%d patched.", s->ios,
+                         s->ver);
+                r = -1;
+            } else if (st < 0) {
+                snprintf(msg, sizeof(msg), "IOS%d  ", s->ios);
+                strncat(unread, msg, sizeof(unread) - strlen(unread) - 1);
+            }
         }
         if (r != 0) {
             char m[900];
@@ -1259,7 +1312,8 @@ void ios_patched_install(void)
         snprintf(msg, sizeof(msg), "%s  ", what);
         strncat(done, msg, sizeof(done) - strlen(done) - 1);
     }
-    snprintf(q, sizeof(q), "Installed %d patched IOS: %s%s%s\n\nThe WADs stay in GodModeWii/patched-ios/.", ok, done,
+    snprintf(q, sizeof(q), "Installed %d patched IOS: %s%s%s%s%s\n\nThe WADs stay in GodModeWii/patched-ios/.", ok, done,
+             unread[0] ? "\n\nInstalled, but couldn't be read back to check the patches: " : "", unread,
              skipped[0] ? "\n\nSkipped:\n" : "", skipped);
     ui_message("PATCHED IOS INSTALLED", C_GREEN, q);
 }

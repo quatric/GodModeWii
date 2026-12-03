@@ -17,6 +17,8 @@
 int wad_install_paths(char **paths, int n);
 /* YAWM's check: IOS slot `ios` holds a stub (or nothing), which hangs the Wii if reloaded into. */
 bool ios_is_stub(unsigned char ios);
+/* /shared1/content.map (28-byte entries: 8-char name, SHA-1), malloc'd; NULL when unreadable. */
+u8 *load_content_map(u32 *count);
 /* One WAD to the NAND without asking first (the caller already did): the Konami code, then the same
  * install and checks. 0 when installed; msg says what happened. */
 int wad_install_one(const char *path, char *msg, size_t msz);
