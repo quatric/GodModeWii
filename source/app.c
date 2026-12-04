@@ -216,8 +216,11 @@ static int clock_minute(char *out, size_t n)
         snprintf(out, n, "--:--");
         return -1;
     }
-    snprintf(out, n, "%d:%02d %s", tmv.tm_hour % 12 ? tmv.tm_hour % 12 : 12, tmv.tm_min,
-             tmv.tm_hour < 12 ? "AM" : "PM");
+    if (ui_clock_24h())
+        snprintf(out, n, "%02d:%02d", tmv.tm_hour, tmv.tm_min);
+    else
+        snprintf(out, n, "%d:%02d %s", tmv.tm_hour % 12 ? tmv.tm_hour % 12 : 12, tmv.tm_min,
+                 tmv.tm_hour < 12 ? "AM" : "PM");
     return tmv.tm_hour * 60 + tmv.tm_min;
 }
 

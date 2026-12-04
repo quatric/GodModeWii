@@ -1389,6 +1389,25 @@ void ui_saver_set_minutes(int m)
     }
 }
 
+/* IPL.SADR byte 0 is the country (WiiBrew "Country Codes"). Where 12-hour is the custom: US, Canada, Mexico, Colombia,
+ * Australia, New Zealand, Philippines, India, Egypt, Saudi Arabia, Taiwan, South Korea, Hong Kong, Malaysia. */
+bool ui_clock_24h(void)
+{
+    static int c = -1;
+    if (c < 0) {
+        static const u8 h12[] = { 49, 18, 36, 21, 65, 95, 155, 169, 170, 174, 128, 136, 144, 156 };
+        u8 b[0x1100];
+        s32 n = CONF_GetLength("IPL.SADR");
+        c = 0;
+        if (n >= 1 && n <= (s32)sizeof(b) && CONF_Get("IPL.SADR", b, n) == n) {
+            c = 1;
+            for (unsigned i = 0; i < sizeof(h12); i++)
+                if (b[0] == h12[i]) c = 0;
+        }
+    }
+    return c;
+}
+
 static bool saver_pending;
 void ui_saver_start(void) { saver_pending = true; }   /* at the next idle poll, once the screen has drawn itself */
 
@@ -1459,7 +1478,7 @@ void ui_saver_draw(void)
     struct tm tmv;
     char clock[24] = "";
     if (t >= 1000000000 && localtime_r(&t, &tmv))
-        strftime(clock, sizeof(clock), "%I:%M %p", &tmv);
+        strftime(clock, sizeof(clock), ui_clock_24h() ? "%H:%M" : "%I:%M %p", &tmv);
 
     /* the box is drawn as text in the top corner, copied out, and put back at its pixel position over the rain */
     int fw, fh;

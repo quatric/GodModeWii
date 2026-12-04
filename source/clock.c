@@ -108,7 +108,8 @@ static void draw_time(const struct tm *t, bool full)
     int fw, fh;
     ui_framebuffer(&fw, &fh);
     unsigned fg = colors_fg_rgb(), bg = colors_bg_rgb();
-    int h12 = t->tm_hour % 12 ? t->tm_hour % 12 : 12;
+    bool h24 = ui_clock_24h();
+    int h12 = h24 ? t->tm_hour : t->tm_hour % 12 ? t->tm_hour % 12 : 12;
     const int S = 8, G = 8, SS = 4;
     int big = 5 * 5 * S + 4 * G;                    /* five 40-pixel glyphs (the colon too) and four gaps */
     int x0 = ((fw - (big + 2 * S + 3 * 5 * SS + 2 * 4)) / 2) & ~1, y = 64;
@@ -119,7 +120,7 @@ static void draw_time(const struct tm *t, bool full)
         shown_min = min_key;
         int x = x0;
         block(x, y, 5 * S, 7 * S, bg);              /* the leading digit is blank before 10 */
-        if (h12 >= 10) glyph(x, y, h12 / 10, S, fg, bg);
+        if (h12 >= 10 || h24) glyph(x, y, h12 / 10, S, fg, bg);
         x += 5 * S + G;
         glyph(x, y, h12 % 10, S, fg, bg);
         x += 5 * S + G;
@@ -129,7 +130,8 @@ static void draw_time(const struct tm *t, bool full)
         x += 5 * S + G;
         glyph(x, y, t->tm_min % 10, S, fg, bg);
         ui_color(C_WHITE, true);
-        ui_field((y + 7 * S - ui_cell_y(0)) / 16, (x0 + big + 2 * S - ui_cell_x(0)) / 8, 3, "%s", t->tm_hour < 12 ? "AM" : "PM");
+        ui_field((y + 7 * S - ui_cell_y(0)) / 16, (x0 + big + 2 * S - ui_cell_x(0)) / 8, 3, "%s",
+                 h24 ? "" : t->tm_hour < 12 ? "AM" : "PM");
         ui_reset();
     }
     /* the seconds, small, beside it: ":SS" */
