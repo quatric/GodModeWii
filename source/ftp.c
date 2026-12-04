@@ -1304,7 +1304,7 @@ static bool install_progress(const char *file, u64 done, u64 total)
     u64 t = now_ms();
     if (input_cancel_held())
         return false;
-    if (t - inst_last_draw < 250 && done != total)
+    if (ui_saver_active() || (t - inst_last_draw < 250 && done != total))
         return true;
     inst_last_draw = t;
     int cols = ui_cols();
@@ -1549,7 +1549,7 @@ bool ftp_run(bool read_write, int install_mode)
                 last_draw = 0;
         }
         u64 t = now_ms();
-        if (log_dirty || t - last_draw > 400) {
+        if (!ui_saver_active() && (log_dirty || t - last_draw > 400)) {
             draw(ip, last_draw == 0);
             last_draw = t;
             log_dirty = false;

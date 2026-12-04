@@ -1375,6 +1375,7 @@ void ui_saver_load(void)
 }
 
 int ui_saver_minutes(void) { return saver_min; }
+bool ui_saver_active(void) { return saver_on; }
 
 void ui_saver_set_minutes(int m)
 {
