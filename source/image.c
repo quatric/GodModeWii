@@ -39,6 +39,7 @@
 #include "tga.h"
 #include "psd.h"
 #include "bmp.h"
+#include "aes.h"
 
 #define FILE_MAX (32u * 1024 * 1024)
 #define MAX_IMAGES 512
@@ -854,6 +855,86 @@ static void load_ai(set_t *s)
     }
 }
 
+/* Super Smash Bros. Brawl screenshot (al_*.bin): AES-128-CBC (the SD key, IV = first block) over a
+ * 16 byte header and either a raw JPEG (flag byte 0 at 0x10, JPEG at 76) or LZSS (data at 20, JPEG at 60 of
+ * the output). The byte 8 before the JPEG is non-zero for a 16:9 shot (640x480, stretched to 854x480).
+ * Format: github.com/WiiDatabase/brawl-screenshot-converter. Returns the JPEG, or NULL. */
+static bool ssbb_wide;
+
+static u8 *ssbb_decode(const u8 *in, u32 n, u32 *len)
+{
+    static const u8 key[16] = { 0xAB, 0x01, 0xB9, 0xD8, 0xE1, 0x62, 0x2B, 0x08,
+                                0xAF, 0xBA, 0xD8, 0x4D, 0xBF, 0xC2, 0xA5, 0x5D };
+    if (n < 64 || (n & 15)) return NULL;
+    u32 dn = n - 16;
+    u8 *d = memalign(32, dn);
+    if (!d) return NULL;
+    aes128_t ctx;
+    aes128_init_dec(&ctx, key);
+    aes128_cbc_decrypt(&ctx, in, in + 16, d, dn);
+
+    const u8 *jp = NULL;
+    u32 jn = 0;
+    u8 *out = NULL;
+    if (d[16] == 0) {
+        if (dn > 76) jp = d + 76, jn = dn - 76;
+    } else {
+        u32 cap = dn * 3, on = 0, p = 20;
+        out = malloc(cap);
+        while (out && p < dn) {
+            u8 ctl = d[p++];
+            for (int bit = 7; bit >= 0 && p < dn; bit--) {
+                if (!(ctl & (1 << bit))) {
+                    if (on >= cap && !(cap < FILE_MAX && (out = realloc(out, cap *= 2)))) goto lz_done;
+                    out[on++] = d[p++];
+                    continue;
+                }
+                if (p + 1 >= dn) goto lz_done;
+                u32 b1 = d[p++], b2 = d[p++], l, dist;
+                if (b1 & 0xF0) {
+                    l = (b1 >> 4) + 1;
+                    dist = (((b1 & 15) << 8) | b2) + 1;
+                } else {
+                    if (p >= dn) goto lz_done;
+                    l = 0x11 + ((b1 & 15) << 4) + (b2 >> 4);
+                    dist = (((b2 & 15) << 8) | d[p++]) + 1;
+                }
+                if (dist > on) goto lz_done;
+                while (on + l > cap) {
+                    if (cap >= FILE_MAX || !(out = realloc(out, cap *= 2))) goto lz_done;
+                }
+                for (u32 i = 0; i < l; i++, on++) out[on] = out[on - dist];
+            }
+        }
+lz_done:
+        if (out && on > 60) jp = out + 60, jn = on - 60;
+    }
+
+    u8 *r = NULL;
+    if (jp && jn > 2 && jp[0] == 0xFF && jp[1] == 0xD8 && (r = memalign(32, (jn + 31) & ~31u))) {
+        ssbb_wide = (out ? out + 52 : d + 68)[0] != 0;
+        memcpy(r, jp, jn);
+        *len = jn;
+    }
+    free(out);
+    free(d);
+    return r;
+}
+
+/* 640x480 shot taken in 16:9 mode -> 854x480 (nearest neighbour). */
+static void ssbb_stretch(set_t *s)
+{
+    img_t *im = &s->img[0];
+    if (s->n != 1 || im->w != 640 || im->h != 480 || !im->rgba) return;
+    u8 *n = malloc(854 * 480 * 4);
+    if (!n) return;
+    for (int y = 0; y < 480; y++)
+        for (int x = 0; x < 854; x++) memcpy(n + (y * 854 + x) * 4, im->rgba + (y * 640 + x * 640 / 854) * 4, 4);
+    free(im->rgba);
+    im->rgba = n;
+    im->w = 854;
+}
+
 static u8 *load_file(const char *path, u32 *len)
 {
     vfs_file f;
@@ -901,6 +982,14 @@ static u8 *load_file(const char *path, u32 *len)
         if (!u) return NULL;
         b = u;
         n = un;
+    }
+
+    ssbb_wide = false;
+    if (b && ftype_is_ssbb_shot(vfs_basename(path), n)) {
+        u8 *j = ssbb_decode(b, n, &n);
+        free(b);
+        if (!j) return NULL;
+        b = j;
     }
 
     *len = n;
@@ -1028,7 +1117,10 @@ static bool load_set(set_t *s, const char *path)
     else if (!memcmp(b, "J3D2", 4) || !memcmp(b, "J3D1", 4)) parse_j3d(s);
     else if (!memcmp(b, "\x89PNG", 4)) load_png(s);
     else if (!memcmp(b, "GIF87a", 6) || !memcmp(b, "GIF89a", 6)) load_gif(s);
-    else if (b[0] == 0xFF && b[1] == 0xD8) load_jpeg(s);
+    else if (b[0] == 0xFF && b[1] == 0xD8) {
+        load_jpeg(s);
+        if (ssbb_wide) ssbb_stretch(s);
+    }
     else if (!memcmp(b, "RIFF", 4) && s->len > 12 && !memcmp(b + 8, "WEBP", 4)) load_webp(s);
     else if ((!memcmp(b, "BNR1", 4) || !memcmp(b, "BNR2", 4)) && s->len >= 0x20 + 96 * 32 * 2) {
         s->kind = "GameCube banner";                    /* 96x32 RGB5A3 after a 0x20 byte header */

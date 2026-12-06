@@ -321,6 +321,7 @@ out, and **+** or the Actions menu to copy anything out.
 | Photoshop | `.psd` `.psb` | The flattened image |
 | PLT0 | `.plt0` | As colour swatches |
 | PNG | `.png` | |
+| Smash Bros. Brawl screenshot | `al_*.bin` | Decrypted; 16:9 shots are stretched to 854x480 |
 | Retro texture | `.txtr` | |
 | TEX0 / BRTEX | `.tex0` `.brtex` | With a `.plt0` beside it |
 | TGA | `.tga` | True-colour, grayscale and colour-mapped, raw or RLE |

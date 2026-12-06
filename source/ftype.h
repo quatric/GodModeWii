@@ -35,6 +35,8 @@ typedef enum {
 ftype_t ftype_sniff(const u8 *head, u32 n, u64 size, const char *name);
 /* The magic of an AVI or QuickTime file (the Motion-JPEG player opens it, or says it can't). */
 bool ftype_is_mjpeg(const u8 *head, u32 n);
+/* A Super Smash Bros. Brawl screenshot on the SD card (private/wii/app/RSBP/st/al_YYMMDD_HHMM.bin): AES-encrypted, no magic. */
+bool ftype_is_ssbb_shot(const char *name, u64 size);
 /* Reads the start of the file at path. FT_NONE for directories and unreadable files. */
 ftype_t ftype_detect(const char *path);
 

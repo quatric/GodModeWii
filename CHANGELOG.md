@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The image viewer opens Super Smash Bros. Brawl screenshots (`al_*.bin` in `private/wii/app/RSBP/st`): it decrypts them and stretches the 16:9 ones. Format by WiiDatabase's brawl-screenshot-converter. Not yet tried on a real Wii.
+
 ## 0.21.0
 
 - Fixed a crash (Exception DSI) when leaving GodModeWii with a USB keyboard plugged in: the keyboard driver's state was freed while it was still waiting for a key, and the next key press hit freed memory. Also in this release: the HOME menu's groups, the screensaver and Mii QR code fixes, and the cIOS installers' unpatched-ES check. Not yet tried on a real Wii.

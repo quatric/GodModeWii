@@ -2,6 +2,7 @@
  * File type detection from magic bytes. See ftype.h.
  */
 #include <string.h>
+#include <strings.h>
 
 #include "ftype.h"
 #include "vfs.h"
@@ -20,6 +21,12 @@ static bool ext_any(const char *name, const char *const *ext)
     for (int i = 0; ext[i]; i++)
         if (arc_name_has_ext(name, ext[i])) return true;
     return false;
+}
+
+bool ftype_is_ssbb_shot(const char *name, u64 size)
+{
+    return name && !strncasecmp(name, "al_", 3) && arc_name_has_ext(name, ".bin") && size >= 64 &&
+           !(size & 15) && size <= (4u << 20);
 }
 
 /* The formats that carry no magic of their own. */
@@ -58,6 +65,7 @@ static ftype_t by_name(const char *name, const u8 *h, u32 n, u64 size)
     static const char *const stream[] = { ".dsp", ".btsnd", NULL };
     static const char *const audio[] = { ".mp3", ".mp2", ".m4a", ".m4b", NULL };
     static const char *const image[] = { ".bti", ".txtr", NULL };
+    if (ftype_is_ssbb_shot(name, size)) return FT_IMAGE;
     if (ext_any(name, stream)) return FT_STREAM;
     if (ext_any(name, audio)) return FT_AUDIO;
     if (ext_any(name, image)) return FT_IMAGE;
