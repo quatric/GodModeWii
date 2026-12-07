@@ -1,40 +1,44 @@
 # GodModeWii
 
-A text-mode file manager for the **Wii** and the **Wii U's vWii mode**, in the style of [GodMode9](https://github.com/d0k3/GodMode9).
-No fancy GUI: a console, a cursor and a lot of power.
+A text-mode file manager for the **Wii** and the **Wii U's vWii mode**, in the style of
+[GodMode9](https://github.com/d0k3/GodMode9). No fancy GUI: a console, a cursor and a lot of power.
 
-Version 0.21.0, by quatric & cmyksoda. Looking for the Wii U version? See [GodModeU](https://github.com/quatric/GodModeU).
+By quatric & cmyksoda. Looking for the Wii U version? See [GodModeU](https://github.com/quatric/GodModeU).
 
 * Copy, move and delete files between every drive the console can see.
 * Open archives, disc images, saves and WADs like folders.
 * View images, 3D models, banners and layouts. Play music, sequences and videos.
-* Install WADs (to the NAND, an emulated NAND or the SD card) and Wii Menu themes, launch homebrew, and send apps and WADs over
-  the network with FTP or `wiiload`.
+* Install WADs (to the NAND, an emulated NAND or the SD card) and Wii Menu themes, launch homebrew, and send apps and
+  WADs over the network with FTP or `wiiload`.
 * Back up installed titles as WADs, saves, and the whole NAND.
 * And, only if you really mean it, change the NAND.
 
 > [!CAUTION]
-> **GodModeWii can permanently brick your console.** Writing, deleting or renaming files on the NAND (IOS, Wii Menu, boot2,
-> tickets...) can leave a Wii, or a Wii U's vWii, unable to boot.
+> **GodModeWii can permanently brick your console.** Writing, deleting or renaming files on the NAND (IOS, Wii Menu,
+> boot2, tickets...) can leave a Wii, or a Wii U's vWii, unable to boot.
 >
 > * NAND changes are **locked by default**. Copying *from* the NAND is always safe.
-> * The first time you try to change the NAND, a warning appears and you must enter the [Konami code](#konami-code). It then
->   stays unlocked until you exit or lock it again from the HOME menu.
+> * The first time you try to change the NAND, a warning appears and you must enter the [Konami code](#konami-code). It
+>   then stays unlocked until you exit or lock it again from the HOME menu.
 > * **Make a full NAND backup first** (GodModeWii can do it, or use BootMii) and keep a copy off the console.
-> * There is no warranty. What you do with it is your responsibility. If you aren't sure what a file does, leave it alone.
+> * There is no warranty. What you do with it is your responsibility. If you aren't sure what a file does, leave it
+>   alone.
 
 ## Install
 
 1. Download `GodModeWii.zip` from the [latest release](../../releases/latest).
-2. Extract it to the root of your SD card or USB drive. This puts `boot.dol` and `meta.xml` in `apps/GodModeWii/`. (To send it with `wiiload` instead, use `GodModeWii_wiiload.zip`: one `GodModeWii` folder, since wiiload doesn't take an app inside a folder called `apps`.)
+2. Extract it to the root of your SD card or USB drive. This puts `boot.dol` and `meta.xml` in `apps/GodModeWii/`. To
+   send it with `wiiload` instead, use `GodModeWii_wiiload.zip`, which holds a single `GodModeWii` folder, since wiiload
+   doesn't take an app inside a folder called `apps`.
 3. Start GodModeWii from the **Homebrew Channel**.
 
-Starting from the Homebrew Channel (IOS58 with HW_AHBPROT disabled) gives GodModeWii full NAND permissions and access to the
-SEEPROM and the disc drive. Started any other way, SD and USB still work and the NAND can be browsed with limited permissions.
+Starting from the Homebrew Channel (IOS58 with HW_AHBPROT disabled) gives GodModeWii full NAND permissions and access to
+the SEEPROM and the disc drive. Started any other way, SD and USB still work and the NAND can be browsed with limited
+permissions.
 
-**On a Wii U**, run it from the vWii Homebrew Channel. NAND access works as in FSToolBox-Mod, and the SD card and USB ports work.
-SD Gecko, memory cards, the SEEPROM and the disc drive don't exist inside vWii and show as unavailable. The vWii NAND is just as
-easy to brick as a Wii's, and a bricked vWii may need the Wii U's own recovery tools.
+**On a Wii U**, run it from the vWii Homebrew Channel. NAND access works as in FSToolBox-Mod, and the SD card and USB
+ports work. SD Gecko, memory cards, the SEEPROM and the disc drive don't exist inside vWii and show as unavailable. The
+vWii NAND is just as easy to brick as a Wii's, and a bricked vWii may need the Wii U's own recovery tools.
 
 ## Drives
 
@@ -52,27 +56,13 @@ Every drive is shown with its free space and a usage bar.
 | USB drives | `usb1:/` to `usb8:/` | Every port, every drive behind a hub, every LUN of a card reader |
 | Wii NAND | `nand:/` | Read-only until unlocked with the Konami code |
 
-An emulated NAND opens as folders, like the real one but with nothing to unlock. **Title info** works on its title folders, its
-`RFL_DB.dat` opens in the Mii viewer (plaza and Parade), and WADs install into it from a WAD's menu.
+An emulated NAND opens as folders, like the real one but with nothing to unlock. **Title info** works on its title
+folders, its `RFL_DB.dat` opens in the Mii viewer (plaza and Parade), and WADs install into it from a WAD's menu.
 
-An audio CD in a USB CD / DVD drive shows its tracks as `.wav` files named after the songs, such as `03 Nicotine.wav`.
-The names come from MusicBrainz, looked up the first time you open the disc if the Wii is online, and are kept in
-`GodModeWii/cdnames/` on the SD card so each disc is looked up only once. The disc's CD-TEXT fills in anything
-MusicBrainz doesn't have. **Look up an audio CD's names on MusicBrainz again** in the Discs menu asks again, bringing the
-network up if it isn't already. Playing a track plays the disc from there:
+An audio CD in a USB CD / DVD drive shows its tracks as `.wav` files named after the songs. See [Audio CDs](#audio-cds).
 
-* - / +: previous / next track. - in a track's first 3 seconds goes to the track before it; after that it restarts the
-  track.
-* Left / Right: rewind / fast-forward.
-* 1: repeat off / all / one.
-* 2: shuffle.
-* Up / Down: the visualizer, in place of the track list.
-
-Copying a track to the SD card rips it, with its title, artist, album and track number in the file's tags. A frame the
-drive can't read plays as silence instead of stopping the track.
-
-FAT, FAT32, exFAT and NTFS are read / write. ext2/3/4, HFS+, APFS, XFS, OpenZFS and Wii U WFS are read-only. Details, including
-how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
+FAT, FAT32, exFAT and NTFS are read / write. ext2/3/4, HFS+, APFS, XFS, OpenZFS and Wii U WFS are read-only. Details,
+including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 
 ## Features
 
@@ -86,17 +76,22 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Disk usage: a folder's entries by total size, with a share bar
 * Text viewer and hex viewer
 * In-place text and hex editors (edits are only written when you save)
-* Hex compare: a file against the one on the clipboard, side by side, the differing bytes in red (**A** / **1** jump to the next / previous one)
-* Replace a file's contents with the copied file, or inject the copied file into it at an offset (GodMode9's "inject data")
-* Zip files and folders (everything in them) from Actions > More: deflated, with files that are compressed already stored as they are
-* Title info for WADs, TMDs, tickets and installed titles: title ID, version, IOS, region, access rights, contents, ticket and signatures, like ShowMiiWads or NUSD show them
+* Hex compare: a file against the one on the clipboard, side by side, the differing bytes in red (**A** / **1** jump to
+  the next / previous one)
+* Replace a file's contents with the copied file, or inject the copied file into it at an offset (GodMode9's "inject
+  data")
+* Zip files and folders (everything in them) from Actions > More: deflated, with files that are compressed already
+  stored as they are
+* Title info for WADs, TMDs, tickets and installed titles: title ID, version, IOS, region, access rights, contents,
+  ticket and signatures, like ShowMiiWads or NUSD show them
 * Copying from a disc carries on past read errors and lists the bad sectors
 * Deleting read-only FAT files and folders
 * Clickable hints along the bottom of each screen (point and press **A**)
 
 **Drives and file systems**
 
-* SD card, USB drives (up to 8 volumes, hubs and card readers), SD Gecko, GameCube memory cards, the disc, the SEEPROM and the NAND
+* SD card, USB drives (up to 8 volumes, hubs and card readers), SD Gecko, GameCube memory cards, the disc, the SEEPROM
+  and the NAND
 * FAT, FAT32, exFAT and NTFS read / write
 * ext2/3/4, HFS+, APFS, XFS, OpenZFS and Wii U WFS read-only
 * Disk images and partitions (MBR, GPT, Apple partition map) opened as folders
@@ -118,8 +113,10 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Images in every GX format, PNG, JPEG, 3DS MPO, WebP, TGA, BMP, GIF and PSD
 * Banners and layouts (BRLYT with BRLAN animations)
 * Audio: BRSTM, BCSTM, BFSTM, DSP, WAV, MP3, M4A, FLAC, Ogg Vorbis and more
-* Fast-forward and rewind in the audio player, and visualizers (Up / Down): spectrum, oscilloscope, spectrogram and a stereo goniometer with level meters
-* Audio CDs in a USB CD / DVD drive, played like a CD player (track list, previous / next, repeat, shuffle), with the album, artist and track names from MusicBrainz or the disc's CD-TEXT
+* Fast-forward and rewind in the audio player, and visualizers (Up / Down): spectrum, oscilloscope, spectrogram and a
+  stereo goniometer with level meters
+* Audio CDs in a USB CD / DVD drive, played like a CD player, with the names from MusicBrainz or CD-TEXT (see [Audio
+  CDs](#audio-cds))
 * Tracker modules: `.mod`, `.s3m`, `.xm`, `.it`
 * MIDI with SoundFonts, and BRSAR game sequences
 * Video: Mobiclip, THP, Flipnote and Photo Channel (Motion-JPEG) videos, with sound
@@ -137,16 +134,21 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Install Wii Menu themes (`.csm`, `.mym`) with backups
 * Build a `.csm` from a `.mym` without touching the NAND
 * Launch homebrew (`.dol`, `.elf`) with its `meta.xml` arguments
-* Favorite apps: on a `.dol`, `.elf` or an app's folder, *Add to HOME menu favorites* (Actions > More) puts it in HOME > Favorite apps, to start from anywhere
-* Development console (RVT) programs run on a retail Wii: Error 002 is patched out of dev-kit (NDEV) ELFs and DOLs as they load,
-  before they ever reach the Wii, the way USB Loader GX's anti-002 does it
-* Development console WADs are converted for a retail Wii as they install, and the dev common key opens their WADs and RVT-R discs
+* Favorite apps: on a `.dol`, `.elf` or an app's folder, *Add to HOME menu favorites* (Actions > More) puts it in HOME >
+  Favorite apps, to start from anywhere
+* Development console (RVT) programs run on a retail Wii: Error 002 is patched out of dev-kit (NDEV) ELFs and DOLs as
+  they load, before they ever reach the Wii, the way USB Loader GX's anti-002 does it
+* Development console WADs are converted for a retail Wii as they install, and the dev common key opens their WADs and
+  RVT-R discs
 * Boot a Wii game disc with TinyLoad
-* Dump a disc to ISO like CleanRip: GameCube, Wii (single and dual layer), DVD-Video (CSS decrypted with libdvdcss)
-  and data DVDs / CDs, from the Wii's drive or a USB CD / DVD drive; damaged discs are retried sector by sector, then
-  filled with 0x55 and logged; split into 4 GB parts on FAT32, one file on exFAT / NTFS; CRC32, MD5 and SHA-1 to check on redump.info.
-  A spiral shows each part of the disc as it's read, dvdisaster style, green when good and red when not (**1** hides it); a
-  disc whose first 8 MB won't read at all is stopped there instead of writing gigabytes of 0x55
+* Dump a disc to ISO like CleanRip: GameCube, Wii (single and dual layer), DVD-Video (CSS decrypted with libdvdcss) and
+  data DVDs / CDs, from the Wii's drive or a USB CD / DVD drive
+  * Damaged discs are retried sector by sector, then filled with 0x55 and logged. A disc whose first 8 MB won't read at
+    all is stopped there instead of writing gigabytes of 0x55.
+  * Split into 4 GB parts on FAT32, one file on exFAT / NTFS, with CRC32, MD5 and SHA-1 to check on
+    [redump.org](http://redump.org/)
+  * A spiral shows each part of the disc as it's read, dvdisaster style, green when good and red when not (**1** hides
+    it)
 * Save data is never deleted, and is backed up before a title is installed over
 
 **Backups**
@@ -157,13 +159,24 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Import a `data.bin` save to the NAND, even for a game or channel that has never been started
 * Back up the whole NAND as a BootMii `nand.bin`, with no BootMii needed
 * Back up the console keys only
-* Console info: model, region, serial and boot2's version; boot1's revision (a–d), bad blocks in the boot blocks and what
-  each boot2 copy is (official, BootMii, RGD SDBoot / NANDBoot), read from the NAND chip
+* Console info: model, region, serial and boot2's version; boot1's revision (a to d), bad blocks in the boot blocks and
+  what each boot2 copy is (official, BootMii, RGD SDBoot / NANDBoot), read from the NAND chip
 * Edit `setting.txt` (region, video, model, serial), backed up first
 * Install or update HBC Reborn from its latest GitHub release, replacing the installed Homebrew Channel in place
-* Install GodModeWii's forwarder channel (GMWA, made by Jaxi: github.com/cmyksoda/godmodewii-forwarder-channel) from its latest GitHub release, the Wii or vWii version for this console (CONSOLE menu).
-* Install the latest d2x cIOS in one go (CONSOLE menu), over the network, for the Wii or the vWii: Nintendo's base IOS 56, 57, 58 and 38 are downloaded, checked, patched and given the d2x modules as the d2x cIOS installer does, into slots 249, 250, 251 and 248 (the slots and bases wii.hacks.guide/cios uses), at the recipe's own revision (21011 for d2x v11-beta3) rather than the guide's 65535, so a cIOS with a higher revision isn't replaced. Credit: d2x by davebaol, Xflak and contributors (github.com/wiidev/d2x-cios), the installer's recipe by davebaol and xperia64.
-* Install patched IOS (CONSOLE menu): a SysCheck-like scan, then the missing, stubbed or unpatched IOS of ModMii's set installed as patched IOS (fakesign, ES_Identify, NAND permissions and version check patched in the ES module, as libWiiSharp / Sharpii do), each at the last version Nintendo made for that console type (the vWii has its own), never older than what is installed.
+* Install [GodModeWii's forwarder channel](https://github.com/cmyksoda/godmodewii-forwarder-channel) (GMWA, by Jaxi)
+  from its latest GitHub release, the Wii or vWii version for this console (CONSOLE menu)
+* Install the latest [d2x cIOS](https://github.com/wiidev/d2x-cios) in one go (CONSOLE menu), over the network, for the
+  Wii or the vWii
+  * Nintendo's base IOS 56, 57, 58 and 38 are downloaded, checked, patched and given the d2x modules as the d2x cIOS
+    installer does, into slots 249, 250, 251 and 248 (the slots and bases
+    [wii.hacks.guide](https://wii.hacks.guide/cios) uses)
+  * They get the recipe's own revision (21011 for d2x v11-beta3) rather than the guide's 65535, so a cIOS with a higher
+    revision isn't replaced
+* Install patched IOS (CONSOLE menu): a SysCheck-like scan, then the missing, stubbed or unpatched IOS of ModMii's set
+  * Each is installed with fakesign, ES_Identify, NAND permissions and the version check patched in its ES module, as
+    libWiiSharp / Sharpii do
+  * Each is the last version Nintendo made for that console type (the vWii has its own), never older than what is
+    installed
 
 **Network**
 
@@ -174,15 +187,19 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 
 **HOME menu extras**
 
-* Miis: the Mii Channel's plaza, the Mii Parade (the Miis the Wii has met) and the ten Miis on each Wii Remote, exported as `.miigx`
-* A Mii as a QR code that Mii Maker on a 3DS or Wii U scans (converted to their format and encrypted as they expect), on the screen or saved as a PNG; copied to a Wii Remote (its memory backed up first), onto this
-  Wii, or off a Wii Remote (MIIS, press **-**)
+* Miis: the Mii Channel's plaza, the Mii Parade (the Miis the Wii has met) and the ten Miis on each Wii Remote, exported
+  as `.miigx`
+* A Mii as a QR code that Mii Maker on a 3DS or Wii U scans (converted to their format and encrypted as they expect), on
+  the screen or saved as a PNG; copied to a Wii Remote (its memory backed up first), onto this Wii, or off a Wii Remote
+  (MIIS, press **-**)
 * Gold pants: make a Mii in the Mii Channel "special" or normal again (MIIS, press **-**)
-* Miis import: a Mii file into the Mii Channel plaza or the Mii Parade, or a whole folder of them into the Parade (ACTIONS > Import Miis)
+* Miis import: a Mii file into the Mii Channel plaza or the Mii Parade, or a whole folder of them into the Parade
+  (ACTIONS > Import Miis)
 * Sketchpad: draw with the pointer, a mouse, a pen tablet or a uDraw GameTablet
 * Voice memos with a Wii Speak or a USB microphone
-* IR remote: TV, receiver and set-top box codes from the sensor bar (the Logitech Harmony archive's 259,000 remotes, with search), on any controller's buttons, in named
-  presets, sent with OptimizeIR's timing; several presets can be deleted at once
+* IR remote: TV, receiver and set-top box codes from the sensor bar (the Logitech Harmony archive's 259,000 remotes,
+  with search), on any controller's buttons, in named presets, sent with OptimizeIR's timing; several presets can be
+  deleted at once
 * Set the clock from the internet (SNTP), with the time zone guessed and adjustable
 * Boot BootMii or Priiloader's menu, or go straight to the Wii Menu, when they're installed
 * Screenshots: press **1** and **2** together, saved as PNGs in `GodModeWii/screenshots/`
@@ -194,14 +211,15 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Sound effects (off until you turn them on) and the disc slot light (can be turned off)
 * A clock in the top bar of the browser
 * Lock the NAND again, remount drives, restart, exit
-* The HOME menu keeps FTP, Wiiload and Remount drives up top, then the groups: discs, saves and backups, console and system, tools, settings, and Exit / power... the ways out
+* The HOME menu keeps FTP, Wiiload and Remount drives up top, then the groups: discs, saves and backups, console and
+  system, tools, settings, and exit and power
 * Checking for an update runs in the background after start-up, so the Wii boots straight into the browser
 
 **Safety and input**
 
 * The NAND is locked behind a Konami code, with an optional "always allow" mode
-* A brick guard that refuses changes that would certainly brick the Wii (the Wii Menu, its IOS, their tickets, `/sys`, `/shared1`,
-  `SYSCONF` and the NAND's top folders), even in Risky Mode
+* A brick guard that refuses changes that would certainly brick the Wii (the Wii Menu, its IOS, their tickets, `/sys`,
+  `/shared1`, `SYSCONF` and the NAND's top folders), even in Risky Mode
 * The write permission level shown by the colour of the tag on the top bar (see below)
 * Every controller slot works: four Wii Remotes, four GameCube pads, and the Wii U pads
 * The console's own buttons work the menus with no controller at all (see below)
@@ -214,12 +232,13 @@ The details of each are in [docs/FEATURES.md](docs/FEATURES.md), [docs/FORMATS.m
 
 ## What it can open
 
-Press **A** on a file and the viewer is chosen by **what is inside the file**, not by its name. Renamed files still open.
+Press **A** on a file and the viewer is chosen by **what is inside the file**, not by its name. Renamed files still
+open.
 
 ### Archives and disc images
 
-These open like folders, read-only. Archives nest, for example `sd:/x.wad|/00000001.app|/meta/banner.bin`. Press **B** to go back
-out, and **+** or the Actions menu to copy anything out.
+These open like folders, read-only. Archives nest, for example `sd:/x.wad|/00000001.app|/meta/banner.bin`. Press **B**
+to go back out, and **+** or the Actions menu to copy anything out.
 
 **Nintendo archives**
 
@@ -414,15 +433,36 @@ out, and **+** or the Actions menu to copy anything out.
 | Mario Kart Wii KMP | `.kmp` | |
 | MSBT | `.msbt` | |
 
-The viewers only look and listen. Nothing is converted or repacked (that's [nintoolbox](https://github.com/quatric/nintoolbox)'s
-job). Each viewer's buttons are in [docs/FORMATS.md](docs/FORMATS.md).
+The viewers only look and listen. Nothing is converted or repacked (that's
+[nintoolbox](https://github.com/quatric/nintoolbox)'s job). Each viewer's buttons are in
+[docs/FORMATS.md](docs/FORMATS.md).
+
+## Audio CDs
+
+An audio CD in a USB CD / DVD drive shows its tracks as `.wav` files named after the songs, such as `03 Nicotine.wav`.
+The names come from MusicBrainz, looked up the first time you open the disc if the Wii is online, and are kept in
+`GodModeWii/cdnames/` on the SD card so each disc is looked up only once. The disc's CD-TEXT fills in anything
+MusicBrainz doesn't have. *Look up an audio CD's names on MusicBrainz again* in the Discs menu asks again, bringing the
+network up if it isn't already.
+
+Playing a track plays the disc from there:
+
+* **-** / **+**: previous / next track. **-** in a track's first 3 seconds goes to the track before it; after that it
+  restarts the track.
+* Left / Right: rewind / fast-forward.
+* **1**: repeat off / all / one.
+* **2**: shuffle.
+* Up / Down: the visualizer, in place of the track list.
+
+Copying a track to the SD card rips it, with its title, artist, album and track number in the file's tags. A frame the
+drive can't read plays as silence instead of stopping the track.
 
 ## Installing with Wiiload
 
-Wiiload sends things to the Wii over the network, or over a USB Gecko in a memory card slot, and installs them on the **SD
-card, a USB drive or an SD Gecko** (press **1** on the Wii for the next drive). The Wii warns when the Homebrew Channel can't
-load apps from that drive (not FAT, not the first partition, not the first USB drive). On the Wii, open HOME → *Wiiload*, then
-from your computer:
+Wiiload sends things to the Wii over the network, or over a USB Gecko in a memory card slot, and installs them on the
+**SD card, a USB drive or an SD Gecko** (press **1** on the Wii for the next drive). The Wii warns when the Homebrew
+Channel can't load apps from that drive (not FAT, not the first partition, not the first USB drive). On the Wii, open
+HOME → *Wiiload*, then from your computer:
 
 ```sh
 zip -r myapp.zip myapp
@@ -430,7 +470,8 @@ WIILOAD=tcp:192.168.1.23 wiiload myapp.zip
 WIILOAD=/dev/ttyUSB0 wiiload myapp.zip     # over a USB Gecko (COMn on Windows)
 ```
 
-* **Apps:** a `.dol` / `.elf`, or a `.zip` / `.7z` / `.rar` holding a program, is installed to `apps/<name>/` on the drive.
+* **Apps:** a `.dol` / `.elf`, or a `.zip` / `.7z` / `.rar` holding a program, is installed to `apps/<name>/` on the
+  drive.
 * **WADs:** install them to the NAND, or to the SD card (wad2bin), or leave them as files.
 * **Archives of files** (WADs, `private/`, `apps/`...) are unpacked onto the drive the way the FTP install server does.
 * **Anything else** is saved at the root of the drive.
@@ -451,8 +492,8 @@ See [docs/NETWORK.md](docs/NETWORK.md) for the full rules.
 | D-Pad Up / Down | Move (hold to scroll) |
 | **HOME** | HOME menu (B goes back a level, HOME closes it) |
 
-**To copy or move:** copy (**+**) or cut (**-**), browse to the destination, and press **A** on the green `Paste` row at the top. A
-copy stays in the clipboard so you can paste it in several places. **1** on the `Paste` row empties it.
+**To copy or move:** copy (**+**) or cut (**-**), browse to the destination, and press **A** on the green `Paste` row at
+the top. A copy stays in the clipboard so you can paste it in several places. **1** on the `Paste` row empties it.
 
 **Other controllers:**
 
@@ -464,12 +505,13 @@ copy stays in the clipboard so you can paste it in several places. **1** on the 
 | USB keyboard | C (copy) | V (cut) | X | Y | Enter / Backspace / Esc, arrows to move |
 | Wii U GamePad, Pro Controller | R, ZR, + | L, ZL, - | Y | X | A / B / HOME |
 
-The GamePad, Pro Controller and PS3 pad work in release builds but are untested on real hardware. Wii Remotes have to be synced
-in the Wii Menu first: libogc2 can't pair new ones.
+The GamePad, Pro Controller and PS3 pad work in release builds but are untested on real hardware. Wii Remotes have to be
+synced in the Wii Menu first: libogc2 can't pair new ones.
 
 **Screenshot:** **1** and **2** together, anywhere. A lone **1** or **2** still works as usual.
 
-**The console's buttons** (when no controller is connected; the HOME menu's *Settings > Console buttons work the menus* sets: with no controller, always, or off):
+**The console's buttons** (when no controller is connected; the HOME menu's *Settings > Console buttons work the menus*
+sets: with no controller, always, or off):
 
 | Button | Does |
 | --- | --- |
@@ -482,8 +524,8 @@ in the Wii Menu first: libogc2 can't pair new ones.
 
 ### Write permission levels
 
-Like GodMode9, the tag at the right of the top bar says what GodModeWii is allowed to change. Only the tag takes the colour; the bar
-keeps your theme's.
+Like GodMode9, the tag at the right of the top bar says what GodModeWii is allowed to change. Only the tag takes the
+colour; the bar keeps your theme's.
 
 | Tag | Colour | Means |
 | --- | --- | --- |
@@ -492,8 +534,8 @@ keeps your theme's.
 | `CONSOLE DATA` | Magenta | Unlocked, and you're in console-unique data (the keys, the SEEPROM, `/sys`, `/shared2/sys`, the Wii Menu's data) |
 | `FORCED` | Red | Risky Mode was forced on at start-up: nothing asks first |
 
-GodMode9's orange is magenta here, since the Wii's console has eight colours. Whatever the level, the brick guard still refuses the
-few changes that would leave the Wii unbootable.
+GodMode9's orange is magenta here, since the Wii's console has eight colours. Whatever the level, the brick guard still
+refuses the few changes that would leave the Wii unbootable.
 
 ### Konami code
 
@@ -503,25 +545,26 @@ It appears by itself the first time you try to change the NAND. On the D-Pad, th
 
 HOME cancels. Once entered, the NAND stays unlocked for the rest of the session.
 
-**Always allow dangerous actions:** enter the same code while the "Looking for drives..." screen is up at start-up. It says *Risky
-mode forced on* once, and from then on nothing asks for a warning or the code again. Enter it at start-up once more to turn it off.
-(It's saved as `force.cfg` in `apps/GodModeWii/` on the SD card.) Take your time: a code that is part way in keeps the screen up
-for up to 15 seconds.
+**Always allow dangerous actions:** enter the same code while the "Looking for drives..." screen is up at start-up. It
+says *Risky mode forced on* once, and from then on nothing asks for a warning or the code again. Enter it at start-up
+once more to turn it off. (It's saved as `force.cfg` in `apps/GodModeWii/` on the SD card.) Take your time: a code that
+is part way in keeps the screen up for up to 15 seconds.
 
-**IR remote shortcut:** hold **1** (Y on a GamePad, Classic or GameCube pad) while GodModeWii starts to go straight to the IR
-remote with the last preset. In the remote, **HOME + Left / Right** switches preset and the controller buzzes once per preset
-number, so you can change it with the TV on another input; **HOME** on its own leaves.
+**IR remote shortcut:** hold **1** (Y on a GamePad, Classic or GameCube pad) while GodModeWii starts to go straight to
+the IR remote with the last preset. In the remote, **HOME + Left / Right** switches preset and the controller buzzes
+once per preset number, so you can change it with the TV on another input; **HOME** on its own leaves.
 
 ## Status
 
 Developed against devkitPPC / libogc and tested mostly in Dolphin.
 
-**Tried on a Wii U (vWii):** the SD card; FAT32, NTFS and ext4 USB drives; a Wii U USB drive read with GodModeU's saved keys; the
-FTP server; exporting Miis.
+**Tried on a Wii U (vWii):** the SD card; FAT32, NTFS and ext4 USB drives; a Wii U USB drive read with GodModeU's saved
+keys; the FTP server; exporting Miis.
 
-**Not yet verified on real hardware** (please report what you see): the boot1 / boot2 check, installing HBC Reborn, the d2x cIOS and patched IOS installers, multi-drive and multi-LUN USB, SD Gecko, Wiiload over a USB Gecko, the SEEPROM / OTP
-readers and the Console Keys drive, disc browsing, archives (zip / 7z / RAR, RVZ / WIA, Retro PAK), the model viewer, the audio
-player, the extra controllers, and the IR remote (sent from the sensor bar).
+**Not yet verified on real hardware** (please report what you see): the boot1 / boot2 check, installing HBC Reborn, the
+d2x cIOS and patched IOS installers, multi-drive and multi-LUN USB, SD Gecko, Wiiload over a USB Gecko, the SEEPROM /
+OTP readers and the Console Keys drive, disc browsing, archives (zip / 7z / RAR, RVZ / WIA, Retro PAK), the model
+viewer, the audio player, the extra controllers, and the IR remote (sent from the sensor bar).
 
 Known limits for each area (drives, discs, memory cards, archives, keys, disk file systems, PDF, EPUB...) are in
 [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
@@ -537,23 +580,26 @@ export DEVKITPPC=$DEVKITPRO/devkitPPC
 make
 ```
 
-This writes `GodModeWii.dol` and a much smaller self-extracting `GodModeWii-xz.dol` (copy it as `boot.dol`). Optional features
-(exFAT, ext4, NTFS, extra controllers), testing in Dolphin and CI are covered in [docs/BUILDING.md](docs/BUILDING.md).
+This writes `GodModeWii.dol` and a much smaller self-extracting `GodModeWii-xz.dol` (copy it as `boot.dol`). Optional
+features (exFAT, ext4, NTFS, extra controllers), testing in Dolphin and CI are covered in
+[docs/BUILDING.md](docs/BUILDING.md).
 
 ## Credits
 
-GodModeWii is by quatric & cmyksoda, with ideas and testing from 1nicboy and Sowden, and it stands on a lot of other people's work. Thank you! Details, licences and file names are
-in [docs/CREDITS.md](docs/CREDITS.md).
+GodModeWii is by quatric & cmyksoda, with ideas and testing from 1nicboy and Sowden, and it stands on a lot of other
+people's work. Thank you! Details, licences and file names are in [docs/CREDITS.md](docs/CREDITS.md).
 
 **Code included**
 
-* [CleanRip](https://github.com/emukidid/cleanrip) (emu_kidid) and [spycrab's CleanRip](https://github.com/spycrab/cleanrip): how the disc dumper gets past read errors
+* [CleanRip](https://github.com/emukidid/cleanrip) (emu_kidid) and [spycrab's
+  CleanRip](https://github.com/spycrab/cleanrip): how the disc dumper gets past read errors
 * [csm-installer](https://github.com/Naim2000/csm-installer) (Naim2000): the Wii Menu theme installer
 * [devkitPro](https://devkitpro.org/): devkitPPC, libogc2 and libfat
 * [dolxz](https://github.com/FIX94/dolxz) (FIX94): the small self-extracting `.dol`
 * [dr_libs](https://github.com/mackron/dr_libs) (David Reid): WAV, MP3 and FLAC decoding
   * [minimp3](https://github.com/lieff/minimp3) (lieff)
-* [FSToolBox-Mod](https://github.com/WiiDatabase/FSToolBox-Mod) (WiiDatabase.de team, nickasa, Lupo96): NAND access on the Wii and vWii
+* [FSToolBox-Mod](https://github.com/WiiDatabase/FSToolBox-Mod) (WiiDatabase.de team, nickasa, Lupo96): NAND access on
+  the Wii and vWii
 * [GameTDB](https://www.gametdb.com): box and disc art
 * [GlowWii](https://github.com/larsenv/GlowWii) (larsenv): the disc slot light, and the controller input layer
 * [libdvdcss](https://www.videolan.org/developers/libdvdcss.html) (VideoLAN): DVD-Video decryption in the disc dumper
@@ -562,7 +608,8 @@ in [docs/CREDITS.md](docs/CREDITS.md).
 * libruntimeiospatch (Nano, Joseph Jordan, damysteryman, DarkMatterCore, megazig, FIX94): the IOS patch patterns
 * [libwbfs](https://github.com/kwiirk/wbfs) (Kwiirk, Waninkoko): the WBFS layout
 * libwiidrc, libwupc (FIX94) and libsicksaxis (xerpi): GamePad, Pro Controller and PS3 pad support
-* [Logitech Harmony IR archive](https://github.com/pickysysadmin/logitech-harmony-ir-archive) (CC0): the IR remote's device list, as `irdb.dat`
+* [Logitech Harmony IR archive](https://github.com/pickysysadmin/logitech-harmony-ir-archive) (CC0): the IR remote's
+  device list, as `irdb.dat`
 * [lwext4](https://github.com/gkostka/lwext4) (Grzegorz Kostka) and Extrems' libdvm ext4 driver: ext2/3/4 drives
 * [MiiKit](https://github.com/cmyksoda/MiiKit) (cmyksoda, from hbc-reborn's sdk/mii): the Mii faces
 * [MoonShell](https://www.gamebrew.org/wiki/Moonshell) (Moonlight): the interface sound effects
@@ -570,8 +617,11 @@ in [docs/CREDITS.md](docs/CREDITS.md).
 * OptimizeIR and SingIR (Dakota Thorpe): the IR remote's sensor bar transmitter
 * [PictoCard](https://github.com/larsenv/PictoCard-Client) (larsenv): the sketchpad's palette, brushes and tools
 * Priiloader (Dacoslove): USB keyboard handling and the vWii check, via GlowWii
-* [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (Project Nayuki, MIT): the Mii QR codes
-* [SaveGame Manager GX](https://github.com/Cyan-Coding/savegame-manager-gx), [GCMM](https://github.com/suloku/gcmm) and GerbilSoft's [rom-properties](https://github.com/GerbilSoft/rom-properties): save icon and banner formats for the save manager
+* [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (Project Nayuki, MIT): the Mii QR
+  codes
+* [SaveGame Manager GX](https://github.com/Cyan-Coding/savegame-manager-gx), [GCMM](https://github.com/suloku/gcmm) and
+  GerbilSoft's [rom-properties](https://github.com/GerbilSoft/rom-properties): save icon and banner formats for the save
+  manager
 * [TinyLoad](https://wiibrew.org/wiki/TinyLoad) (marcan and others, with the USB Gecko kit): the game disc loader
 * [TinySoundFont](https://github.com/schellingb/TinySoundFont) (Bernhard Schelling): MIDI playback
   * [SFZero](https://github.com/stevefolta/SFZero) (Steve Folta) and the earlevel.com biquad filter
@@ -579,25 +629,35 @@ in [docs/CREDITS.md](docs/CREDITS.md).
 * TiVo: the easter-egg interface sounds
 * [unarr](https://github.com/selmf/unarr) (selmf and contributors): zip, 7z and RAR readers
   * LZMA SDK (Igor Pavlov) and The Unarchiver's XADMaster code
-* [wii-mobiclip-player](https://github.com/quatric/wii-mobiclip-player) (quatric): the Mobiclip, THP and Flipnote players
-  * FFmpeg's Mobiclip decoder (Florian Nouwt, Adib Surani, Paul B Mahol), PlayMobic, MobiclipDecoder and Gericom's x264 fork, WiiLink24's FFmpeg fork
+* [wii-mobiclip-player](https://github.com/quatric/wii-mobiclip-player) (quatric): the Mobiclip, THP and Flipnote
+  players
+  * FFmpeg's Mobiclip decoder (Florian Nouwt, Adib Surani, Paul B Mahol), PlayMobic, MobiclipDecoder and Gericom's x264
+    fork, WiiLink24's FFmpeg fork
   * NanoJPEG (Martin J. Fiedler) and Tremor
-* [WiiIR](https://github.com/dakotath/WiiIR) (Dakota Thorpe, used with permission), through [libwiiir](https://github.com/quatric/libwiiir): the IR remote's sender and its irdb.xml schema
-* [YAWM ModMii Edition](https://github.com/modmii/YAWM-ModMii-Edition) (OverjoY, blackb0x, scooby74029, Peter0x44, XFlak): the WAD installer, brick checks and the `.dol` / `.elf` launcher
+* [WiiIR](https://github.com/dakotath/WiiIR) (Dakota Thorpe, used with permission), through
+  [libwiiir](https://github.com/quatric/libwiiir): the IR remote's sender and its irdb.xml schema
+* [YAWM ModMii Edition](https://github.com/modmii/YAWM-ModMii-Edition) (OverjoY, blackb0x, scooby74029, Peter0x44,
+  XFlak): the WAD installer, brick checks and the `.dol` / `.elf` launcher
 * [Zstandard](https://github.com/facebook/zstd) (Meta): RVZ decoding, with xxHash and Finite State Entropy (Yann Collet)
 
 **Formats and references**
 
 * AJPG / ODH: from the mobipeg FFmpeg fork
 * Apple's APFS reference and TN1150 (HFS+), the kernel.org ext4 and XFS documents, the OpenZFS format description
+* [d2x cIOS](https://github.com/wiidev/d2x-cios) (davebaol, Xflak and contributors): the cIOS the CONSOLE menu
+  installs, with the d2x cIOS installer's recipe (davebaol and xperia64)
 * [dlc-wad-splitter](https://github.com/DarkMatterCore/dlc-wad-splitter) (DarkMatterCore): the split DLC WAD layout
 * GCMM (suloku): the memory card viewer and `.gci` format
+* [GodModeWii forwarder channel](https://github.com/cmyksoda/godmodewii-forwarder-channel) (Jaxi): the channel the
+  CONSOLE menu installs
 * [HSDLib](https://github.com/Ploaj/HSDLib) and [Metanoia](https://github.com/Ploaj/Metanoia) (Ploaj): HSD and HSF
 * [lzo](https://www.oberhumer.com/opensource/lzo/) / lzop (Markus Oberhumer)
 * Mario Party `.bin`, Camelot STPL and texture banks, Monster Games (ExciteExtract): via nintoolbox
 * MII-FLOOD-2: the Mii Parade's list and record layout in `RFL_DB.dat`
-* [nanddumper@IOS](https://github.com/Naim2000/nanddumper_ios) (thepikachugamer, mkwcat's `/dev/sha` exploit): the NAND backup
-* [nintoolbox](https://github.com/quatric/nintoolbox) and [mobipeg](https://github.com/quatric/mobipeg) (quatric): the first-party formats, compression and file-type detection
+* [nanddumper@IOS](https://github.com/Naim2000/nanddumper_ios) (thepikachugamer, mkwcat's `/dev/sha` exploit): the NAND
+  backup
+* [nintoolbox](https://github.com/quatric/nintoolbox) and [mobipeg](https://github.com/quatric/mobipeg) (quatric): the
+  first-party formats, compression and file-type detection
 * Priiloader (DacoTaco) and BootMii (Team Twiizers): how to boot each from a program
 * [QuickLZ](http://www.quicklz.com/) (Lasse Mikkel Reinhold)
 * RFC 4330 (SNTP): the network clock
@@ -605,23 +665,28 @@ in [docs/CREDITS.md](docs/CREDITS.md).
 * SaveGame Manager GX and Dolphin's `WiiSave` and `IOSC` code: `data.bin` and the fixed keys
 * Sharpii NetCore / libWiiSharp (Leathl): WAD, U8, IMD5 and LZ77 layouts
 * The PDF 1.7, EPUB 3.2 and GIF89a specifications
-* [USB Loader GX](https://github.com/wiidev/usbloadergx) (its anti-002 patch) and ndev_to_rvl: running development console programs on a retail Wii
+* [USB Loader GX](https://github.com/wiidev/usbloadergx) (its anti-002 patch) and ndev_to_rvl: running development
+  console programs on a retail Wii
 * [vffmod](https://github.com/wii-tools/vffmod) (wii-tools) and vffdump.py (marcan): VFF
 * [VGMTrans](https://github.com/vgmtrans/vgmtrans): the BRSAR / RSEQ / RBNK / RWAR layouts
 * [wad2bin](https://github.com/DarkMatterCore/wad2bin) (DarkMatterCore): `content.bin`, `<index>.bin` and the bogus WAD
 * [wfslib / wfs-tools](https://github.com/koolkdev/wfs-tools) (koolkdev): Wii U WFS
 * WiiBrew: the Mii data, the Wii Remote's memory, Hollywood registers, SYSCONF and the SEEPROM layout
 * WiiElfFix and RVT2RVL: the dev-kit ELF and WAD fixes
-* [xyzzy-mod](https://github.com/DarkMatterCore/xyzzy-mod) (DarkMatterCore, bushing, joedj, Sven Peter, Hector Martin, John Kelley): the Console Keys drive
-* [Yet Another BlueDump MOD](https://github.com/DarkMatterCore/bluedump-mod) (DarkMatterCore, nicksasa, WiiPower): the WAD backup format
+* [xyzzy-mod](https://github.com/DarkMatterCore/xyzzy-mod) (DarkMatterCore, bushing, joedj, Sven Peter, Hector Martin,
+  John Kelley): the Console Keys drive
+* [Yet Another BlueDump MOD](https://github.com/DarkMatterCore/bluedump-mod) (DarkMatterCore, nicksasa, WiiPower): the
+  WAD backup format
 
 **Inspiration**
 
 * [dvdisaster](https://dvdisaster.jcea.es/): the disc dumper's spiral
-* [ftpii](https://code.google.com/p/ftpii/source/list) (Joseph Jordan) and [WiiXplorer](https://github.com/niuus/wiixplorer) (Dimok)
-* [GodMode9](https://github.com/d0k3/GodMode9) (d0k3) and [GodMode9i](https://github.com/DS-Homebrew/GodMode9i) (DS-Homebrew), and GodMode9's write permission colours
-* mii-qr: Miis as QR codes; jaames' mii-qr.py: the 3DS / Wii U QR code's encryption; 3dbrew: their Mii format; MiiJS (Stewared, ISC): the
-  Wii to 3DS face features
+* [ftpii](https://code.google.com/p/ftpii/source/list) (Joseph Jordan) and
+  [WiiXplorer](https://github.com/niuus/wiixplorer) (Dimok)
+* [GodMode9](https://github.com/d0k3/GodMode9) (d0k3) and [GodMode9i](https://github.com/DS-Homebrew/GodMode9i)
+  (DS-Homebrew), and GodMode9's write permission colours
+* mii-qr: Miis as QR codes; jaames' mii-qr.py: the 3DS / Wii U QR code's encryption; 3dbrew: their Mii format; MiiJS
+  (Stewared, ISC): the Wii to 3DS face features
 * MoonCalc and Morning Timer (for MoonShell): the calculator and the alarm
 * ShowMiiWads (Leathl) and NUSD: the title info screen
 * Terminal on macOS: the colour themes
@@ -630,14 +695,11 @@ in [docs/CREDITS.md](docs/CREDITS.md).
 ## License
 
 GodModeWii is released under the **GNU General Public License v3.0 or later** (see `LICENSE`), which also covers the
-GPL-3.0 / AGPL-3.0 / Apache-2.0 / LGPL-3.0 code it is built with (libwiiinput, libwiiupdate, libwiiir, unarr). Programs it
-carries and starts separately (the TinyLoad disc loader, the nanddumper@IOS stages and the app booter) keep their own GPL-2.0
-license; their source is in this repository. See `docs/CREDITS.md` for every component and its license.
-
-
----
+GPL-3.0 / AGPL-3.0 / Apache-2.0 / LGPL-3.0 code it is built with (libwiiinput, libwiiupdate, libwiiir, unarr). Programs
+it carries and starts separately (the TinyLoad disc loader, the nanddumper@IOS stages and the app booter) keep their own
+GPL-2.0 license; their source is in this repository. See `docs/CREDITS.md` for every component and its license.
 
 ## Contact
 
-- Email: quatricsoftware@gmail.com
-- Discord: https://discord.gg/GDsUqK498S
+* Email: [quatricsoftware@gmail.com](mailto:quatricsoftware@gmail.com)
+* Discord: [discord.gg/GDsUqK498S](https://discord.gg/GDsUqK498S)
