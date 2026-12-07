@@ -138,28 +138,28 @@ static void ppm_build_audio(PpmCtx *c, int frame_speed, int bgm_speed)
     double bgmrate   = PPM_FRAMERATES[bgm_speed];
     double duration  = c->frame_count / framerate;
     int master_len   = (int)ceil(duration * dst_freq);
-    long sound_off, track_ptr[4];
+    int64_t sound_off, track_ptr[4];
     uint32_t track_len[4];
     int16_t *master;
     int t, i;
 
     if (master_len <= 0) return;
-    sound_off = 0x6A0 + (long)c->frame_data_length + c->frame_count;
+    sound_off = 0x6A0 + (int64_t)c->frame_data_length + c->frame_count;
     if (sound_off % 4) sound_off += 4 - (sound_off % 4);
-    if (sound_off + 32 > c->size) return;
+    if (sound_off < 0 || sound_off + 32 > (int64_t)c->size) return;
     for (t = 0; t < 4; t++)
         track_len[t] = rl32(c->buf + sound_off + t * 4);
     track_ptr[0] = sound_off + 32;
     for (t = 1; t < 4; t++)
         track_ptr[t] = track_ptr[t-1] + track_len[t-1];
 
-    for (i = 0, t = 0; t < 4; t++) i += track_len[t];
+    for (i = 0, t = 0; t < 4; t++) i |= track_len[t] != 0;
     if (i == 0) return;
 
     master = calloc(master_len, sizeof(*master));
     if (!master) return;
 
-    if (track_len[0] > 0 && track_ptr[0] + track_len[0] <= c->size) {
+    if (track_len[0] > 0 && track_ptr[0] + (int64_t)track_len[0] <= (int64_t)c->size) {
         int raw_len, res_len;
         int16_t *raw = ppm_decode_track(c->buf + track_ptr[0], track_len[0], &raw_len);
         if (raw) {
@@ -175,7 +175,7 @@ static void ppm_build_audio(PpmCtx *c, int frame_speed, int bgm_speed)
         int se_len[3] = { 0, 0, 0 };
         double spf = (double)dst_freq / framerate;
         for (t = 1; t < 4; t++) {
-            if (track_len[t] > 0 && track_ptr[t] + track_len[t] <= c->size) {
+            if (track_len[t] > 0 && track_ptr[t] + (int64_t)track_len[t] <= (int64_t)c->size) {
                 int raw_len, res_len;
                 int16_t *raw = ppm_decode_track(c->buf + track_ptr[t], track_len[t], &raw_len);
                 if (raw) {
@@ -374,7 +374,8 @@ int ppm_open(RgbSource *out, const char *path)
 {
     PpmCtx *c;
     FILE *f;
-    long sz, sound_off;
+    long sz;
+    int64_t sound_off;
     uint16_t offset_table_length;
     int n, frame_speed, bgm_speed;
 
@@ -395,9 +396,9 @@ int ppm_open(RgbSource *out, const char *path)
     c->frame_data_length = rl32(c->buf + 4);
     c->frame_count = rl16(c->buf + 0xC) + 1;
 
-    sound_off = 0x6A0 + (long)c->frame_data_length + c->frame_count;
+    sound_off = 0x6A0 + (int64_t)c->frame_data_length + c->frame_count;
     if (sound_off % 4) sound_off += 4 - (sound_off % 4);
-    if (sound_off + 17 > c->size) goto fail;
+    if (sound_off < 0 || sound_off + 18 > (int64_t)c->size) goto fail;
     frame_speed = 8 - c->buf[sound_off + 16];
     bgm_speed   = 8 - c->buf[sound_off + 17];
     if (frame_speed < 0 || frame_speed > 8) goto fail;
