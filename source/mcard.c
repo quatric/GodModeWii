@@ -214,7 +214,8 @@ void mcard_refresh(int dev)
     }
     if (r == CARD_ERROR_WRONGDEVICE) {
         /* the slot holds a Gecko: say which, so it isn't taken for a broken card */
-        if (g_devs[chn ? DEV_GCB : DEV_GCA].mounted || (chn ? &__io_gcsdb : &__io_gcsda)->isInserted(chn ? &__io_gcsdb : &__io_gcsda))
+        DISC_INTERFACE *gd = chn ? get_io_gcsdb() : get_io_gcsda();
+        if (g_devs[chn ? DEV_GCB : DEV_GCA].mounted || (gd && gd->isInserted(gd)))
             set_note(dev, "an SD Gecko: see SD Gecko %c", 'A' + chn);
         else if (usb_isgeckoalive(chn))
             set_note(dev, "a USB Gecko: Wiiload receives over it");
