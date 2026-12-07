@@ -61,11 +61,12 @@ The names come from MusicBrainz, looked up the first time you open the disc if t
 MusicBrainz doesn't have. **Look up an audio CD's names on MusicBrainz again** in the Discs menu asks again, bringing the
 network up if it isn't already. Playing a track plays the disc from there:
 
-* Up / Down or - / +: previous / next track. Up in a track's first 3 seconds goes to the track before it; after that it
-  restarts the track.
+* - / +: previous / next track. - in a track's first 3 seconds goes to the track before it; after that it restarts the
+  track.
 * Left / Right: rewind / fast-forward.
 * 1: repeat off / all / one.
 * 2: shuffle.
+* Up / Down: the visualizer, in place of the track list.
 
 Copying a track to the SD card rips it, with its title, artist, album and track number in the file's tags. A frame the
 drive can't read plays as silence instead of stopping the track.
@@ -117,7 +118,7 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Images in every GX format, PNG, JPEG, 3DS MPO, WebP, TGA, BMP, GIF and PSD
 * Banners and layouts (BRLYT with BRLAN animations)
 * Audio: BRSTM, BCSTM, BFSTM, DSP, WAV, MP3, M4A, FLAC, Ogg Vorbis and more
-* Fast-forward and rewind in the audio player
+* Fast-forward and rewind in the audio player, and visualizers (Up / Down): spectrum, oscilloscope, spectrogram and a stereo goniometer with level meters
 * Audio CDs in a USB CD / DVD drive, played like a CD player (track list, previous / next, repeat, shuffle), with the album, artist and track names from MusicBrainz or the disc's CD-TEXT
 * Tracker modules: `.mod`, `.s3m`, `.xm`, `.it`
 * MIDI with SoundFonts, and BRSAR game sequences

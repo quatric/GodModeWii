@@ -35,6 +35,7 @@
 #include "archive.h"
 #include "arcfs.h"
 #include "cdmeta.h"
+#include "viz.h"
 #include "audio_gen.h"
 #include "seqsynth.h"
 #include "midisynth.h"
@@ -1232,6 +1233,8 @@ typedef struct {
     int order[CDM_TRACKS], pos;         /* the play order, and where cur is in it */
 } cdplay_t;
 
+static int viz_mode;                    /* the visualizer (Up / Down), kept from file to file */
+
 /* what playing one file ended with */
 enum { PG_NONE = -1, PG_STOP, PG_END, PG_NEXT, PG_PREV };
 
@@ -1246,9 +1249,9 @@ static void draw_cd(const cdplay_t *cd, int top, int cols, int rows)
     ui_field(top + 3, 2, cols - 4, "Repeat:    %-3s   Shuffle: %-3s   Names: %s",
              cd->repeat == CD_ONE ? "one" : cd->repeat == CD_ALL ? "all" : "off", cd->shuffle ? "on" : "off",
              nm->source[0] ? nm->source : "none");
-    /* the track list, the playing one in the middle when it can be */
+    /* the track list, the playing one in the middle when it can be (unless a visualizer is there) */
     int first = top + 8, last = rows - 4, shown = last - first + 1;
-    if (shown < 1) return;
+    if (shown < 1 || viz_mode) return;
     int from = cd->cur - shown / 2;
     if (from > cd->n - shown) from = cd->n - shown;
     if (from < 0) from = 0;
@@ -1306,12 +1309,12 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
     }
 
     ui_color(C_CYAN, true);
+    ui_field(rows - 3, 1, cols - 2, "A Pause  B Stop  Left/Right Rewind/Forward  Up/Down Visualizer: %s",
+             viz_name(viz_mode));
     if (cd)
-        ui_field(rows - 2, 1, cols - 2, "A Pause  B Stop  Up/Down or -/+ Track  Left/Right Rewind/Forward  "
-                 "1 Repeat  2 Shuffle");
+        ui_field(rows - 2, 1, cols - 2, "-/+ Track  1 Repeat  2 Shuffle");
     else
-        ui_field(rows - 2, 1, cols - 2, "A Pause  B Stop  1 Loop  Left/Right Rewind/Forward%s",
-                 in->channels > 2 ? "  +/- Channels" : "");
+        ui_field(rows - 2, 1, cols - 2, "1 Loop%s", in->channels > 2 ? "  +/- Channels" : "");
     ui_reset();
 }
 
@@ -1339,7 +1342,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
     int hold_steps = 0;
     bool can_seek = true;
     bool repeat = cd && cd->repeat == CD_ONE, paused = false, ended = false;
-    int pair = 0, chans[2] = { 0, nch > 1 ? 1 : 0 }, frame = 0;
+    int pair = 0, chans[2] = { 0, nch > 1 ? 1 : 0 }, frame = 0, vframe = 0;
     const char *name = vfs_basename(path);
     draw_gen(in, name, 0, false, repeat, pair, true, cd);
 #ifdef GMW_AUTOTEST
@@ -1373,6 +1376,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         if (!paused && (fifo_n >= chunk || (ended && fifo_n)) && oq_space()) {
             u32 take = fifo_n < chunk ? fifo_n : chunk;
             oq_write(fifo, take);
+            viz_feed(fifo, take, submitted);
             memmove(fifo, fifo + take * 2, (fifo_n - take) * 4);
             fifo_n -= take;
             submitted += take;
@@ -1386,11 +1390,17 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         u32 p = DetectInput(IN_DOWN);
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
             break;
-        if (cd && (p & (WPAD_BUTTON_DOWN | WPAD_BUTTON_PLUS))) {
+        if (p & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) {
+            viz_mode = (viz_mode + (p & WPAD_BUTTON_DOWN ? 1 : VIZ_MODES - 1)) % VIZ_MODES;
+            u64 played = pos_base + oq_played(submitted);
+            if (in->total) played %= in->total + 1;
+            draw_gen(in, name, played, paused, repeat, pair, true, cd);
+        }
+        if (cd && (p & WPAD_BUTTON_PLUS)) {
             result = PG_NEXT;
             break;
         }
-        if (cd && (p & (WPAD_BUTTON_UP | WPAD_BUTTON_MINUS))) {
+        if (cd && (p & WPAD_BUTTON_MINUS)) {
             /* back to the start of this track, or (in its first 3 seconds) to the one before */
             u64 at = pos_base + oq_played(submitted);
             if (at < 3ull * in->rate || !gen_seek(g, 0)) {
@@ -1471,6 +1481,8 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
             if (in->total) played %= in->total + 1;
             draw_gen(in, name, played, paused, repeat, pair, false, cd);
         }
+        if (viz_mode && (++vframe & 1))     /* about 30 times a second */
+            viz_draw(viz_mode, cd ? 10 : 12, ui_rows() - 3, 2, ui_cols() - 2, oq_played(submitted), in->rate);
     }
     (void)decoded;
 #ifdef GMW_AUTOTEST
