@@ -4,7 +4,7 @@
 
 - Visualizers in the audio player (Up / Down): spectrum bars, an oscilloscope, a scrolling spectrogram, and a stereo goniometer with level meters, for anything it plays. On an audio CD they take the track list's place, and previous / next track moved to - / +. Not yet tried on a real Wii.
 - Audio CDs in a USB CD / DVD drive play like a CD player: the track list, previous / next, repeat (off / all / one) and shuffle. The album, artist and track names come from MusicBrainz, looked up by the disc ID or, failing that, by the closest TOC. The disc's CD-TEXT fills the gaps, and the results are cached in `GodModeWii/cdnames/`. Tracks are named after their songs and carry tags when copied off, and a scratched frame plays as silence instead of stopping the track. Based on the CD player in quatric/vibribbon-wii. Not yet tried on a real Wii.
-- The image viewer opens Super Smash Bros. Brawl screenshots (`al_*.bin` in `private/wii/app/RSBP/st`): it decrypts them and stretches the 16:9 ones. Format by WiiDatabase's brawl-screenshot-converter. Not yet tried on a real Wii.
+- The image viewer opens Super Smash Bros. Brawl screenshots (`al_*.bin` in `private/wii/app/RSBP/st`): it decrypts them and stretches the 16:9 ones; 1+2 together saves the picture as a `.jpg` beside the `.bin`. Format by WiiDatabase's brawl-screenshot-converter. Not yet tried on a real Wii.
 
 ## 0.21.0
 

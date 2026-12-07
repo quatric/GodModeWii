@@ -859,7 +859,7 @@ static void load_ai(set_t *s)
  * 16 byte header and either a raw JPEG (flag byte 0 at 0x10, JPEG at 76) or LZSS (data at 20, JPEG at 60 of
  * the output). The byte 8 before the JPEG is non-zero for a 16:9 shot (640x480, stretched to 854x480).
  * Format: github.com/WiiDatabase/brawl-screenshot-converter. Returns the JPEG, or NULL. */
-static bool ssbb_wide;
+static bool ssbb_wide, ssbb_shot;
 
 static u8 *ssbb_decode(const u8 *in, u32 n, u32 *len)
 {
@@ -912,6 +912,7 @@ lz_done:
 
     u8 *r = NULL;
     if (jp && jn > 2 && jp[0] == 0xFF && jp[1] == 0xD8 && (r = memalign(32, (jn + 31) & ~31u))) {
+        ssbb_shot = true;
         ssbb_wide = (out ? out + 52 : d + 68)[0] != 0;
         memcpy(r, jp, jn);
         *len = jn;
@@ -984,7 +985,7 @@ static u8 *load_file(const char *path, u32 *len)
         n = un;
     }
 
-    ssbb_wide = false;
+    ssbb_wide = ssbb_shot = false;
     if (b && ftype_is_ssbb_shot(vfs_basename(path), n)) {
         u8 *j = ssbb_decode(b, n, &n);
         free(b);
@@ -1281,6 +1282,59 @@ static bool neighbour(const char *path, int dir, char *out, size_t outsz)
     return ok;
 }
 
+/* Save the shown picture (the stretched one for a 16:9 shot) as NAME.jpg beside the .bin. */
+static const char *ssbb_export(const char *path, const img_t *im)
+{
+    char out[VFS_PATH_MAX];
+    snprintf(out, sizeof(out), "%s", path);
+    char *dot = strrchr(out, '.');
+    if (!dot || dot < strrchr(out, '/') || dot - out + 5 > (int)sizeof(out)) return "Path too long";
+    strcpy(dot, ".jpg");
+
+    struct jpeg_compress_struct c;
+    struct jerr err;
+    u8 *buf = NULL, *row = NULL;
+    unsigned long bn = 0;
+    const char *res = "Could not write the JPG";
+    c.err = jpeg_std_error(&err.mgr);
+    err.mgr.error_exit = jpeg_fail;
+    if (setjmp(err.jb)) {
+        jpeg_destroy_compress(&c);
+        free(row);
+        free(buf);
+        return res;
+    }
+    jpeg_create_compress(&c);
+    jpeg_mem_dest(&c, &buf, &bn);
+    c.image_width = im->w;
+    c.image_height = im->h;
+    c.input_components = 3;
+    c.in_color_space = JCS_RGB;
+    jpeg_set_defaults(&c);
+    jpeg_set_quality(&c, 95, TRUE);
+    jpeg_start_compress(&c, TRUE);
+    row = malloc(im->w * 3);
+    if (!row) longjmp(err.jb, 1);
+    while (c.next_scanline < c.image_height) {
+        const u8 *px = im->rgba + c.next_scanline * im->w * 4;
+        for (int x = 0; x < im->w; x++) memcpy(row + x * 3, px + x * 4, 3);
+        JSAMPROW rp = row;
+        jpeg_write_scanlines(&c, &rp, 1);
+    }
+    jpeg_finish_compress(&c);
+    jpeg_destroy_compress(&c);
+    free(row);
+
+    vfs_file f;
+    bool ok = vfs_open_write(&f, out);
+    if (ok) {
+        ok = vfs_write(&f, buf, bn) == (s32)bn;
+        ok = vfs_close_checked(&f) && ok;
+    }
+    free(buf);
+    return ok ? NULL : res;
+}
+
 #define TAP_FRAMES 12        /* Left / Right held longer than this pans a big image instead of flipping */
 
 static bool view(const char *start_path)
@@ -1377,7 +1431,8 @@ static bool view(const char *start_path)
 
             ui_color(C_CYAN, true);
             ui_field(ui_rows() - 1, 0, ui_cols() - 1,
-                     " <> Prev/Next  +/- Zoom  1 Fit/1:1  A Bg  Point+A: Pan  2 Info  B Close");
+                     ssbb_shot ? " <> Prev/Next  +/- Zoom  1 Fit/1:1  A Bg  2 Info  1+2 Save JPG  B Close"
+                               : " <> Prev/Next  +/- Zoom  1 Fit/1:1  A Bg  Point+A: Pan  2 Info  B Close");
             ui_reset();
             redraw = false;
             UI_TEST_SHOT();
@@ -1387,6 +1442,13 @@ static bool view(const char *start_path)
         u32 p = input_pressed();
         u32 held = INPUT_ButtonsHeld();
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
+        if (ssbb_shot && rgba && (p & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) &&
+            (held & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) == (WPAD_BUTTON_1 | WPAD_BUTTON_2)) {
+            const char *e = ssbb_export(path, im);
+            ui_message("Save JPG", e ? C_RED : C_GREEN, e ? e : "Saved next to the screenshot as .jpg");
+            full = redraw = true;
+            continue;
+        }
 
         int step = im->w / 8 > 8 ? im->w / 8 : 8;
         bool whole =
