@@ -216,6 +216,7 @@ int main(int argc, char **argv)
     input_init();
     wiilight_init();
     WIIUPDATE_SetAppPath(argc > 0 ? argv[0] : NULL);
+    WIIUPDATE_SetUserAgent("GodModeWii/" GMW_VERSION " ( https://github.com/quatric/GodModeWii )");   /* MusicBrainz asks for it */
 #ifndef GMW_AUTOTEST
     WIIUPDATE_Start("quatric", "GodModeWii", GMW_VERSION);     /* in the background; see update_poll */
 #endif

@@ -543,6 +543,11 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
     return true;
 }
 
+archive_t *arcfs_pin_archive(int dev)
+{
+    return arcfs_dev_pinned(dev) ? pins[dev - DEV_USB0].a : NULL;
+}
+
 const char *arcfs_pin_kind(int dev)
 {
     return arcfs_dev_pinned(dev) ? pins[dev - DEV_USB0].a->kind : "";

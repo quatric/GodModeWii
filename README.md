@@ -55,6 +55,21 @@ Every drive is shown with its free space and a usage bar.
 An emulated NAND opens as folders, like the real one but with nothing to unlock. **Title info** works on its title folders, its
 `RFL_DB.dat` opens in the Mii viewer (plaza and Parade), and WADs install into it from a WAD's menu.
 
+An audio CD in a USB CD / DVD drive shows its tracks as `.wav` files named after the songs, such as `03 Nicotine.wav`.
+The names come from MusicBrainz, looked up the first time you open the disc if the Wii is online, and are kept in
+`GodModeWii/cdnames/` on the SD card so each disc is looked up only once. The disc's CD-TEXT fills in anything
+MusicBrainz doesn't have. **Look up an audio CD's names on MusicBrainz again** in the Discs menu asks again, bringing the
+network up if it isn't already. Playing a track plays the disc from there:
+
+* Up / Down or - / +: previous / next track. Up in a track's first 3 seconds goes to the track before it; after that it
+  restarts the track.
+* Left / Right: rewind / fast-forward.
+* 1: repeat off / all / one.
+* 2: shuffle.
+
+Copying a track to the SD card rips it, with its title, artist, album and track number in the file's tags. A frame the
+drive can't read plays as silence instead of stopping the track.
+
 FAT, FAT32, exFAT and NTFS are read / write. ext2/3/4, HFS+, APFS, XFS, OpenZFS and Wii U WFS are read-only. Details, including
 how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 
@@ -103,6 +118,7 @@ how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Banners and layouts (BRLYT with BRLAN animations)
 * Audio: BRSTM, BCSTM, BFSTM, DSP, WAV, MP3, M4A, FLAC, Ogg Vorbis and more
 * Fast-forward and rewind in the audio player
+* Audio CDs in a USB CD / DVD drive, played like a CD player (track list, previous / next, repeat, shuffle), with the album, artist and track names from MusicBrainz or the disc's CD-TEXT
 * Tracker modules: `.mod`, `.s3m`, `.xm`, `.it`
 * MIDI with SoundFonts, and BRSAR game sequences
 * Video: Mobiclip, THP, Flipnote and Photo Channel (Motion-JPEG) videos, with sound

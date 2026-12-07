@@ -1961,6 +1961,7 @@ static bool system_menu(void)
         M_GAME,
         M_GAME_USB,
         M_EJECT,
+        M_CDNAMES,
         M_DUMP,
         M_BURN,
         M_COPY,
@@ -2022,6 +2023,7 @@ static bool system_menu(void)
             ITEM("Boot game disc (TinyLoad)", M_GAME);
             ITEM("Boot a burned game disc in a USB DVD drive (cIOS)", M_GAME_USB);
             ITEM("Eject the disc in a USB DVD drive", M_EJECT);
+            ITEM("Look up an audio CD's names on MusicBrainz again", M_CDNAMES);
             ITEM("Dump a disc to ISO (Wii / GameCube / DVD / CD)", M_DUMP);
             ITEM("Burn a dumped ISO to DVD-R (USB burner)", M_BURN);
             ITEM("Copy a disc straight to a blank DVD-R (USB burner)", M_COPY);
@@ -2209,6 +2211,32 @@ static bool system_menu(void)
                 launch_requested = true;
                 exit_req = EXIT_LAUNCH;
                 return true;
+            }
+            return false;
+        }
+
+        case M_CDNAMES: {
+            /* the CD's archive is opened afresh, and opening it (below) asks MusicBrainz, not the cache */
+            cdda_force_lookup(true);
+            ui_splash("Looking for drives...");
+            vfs_remount();
+            emu_n = -1;
+            input_flush();
+            clip_clear();
+            free_dir();
+            cwd[0] = '\0';
+            int found = 0;
+            for (int d = DEV_USB0; d < DEV_USB0 + USB_SLOTS; d++) {
+                archive_t *a = arcfs_pin_archive(d);
+                const char *label;
+                if (a && cdda_disc(a, NULL, &label)) {
+                    found++;
+                    status(label[0] ? C_GREEN : C_YELLOW, "%s", label[0] ? label : "No names for this disc.");
+                }
+            }
+            if (!found) {
+                cdda_force_lookup(false);
+                ui_message("AUDIO CD", C_RED, "There is no audio CD in a USB drive.");
             }
             return false;
         }

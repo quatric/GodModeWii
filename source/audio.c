@@ -33,6 +33,8 @@
 #include "input.h"
 #include <input_wii.h>
 #include "archive.h"
+#include "arcfs.h"
+#include "cdmeta.h"
 #include "audio_gen.h"
 #include "seqsynth.h"
 #include "midisynth.h"
@@ -1216,24 +1218,78 @@ static bool play(const char *path)
 
 /* ---------------------------------------------------------------- common formats */
 
-static void draw_gen(const gen_info *in, const char *name, u64 played, bool paused, bool repeat,
-                     int pair, bool full)
+/* An audio CD played as a CD player: its tracks in order, with the names from MusicBrainz / CD-TEXT. */
+enum { CD_OFF, CD_ALL, CD_ONE };
+typedef struct {
+    int n, cur;                         /* tracks; the one playing (an index into file / number) */
+    char root[16];
+    const char *file[CDM_TRACKS];
+    int number[CDM_TRACKS];
+    const cdm_names *names;
+    const char *label;
+    int repeat;                         /* CD_OFF, CD_ALL, CD_ONE */
+    bool shuffle;
+    int order[CDM_TRACKS], pos;         /* the play order, and where cur is in it */
+} cdplay_t;
+
+/* what playing one file ended with */
+enum { PG_NONE = -1, PG_STOP, PG_END, PG_NEXT, PG_PREV };
+
+static void draw_cd(const cdplay_t *cd, int top, int cols, int rows)
 {
+    const cdm_names *nm = cd->names;
+    int num = cd->number[cd->cur];
+    const char *title = num >= 1 && num <= CDM_TRACKS ? nm->title[num - 1] : "";
+    const char *perf = num >= 1 && num <= CDM_TRACKS ? nm->performer[num - 1] : "";
+    ui_field(top + 1, 2, cols - 4, "Track:     %d of %d%s%s", cd->cur + 1, cd->n, title[0] ? "  " : "", title);
+    ui_field(top + 2, 2, cols - 4, "%s%s", perf[0] ? "Artist:    " : "", perf);
+    ui_field(top + 3, 2, cols - 4, "Repeat:    %-3s   Shuffle: %-3s   Names: %s",
+             cd->repeat == CD_ONE ? "one" : cd->repeat == CD_ALL ? "all" : "off", cd->shuffle ? "on" : "off",
+             nm->source[0] ? nm->source : "none");
+    /* the track list, the playing one in the middle when it can be */
+    int first = top + 8, last = rows - 4, shown = last - first + 1;
+    if (shown < 1) return;
+    int from = cd->cur - shown / 2;
+    if (from > cd->n - shown) from = cd->n - shown;
+    if (from < 0) from = 0;
+    for (int r = 0; r < shown; r++) {
+        int i = from + r;
+        if (i >= cd->n) {
+            ui_field(first + r, 2, cols - 4, "%s", "");
+            continue;
+        }
+        int k = cd->number[i];
+        const char *t = k >= 1 && k <= CDM_TRACKS && nm->title[k - 1][0] ? nm->title[k - 1] : cd->file[i];
+        ui_color(i == cd->cur ? C_YELLOW : C_WHITE, true);
+        ui_field(first + r, 2, cols - 4, "%s %2d  %s", i == cd->cur ? ">" : " ", k, t);
+    }
+    ui_color(C_WHITE, true);
+}
+
+static void draw_gen(const gen_info *in, const char *name, u64 played, bool paused, bool repeat,
+                     int pair, bool full, const cdplay_t *cd)
+{
+
     int cols = ui_cols(), rows = ui_rows();
     /* later redraws overwrite in place: clearing makes the screen flicker */
     if (full) ui_clear();
     ui_bg(C_BLUE);
     ui_color(C_WHITE, true);
-    ui_field(0, 0, cols - 1, " AUDIO  %s", name);
+    if (cd) ui_field(0, 0, cols - 1, " CD  %s", cd->label[0] ? cd->label : "Audio CD");
+    else ui_field(0, 0, cols - 1, " AUDIO  %s", name);
     ui_reset();
     ui_color(C_WHITE, false);
     ui_fill(1, 0, cols - 1, '-');
     ui_color(C_WHITE, true);
 
-    ui_field(3, 2, cols - 4, "Format:    %s (%s%s%s)", in->format, in->codec,
-             in->detail[0] ? ", " : "", in->detail);
-    ui_field(4, 2, cols - 4, "Channels:  %d   Sample rate: %d Hz", in->channels, in->rate);
-    if (in->channels > 2)
+    if (cd) {
+        draw_cd(cd, 2, cols, rows);
+    } else {
+        ui_field(3, 2, cols - 4, "Format:    %s (%s%s%s)", in->format, in->codec,
+                 in->detail[0] ? ", " : "", in->detail);
+        ui_field(4, 2, cols - 4, "Channels:  %d   Sample rate: %d Hz", in->channels, in->rate);
+    }
+    if (in->channels > 2 && !cd)
         ui_field(5, 2, cols - 4, "Playing:   channels %d + %d", pair * 2 + 1,
                  pair * 2 + 2 <= in->channels ? pair * 2 + 2 : pair * 2 + 1);
 
@@ -1242,23 +1298,30 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
     if (in->total) fmt_time(t2, sizeof(t2), (u32)in->total, in->rate);
     else snprintf(t2, sizeof(t2), "--:--");
     ui_field(7, 2, cols - 4, "%s  %s / %s   %s", paused ? "PAUSED " : "PLAYING", t1, t2,
-             repeat ? "(looping)" : "");
+             repeat && !cd ? "(looping)" : "");
 
     if (in->total) {
         int pct = (int)(played * 100 / in->total);
-        ui_bar(10, 2, cols - 6, pct > 100 ? 100 : pct, C_GREEN);
+        ui_bar(cd ? 8 : 10, 2, cols - 6, pct > 100 ? 100 : pct, C_GREEN);
     }
 
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2, "A Pause  B Stop  1 Loop  Left/Right Rewind/Forward%s",
-             in->channels > 2 ? "  +/- Channels" : "");
+    if (cd)
+        ui_field(rows - 2, 1, cols - 2, "A Pause  B Stop  Up/Down or -/+ Track  Left/Right Rewind/Forward  "
+                 "1 Repeat  2 Shuffle");
+    else
+        ui_field(rows - 2, 1, cols - 2, "A Pause  B Stop  1 Loop  Left/Right Rewind/Forward%s",
+                 in->channels > 2 ? "  +/- Channels" : "");
     ui_reset();
 }
 
-static bool play_gen(const char *path)
+static void cd_order(cdplay_t *cd);
+
+static int play_gen_ex(const char *path, cdplay_t *cd)
 {
     gen_t *g = gen_open(path);
-    if (!g) return false;
+    if (!g) return PG_NONE;
+    int result = PG_STOP;
     const gen_info *in = gen_get_info(g);
     int nch = in->channels;
     s16 *dec = malloc(OUT_FRAMES * nch * 2);
@@ -1269,16 +1332,16 @@ static bool play_gen(const char *path)
         free(fifo);
         gen_close(g);
         ui_message("AUDIO", C_RED, "Not enough memory to play this file.");
-        return true;
+        return PG_STOP;
     }
     u32 fifo_n = 0;
     u64 submitted = 0, decoded = 0, since_rewind = 0, pos_base = 0, last_seek = 0;
     int hold_steps = 0;
     bool can_seek = true;
-    bool repeat = false, paused = false, ended = false;
+    bool repeat = cd && cd->repeat == CD_ONE, paused = false, ended = false;
     int pair = 0, chans[2] = { 0, nch > 1 ? 1 : 0 }, frame = 0;
     const char *name = vfs_basename(path);
-    draw_gen(in, name, 0, false, repeat, pair, true);
+    draw_gen(in, name, 0, false, repeat, pair, true, cd);
 #ifdef GMW_AUTOTEST
     u64 t_start = gettime();
 #endif
@@ -1315,12 +1378,34 @@ static bool play_gen(const char *path)
             submitted += take;
             continue;               /* fill the next buffer straight away */
         }
-        if (ended && !fifo_n && oq_drained())
+        if (ended && !fifo_n && oq_drained()) {
+            result = PG_END;
             break;
+        }
 
         u32 p = DetectInput(IN_DOWN);
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
             break;
+        if (cd && (p & (WPAD_BUTTON_DOWN | WPAD_BUTTON_PLUS))) {
+            result = PG_NEXT;
+            break;
+        }
+        if (cd && (p & (WPAD_BUTTON_UP | WPAD_BUTTON_MINUS))) {
+            /* back to the start of this track, or (in its first 3 seconds) to the one before */
+            u64 at = pos_base + oq_played(submitted);
+            if (at < 3ull * in->rate || !gen_seek(g, 0)) {
+                result = PG_PREV;
+                break;
+            }
+            oq_reset();
+            fifo_n = 0;
+            submitted = 0;
+            pos_base = 0;
+            ended = false;
+            since_rewind = 1;
+            p |= 1;                         /* redraw */
+        }
+
         if (p & WPAD_BUTTON_A) {
             paused = !paused;
             oq_pause(paused);
@@ -1366,9 +1451,16 @@ static bool play_gen(const char *path)
                 }
             }
         }
-        if (p & WPAD_BUTTON_1)
+        if ((p & WPAD_BUTTON_1) && cd) {
+            cd->repeat = (cd->repeat + 1) % 3;      /* off -> all -> one */
+            repeat = cd->repeat == CD_ONE;
+        } else if (p & WPAD_BUTTON_1)
             repeat = !repeat;
-        if ((p & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS)) && nch > 2) {
+        if ((p & WPAD_BUTTON_2) && cd) {
+            cd->shuffle = !cd->shuffle;
+            cd_order(cd);
+        }
+        if ((p & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS)) && nch > 2 && !cd) {
             int pairs = (nch + 1) / 2;
             pair = (pair + (p & WPAD_BUTTON_PLUS ? 1 : pairs - 1)) % pairs;
             chans[0] = pair * 2;
@@ -1377,7 +1469,7 @@ static bool play_gen(const char *path)
         if (p || ++frame % 15 == 0) {
             u64 played = pos_base + oq_played(submitted);
             if (in->total) played %= in->total + 1;
-            draw_gen(in, name, played, paused, repeat, pair, false);
+            draw_gen(in, name, played, paused, repeat, pair, false, cd);
         }
     }
     (void)decoded;
@@ -1397,8 +1489,88 @@ static bool play_gen(const char *path)
     free(dec);
     free(fifo);
     gen_close(g);
+    return result;
+}
+
+static bool play_gen(const char *path)
+{
+    return play_gen_ex(path, NULL) != PG_NONE;
+}
+
+/* The play order: the disc's, or shuffled with the playing track first. */
+static void cd_order(cdplay_t *cd)
+{
+    for (int i = 0; i < cd->n; i++) cd->order[i] = i;
+    if (cd->shuffle) {
+        u32 seed = (u32)gettime();
+        for (int i = cd->n - 1; i > 0; i--) {
+            seed = seed * 1103515245u + 12345u;
+            int j = (int)((seed >> 8) % (u32)(i + 1)), t = cd->order[i];
+            cd->order[i] = cd->order[j];
+            cd->order[j] = t;
+        }
+        for (int i = 0; i < cd->n; i++)
+            if (cd->order[i] == cd->cur) {
+                cd->order[i] = cd->order[0];
+                cd->order[0] = cd->cur;
+                break;
+            }
+    }
+    for (cd->pos = 0; cd->pos < cd->n && cd->order[cd->pos] != cd->cur; cd->pos++) {}
+}
+
+/* A track of an audio CD in a USB drive plays the disc from there on, as a CD player does. False if the file
+ * isn't on an audio CD. */
+static bool play_cd(const char *path)
+{
+    int dev = vfs_dev_of(path);
+    archive_t *a = dev >= 0 ? arcfs_pin_archive(dev) : NULL;
+    const cdm_names *names;
+    const char *label;
+    if (!a || !cdda_disc(a, &names, &label)) return false;
+    const char *root = g_devs[dev].root, *base = vfs_basename(path);
+    size_t rl = strlen(root);
+    if (strncmp(path, root, rl) || strchr(path + rl, '/')) return false;   /* only the disc's own tracks */
+    cdplay_t *cd = calloc(1, sizeof(*cd));
+    if (!cd) return false;
+    snprintf(cd->root, sizeof(cd->root), "%s", root);
+    cd->names = names;
+    cd->label = label;
+    cd->cur = -1;
+    for (int i = 1; i < a->tree.count && cd->n < CDM_TRACKS; i++) {
+        const tnode *t = &a->tree.n[i];
+        if (t->parent != 0 || t->is_dir) continue;
+        if (!strcmp(t->name, base)) cd->cur = cd->n;
+        cd->file[cd->n] = t->name;
+        cd->number[cd->n++] = (int)t->c;
+    }
+    if (cd->cur < 0) {
+        free(cd);
+        return false;
+    }
+    cd->repeat = CD_OFF;
+    cd_order(cd);
+    char full[VFS_PATH_MAX];
+    for (;;) {
+        snprintf(full, sizeof(full), "%s%s", cd->root, cd->file[cd->cur]);
+        int r = play_gen_ex(full, cd);
+        if (r == PG_NONE || r == PG_STOP) break;
+        if (r == PG_PREV) {
+            cd->pos = (cd->pos + cd->n - 1) % cd->n;
+        } else if (++cd->pos >= cd->n) {
+            cd->pos = 0;
+            if (r == PG_END && cd->repeat == CD_OFF) break;     /* the end of the disc */
+            if (cd->shuffle) {                                  /* round again, in a new order */
+                cd_order(cd);                                   /* (the one just played first: skip it) */
+                cd->pos = cd->n > 1 ? 1 : 0;
+            }
+        }
+        cd->cur = cd->order[cd->pos];
+    }
+    free(cd);
     return true;
 }
+
 
 /* ---------------------------------------------------------------- BRSAR sequences */
 
@@ -1904,5 +2076,5 @@ static bool play_midi(const char *path)
 
 bool audio_play(const char *path)
 {
-    return play_seq(path) || play_midi(path) || play(path) || play_gen(path);
+    return play_cd(path) || play_seq(path) || play_midi(path) || play(path) || play_gen(path);
 }

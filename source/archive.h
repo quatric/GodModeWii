@@ -165,6 +165,10 @@ archive_t *arc_gfa_open(const src_t *file, const char *name);
 /* arc_iso9660.c: a CD / DVD image's data as 2048 byte sectors (raw 2352 / 2336 byte sector dumps unwrapped) */
 bool arc_optical_src(const src_t *f, src_t *out);
 archive_t *arc_cdda_open_slot(int slot);                       /* an audio CD in a USB drive: its tracks as .wav files */
+struct cdm_names;
+/* The audio CD archive's tracks (a count, 0 if `a` isn't one), its names and "Artist - Album". Names it first. */
+int  cdda_disc(archive_t *a, const struct cdm_names **names, const char **label);
+void cdda_force_lookup(bool on);                             /* the next disc opened asks MusicBrainz again */
 bool arc_mfs_probe(const src_t *file, const char *name);       /* a TiVo drive or image: its MFS volume */
 archive_t *arc_mfs_open(const src_t *file, const char *name);
 bool arc_udf_probe(const src_t *file, const char *name);       /* UDF (DVD-Video, DVD-ROM, UDF bridge discs) */
