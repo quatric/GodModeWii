@@ -14,4 +14,7 @@
  * module, what ModMii's Sharpii / libWiiSharp do), always the same console type's own and never an older one. */
 void cios_install(void);
 void ios_patched_install(void);
+/* wiilink_install(): a menu of the WiiLink channels (not Wii Room Anywhere), each made like the WiiLink Patcher makes
+ * it (Nintendo's channel plus the patcher's patches) and installed. Not affiliated with WiiLink in any way. */
+void wiilink_install(void);
 #endif

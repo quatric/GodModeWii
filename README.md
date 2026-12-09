@@ -165,6 +165,9 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Install or update HBC Reborn from its latest GitHub release, replacing the installed Homebrew Channel in place
 * Install [GodModeWii's forwarder channel](https://github.com/cmyksoda/godmodewii-forwarder-channel) (GMWA, by Jaxi)
   from its latest GitHub release, the Wii or vWii version for this console (CONSOLE menu)
+* Install WiiLink channels (CONSOLE menu), made the way the [WiiLink Patcher](https://github.com/WiiLink24/WiiLink-Patcher-GUI)
+  makes them (Nintendo's channel plus the patcher's patches), so no separate WAD installer is needed. Not affiliated with
+  WiiLink in any way; Wii Room Anywhere and the homebrew the patcher also downloads are not included
 * Install the latest [d2x cIOS](https://github.com/wiidev/d2x-cios) in one go (CONSOLE menu), over the network, for the
   Wii or the vWii
   * Nintendo's base IOS 56, 57, 58 and 38 are downloaded, checked, patched and given the d2x modules as the d2x cIOS
