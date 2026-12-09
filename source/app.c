@@ -49,6 +49,7 @@
 #include "saves.h"
 #include "media.h"
 #include "ftype.h"
+#include "wiioffice.h"
 #include "wiiload.h"
 #include "tinyload_elf.h"
 #include "usbdvd.h"
@@ -2690,7 +2691,9 @@ int app_run(void)
                     bool joined = vfs_join(path, sizeof(path), cwd, en->name);
                     /* by its magic, not its name */
                     ftype_t ft = joined ? ftype_detect(path) : FT_NONE;
-                    if (ft == FT_WAD && !vfs_is_archive(cwd) && arcfs_can_open(path))
+                    if (wiioffice_is_name(en->name))
+                        wiioffice_offer(en->name);      /* Word / Excel / PowerPoint: WiiOffice's job */
+                    else if (ft == FT_WAD && !vfs_is_archive(cwd) && arcfs_can_open(path))
                         wad_menu(en);
                     else if (joined && theme_is_name(en->name) && !vfs_is_archive(cwd))
                         theme_menu(en);
