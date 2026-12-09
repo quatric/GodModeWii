@@ -27,6 +27,7 @@ typedef enum {
     FT_ANIM,            /* BRLAN */
     FT_KMP,
     FT_MII,             /* a Mii (.miigx / .mii / .rcd / .rsd), a Mii database (RFL_DB.dat) */
+    FT_PD,              /* pd.dat: a Japanese Wii's personal data (decrypted, or the NAND file as it is) */
     FT_WAD,
     FT_PROGRAM,         /* DOL / PowerPC ELF */
 } ftype_t;
@@ -41,6 +42,6 @@ bool ftype_is_ssbb_shot(const char *name, u64 size);
 ftype_t ftype_detect(const char *path);
 
 /* A type one of the viewers or players opens. */
-static inline bool ftype_is_media(ftype_t t) { return t >= FT_STREAM && t <= FT_MII; }
+static inline bool ftype_is_media(ftype_t t) { return t >= FT_STREAM && t <= FT_PD; }
 
 #endif

@@ -14,6 +14,7 @@
 #include "archive.h"
 #include "mc_player.h"
 #include "mii.h"
+#include "pd.h"
 
 static bool media_open_type_(const char *path, ftype_t t);
 
@@ -49,6 +50,7 @@ static bool media_open_type_(const char *path, ftype_t t)
     case FT_LAYOUT:
     case FT_ANIM:   return lyt_view(path) || layout_view(path);
     case FT_KMP:    return kmp_view(path);
+    case FT_PD:     return pd_view(path);
     case FT_MII:    return mii_file_view(path);
     default:        return false;
     }
@@ -503,6 +505,76 @@ bool msbt_view(const char *path)
 
     if (labels) for (u32 i = 0; i < count; i++) free(labels[i]);
     free(labels);
+    free(b);
+    return show_sbuf(path, &s);
+}
+
+/* ---------------------------------------------------------------- pd.dat */
+
+/* A UTF-16BE field of `size` bytes as one line. */
+static void pd_field(sbuf *s, const char *label, const u8 *b, u32 size)
+{
+    putf(s, "%-18s", label);
+    put_u16s(s, b, b + size, size / 2);
+    put(s, "\n", 1);
+}
+
+/* pd.dat (see set-personal-data's pd.ksy): "PDFF" 02, the 123 byte PIN block, "INFO" (name,
+ * address, phone, e-mail; UTF-16BE) and "KANA" (the name's reading), 0x4000 bytes in all. In NAND it
+ * is AES-256-CBC keyed by the console's device ID; one decrypted already (starting "PDFF") is read
+ * as it is. A file from another console can't be decrypted here. */
+bool pd_view(const char *path)
+{
+    u32 len;
+    u8 *b = load(path, &len);
+    if (!b) return false;
+    if (len != PD_FILE_LENGTH) {
+        free(b);
+        return false;
+    }
+    if (memcmp(b, "PDFF\x02", 5)) {
+        u32 id = 0;
+        if (ES_GetDeviceID(&id) != 0 || !pd_decrypt(b, id)) {
+            free(b);
+            ui_message("PD.DAT", C_YELLOW,
+                       "This pd.dat can't be decrypted here: its key comes from the ID of the "
+                       "console it was written on, and it isn't this one's.");
+            return true;
+        }
+    }
+
+    enum { INFO = 0x80, KANA = 0x80 + 0x256F };
+    sbuf s = { 0 };
+    put(&s, "Personal data (pd.dat), version 2\n\n", 35);
+    if (!memcmp(b + 5, "\0\0\0\0\0\0\0\0\0\0\0\0", 12)) {
+        put(&s, "PIN               not set\n", 26);
+    } else {
+        pd_field(&s, "PIN", b + 25, 8);
+    }
+
+    if (memcmp(b + INFO, "INFO", 4)) {
+        put(&s, "\n(no INFO block)\n", 16);
+    } else {
+        const u8 *i = b + INFO;
+        put(&s, "\n", 1);
+        pd_field(&s, "Surname", i + 79, 64);
+        pd_field(&s, "First name", i + 143, 64);
+        pd_field(&s, "Postal code", i + 207, 34);
+        pd_field(&s, "Prefecture", i + 243, 64);
+        pd_field(&s, "City", i + 307, 64);
+        pd_field(&s, "Address", i + 371, 256);
+        pd_field(&s, "Apartment", i + 627, 256);
+        pd_field(&s, "Phone", i + 883, 64);
+        pd_field(&s, "E-mail", i + 947, 256);
+        if (i[23]) pd_field(&s, "Profile name", i + 23, 56);
+        putf(&s, "%-18s%08X%08X\n", "Timestamp", (unsigned)be32(i + 15), (unsigned)be32(i + 19));
+    }
+    if (!memcmp(b + KANA, "KANA", 4)) {
+        const u8 *k = b + KANA;
+        put(&s, "\n", 1);
+        pd_field(&s, "Surname (kana)", k + 12, 64);
+        pd_field(&s, "First name (kana)", k + 76, 64);
+    }
     free(b);
     return show_sbuf(path, &s);
 }

@@ -43,6 +43,11 @@ static ftype_t by_name(const char *name, const u8 *h, u32 n, u64 size)
     if (arc_name_has_ext(name, ".img") && size > 128 && size <= (4u << 20) + 128 &&
         (excite_head_ok(h, n) || !((size - 128) & (size - 129))))
         return FT_IMAGE;
+    /* pd.dat as it sits in NAND: 0x4000 bytes of AES, no magic until it is decrypted */
+    if (size == 0x4000) {
+        const char *b = strrchr(name, '/');
+        if (!strcasecmp(b ? b + 1 : name, "pd.dat")) return FT_PD;
+    }
     /* a Mii: the 74-byte record (SaveGame Manager GX .miigx, .mii, .rcd), or with its CRC (.rsd) */
     static const char *const mii[] = { ".miigx", ".mii", ".rcd", ".rsd", NULL };
     if (ext_any(name, mii) && (size == 0x4A || size == 0x4C) && n >= 4)
@@ -173,6 +178,7 @@ ftype_t ftype_sniff(const u8 *h, u32 n, u64 size, const char *name)
         if (M("RLYT")) return FT_LAYOUT;
         if (M("RLAN")) return FT_ANIM;
         if (M("RKMD")) return FT_KMP;
+        if (n >= 5 && M("PDFF") && h[4] == 2 && size == 0x4000) return FT_PD;           /* decrypted pd.dat */
         if (M("RNOD") && size >= 4 + 100 * 0x4A) return FT_MII;                          /* RFL_DB.dat */
 
         /* WAD: header size 0x20, then "Is" (installable), "ib" (boot2) or "Bk" (backup) */

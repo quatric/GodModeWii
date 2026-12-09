@@ -38,6 +38,7 @@ bool lyt_view(const char *path);
 void model_gx_setup(void);
 /* model.c: starts GX (once) and nothing else, for drawing off screen (the Mii faces). */
 void model_gx_init(void);
+bool pd_view(const char *path);             /* pd.dat personal data (Japanese Wii) as text */
 bool kmp_view(const char *path);            /* Mario Kart Wii KMP: sections and counts */
 
 /* Opens the viewer for a file of type t (ftype.h). False when it couldn't show it (the caller
