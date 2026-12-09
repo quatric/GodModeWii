@@ -237,8 +237,10 @@ static void draw_stereo(u64 at)
     for (int c = 0; c < 2; c++) {
         float v = db(sqrtf(sum[c] / 1024) * 1.414f);
         lvl[c] = v > lvl[c] ? v : lvl[c] - 0.03f;
+        if (lvl[c] < 0) lvl[c] = 0;
         float p = db(pk[c]);
         lvl_peak[c] = p > lvl_peak[c] ? p : lvl_peak[c] - 0.006f;
+        if (lvl_peak[c] < 0) lvl_peak[c] = 0;
         int x0 = c ? pw - 28 : 8, h = (int)(lvl[c] * (ph - 4)), hp = (int)(lvl_peak[c] * (ph - 4));
         for (int y = 0; y < ph - 4; y++)
             for (int x = x0; x < x0 + 20; x++) {
@@ -254,6 +256,7 @@ static void draw_stereo(u64 at)
 void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate)
 {
     if (mode <= 0 || mode >= VIZ_MODES || row1 <= row0 || col1 <= col0) return;
+    if (rate < 60) rate = 44100;
     int x = cell_x(col0), y = cell_y(row0), w = (cell_x(col1) - x) / SCALE, h = (cell_y(row1) - y) / SCALE;
     if (w < 16 || h < 8) return;
     bool fresh = mode != last_mode || w != pw || h != ph;

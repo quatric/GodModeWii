@@ -402,7 +402,7 @@ int cdm_lookup(cdm_get_fn get, const cdm_toc *toc, cdm_names *n)
     cdm_discid(toc, discid);
     int len = snprintf(url, sizeof(url), MB "/discid/%s?fmt=json&inc=artist-credits+recordings&toc=%d+%d+%u", discid,
                        toc->first, toc->last, (unsigned)(toc->leadout + 150));
-    for (int i = 0; i <= toc->last - toc->first && len < (int)sizeof(url); i++)
+    for (int i = 0; i <= toc->last - toc->first && i < CDM_TRACKS && len < (int)sizeof(url); i++)
         len += snprintf(url + len, sizeof(url) - len, "+%u", (unsigned)(toc->lba[i] + 150));
     if (len >= (int)sizeof(url)) return -1;
 

@@ -360,12 +360,13 @@ archive_t *arc_contentbin_open(const src_t *file, const char *name)
     encpriv *p = a->priv;
 
     /* blob = decrypted header (part A), then decrypted icon.bin (part B) */
-    p->blob = realloc(hdr, CB_HEADER + icon_alloc);
-    if (!p->blob) {
+    uint8_t *nb = realloc(hdr, CB_HEADER + icon_alloc);
+    if (!nb) {
         free(hdr);
         free(tmd);
         return fail(a);
     }
+    p->blob = nb;
     hdr = NULL;
     p->blob_len = (uint32_t)(CB_HEADER + icon_alloc);
     if (icon_alloc) {
@@ -473,11 +474,12 @@ archive_t *arc_databin_open(const src_t *file, const char *name)
         return fail(a);
     }
     memmove(hdr, hdr + 0x20, banner);
-    p->blob = realloc(hdr, banner);
-    if (!p->blob) {
+    uint8_t *nb = realloc(hdr, banner);
+    if (!nb) {
         free(hdr);
         return fail(a);
     }
+    p->blob = nb;
     p->blob_len = banner;
     if (tree_add(&a->tree, 0, "banner.bin", false, banner, 0, 0, K_MEM) < 0) return fail(a);
 
