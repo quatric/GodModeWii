@@ -17,4 +17,7 @@ void ios_patched_install(void);
 /* wiilink_install(): a menu of the WiiLink channels (not Wii Room Anywhere), each made like the WiiLink Patcher makes
  * it (Nintendo's channel plus the patcher's patches) and installed. Not affiliated with WiiLink in any way. */
 void wiilink_install(void);
+/* sysch_restore(): pick system channels (EULA, Region Select, Mii Channel, Wii Shop, Internet Channel, IOS58 ...) to put
+ * back from Nintendo's update server, after system-channel-restorer by thepikachugamer. */
+void sysch_restore(void);
 #endif

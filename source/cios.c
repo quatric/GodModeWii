@@ -1602,6 +1602,11 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
         be16(t0 + 0x1DC) != t->ver)
         FAIL("Nintendo's TMD is for a different title or version.");
 
+    /* byte 0x183 of the TMD is the vWii flag: a Wii IOS on a vWii (or the reverse) bricks, whatever the title ID says */
+    if ((t->tid >> 32) == 1 && (t0[0x183] != 0) != g_is_vwii)
+        FAIL("%s from the server is for the %s, not this console, so nothing was installed.", t->name,
+             g_is_vwii ? "Wii" : "vWii");
+
     tmd = calloc(1, tl + 32);
     tik = calloc(1, 0x2A4 + 32);
     if (!tmd || !tik) FAIL("Out of memory.");
@@ -1781,35 +1786,45 @@ bad:
     return false;
 }
 
-/* One title built, saved to <drive>/GodModeWii/wiilink/ and installed. 0 when installed. */
-static int wl_install_title(int dev, const wl_t *t, char *msg, size_t mn)
+/* One title built and saved to <drive>/GodModeWii/wiilink/; its path in path. 0 when built. */
+static int wl_stage_title(int dev, const char *sub, const char *tag, const wl_t *t, char *path, size_t pn, char *msg, size_t mn)
 {
-    char dir[VFS_PATH_MAX], path[VFS_PATH_MAX], file[96];
+    char dir[VFS_PATH_MAX], file[96];
     snprintf(dir, sizeof(dir), "%sGodModeWii", g_devs[dev].root);
     if (!vfs_exists(dir)) vfs_mkdir(dir);
-    snprintf(dir, sizeof(dir), "%sGodModeWii/wiilink", g_devs[dev].root);
+    snprintf(dir, sizeof(dir), "%sGodModeWii/%s", g_devs[dev].root, sub);
     if (!vfs_exists(dir)) vfs_mkdir(dir);
-    snprintf(file, sizeof(file), "%s (WiiLink).wad", t->name);
+    snprintf(file, sizeof(file), "%s%s.wad", t->name, tag);
     for (char *p = file; *p; p++)
         if (!isalnum((unsigned char)*p) && *p != ' ' && *p != '-' && *p != '(' && *p != ')' && *p != '.') *p = '_';
-    if (!vfs_join(path, sizeof(path), dir, file)) {
+    if (!vfs_join(path, pn, dir, file)) {
         snprintf(msg, mn, "The file name for %s is too long.", t->name);
         return -1;
     }
-    if (!wl_build(t, path, msg, mn)) return -1;
-    say("Installing...", 100);
-    int r = wad_install_one(path, msg, mn);
-    if (r == 0 && wl_ver(t->tid) != t->ver) {
-        snprintf(msg, mn, "The install reported success, but the NAND doesn't show %s v%u.", t->name, (unsigned)t->ver);
-        r = -1;
-    }
-    return r;
+    return wl_build(t, path, msg, mn) ? 0 : -1;
 }
 
 static const char WL_DISCLAIMER[] =
-    "This function is NOT affiliated with WiiLink in any way.\n\nIt only does what the WiiLink Patcher "
+    "THIS IS NOT AFFILIATED WITH WIILINK. NOT AFFILIATED WITH WIILINK. NOT AFFILIATED WITH WIILINK.\n\n"
+    "GodModeWii has nothing to do with the WiiLink team: it only does what the WiiLink Patcher "
     "(github.com/WiiLink24/WiiLink-Patcher-GUI) does: the channel comes from Nintendo's update server and the "
-    "patches from patcher.wiilink24.com. WiiLink does not support or maintain it; don't ask them for help with it.";
+    "patches from patcher.wiilink24.com. WiiLink does not support, review or maintain this option; don't ask them "
+    "for help with it, and don't report its problems to them.";
+
+/* One row of the WiiLink menu is a channel (or a channel with its languages / regions). */
+typedef struct {
+    const wl_t *t;
+    bool spd;                   /* the WiiLink Address Settings WAD instead of a table entry */
+} wl_job_t;
+
+static void wl_add_job(wl_job_t *jobs, int *nj, const wl_t *t, bool spd)
+{
+    for (int i = 0; i < *nj; i++)
+        if (jobs[i].spd == spd && (spd || jobs[i].t == t || jobs[i].t->tid == t->tid)) return;
+    jobs[*nj].t = t;
+    jobs[*nj].spd = spd;
+    (*nj)++;
+}
 
 void wiilink_install(void)
 {
@@ -1818,101 +1833,426 @@ void wiilink_install(void)
         fail("There is no NAND to install a channel to under an emulator.");
         return;
     }
-    int dev = hbc_pick_drive();
-    if (dev < 0) {
-        fail("The WAD for each channel is saved to the SD card or a USB drive first, and there is no writable one.");
-        return;
-    }
     ISFS_Initialize();
     if (!nand_guards(sm_ios())) return;
-    if (!ui_confirm(g_title, C_YELLOW, WL_DISCLAIMER)) return;
+    ui_alert_window(true);
+    bool agreed = ui_confirm("NOT AFFILIATED WITH WIILINK", C_RED, WL_DISCLAIMER);
+    ui_alert_window(false);
+    if (!agreed) return;
 
-    const char *items[NWLG];
-    bool on[NWLG];
-    for (int i = 0; i < NWLG; i++) {
-        items[i] = WL_GROUPS[i].name;
+    int vsel[NWLG];                     /* the variant picked for each channel, -1 when it isn't ticked */
+    for (int i = 0; i < NWLG; i++) vsel[i] = -1;
+    bool to_sd = false;
+    const int ROW_ALL = NWLG, ROW_DEST = NWLG + 1, ROW_GO = NWLG + 2, NROWS = NWLG + 3;
+    char label[NWLG + 3][96];
+    const char *items[NWLG + 3];
+    bool on[NWLG + 3];
+    for (int i = 0; i < NROWS; i++) {
+        items[i] = label[i];
         on[i] = true;
     }
     bool netted = false;
     int sel = 0;
     for (;;) {
-        ui_clear();
-        sel = ui_menu_ex("WIILINK CHANNELS", items, on, NWLG, sel, "A Select   B Back");
-        if (sel < 0) return;
-        const wl_group_t *g = &WL_GROUPS[sel];
-        int vi = 0;
-        if (g->nv > 1) {
-            bool von[9];
-            for (int i = 0; i < 9; i++) von[i] = true;
-            ui_clear();
-            vi = ui_menu_ex(g->name, g->vname, von, g->nv, g->by_region ? wl_region() : 0, "A Select   B Back");
-            if (vi < 0) continue;
+        int nsel = 0;
+        for (int i = 0; i < NWLG; i++) {
+            const wl_group_t *g = &WL_GROUPS[i];
+            if (vsel[i] >= 0) {
+                nsel++;
+                snprintf(label[i], sizeof(label[i]), "[x] %s%s%s", g->name, g->nv > 1 ? " - " : "",
+                         g->nv > 1 ? g->vname[vsel[i]] : "");
+            } else {
+                snprintf(label[i], sizeof(label[i]), "[ ] %s", g->name);
+            }
         }
-        const wl_t *job[4];
-        int nj = 0;
-        int reg = wl_region();
-        if (g_is_vwii) job[nj++] = &WL_EULA[reg];
-        if (g->extra == 1) job[nj++] = &WL_REGSEL[g->by_region ? vi : reg];
-        if (g->extra == 2) job[nj++] = &WL_INET[reg];
-        job[nj++] = &g->v[vi];
-        bool spd = g->regional && reg != 2;
+        snprintf(label[ROW_ALL], sizeof(label[ROW_ALL]), nsel == NWLG ? "Select none" : "Select all");
+        snprintf(label[ROW_DEST], sizeof(label[ROW_DEST]), "Install to: %s",
+                 to_sd ? "the SD card (runs from the SD card)" : "the Wii (NAND)");
+        snprintf(label[ROW_GO], sizeof(label[ROW_GO]), "Install the %d selected", nsel);
+        on[ROW_GO] = nsel > 0;
+        ui_clear();
+        sel = ui_menu_ex("WIILINK CHANNELS - NOT AFFILIATED WITH WIILINK", items, on, NROWS, sel,
+                         "A Tick   B Back   -   NOT AFFILIATED WITH WIILINK");
+        if (sel < 0) return;
+        if (sel < NWLG) {
+            const wl_group_t *g = &WL_GROUPS[sel];
+            if (vsel[sel] >= 0) {
+                vsel[sel] = -1;
+                continue;
+            }
+            int vi = 0;
+            if (g->nv > 1) {
+                bool von[9];
+                for (int i = 0; i < 9; i++) von[i] = true;
+                ui_clear();
+                vi = ui_menu_ex(g->name, (const char **)g->vname, von, g->nv, g->by_region ? wl_region() : 0, "A Select   B Back");
+                if (vi < 0) continue;
+            }
+            vsel[sel] = vi;
+            /* Domino's and Just Eat are the same title ID: only one of them can be on the Wii */
+            for (int j = 0; j < NWLG; j++)
+                if (j != sel && vsel[j] >= 0 && WL_GROUPS[j].v[vsel[j]].tid == g->v[vi].tid) vsel[j] = -1;
+            continue;
+        }
+        if (sel == ROW_ALL) {
+            bool clear = nsel == NWLG;
+            for (int i = 0; i < NWLG; i++) vsel[i] = clear ? -1 : WL_GROUPS[i].by_region ? wl_region() : 0;
+            /* the same title ID twice (Domino's, Just Eat): keep the first */
+            for (int i = 0; i < NWLG; i++)
+                for (int j = i + 1; j < NWLG; j++)
+                    if (vsel[i] >= 0 && vsel[j] >= 0 && WL_GROUPS[i].v[vsel[i]].tid == WL_GROUPS[j].v[vsel[j]].tid)
+                        vsel[j] = -1;
+            continue;
+        }
+        if (sel == ROW_DEST) {
+            to_sd = !to_sd;
+            continue;
+        }
 
-        char list[400] = "";
+        /* Install the ticked channels */
+        int dev;
+        if (to_sd) {
+            dev = DEV_SD;
+            if (!g_devs[DEV_SD].mounted || vfs_is_readonly(vfs_dev_root(DEV_SD))) {
+                fail("Insert a writable SD card: a title installed to the SD card only runs from the SD card.");
+                continue;
+            }
+        } else {
+            dev = hbc_pick_drive();
+            if (dev < 0) {
+                fail("The WAD for each channel is saved to the SD card or a USB drive first, and there is no "
+                     "writable one.");
+                continue;
+            }
+        }
+        wl_job_t jobs[NWLG * 4];
+        int nj = 0, reg = wl_region();
+        for (int i = 0; i < NWLG; i++) {
+            if (vsel[i] < 0) continue;
+            const wl_group_t *g = &WL_GROUPS[i];
+            if (g_is_vwii) wl_add_job(jobs, &nj, &WL_EULA[reg], false);
+            if (g->extra == 1) wl_add_job(jobs, &nj, &WL_REGSEL[g->by_region ? vsel[i] : reg], false);
+            if (g->extra == 2) wl_add_job(jobs, &nj, &WL_INET[reg], false);
+            wl_add_job(jobs, &nj, &g->v[vsel[i]], false);
+            if (g->regional && reg != 2) wl_add_job(jobs, &nj, NULL, true);
+        }
+
+        char list[900] = "";
         for (int i = 0; i < nj; i++) {
-            strncat(list, job[i]->name, sizeof(list) - strlen(list) - 1);
+            strncat(list, jobs[i].spd ? "WiiLink Address Settings" : jobs[i].t->name, sizeof(list) - strlen(list) - 1);
             strncat(list, "\n", sizeof(list) - strlen(list) - 1);
         }
-        if (spd) strncat(list, "WiiLink Address Settings\n", sizeof(list) - strlen(list) - 1);
-        char q[1500];
+        char q[1900];
         snprintf(q, sizeof(q),
-                 "Install:\n\n%s\nEach channel is downloaded from Nintendo's update server (checked against its TMD) "
-                 "and patched with the WiiLink Patcher's patches. It replaces the channel of the same title ID if there "
-                 "is one.\n\nNot installed: Mail-Patcher and the other homebrew the WiiLink Patcher also fetches "
-                 "(AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), if the channel needs them.\n\nNot affiliated "
-                 "with WiiLink in any way.%s",
-                 list, BACKUP_TIP);
-        if (!ui_confirm(g_title, C_YELLOW, q) || !risk_ensure_unlocked()) continue;
+                 "NOT AFFILIATED WITH WIILINK.\n\nInstall to %s:\n\n%s\nEach channel is downloaded from Nintendo's "
+                 "update server (checked against its TMD) and patched with the WiiLink Patcher's patches. It replaces "
+                 "the channel of the same title ID if there is one.\n\nNot installed: Mail-Patcher and the other "
+                 "homebrew the WiiLink Patcher also fetches (AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), "
+                 "if a channel needs them.%s",
+                 to_sd ? "the SD card" : "the Wii", list, BACKUP_TIP);
+        ui_alert_window(true);
+        bool go = ui_confirm("INSTALL WIILINK - NOT AFFILIATED WITH WIILINK", C_RED, q);
+        ui_alert_window(false);
+        if (!go || !risk_ensure_unlocked()) continue;
         if (!netted && !(netted = net_up())) return;
 
-        char done[500] = "", msg[600];
+        /* build every WAD first, then install: nothing is touched on the console if a download fails */
+        char paths[NWLG * 4][VFS_PATH_MAX];
+        char *pp[NWLG * 4];
+        char msg[600];
         bool bad = false;
         for (int i = 0; i < nj && !bad; i++) {
-            int r = wl_install_title(dev, job[i], msg, sizeof(msg));
-            if (r != 0) {
+            pp[i] = paths[i];
+            if (jobs[i].spd) {
+                g_cap = WL_CAP;
+                g_step = 0;
+                g_steps = 1;
+                g_l1 = "Downloading WiiLink Address Settings";
+                u32 sl = 0;
+                u8 *w = wl_get(WL_URL "/spd/WiiLink_SPD.wad", &sl, 8u << 20);
+                if (!w || sl < 0x40 || be32(w) != 0x20 || be32(w + 4) != 0x49730000) {
+                    free(w);
+                    fail("Couldn't get WiiLink Address Settings from the patcher's server. Nothing was installed.");
+                    bad = true;
+                    break;
+                }
+                char dir[VFS_PATH_MAX];
+                snprintf(dir, sizeof(dir), "%sGodModeWii", g_devs[dev].root);
+                if (!vfs_exists(dir)) vfs_mkdir(dir);
+                snprintf(dir, sizeof(dir), "%sGodModeWii/wiilink", g_devs[dev].root);
+                if (!vfs_exists(dir)) vfs_mkdir(dir);
+                vfs_file f;
+                bool good = vfs_join(paths[i], VFS_PATH_MAX, dir, "WiiLink Address Settings.wad") &&
+                            vfs_open_write(&f, paths[i]);
+                if (good) {
+                    good = vfs_write(&f, w, sl) == (s32)sl;
+                    good = vfs_close_checked(&f) && good;
+                }
+                free(w);
+                if (!good) {
+                    fail("Couldn't save the WiiLink Address Settings WAD. Nothing was installed.");
+                    bad = true;
+                }
+            } else if (wl_stage_title(dev, "wiilink", " (WiiLink)", jobs[i].t, paths[i], VFS_PATH_MAX, msg, sizeof(msg)) != 0) {
                 char m[900];
-                snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s%s", job[i]->name, msg,
-                         done[0] ? "\n\nInstalled so far:\n" : "", done);
+                snprintf(m, sizeof(m), "%s could not be made:\n\n%s\n\nNothing was installed.", jobs[i].t->name, msg);
                 fail(m);
                 bad = true;
-            } else {
-                strncat(done, job[i]->name, sizeof(done) - strlen(done) - 1);
-                strncat(done, "\n", sizeof(done) - strlen(done) - 1);
             }
         }
         if (bad) continue;
-        if (spd) {
-            g_cap = WL_CAP;
-            g_step = 0;
-            g_steps = 1;
-            g_l1 = "Downloading WiiLink Address Settings";
-            u32 sl = 0;
-            u8 *w = wl_get(WL_URL "/spd/WiiLink_SPD.wad", &sl, 8u << 20);
-            if (!w || sl < 0x40 || be32(w) != 0x20 || be32(w + 4) != 0x49730000) {
-                free(w);
-                fail("Couldn't get WiiLink Address Settings from the patcher's server, so it was not installed.");
-                continue;
+
+        char done[900] = "";
+        if (to_sd) {
+            /* wad2bin: content on the SD card, ticket and TMD on the NAND; asks for its own go-ahead */
+            wad_install_sd(pp, nj);
+            for (int i = 0; i < nj; i++) {
+                if (jobs[i].spd || wl_ver(jobs[i].t->tid) == jobs[i].t->ver) {
+                    if (jobs[i].spd) continue;
+                    strncat(done, jobs[i].t->name, sizeof(done) - strlen(done) - 1);
+                    strncat(done, "\n", sizeof(done) - strlen(done) - 1);
+                } else {
+                    char m[900];
+                    snprintf(m, sizeof(m), "The NAND doesn't show %s v%u after the SD install.", jobs[i].t->name,
+                             (unsigned)jobs[i].t->ver);
+                    fail(m);
+                    bad = true;
+                }
             }
-            say("Installing...", 100);
-            if (save_and_install(dev, "wiilink", "WiiLink Address Settings.wad", w, sl, msg, sizeof(msg)) != 0) {
-                char m[900];
-                snprintf(m, sizeof(m), "WiiLink Address Settings was not installed:\n\n%s\n\nInstalled so far:\n%s", msg,
-                         done);
-                fail(m);
-                continue;
+            if (!done[0] || bad) continue;
+        } else {
+            for (int i = 0; i < nj && !bad; i++) {
+                const char *name = jobs[i].spd ? "WiiLink Address Settings" : jobs[i].t->name;
+                say("Installing...", 100);
+                int r = wad_install_one(paths[i], msg, sizeof(msg));
+                if (r == 0 && !jobs[i].spd && wl_ver(jobs[i].t->tid) != jobs[i].t->ver) {
+                    snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show %s v%u.",
+                             name, (unsigned)jobs[i].t->ver);
+                    r = -1;
+                }
+                if (r != 0) {
+                    char m[1500];
+                    snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s%s", name, msg,
+                             done[0] ? "\n\nInstalled so far:\n" : "", done);
+                    fail(m);
+                    bad = true;
+                } else {
+                    strncat(done, name, sizeof(done) - strlen(done) - 1);
+                    strncat(done, "\n", sizeof(done) - strlen(done) - 1);
+                }
             }
-            strncat(done, "WiiLink Address Settings\n", sizeof(done) - strlen(done) - 1);
+            if (bad) continue;
         }
-        snprintf(q, sizeof(q), "Installed:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.\n\nNot affiliated with WiiLink.", done);
+        snprintf(q, sizeof(q), "Installed to %s:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.\n\nNot affiliated with WiiLink.",
+                 to_sd ? "the SD card" : "the Wii", done);
         ui_message("WIILINK INSTALLED", C_GREEN, q);
+    }
+}
+
+/* ------------------------------------------------------------------ system channel restorer */
+
+/* Restores the system channels that get lost to region changes, bad installs and some homebrew, the way
+ * system-channel-restorer (github.com/Naim2000/system-channel-restorer) does: the latest of each from Nintendo's update
+ * server, checked against its TMD, installed with the usual WAD installer. Nothing is patched. Photo Channel 1.1 (which
+ * that tool builds a dummy title for) is not offered here. */
+
+enum { SC_REGION, SC_FREE, SC_SHOP };               /* how the region letter is made */
+enum { SCF_NOKR = 1, SCF_JPONLY = 2, SCF_NOVWII = 4, SCF_WIIONLY = 8, SCF_FORCEVWII = 16 };
+
+typedef struct {
+    const char *name;
+    const char *desc;
+    u64 base;
+    u8 kind, flags;
+    u64 pre;                    /* a title that has to be there first (an IOS, Wii only), or 0 */
+    const char *pre_name;
+    u16 pre_ver;                /* the version of it to install: an IOS is always named, never "the latest" */
+    u16 ver;                    /* the same for the title itself; 0 = the latest */
+} sc_t;
+
+static const sc_t SC_LIST[] = {
+    { "EULA", "Often missing after an unfinished region change. It stands out when the User Agreements button asks for a "
+              "Wii System Update.", 0x0001000848414B00ull, SC_REGION, 0, 0, NULL, 0, 0 },
+    { "Region Select", "A hidden channel that Mario Kart Wii and the Everybody Votes Channel start. Ideal after a region "
+                       "change.", 0x0001000848414C00ull, SC_REGION, SCF_NOVWII, 0, NULL, 0, 0 },
+    { "Set Personal Data", "A hidden channel only some Japanese channels use (Digicam Print, Demae).",
+      0x000100084843434Aull, SC_FREE, SCF_JPONLY, 0, NULL, 0, 0 },
+    { "Mii Channel", "The stock Mii Channel. On the vWii it brings back what was removed (Wii Remote transfer, Wii Friends, "
+                     "the Mii Parade) and replaces a hacked one.", 0x0001000248414341ull, SC_FREE, SCF_NOKR | SCF_FORCEVWII,
+      0, NULL, 0, 0 },
+    { "Photo Channel 1.0", "Doesn't read SDHC (over 2 GB) cards.", 0x0001000248414141ull, SC_FREE, SCF_NOKR, 0, NULL, 0, 0 },
+    { "Wii Shop Channel", "The Wii Shop Channel; on the Wii IOS61 comes with it.", 0x0001000248414200ull, SC_SHOP, 0,
+      0x000000010000003Dull, "IOS61", 5662, 0 },
+    { "Internet Channel", "The Opera browser. It doesn't support modern encryption, so a lot of sites won't load.",
+      0x0001000148414400ull, SC_REGION, SCF_NOKR, 0, NULL, 0, 0 },
+    { "IOS58", "The part of the 4.3 update that mattered: what the Homebrew Channel needs to use IOS58 (re-run the HackMii "
+               "installer afterwards).", 0x000000010000003Aull, SC_FREE, SCF_WIIONLY, 0, NULL, 0, 6176 },
+};
+#define NSC ((int)(sizeof(SC_LIST) / sizeof(SC_LIST[0])))
+
+static u64 sc_tid(const sc_t *c)
+{
+    int r = CONF_GetRegion();
+    switch (c->kind) {
+    case SC_REGION: return c->base | (r == CONF_REGION_JP ? 'J' : r == CONF_REGION_EU ? 'P' : r == CONF_REGION_KR ? 'K' : 'E');
+    case SC_SHOP:   return c->base | (r == CONF_REGION_KR ? 'K' : 'A');
+    default:        return c->base;
+    }
+}
+
+static bool sc_offered(const sc_t *c)
+{
+    int r = CONF_GetRegion();
+    if ((c->flags & SCF_NOKR) && r == CONF_REGION_KR) return false;
+    if ((c->flags & SCF_JPONLY) && r != CONF_REGION_JP) return false;
+    if ((c->flags & SCF_NOVWII) && g_is_vwii) return false;
+    if ((c->flags & SCF_WIIONLY) && g_is_vwii) return false;
+    return true;
+}
+
+/* The latest version Nintendo's update server has of a title, or -1. */
+static int sc_latest(u64 tid)
+{
+    char url[64];
+    snprintf(url, sizeof(url), "/ccs/download/%016llx/tmd", (unsigned long long)tid);
+    u32 l = 0, cap = g_cap;
+    g_cap = 64 * 1024;
+    u8 *t = nus_get(url, &l);
+    g_cap = cap;
+    int v = -1;
+    if (t && l >= RECS && be32(t) == 0x10001 && be32(t + 0x18C) == (u32)(tid >> 32) && be32(t + 0x190) == (u32)tid)
+        v = be16(t + 0x1DC);
+    free(t);
+    return v;
+}
+
+/* The latest of one title installed unless the NAND already has that (or newer) and force is off. 0 when it is
+ * there afterwards, 1 when it already was, -1 on failure with msg filled in. */
+static int sc_install_title(int dev, u64 tid, int fixed, const char *name, bool force, char *msg, size_t mn)
+{
+    g_l1 = "Asking for the latest version";
+    g_step = 0;
+    g_steps = 1;
+    say("", 0);
+    int ver = fixed ? fixed : sc_latest(tid);
+    if (ver < 0) {
+        snprintf(msg, mn, "Nintendo's update server has no %s (or couldn't be reached).", name);
+        return -1;
+    }
+    int have = wl_ver(tid);
+    if (!force && have >= ver) return 1;
+    wl_t t = { name, NULL, tid, (u16)ver, false, false, 0, { { 0 } } };
+    char path[VFS_PATH_MAX];
+    if (wl_stage_title(dev, "restore", "", &t, path, sizeof(path), msg, mn) != 0) return -1;
+    say("Installing...", 100);
+    if (wad_install_one(path, msg, mn) != 0) return -1;
+    if (wl_ver(tid) != ver) {
+        snprintf(msg, mn, "The install reported success, but the NAND doesn't show %s v%d.", name, ver);
+        return -1;
+    }
+    return 0;
+}
+
+void sysch_restore(void)
+{
+    g_title = "RESTORE SYSTEM CHANNELS";
+    if (g_is_dolphin) {
+        fail("There is no NAND to restore a channel to under an emulator.");
+        return;
+    }
+    ISFS_Initialize();
+    if (!nand_guards(sm_ios())) return;
+
+    const sc_t *list[NSC];
+    int n = 0;
+    for (int i = 0; i < NSC; i++)
+        if (sc_offered(&SC_LIST[i])) list[n++] = &SC_LIST[i];
+    if (!n) {
+        fail("There is nothing to restore on this console.");
+        return;
+    }
+    bool pick[NSC] = { false };
+    char label[NSC][80];
+    const char *items[NSC + 1];
+    bool on[NSC + 1];
+    for (int i = 0; i <= n; i++) {
+        on[i] = true;
+        items[i] = i < n ? label[i] : "";
+    }
+    char go_label[64];
+    items[n] = go_label;
+    bool netted = false;
+    int sel = 0;
+    for (;;) {
+        int np = 0;
+        for (int i = 0; i < n; i++) {
+            np += pick[i];
+            snprintf(label[i], sizeof(label[i]), "[%c] %s", pick[i] ? 'x' : ' ', list[i]->name);
+        }
+        snprintf(go_label, sizeof(go_label), "Restore the %d selected", np);
+        on[n] = np > 0;
+        ui_clear();
+        sel = ui_menu_ex("RESTORE SYSTEM CHANNELS", items, on, n + 1, sel, "A Tick   B Back");
+        if (sel < 0) return;
+        if (sel < n) {
+            pick[sel] = !pick[sel];
+            ui_clear();
+            ui_message(list[sel]->name, C_CYAN, list[sel]->desc);
+            continue;
+        }
+        int dev = hbc_pick_drive();
+        if (dev < 0) {
+            fail("The WAD for each channel is saved to the SD card or a USB drive first, and there is no writable one.");
+            continue;
+        }
+        char q[1400], names[600] = "";
+        for (int i = 0; i < n; i++) {
+            if (!pick[i]) continue;
+            strncat(names, list[i]->name, sizeof(names) - strlen(names) - 1);
+            if (list[i]->pre && !g_is_vwii) {
+                strncat(names, " (with ", sizeof(names) - strlen(names) - 1);
+                strncat(names, list[i]->pre_name, sizeof(names) - strlen(names) - 1);
+                strncat(names, " if it is missing)", sizeof(names) - strlen(names) - 1);
+            }
+            strncat(names, "\n", sizeof(names) - strlen(names) - 1);
+        }
+        snprintf(q, sizeof(q),
+                 "Restore:\n\n%s\nThe latest of each comes from Nintendo's update server (checked against its TMD) "
+                 "and is installed on the NAND; one that is already up to date is left alone. Based on "
+                 "system-channel-restorer by thepikachugamer.%s",
+                 names, BACKUP_TIP);
+        if (!ui_confirm(g_title, C_YELLOW, q) || !risk_ensure_unlocked()) continue;
+        if (!netted && !(netted = net_up())) return;
+
+        char done[900] = "", msg[600];
+        bool bad = false;
+        for (int i = 0; i < n && !bad; i++) {
+            if (!pick[i]) continue;
+            const sc_t *c = list[i];
+            if (c->pre && !g_is_vwii) {
+                int r = sc_install_title(dev, c->pre, c->pre_ver, c->pre_name, false, msg, sizeof(msg));
+                if (r < 0) {
+                    char m[900];
+                    snprintf(m, sizeof(m), "%s (needed by %s) was not installed:\n\n%s", c->pre_name, c->name, msg);
+                    fail(m);
+                    bad = true;
+                    break;
+                }
+            }
+            int r = sc_install_title(dev, sc_tid(c), c->ver, c->name, (c->flags & SCF_FORCEVWII) && g_is_vwii, msg, sizeof(msg));
+            if (r < 0) {
+                char m[1500];
+                snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s%s", c->name, msg,
+                         done[0] ? "\n\nRestored so far:\n" : "", done);
+                fail(m);
+                bad = true;
+                break;
+            }
+            strncat(done, c->name, sizeof(done) - strlen(done) - 1);
+            strncat(done, r == 1 ? " (already up to date)\n" : "\n", sizeof(done) - strlen(done) - 1);
+        }
+        if (bad) continue;
+        snprintf(q, sizeof(q), "Done:\n\n%s\nThe WADs stay in GodModeWii/restore/.", done);
+        ui_message("SYSTEM CHANNELS RESTORED", C_GREEN, q);
     }
 }
