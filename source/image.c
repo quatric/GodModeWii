@@ -1282,14 +1282,25 @@ static bool neighbour(const char *path, int dir, char *out, size_t outsz)
     return ok;
 }
 
-/* Save the shown picture (the stretched one for a 16:9 shot) as NAME.jpg beside the .bin. */
-static const char *ssbb_export(const char *path, const img_t *im)
+/* Save the shown picture (the stretched one for a 16:9 shot) as NAME<suffix>.jpg beside the source: a baseline
+ * (not progressive) JPEG no bigger than 8192x8192, which the Photo Channel opens. */
+#define PHOTO_MAX 8192
+static const char *jpg_export(const char *path, const img_t *im, const char *suffix)
 {
     char out[VFS_PATH_MAX];
     snprintf(out, sizeof(out), "%s", path);
     char *dot = strrchr(out, '.');
-    if (!dot || dot < strrchr(out, '/') || dot - out + 5 > (int)sizeof(out)) return "Path too long";
-    strcpy(dot, ".jpg");
+    if (!dot || dot < strrchr(out, '/') || dot - out + strlen(suffix) + 5 > sizeof(out)) return "Path too long";
+    strcpy(dot, suffix);
+    strcat(dot, ".jpg");
+
+    int ow = im->w, oh = im->h;             /* shortcut: nearest-neighbour shrink, fine for the rare >8192 image */
+    if (ow > PHOTO_MAX || oh > PHOTO_MAX) {
+        if (ow >= oh) { oh = (int)((u64)oh * PHOTO_MAX / ow); ow = PHOTO_MAX; }
+        else { ow = (int)((u64)ow * PHOTO_MAX / oh); oh = PHOTO_MAX; }
+        if (oh < 1) oh = 1;
+        if (ow < 1) ow = 1;
+    }
 
     struct jpeg_compress_struct c;
     struct jerr err;
@@ -1306,18 +1317,18 @@ static const char *ssbb_export(const char *path, const img_t *im)
     }
     jpeg_create_compress(&c);
     jpeg_mem_dest(&c, &buf, &bn);
-    c.image_width = im->w;
-    c.image_height = im->h;
+    c.image_width = ow;
+    c.image_height = oh;
     c.input_components = 3;
     c.in_color_space = JCS_RGB;
     jpeg_set_defaults(&c);
     jpeg_set_quality(&c, 95, TRUE);
-    jpeg_start_compress(&c, TRUE);
-    row = malloc(im->w * 3);
+    jpeg_start_compress(&c, TRUE);          /* jpeg_set_defaults leaves progressive off: baseline */
+    row = malloc(ow * 3);
     if (!row) longjmp(err.jb, 1);
     while (c.next_scanline < c.image_height) {
-        const u8 *px = im->rgba + c.next_scanline * im->w * 4;
-        for (int x = 0; x < im->w; x++) memcpy(row + x * 3, px + x * 4, 3);
+        const u8 *px = im->rgba + (u64)((u64)c.next_scanline * im->h / oh) * im->w * 4;
+        for (int x = 0; x < ow; x++) memcpy(row + x * 3, px + (u64)((u64)x * im->w / ow) * 4, 3);
         JSAMPROW rp = row;
         jpeg_write_scanlines(&c, &rp, 1);
     }
@@ -1432,7 +1443,7 @@ static bool view(const char *start_path)
             ui_color(C_CYAN, true);
             ui_field(ui_rows() - 1, 0, ui_cols() - 1,
                      ssbb_shot ? " <> Prev/Next  +/- Zoom  1 Fit/1:1  A Bg  2 Info  1+2 Save JPG  B Close"
-                               : " <> Prev/Next  +/- Zoom  1 Fit/1:1  A Bg  Point+A: Pan  2 Info  B Close");
+                               : " <> Prev/Next  +/- Zoom  1 Fit/1:1  A Bg  2 Info  1+2 Photo JPG  B Close");
             ui_reset();
             redraw = false;
             UI_TEST_SHOT();
@@ -1442,10 +1453,12 @@ static bool view(const char *start_path)
         u32 p = input_pressed();
         u32 held = INPUT_ButtonsHeld();
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
-        if (ssbb_shot && rgba && (p & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) &&
+        if (rgba && (p & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) &&
             (held & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) == (WPAD_BUTTON_1 | WPAD_BUTTON_2)) {
-            const char *e = ssbb_export(path, im);
-            ui_message("Save JPG", e ? C_RED : C_GREEN, e ? e : "Saved next to the screenshot as .jpg");
+            const char *e = jpg_export(path, im, ssbb_shot ? "" : "_photo");
+            ui_message(ssbb_shot ? "Save JPG" : "Photo Channel JPG", e ? C_RED : C_GREEN,
+                       e ? e : ssbb_shot ? "Saved next to the screenshot as .jpg"
+                                         : "Saved next to the image as _photo.jpg (baseline, max 8192x8192)");
             full = redraw = true;
             continue;
         }

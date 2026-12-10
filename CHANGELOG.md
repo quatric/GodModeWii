@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Image viewer: 1+2 together saves any picture it shows as `NAME_photo.jpg` beside the file, a baseline (not progressive) JPEG no bigger than 8192x8192 (larger ones are shrunk), which is what the Photo Channel opens. Not yet tried on a real Wii.
 - Mii menu: restore a whole Mii database. "Restore a database backup..." lists the backups in `GodModeWii/mii-backups/` (newest first), and an `RFL_DB.dat` opened from a drive offers "Replace the Wii's Miis with this database...". The file must be one the Wii could read; the plaza and Mii Parade counts are shown before you confirm, the current database is copied to `mii-backups` first, and the new one is read back after it is written. Needs the Konami code. Not yet tried on a real Wii.
 - Mii files from the 3DS and Wii U (`.cfsd` / `.ffsd`) open and can be added to the Wii's Mii plaza or the Mii Parade, in a folder or one at a time: each is converted to the nearest Wii Mii (parts the Wii lacks fall back to its first, so it looks similar, not identical). A file with a wrong CRC is refused. Not yet tried on a real Wii.
 - WiiLink channels: tick as many as you like (one list, with the region or language of each) and choose to install them on the Wii (NAND) or on the SD card (wad2bin, as the SD card install does). A red "NOT AFFILIATED WITH WIILINK" box opens the menu, and the menu and the confirmation say so too. Every WAD is made before anything is installed, so a failed download leaves the console alone. Not yet tried on a real Wii.
