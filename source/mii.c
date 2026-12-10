@@ -786,6 +786,17 @@ static bool mii_single(const char *path)
     if (!vfs_open_read(&f, path)) return false;
     s32 got = vfs_read(&f, rec, sizeof(rec));
     vfs_close(&f);
+    if (mii3ds_is_name(path) && got >= 0) {     /* a 3DS / Wii U Mii, shown as the Wii Mii it converts to */
+        u8 v3[MII3DS_SIZE] __attribute__((aligned(32)));
+        mii cm;
+        vfs_file g;
+        if (!vfs_open_read(&g, path)) return false;
+        got = vfs_read(&g, v3, sizeof(v3));
+        vfs_close(&g);
+        if (got < MII3DS_SIZE || mii_from_ver3(v3, &cm) < 0) return false;
+        mii_pack(&cm, rec);
+        got = MII_SIZE;
+    }
     if (got < MII_SIZE) return false;
     char name[32], creator[32];
     utf16_name(rec + 0x02, name, sizeof(name), false);

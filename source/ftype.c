@@ -52,6 +52,8 @@ static ftype_t by_name(const char *name, const u8 *h, u32 n, u64 size)
     static const char *const mii[] = { ".miigx", ".mii", ".rcd", ".rsd", NULL };
     if (ext_any(name, mii) && (size == 0x4A || size == 0x4C) && n >= 4)
         return FT_MII;
+    /* a 3DS / Wii U Mii (Ver3StoreData with its CRC) */
+    if ((arc_name_has_ext(name, ".cfsd") || arc_name_has_ext(name, ".ffsd")) && size == 0x60) return FT_MII;
     /* HAL sysdolphin (HSD) .dat / .usd: the header's size, tables in bounds. The model viewer tries
      * it; with no model in it, it is browsed as an archive. */
     static const char *const hsd[] = { ".dat", ".usd", NULL };

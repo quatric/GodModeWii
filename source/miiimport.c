@@ -10,6 +10,7 @@
 
 #include "miiimport.h"
 #include "miikit/mii.h"
+#include "mii3ds.h"
 #include "ui.h"
 #include "vfs.h"
 #include "ops.h"
@@ -21,7 +22,7 @@
 
 enum { DEST_PARADE, DEST_PLAZA };
 
-static const char *const EXTS[] = { ".miigx", ".mii", ".rcd", ".rsd", NULL };
+static const char *const EXTS[] = { ".miigx", ".mii", ".rcd", ".rsd", ".cfsd", ".ffsd", NULL };
 
 bool miiimport_is_name(const char *name)
 {
@@ -86,13 +87,21 @@ static int read_mii(const char *path, mii *m, const char **why)
     vfs_close(&f);
     if (got < 0)
         return MII_E_IO;
-    /* a Mii file is 74 bytes, or 76 with its CRC; anything longer (padding) is read as 74 */
-    if (got < MII_SIZE)
-        return MII_E_ARG;
-    size_t n = f.size == MII_STORE_SIZE ? MII_STORE_SIZE : MII_SIZE;
-    int r = mii_import(buf, n, m);
-    if (r < 0)
-        return r;
+    int r;
+    if (mii3ds_is_name(path)) {      /* a 3DS / Wii U Mii: converted to the nearest Wii Mii */
+        if (got < MII3DS_SIZE)
+            return MII_E_ARG;
+        if (mii_from_ver3(buf, m) < 0)
+            return MII_E_CRC;
+    } else {
+        /* a Mii file is 74 bytes, or 76 with its CRC; anything longer (padding) is read as 74 */
+        if (got < MII_SIZE)
+            return MII_E_ARG;
+        size_t n = f.size == MII_STORE_SIZE ? MII_STORE_SIZE : MII_SIZE;
+        r = mii_import(buf, n, m);
+        if (r < 0)
+            return r;
+    }
     if (mii_id_empty(m->id) && (r = mii_make_id(m)) < 0)
         return r;
     return mii_check(m, why);

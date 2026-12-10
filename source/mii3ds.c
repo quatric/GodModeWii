@@ -5,6 +5,7 @@
  * reads it.
  */
 #include <string.h>
+#include <strings.h>
 
 #include "aes.h"
 #include "mii3ds.h"
@@ -23,6 +24,16 @@ static unsigned crc16(const uint8_t *p, size_t n)
 }
 
 static unsigned clamp(unsigned v, unsigned max) { return v > max ? max : v; }
+static unsigned get16le(const uint8_t *p) { return p[0] | p[1] << 8; }
+static uint32_t get32le(const uint8_t *p) { return get16le(p) | (uint32_t)get16le(p + 2) << 16; }
+/* a part the Wii has no number for falls back to its first */
+static uint8_t fit(unsigned v, unsigned max) { return v > max ? 0 : (uint8_t)v; }
+
+int mii3ds_is_name(const char *name)
+{
+    size_t n = strlen(name);
+    return n > 5 && (!strcasecmp(name + n - 5, ".cfsd") || !strcasecmp(name + n - 5, ".ffsd"));
+}
 
 void mii_to_ver3(const mii *m, uint8_t out[MII3DS_SIZE])
 {
@@ -67,6 +78,94 @@ void mii_to_ver3(const mii *m, uint8_t out[MII3DS_SIZE])
     for (int i = 0; i < MII_NAME_MAX; i++) put16le(out + 0x48 + 2 * i, m->creator[i]);
     unsigned c = crc16(out, 0x5E);
     out[0x5E] = c >> 8; out[0x5F] = c;
+}
+
+int mii_from_ver3(const uint8_t in[MII3DS_SIZE], mii *m)
+{
+    /* the inverse of mii_to_ver3's face feature table; a Mii from the 3DS may use other makeup or wrinkles */
+    static const uint8_t feat[12] = { 0x00, 0x10, 0x60, 0x90, 0x05, 0x02, 0x03, 0x07, 0x08, 0xA0, 0x09, 0x0B };
+    if (crc16(in, 0x5E) != (unsigned)(in[0x5E] << 8 | in[0x5F])) return -1;
+    mii_default(m, MII_MALE);
+
+    unsigned v = get16le(in + 0x18);
+    m->sex = v & 1;
+    m->birth_month = fit(v >> 1 & 15, 12);
+    m->birth_day = fit(v >> 5 & 31, 31);
+    if (!m->birth_month || !m->birth_day) m->birth_month = m->birth_day = 0;
+    m->fav_color = fit(v >> 10 & 15, 11);
+    m->favorite = v >> 14 & 1;
+    for (int i = 0; i < MII_NAME_MAX; i++) m->name[i] = get16le(in + 0x1A + 2 * i);
+    for (int i = 0; i < MII_NAME_MAX; i++) m->creator[i] = get16le(in + 0x48 + 2 * i);
+    m->height = in[0x2E] & 127;
+    m->build = in[0x2F] & 127;
+
+    m->local_only = in[0x30] & 1;
+    m->face_type = fit(in[0x30] >> 1 & 15, 7);
+    m->face_color = fit(in[0x30] >> 5, 5);
+    m->face_tex = 0;
+    for (int i = 0; i < 12; i++) if (feat[i] == in[0x31]) m->face_tex = i;
+    if (!m->face_tex)   /* makeup or wrinkles the Wii only has one of: keep whichever it has */
+        for (int i = 1; i < 12; i++) if (feat[i] == (in[0x31] & 0xF0) || feat[i] == (in[0x31] & 0x0F)) m->face_tex = i;
+
+    m->hair_type = fit(in[0x32], 71);
+    m->hair_color = fit(in[0x33] & 7, 7);
+    m->hair_flip = in[0x33] >> 3 & 1;
+
+    v = get32le(in + 0x34);
+    m->eye_type = fit(v & 63, 47);
+    m->eye_color = fit(v >> 6 & 7, 5);
+    m->eye_scale = fit(v >> 9 & 15, 7);
+    m->eye_rotate = fit(v >> 16 & 31, 7);
+    m->eye_x = fit(v >> 21 & 15, 12);
+    m->eye_y = fit(v >> 25 & 31, 18);
+
+    v = get32le(in + 0x38);
+    m->brow_type = fit(v & 31, 23);
+    m->brow_color = fit(v >> 5 & 7, 7);
+    m->brow_scale = fit(v >> 8 & 15, 8);
+    m->brow_rotate = fit(v >> 16 & 31, 11);
+    m->brow_x = fit(v >> 21 & 15, 12);
+    m->brow_y = (uint8_t)clamp(v >> 25 & 31, 18);
+    if (m->brow_y < 3) m->brow_y = 3;
+
+    v = get16le(in + 0x3C);
+    m->nose_type = fit(v & 31, 11);
+    m->nose_scale = fit(v >> 5 & 15, 8);
+    m->nose_y = fit(v >> 9 & 31, 18);
+
+    v = get16le(in + 0x3E);
+    m->mouth_type = fit(v & 63, 23);
+    m->mouth_color = fit(v >> 6 & 7, 2);
+    m->mouth_scale = fit(v >> 9 & 15, 8);
+    v = get16le(in + 0x40);
+    m->mouth_y = fit(v & 31, 18);
+    m->mustache = fit(v >> 5 & 7, 3);
+
+    v = get16le(in + 0x42);
+    m->beard_type = fit(v & 7, 3);
+    m->beard_color = fit(v >> 3 & 7, 7);
+    m->beard_scale = fit(v >> 6 & 15, 8);
+    m->beard_y = fit(v >> 10 & 31, 16);
+
+    v = get16le(in + 0x44);
+    m->glass_type = fit(v & 15, 8);
+    m->glass_color = fit(v >> 4 & 7, 5);
+    m->glass_scale = fit(v >> 7 & 15, 7);
+    m->glass_y = fit(v >> 11 & 31, 20);
+
+    v = get16le(in + 0x46);
+    m->mole = v & 1;
+    m->mole_scale = fit(v >> 1 & 15, 8);
+    m->mole_x = fit(v >> 5 & 31, 16);
+    m->mole_y = fit(v >> 10 & 31, 30);
+
+    /* a Wii creation ID from the Mii's creation time (2 s steps from 2010 -> 4 s from 2006), so converting the
+     * same file twice gives the same Mii, with the 3DS's own system ID */
+    uint32_t ts = get32le(in + 0x0C) & 0x0FFFFFFF;
+    uint32_t wid = MII_ID_NORMAL | (uint32_t)(((uint64_t)ts * 2 + 126230400u) / 4 & 0x1FFFFFFF);
+    m->id[0] = wid >> 24; m->id[1] = wid >> 16; m->id[2] = wid >> 8; m->id[3] = wid;
+    memcpy(m->id + 4, in + 0x04, 4);
+    return 0;
 }
 
 /* AES-128-CCM (RFC 3610), a 12-byte nonce, a 16-byte tag, no associated data. */
