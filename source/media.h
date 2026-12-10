@@ -14,6 +14,9 @@ bool audio_play(const char *path);          /* false if the file isn't a stream 
 bool audio_sfx_header(const u8 *h, u32 n, u64 size);
 
 bool image_view(const char *path);          /* false if there is no image in it */
+/* Saves the picture in path as NAME_photo.jpg: baseline, at most 8192x8192 (the Photo Channel's limits).
+ * 0 done, 1 not an image, 2 failed (*err says why). */
+int image_photo_jpg(const char *path, const char *dir, const char **err);   /* dir NULL: beside it */
 
 /* GX texture data -> malloc'd RGBA bytes (NULL if short or out of memory); the bytes a texture
  * takes. */

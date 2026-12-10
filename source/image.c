@@ -1285,14 +1285,28 @@ static bool neighbour(const char *path, int dir, char *out, size_t outsz)
 /* Save the shown picture (the stretched one for a 16:9 shot) as NAME<suffix>.jpg beside the source: a baseline
  * (not progressive) JPEG no bigger than 8192x8192, which the Photo Channel opens. */
 #define PHOTO_MAX 8192
-static const char *jpg_export(const char *path, const img_t *im, const char *suffix)
+static const char *jpg_export(const char *path, const img_t *im, const char *suffix, const char *dir)
 {
     char out[VFS_PATH_MAX];
-    snprintf(out, sizeof(out), "%s", path);
-    char *dot = strrchr(out, '.');
-    if (!dot || dot < strrchr(out, '/') || dot - out + strlen(suffix) + 5 > sizeof(out)) return "Path too long";
-    strcpy(dot, suffix);
-    strcat(dot, ".jpg");
+    if (dir) {          /* into dir, as NAME.jpg, or NAME_2.jpg and so on when that name is taken */
+        char base[VFS_NAME_MAX];
+        snprintf(base, sizeof(base), "%s", vfs_basename(path));
+        char *d = strrchr(base, '.');
+        if (d) *d = 0;
+        for (int i = 1; i < 1000; i++) {
+            char nm[VFS_NAME_MAX + 16];
+            if (i == 1) snprintf(nm, sizeof(nm), "%s.jpg", base);
+            else snprintf(nm, sizeof(nm), "%s_%d.jpg", base, i);
+            if (!vfs_join(out, sizeof(out), dir, nm)) return "Path too long";
+            if (!vfs_exists(out)) break;
+        }
+    } else {
+        snprintf(out, sizeof(out), "%s", path);
+        char *dot = strrchr(out, '.');
+        if (!dot || dot < strrchr(out, '/') || dot - out + strlen(suffix) + 5 > sizeof(out)) return "Path too long";
+        strcpy(dot, suffix);
+        strcat(dot, ".jpg");
+    }
 
     int ow = im->w, oh = im->h;             /* shortcut: nearest-neighbour shrink, fine for the rare >8192 image */
     if (ow > PHOTO_MAX || oh > PHOTO_MAX) {
@@ -1344,6 +1358,30 @@ static const char *jpg_export(const char *path, const img_t *im, const char *suf
     }
     free(buf);
     return ok ? NULL : res;
+}
+
+/* Batch convert: the first picture in `path` as a Photo Channel JPG beside it (or in dir, if not NULL). 0 done, 1 not an image, 2 failed
+ * (*err says why). */
+int image_photo_jpg(const char *path, const char *dir, const char **err)
+{
+    int rc = 1;
+    set_t *s = calloc(1, sizeof(set_t));
+    *err = NULL;
+    if (!s) { *err = "Out of memory"; return 2; }
+    if (load_set(s, path) && s->n > 0) {
+        img_t *im = &s->img[0];
+        u8 *px = im->rgba;
+        if (im->fmt != IMG_RGBA) {
+            px = malloc((size_t)im->w * im->h * 4);
+            if (px && !gx_decode(im, px)) { free(px); px = NULL; }
+            if (px) { im->fmt = IMG_RGBA; im->rgba = px; }       /* free_set frees it */
+        }
+        *err = px ? jpg_export(path, im, ssbb_shot ? "" : "_photo", dir) : "Could not decode it";
+        rc = *err ? 2 : 0;
+    }
+    free_set(s);
+    free(s);
+    return rc;
 }
 
 #define TAP_FRAMES 12        /* Left / Right held longer than this pans a big image instead of flipping */
@@ -1455,7 +1493,7 @@ static bool view(const char *start_path)
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         if (rgba && (p & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) &&
             (held & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) == (WPAD_BUTTON_1 | WPAD_BUTTON_2)) {
-            const char *e = jpg_export(path, im, ssbb_shot ? "" : "_photo");
+            const char *e = jpg_export(path, im, ssbb_shot ? "" : "_photo", NULL);
             ui_message(ssbb_shot ? "Save JPG" : "Photo Channel JPG", e ? C_RED : C_GREEN,
                        e ? e : ssbb_shot ? "Saved next to the screenshot as .jpg"
                                          : "Saved next to the image as _photo.jpg (baseline, max 8192x8192)");
