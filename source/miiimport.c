@@ -367,7 +367,7 @@ static int rev_cmp(const void *a, const void *b) { return strcmp((const char *)b
 void miiimport_restore_pick(void)
 {
     static char paths[MAX_BACKUPS][VFS_PATH_MAX];
-    static char names[MAX_BACKUPS][48];
+    static char names[MAX_BACKUPS][96];
     const char *items[MAX_BACKUPS];
     int n = 0;
     for (int d = 0; d < DEV_COUNT && n < MAX_BACKUPS; d++) {
