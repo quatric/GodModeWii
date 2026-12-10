@@ -279,6 +279,139 @@ static void run_import(const char *what, int total, int dest, const char *single
     ui_message(saved && t.added ? "MIIS IMPORTED" : "IMPORT MIIS", saved && t.added ? C_GREEN : C_YELLOW, msg);
 }
 
+/* The database file read into memory and checked (mii_db_attach). 0, or a negative MII_E_*. */
+static int read_db_file(const char *path, mii_db *db)
+{
+    vfs_file f;
+    u8 *buf = memalign(32, MII_DB_FILE_SIZE);
+    if (!buf)
+        return MII_E_MEM;
+    memset(db, 0, sizeof(*db));
+    int r = MII_E_IO;
+    if (vfs_open_read(&f, path)) {
+        /* the size is part of the format: a short or long file is not one the Wii reads */
+        r = f.size == MII_DB_FILE_SIZE && vfs_read(&f, buf, MII_DB_FILE_SIZE) == (s32)MII_DB_FILE_SIZE
+                ? mii_db_attach(db, buf, MII_DB_FILE_SIZE) : MII_E_FORMAT;
+        vfs_close(&f);
+    }
+    if (r < 0)
+        free(buf);
+    return r;
+}
+
+/* The Wii's database file overwritten in place (so its owner and permissions stay), then read back. */
+static bool write_nand_db(const u8 *data)
+{
+    static char path[] __attribute__((aligned(32))) = "/shared2/menu/FaceLib/RFL_DB.dat";
+    u8 *back = memalign(32, MII_DB_FILE_SIZE);
+    if (!back)
+        return false;
+    bool ok = false;
+    s32 fd = ISFS_Open(path, ISFS_OPEN_RW);
+    if (fd >= 0) {
+        ok = ISFS_Write(fd, data, MII_DB_FILE_SIZE) == (s32)MII_DB_FILE_SIZE && ISFS_Seek(fd, 0, 0) >= 0 &&
+             ISFS_Read(fd, back, MII_DB_FILE_SIZE) == (s32)MII_DB_FILE_SIZE &&
+             !memcmp(back, data, MII_DB_FILE_SIZE);
+        ISFS_Close(fd);
+    }
+    free(back);
+    return ok;
+}
+
+bool miiimport_restore(const char *path)
+{
+    mii_db db;
+    int r = read_db_file(path, &db);
+    if (r < 0) {
+        ui_message("RESTORE MIIS", C_RED,
+                   r == MII_E_FORMAT ? "That is not a Mii database the Wii could read (the wrong size, or a damaged "
+                                       "file), so nothing was changed."
+                                     : "Couldn't read that file, so nothing was changed.");
+        return false;
+    }
+    char q[400];
+    snprintf(q, sizeof(q),
+             "Replace ALL the Wii's Miis with those in %s?\n\n%d in the Mii Channel plaza and %d in the Mii "
+             "Parade. Every Mii now on the Wii is lost, unless it is in that file. The current database is copied "
+             "to GodModeWii/mii-backups/ first. Close the Mii Channel and games first: they would write their own "
+             "copy over it.",
+             vfs_basename(path), mii_db_count(&db), mii_hidden_count(&db));
+    bool go = ui_confirm("RESTORE MIIS", C_RED, q) && risk_ensure_unlocked();
+    bool done = false;
+    if (go) {
+        ui_splash("Backing up the Mii database...");
+        char where[VFS_PATH_MAX] = "";
+        if (backup_db(where, sizeof(where)) < 0) {
+            ui_message("RESTORE MIIS", C_RED,
+                       "Couldn't back up the Mii database (no writable SD card or USB drive, or the database can't "
+                       "be read), so nothing was changed.");
+        } else {
+            ui_splash("Writing the Mii database...");
+            done = write_nand_db(db.file);
+            char msg[VFS_PATH_MAX + 200];
+            snprintf(msg, sizeof(msg), done ? "The Wii's Miis are restored.\n\nThe database it replaced: %s"
+                                            : "Writing the database failed. It may be damaged: restore the backup "
+                                              "in %s.",
+                     where);
+            ui_message("RESTORE MIIS", done ? C_GREEN : C_RED, msg);
+        }
+    }
+    free(db.file);
+    return done;
+}
+
+#define MAX_BACKUPS 64
+
+static int rev_cmp(const void *a, const void *b) { return strcmp((const char *)b, (const char *)a); }
+
+void miiimport_restore_pick(void)
+{
+    static char paths[MAX_BACKUPS][VFS_PATH_MAX];
+    static char names[MAX_BACKUPS][48];
+    const char *items[MAX_BACKUPS];
+    int n = 0;
+    for (int d = 0; d < DEV_COUNT && n < MAX_BACKUPS; d++) {
+        if (!g_devs[d].mounted || !g_devs[d].root[0])
+            continue;
+        char dir[VFS_PATH_MAX];
+        snprintf(dir, sizeof(dir), "%sGodModeWii/mii-backups", g_devs[d].root);
+        vfs_entry *e;
+        int cnt;
+        if (!vfs_list(dir, &e, &cnt))
+            continue;
+        for (int i = 0; i < cnt && n < MAX_BACKUPS; i++) {
+            char p[VFS_PATH_MAX], f[VFS_PATH_MAX];
+            if (e[i].is_dir && vfs_join(p, sizeof(p), dir, e[i].name) && vfs_join(f, sizeof(f), p, "RFL_DB.dat") &&
+                vfs_exists(f)) {
+                snprintf(paths[n], sizeof(paths[n]), "%s", f);
+                snprintf(names[n], sizeof(names[n]), "%s  (%s)", e[i].name, g_devs[d].root);
+                n++;
+            }
+        }
+        free(e);
+    }
+    if (!n) {
+        ui_message("RESTORE MIIS", C_YELLOW,
+                   "No backups found. They are made in GodModeWii/mii-backups/ on the SD card or a USB drive each "
+                   "time the Mii database is changed. A copy of RFL_DB.dat from elsewhere can be restored from "
+                   "the file browser.");
+        return;
+    }
+    /* newest first: the folder names are date-times */
+    int idx[MAX_BACKUPS];
+    for (int i = 0; i < n; i++)
+        idx[i] = i;
+    for (int i = 1; i < n; i++)
+        for (int j = i; j > 0 && rev_cmp(names[idx[j - 1]], names[idx[j]]) > 0; j--) {
+            int t = idx[j]; idx[j] = idx[j - 1]; idx[j - 1] = t;
+        }
+    for (int i = 0; i < n; i++)
+        items[i] = names[idx[i]];
+    int r = ui_menu("RESTORE A MII DATABASE", items, NULL, n, 0);
+    if (r >= 0)
+        miiimport_restore(paths[idx[r]]);
+}
+
 bool miiimport_gold_pants(const uint8_t id[8])
 {
     bool gold = !(mii_id_flags(id) & MII_ID_NORMAL);

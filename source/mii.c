@@ -722,9 +722,9 @@ static void mii_sources(const char *path, bool remotes)
 {
     int start = 0;
     for (;;) {
-        const char *items[6];
+        const char *items[8];
         char labels[4][40];
-        bool on[6] = { true, true };
+        bool on[8] = { true, true };
         items[0] = "Miis (the Mii Plaza)";
         items[1] = "Mii Parade (Miis met)";
         int n = 2;
@@ -733,11 +733,19 @@ static void mii_sources(const char *path, bool remotes)
             snprintf(labels[c], sizeof(labels[c]), "Wii Remote %d%s", c + 1, on[n] ? "" : " (not connected)");
             items[n] = labels[c];
         }
+        /* the whole database: a backup to the Wii's own, or this file in the Wii's place */
+        const bool nand = !strcmp(path, RFL_PATH);
+        items[n] = nand ? "Restore a database backup..." : "Replace the Wii's Miis with this database...";
+        on[n++] = true;
         int r = ui_menu("MIIS", items, on, n, start);
         if (r < 0) return;
         start = r;
         char title[32];
-        if (r == 0)      mii_list(SRC_PLAZA, path, 0, remotes ? "MIIS" : "MII DATABASE");
+        if (r == n - 1) {
+            if (nand) miiimport_restore_pick();
+            else miiimport_restore(path);
+            ui_clear();
+        } else if (r == 0)      mii_list(SRC_PLAZA, path, 0, remotes ? "MIIS" : "MII DATABASE");
         else if (r == 1) mii_list(SRC_PARADE, path, 0, "MII PARADE");
         else {
             snprintf(title, sizeof(title), "WII REMOTE %d", r - 1);

@@ -26,4 +26,13 @@ void miiimport_folder(const char *dir);
 #include <stdint.h>
 bool miiimport_gold_pants(const uint8_t id[8]);
 
+/* Puts a whole Mii database (an RFL_DB.dat from a drive) in the place of the Wii's own: the plaza and the
+ * Mii Parade both. The file must be one the Wii could read; the current database is copied to
+ * GodModeWii/mii-backups/ first, and the NAND needs the Konami code. True if it was replaced. */
+bool miiimport_restore(const char *path);
+
+/* Lists the backups in GodModeWii/mii-backups/ on the mounted drives, newest first, and restores the one
+ * picked (miiimport_restore). */
+void miiimport_restore_pick(void);
+
 #endif
