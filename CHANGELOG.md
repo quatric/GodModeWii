@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.22.0
+
 - Files menu: "Convert to a Photo Channel JPG" does the same for the marked images (or the one under the cursor), and "Convert every image on the SD card into sd:/photo/" walks the whole card (.jpg, .png, .webp, .bmp, .gif, .tga; originals kept, a taken name gets _2, _3...). Not yet tried on a real Wii.
 - Image viewer: 1+2 together saves any picture it shows as `NAME_photo.jpg` beside the file, a baseline (not progressive) JPEG no bigger than 8192x8192 (larger ones are shrunk), which is what the Photo Channel opens. Not yet tried on a real Wii.
 - Mii menu: restore a whole Mii database. "Restore a database backup..." lists the backups in `GodModeWii/mii-backups/` (newest first), and an `RFL_DB.dat` opened from a drive offers "Replace the Wii's Miis with this database...". The file must be one the Wii could read; the plaza and Mii Parade counts are shown before you confirm, the current database is copied to `mii-backups` first, and the new one is read back after it is written. Needs the Konami code. Not yet tried on a real Wii.
