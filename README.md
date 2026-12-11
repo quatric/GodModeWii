@@ -637,6 +637,7 @@ people's work. Thank you! Details, licences and file names are in [docs/CREDITS.
 * TiVo: the easter-egg interface sounds
 * [unarr](https://github.com/selmf/unarr) (selmf and contributors): zip, 7z and RAR readers
   * LZMA SDK (Igor Pavlov) and The Unarchiver's XADMaster code
+* [Wii Turbo FTP](https://github.com/soapdishbandit/wii-turbo-ftp) (soapdishbandit): the fast wired FTP server
 * [wii-mobiclip-player](https://github.com/quatric/wii-mobiclip-player) (quatric): the Mobiclip, THP and Flipnote
   players
   * FFmpeg's Mobiclip decoder (Florian Nouwt, Adib Surani, Paul B Mahol), PlayMobic, MobiclipDecoder and Gericom's x264

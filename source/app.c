@@ -1048,6 +1048,7 @@ static void show_credits(void)
         "- unarr (selmf, LZMA SDK by Igor Pavlov): zip, 7z and RAR 1.5 - 4\n"
         "- USB Loader GX: the anti-002 patch\n"
         "- VGMTrans: RSEQ sequences\n"
+        "- Wii Turbo FTP (soapdishbandit): the fast wired FTP server\n"
         "- wii-mobiclip-player (quatric, MIT): Mobiclip, THP and Flipnote\n"
         "- WiiBrew: Wii Remote memory, SYSCONF and the Mii data",
 
