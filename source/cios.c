@@ -1241,7 +1241,7 @@ void ios_patched_install(void)
         if (!s->why) continue;
         todo++;
         char one[64];
-        snprintf(one, sizeof(one), "IOS%d (%s)  ", s->ios, s->why);
+        snprintf(one, sizeof(one), "IOS%d (%s)\n", s->ios, s->why);
         strncat(list, one, sizeof(list) - strlen(list) - 1);
     }
 

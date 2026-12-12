@@ -1,7 +1,6 @@
 /*
- * Quick install of a few well-known homebrew apps: each app's latest GitHub release zip is downloaded, checked
- * against the SHA-256 GitHub lists for it, and the zip's apps/ folder is unpacked on the SD card or a USB drive.
- * Nothing is bundled with GodModeWii.
+ * Quick install of a few well-known homebrew apps from the Open Shop Channel catalog: the app's zip is downloaded,
+ * checked against the MD5 the catalog lists for it, and unpacked onto the SD card or a USB drive. Nothing is bundled.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,18 +14,27 @@
 #include "vfs.h"
 #include "input.h"
 #include "archive.h"
+#include "md5.h"
 
 extern int hbc_pick_drive(void);
 
 typedef struct {
-    const char *name, *repo, *prefix, *about;   /* the release asset is prefix*.zip */
+    const char *name, *slug, *about;
 } qapp_t;
 
+/* From the Open Shop Channel catalog (hbb1.oscwii.org): its zip and the MD5 it lists for it. */
 static const qapp_t APPS[] = {
-    { "USB Loader GX", "wiidev/usbloadergx", "usbloadergx_", "A game loader for USB drives and SD cards." },
-    { "WiiFlow Lite", "Fledge68/WiiFlow_Lite", "wiiflow_v", "A game loader with cover browsing." },
+    { "Priiloader", "priiloader", "The installer for Priiloader, a boot menu with hacks." },
+    { "BootMii Configuration Editor", "BootMiiConfigurationEditor", "Edits BootMii's boot settings." },
+    { "WiiLink Mail Patcher", "Mail-Patcher", "Patches the Wii Mail channel for WiiLink." },
+    { "Homebrew Browser", "homebrew_browser", "Browse and download homebrew from the Wii." },
+    { "LibreShop", "libreshop", "An app store for homebrew." },
+    { "SysCheck ModMii Edition", "SysCheckME", "Checks the console's IOS and system titles." },
+    { "InspectMii", "InspectMii", "Shows what's installed on the console." },
+    { "Settings Editor GUI", "Settings-Editor-GUI", "Edits the Wii's settings files." },
 };
 #define NAPPS ((int)(sizeof(APPS) / sizeof(APPS[0])))
+#define CATALOG "https://hbb1.oscwii.org/api/v4/contents"
 #define ZIP_MAX (16u << 20)
 #define FILE_MAX (8u << 20)
 
@@ -60,6 +68,23 @@ static int progress(void *ctx, long long done, long long total)
         ui_bar(ui_rows() / 2 + 3, (ui_cols() - 50) / 2, 50, total > 0 ? (int)(done * 100 / total) : 0, C_GREEN);
     }
     return input_cancel_held();
+}
+
+/* A flaky connection drops a transfer now and then: up to three tries, none after B was held. */
+static int get_retry(const char *url, const char *accept, char **data, size_t *len, size_t max,
+                     int (*prog)(void *, long long, long long), void *ctx)
+{
+    int r = -1;
+    for (int t = 0; t < 3 && r < 0; t++) {
+        if (t) {
+            ui_splash("The connection dropped. Trying again...");
+            WIIUPDATE_Wait(2000);
+        }
+        *data = NULL;
+        r = WIIUPDATE_Get(url, accept, NULL, data, len, max, prog, ctx);
+        if (r < 0 && input_cancel_held()) break;
+    }
+    return r;
 }
 
 /* The path of a node inside the zip ("apps/x/boot.dol"), from its parents' names. */
@@ -117,66 +142,51 @@ void quickinstall_run(void)
     ui_splash("Connecting...");
     if (!ftp_net_start()) return;
     WIIUPDATE_Wait(15000);
-    ui_splash("Asking GitHub for the latest release...");
-    char api[160], *json = NULL;
-    snprintf(api, sizeof(api), "https://api.github.com/repos/%s/releases/latest", app->repo);
-    if (WIIUPDATE_Get(api, "application/vnd.github+json", NULL, &json, NULL, 512 * 1024, NULL, NULL) < 0) {
-        say(T, C_RED, "Couldn't get the latest release from GitHub. Is the network up?");
+    ui_splash("Asking the Open Shop Channel for its app list...");
+    char *json = NULL;
+    if (get_retry(CATALOG, "application/json", &json, NULL, 1u << 20, NULL, NULL) < 0) {
+        say(T, C_RED, "Couldn't get the Open Shop Channel's app list. Is the network up?");
         return;
     }
 
-    /* the zip asset: its name starts with the prefix, ends in .zip, and isn't a source or optional pack */
-    char tag[40] = "", url[400] = "", name[120] = "", hex[96] = "";
-    json_str(json, "tag_name", tag, sizeof(tag));
-    bool found = false, have_sum = false;
-    u8 sum[32];
-    for (const char *p = json; (p = json_str(p, "browser_download_url", url, sizeof(url)));) {
-        const char *sl = strrchr(url, '/');
-        size_t nl = sl ? strlen(sl + 1) : 0;
-        if (!sl || nl < 5 || strncmp(sl + 1, app->prefix, strlen(app->prefix)) || strcmp(sl + 1 + nl - 4, ".zip") ||
-            strstr(sl + 1, "source") || strstr(sl + 1, "optional"))
-            continue;
-        snprintf(name, sizeof(name), "%s", sl + 1);
-        const char *q = strstr(json, name);
-        const char *end = q ? strstr(q, "browser_download_url") : NULL;
-        const char *dg = q ? strstr(q, "\"digest\"") : NULL;
-        if (dg && end && dg < end && json_str(dg, "digest", hex, sizeof(hex)) && !strncmp(hex, "sha256:", 7) &&
-            strlen(hex + 7) == 64) {
-            have_sum = true;
-            for (int i = 0; i < 32; i++) {
-                unsigned v = 0;
-                sscanf(hex + 7 + i * 2, "%2x", &v);
-                sum[i] = (u8)v;
-            }
-        }
-        found = true;
-        break;
+    /* the app's entry: "slug":"<slug>", then its archive's url and MD5 */
+    char key[80], url[300] = "", hex[48] = "", ver[40] = "";
+    snprintf(key, sizeof(key), "\"slug\":\"%s\"", app->slug);
+    const char *e = strstr(json, key);
+    const char *ar = e ? strstr(e, "\"archive\"") : NULL;
+    bool found = ar && json_str(ar, "url", url, sizeof(url)) && json_str(ar, "hash", hex, sizeof(hex)) &&
+                 strlen(hex) == 32 && !strncmp(url, "https://", 8);
+    u8 sum[16];
+    for (int i = 0; found && i < 16; i++) {
+        unsigned v = 0;
+        found = sscanf(hex + i * 2, "%2x", &v) == 1;
+        sum[i] = (u8)v;
     }
+    if (found) json_str(e, "version", ver, sizeof(ver));
     free(json);
-    if (!found || !have_sum) {
-        say(T, C_RED, found ? "GitHub lists no checksum for the release's zip, so nothing was installed."
-                            : "The release has no zip this can use.");
+    if (!found) {
+        say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for this app, so nothing was installed.");
         return;
     }
 
-    char q[400];
-    snprintf(q, sizeof(q), "Install %s %s?\n\n%s It is downloaded from GitHub (%s), checked against the checksum GitHub "
-             "lists, and unpacked into apps/ on the %s. Files of an older copy are overwritten.",
-             app->name, tag, app->about, app->repo, dev == DEV_SD ? "SD card" : "USB drive");
+    char q[420];
+    snprintf(q, sizeof(q), "Install %s %s?\n\n%s It is downloaded from the Open Shop Channel, checked against the "
+             "MD5 it lists, and unpacked onto the %s. Files of an older copy are overwritten.",
+             app->name, ver, app->about, dev == DEV_SD ? "SD card" : "USB drive");
     if (!ui_confirm(T, C_YELLOW, q)) return;
 
     char *zip = NULL;
     size_t zl = 0;
-    if (WIIUPDATE_Get(url, NULL, NULL, &zip, &zl, ZIP_MAX, progress, (void *)app->name) < 0) {
+    if (get_retry(url, NULL, &zip, &zl, ZIP_MAX, progress, (void *)app->name) < 0) {
         say(T, input_cancel_held() ? C_YELLOW : C_RED,
             input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the zip.");
         return;
     }
-    u8 got[32];
-    WIIUPDATE_Sha256(zip, zl, got);
-    if (memcmp(got, sum, 32)) {
+    u8 got[16];
+    md5(zip, zl, got);
+    if (memcmp(got, sum, 16)) {
         free(zip);
-        say(T, C_RED, "The download doesn't match the checksum GitHub lists for it, so nothing was installed.");
+        say(T, C_RED, "The download doesn't match the checksum the Open Shop Channel lists for it, so nothing was installed.");
         return;
     }
     archive_t *za = archive_open_memory((uint8_t *)zip, zl, "app.zip");   /* owns zip from here */
@@ -191,8 +201,8 @@ void quickinstall_run(void)
         const tnode *n = &za->tree.n[i];
         char rel[400];
         if (n->is_dir || !node_path(za, i, rel, sizeof(rel))) continue;
-        /* only apps/..., and no way out of it */
-        if (strncmp(rel, "apps/", 5) || strstr(rel, "..") || n->size > FILE_MAX) continue;
+        /* a relative path with no way out of the drive */
+        if (rel[0] == '/' || strstr(rel, "..") || n->size > FILE_MAX) continue;
         ui_splash(rel);
         make_dirs(root, rel);
         char path[VFS_PATH_MAX];
@@ -217,7 +227,7 @@ void quickinstall_run(void)
                  files == 1 ? "" : "s", bad);
         say(T, C_RED, msg);
     } else {
-        snprintf(msg, sizeof(msg), "%s %s is installed: %d files in apps/.", app->name, tag, files);
+        snprintf(msg, sizeof(msg), "%s %s is installed: %d files.", app->name, ver, files);
         ui_message("INSTALLED", C_GREEN, msg);
     }
 }

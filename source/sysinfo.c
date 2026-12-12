@@ -267,7 +267,7 @@ void sysinfo_run(void)
             "Edit setting.txt (region, model, serial)",
             "Install / update HBC Reborn (latest, from GitHub)",
             "Install the GodModeWii channel (forwarder, from GitHub)",
-            "Quick install apps (USB Loader GX, WiiFlow Lite, ...)",
+            "Quick install apps (Priiloader, Homebrew Browser, ...)",
             "Controller battery levels",
             "Install the latest d2x cIOS (1 click, Wii or vWii)",
             "Install patched IOS (scan, then the missing ones)",
