@@ -63,7 +63,7 @@ static bool ask(u32 *utc2000)
     return false;
 }
 
-/* IPL.CB in the SYSCONF image: a "long" item (type 4) */
+/* IPL.CB in the SYSCONF image: a "long" item (type 5, as in libogc; 4 is a short) */
 static u8 *find_cb(u8 *b)
 {
     u16 n = b[4] << 8 | b[5];
@@ -72,7 +72,7 @@ static u8 *find_cb(u8 *b)
         u16 off = b[6 + i * 2] << 8 | b[7 + i * 2];
         if (off < 6 || off > 0x4000 - 12) continue;
         u8 t = b[off], len = (t & 0x1F) + 1;
-        if (t >> 5 == 4 && len == 6 && !memcmp(b + off + 1, "IPL.CB", 6)) return b + off + 7;
+        if (t >> 5 == 5 && len == 6 && !memcmp(b + off + 1, "IPL.CB", 6)) return b + off + 7;
     }
     return NULL;
 }

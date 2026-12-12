@@ -594,7 +594,7 @@ void ui_message_sfx(const char *title, int color, const char *text, int sfx)
     int left;
     draw_text_box(title, color, text, "A  OK", 0, NULL, &left);
     /* an error, a "can't do that here" or a success; TiVo mode tells them apart */
-    sfx_play(sfx);
+    if (sfx >= 0) sfx_play(sfx);                        /* -1: the caller already played one */
     if (color == C_RED) wiilight_pattern(WL_BLINK3);
     else wiilight_pulse();
     for (;;) {

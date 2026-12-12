@@ -244,7 +244,7 @@ static bool read_pvd(u8 *b)
 }
 
 /* A DVD's layerbreak, the way DVD Decrypter and ImgBurn take it: the end sector of layer 0 in the drive's physical
- * format information (READ DVD STRUCTURE), minus the 0x30000 the data area starts at, plus one. Only a USB drive can
+ * format information (READ DVD STRUCTURE), minus the 0x30000 the data area starts at, plus one. The Wii's own drive and a USB drive can
  * be asked; a single-layer disc needs no answer (more than 2295104 sectors is dual layer). */
 #define DVD5_SECS 2295104u
 static void dvd_layers(void)
@@ -252,7 +252,7 @@ static void dvd_layers(void)
     u8 *p = memalign(32, 2048);
     S.lb = 0;
     S.dl_unknown = S.sectors > DVD5_SECS;
-    if (p && S.usb >= 0 && vfs_usb_dvd_pfi(S.usb, 0, p) && p[5] == 0x03 && !p[6] && !p[7]) {
+    if (p && (S.usb >= 0 ? vfs_usb_dvd_pfi(S.usb, 0, p) : virt_disc_pfi(p)) && p[5] == 0x03 && !p[6] && !p[7]) {
         u32 end0 = p[13] << 16 | p[14] << 8 | p[15];
         memcpy(S.pfi, p, sizeof(S.pfi));
         if ((p[2] & 0x60) == 0x20 && end0 >= 0x30000 && end0 - 0x30000 + 1 < S.sectors) {

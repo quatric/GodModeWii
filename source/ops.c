@@ -664,6 +664,8 @@ static void summary(const char *verb, bool ok)
         ui_alert_window(false);
     } else if (!ok || X.cancelled || X.fails)
         ui_message(X.cancelled ? "CANCELED" : "FINISHED WITH ERRORS", C_YELLOW, msg);
+    else if (!strcmp(verb, "Deleted"))
+        ui_message_sfx("DONE", C_GREEN, msg, -1);      /* the confirmation's thumbs up was the sound */
     else
         ui_message("DONE", C_GREEN, msg);
 }

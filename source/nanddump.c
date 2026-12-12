@@ -43,7 +43,7 @@
 #include "nd_stage1_bin.h"
 #include "nd_realcode_bin.h"
 
-#define BACKUP_DIR "wii/backups"
+#define BACKUP_DIR "GodModeWii/nand"
 #define IS_WIIU ((*(volatile u32 *)0xCD8005A0 & 0xFFFF0000) == 0xCAFE0000)
 
 /* ---------------------------------------------------------------- /dev/sha and the exploit */
@@ -390,7 +390,16 @@ static bool write_keys(const char *path, const u8 keys[0x400])
 }
 
 /* `full`: nand.bin too; otherwise keys.bin only. */
+static void run_inner(bool full);
+/* a backup runs minutes with no button pressed: the screensaver would blank the block display */
 static void run(bool full)
+{
+    ui_saver_inhibit(true);
+    run_inner(full);
+    ui_saver_inhibit(false);
+}
+
+static void run_inner(bool full)
 {
     const char *T = full ? "NAND BACKUP" : "KEYS BACKUP";
     char err[200] = "";
@@ -406,12 +415,12 @@ static void run(bool full)
     if (full)
         snprintf(q, sizeof(q),
                  "Back up the whole NAND to %s?\n\nMade the way nanddumper@IOS makes it: a 1:1 BootMii-format nand.bin "
-                 "(about 529 MB, with its ECC data) and keys.bin in /wii/backups, plus its SHA-1. It takes about 5 "
+                 "(about 529 MB, with its ECC data) and keys.bin in /GodModeWii/nand, plus its SHA-1. It takes about 5 "
                  "minutes; hold B to stop. The NAND is only read.\n\nIOS is patched in memory to allow it (until the "
                  "next IOS reload).", g_devs[dev].name);
     else
         snprintf(q, sizeof(q),
-                 "Save this console's keys.bin (BootMii's layout: OTP and SEEPROM) to /wii/backups on %s?\n\n"
+                 "Save this console's keys.bin (BootMii's layout: OTP and SEEPROM) to /GodModeWii/nand on %s?\n\n"
                  "It holds keys unique to your console. Keep it private.", g_devs[dev].name);
     if (!ui_confirm(T, C_CYAN, q)) return;
 
@@ -477,16 +486,11 @@ static void run(bool full)
     const u32 group = 8;
     u8 *buf = memalign(64, block_sz * group);
 
-    time_t now = time(NULL);
-    struct tm *tm = localtime(&now);
-    char date[16];
-    snprintf(date, sizeof(date), "%02d%02d%02d", tm->tm_year % 100, tm->tm_mon + 1, tm->tm_mday);
-
+    /* named like the keys: <serial>_nand.bin, and _nand_01 ... when one is already there */
     struct stat st;
-    for (int i = 0; i < 100; i++) {
-        snprintf(npath, sizeof(npath), "%s/%s_%s_nand_%02d.bin", dir, date, serial, i);
-        if (stat(npath, &st) < 0) break;
-    }
+    snprintf(npath, sizeof(npath), "%s/%s_nand.bin", dir, serial);
+    for (int i = 1; i < 100 && stat(npath, &st) == 0; i++)
+        snprintf(npath, sizeof(npath), "%s/%s_nand_%02d.bin", dir, serial, i);
 
     struct statvfs fs;
     FILE *fp = NULL;

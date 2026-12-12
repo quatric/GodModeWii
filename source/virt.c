@@ -309,6 +309,20 @@ int virt_disc_bca(u8 bca[64], u8 *book)
     return res;
 }
 
+/* Layer 0's physical format information (READ DVD STRUCTURE, no header) from the Wii's own drive, for the dumper's
+ * layerbreak; the same bytes vfs_usb_dvd_pfi gives for a USB drive. False when the drive won't say. */
+bool virt_disc_pfi(u8 *out)
+{
+    static u8 phys[2048] ATTRIBUTE_ALIGN(32);
+    if (g_is_vwii || !AHBPROT_DISABLED) return false;
+    di_start();
+    if (di_fd < 0) return false;
+    memset(phys, 0, sizeof(phys));
+    if (DI_ReadDVDPhysical(phys) != 0) return false;
+    memcpy(out, phys, 2048);
+    return true;
+}
+
 /* The drive's own identity (the inquiry command, no disc needed): revision, device code and firmware date
  * (0xYYYYMMDD), and whether a disc is in. False when the drive can't be asked. */
 bool virt_drive_info(u16 *rev, u16 *dev, u32 *date, bool *disc)

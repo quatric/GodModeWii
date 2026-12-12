@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- NAND backups go to GodModeWii/nand as <serial>_nand.bin (like <serial>_keys.bin); the screensaver stays off while one runs.
+- Deleting plays only the confirmation sound.
+- Set the clock from the internet: read IPL.CB as a long item (the clock setting is found again).
+- DVD dumps: the Wii's own drive is asked for the layerbreak too, so a dual-layer disc gets its .mds.
 - Console > Quick install apps: USB Loader GX and WiiFlow Lite, downloaded from their GitHub releases, checked against GitHub's SHA-256 and unpacked into apps/.
 - Console > Controller battery levels: each connected controller's battery in percent.
 - Reading a DVD-Video no longer spins the drive up a third time before the dump starts.
