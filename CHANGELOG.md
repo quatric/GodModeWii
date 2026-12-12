@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Tips: plainer wording, 25 new tips (two of them hint at easter eggs without saying what they do), and color / colour follows the Wii's area.
+- WiiLink: the install step names the channel, and channels this app installed are marked in the list.
 - WiiLink channels: "not affiliated" is said once per box; picking a region other than the Wii's asks first; the Select all row is gone.
 - Quick install apps now come from the Open Shop Channel catalog (MD5-checked): Priiloader, BootMii Configuration Editor, WiiLink Mail Patcher, Homebrew Browser, LibreShop, SysCheck ModMii Edition, InspectMii, Settings Editor GUI. A dropped download is retried up to three times.
 - Patched IOS prompt: one IOS per line.

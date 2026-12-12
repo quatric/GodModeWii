@@ -940,14 +940,14 @@ static const char *const TIPS[] = {
     "Screenshots are saved in GodModeWii/screenshots/ on the card.",
     "Multi-select files, then copy, cut or delete them all at once.",
     "Select all, deselect all and invert selection are in Actions > Select.",
-    "Info on a folder shows its size; disk usage ranks its entries.",
+    "Info on a folder shows its total size; disk usage lists what takes the most space.",
     "Disk usage draws a share bar for each entry in a folder.",
     "Text and hex editors only write your edits when you save.",
     "Hex compare shows a file against the clipboard file, side by side.",
-    "Differing bytes are drawn in red in hex compare.",
+    "Hex compare draws the bytes that differ in red.",
     "Zip files and folders from Actions > More.",
     "Archives open like folders: zip, 7z, RAR, U8, RARC and more.",
-    "The viewer is picked from what is inside a file, not its name.",
+    "The app looks inside a file to pick the right viewer, so a wrong file name does not matter.",
     "Disc images open like folders: ISO, GCM, WBFS, CISO, RVZ, WIA.",
     "WADs open like folders, decrypted, so you can look inside them.",
     "BootMii nand.bin and content.bin browse decrypted, too.",
@@ -960,17 +960,17 @@ static const char *const TIPS[] = {
     "Mobiclip, THP and Flipnote videos play with sound.",
     "Title info shows the ID, version, IOS and region of WADs and titles.",
     "Copying from a disc carries on past read errors and lists bad sectors.",
-    "Read-only FAT files can be deleted too.",
+    "Files marked read-only on a card can still be deleted.",
     "Point at the hints along the bottom and press A to use them.",
     "Up to 8 USB volumes work at once, hubs and card readers included.",
     "FAT, FAT32, exFAT and NTFS drives can be read and written.",
     "ext2/3/4, HFS+, APFS, XFS, OpenZFS and WFS drives open read-only.",
-    "Disk images and partitions (MBR, GPT) open like folders.",
+    "Disk images and drive partitions open like folders.",
     "GameCube memory cards can be copied to and from as .gci files.",
     "Wii U USB drives are read with the keys saved by GodModeU.",
-    "A keys:/ drive holds the console's keys.",
+    "keys:/ is a drive that holds your console's keys.",
     "Install WADs to the NAND, an emulated NAND or the SD card.",
-    "WAD installs get ModMii-style brick checks first.",
+    "Before a WAD is installed, it is checked for anything that could brick your Wii.",
     "neek2o, uneek, WiiFlow and Dolphin NAND layouts all work.",
     "WADs can be installed to the SD card as content.bin (wad2bin).",
     "Older DLC, like Rock Band 2's, can use a null key.",
@@ -980,7 +980,7 @@ static const char *const TIPS[] = {
     "A .mym can be turned into a .csm without touching the NAND.",
     "Launching a .dol or .elf passes along its meta.xml arguments.",
     "Favorite apps: Actions > More > Add to HOME menu favorites.",
-    "Dev console programs run on a retail Wii; Error 002 is patched out.",
+    "Programs made for Wii development consoles also run on a normal Wii.",
     "Boot a Wii game disc with TinyLoad from the Discs menu.",
     "Dump a disc to ISO: GameCube, Wii, DVD-Video and CD.",
     "A dump shows a percentage while it runs.",
@@ -996,12 +996,12 @@ static const char *const TIPS[] = {
     "A data.bin save can be imported even for a never-started game.",
     "Back up the whole NAND as a BootMii nand.bin, no BootMii needed.",
     "You can also back up only the console keys.",
-    "The Console menu shows model, region, serial and boot1 / boot2 info.",
+    "The Console menu shows your Wii's model, region and serial number, and its boot1 and boot2 info.",
     "setting.txt can be edited; it is backed up first.",
     "Console menu: install or update HBC Reborn from GitHub.",
     "Console menu: install the GodModeWii channel for Wii or vWii.",
     "Console menu: install d2x cIOS in one go over the network.",
-    "Console menu: install patched IOS after a SysCheck-like scan.",
+    "Console menu: scan which IOS you have, then install the patched ones you are missing.",
     "Hold B to stop the disc stress test.",
     "The GPU stress test looks for dots on old consoles.",
     "GPU test: 2 goes to the previous pattern, 1 holds this one.",
@@ -1009,8 +1009,8 @@ static const char *const TIPS[] = {
     "The drive info screen shows your disc drive's firmware ID.",
     "FTP server: pick Read-only to just browse and download.",
     "FTP read/write can unpack uploaded archives to install apps.",
-    "FTP, Wiiload and the install server only accept your local network.",
-    "Wiiload sends apps, WADs and files from your PC.",
+    "FTP and Wiiload only accept connections from your home network, not the internet.",
+    "Wiiload lets you send apps, WADs and files from your computer to the Wii.",
     "Miis: browse the plaza, the Parade and the ten Miis on each remote.",
     "A Mii can be shown as a QR code for Mii Maker on a 3DS or Wii U.",
     "Gold pants: press - in Miis to make a Mii special or normal.",
@@ -1023,15 +1023,15 @@ static const char *const TIPS[] = {
     "The clock in the top bar tells the time in the browser.",
     "The alarm clock beeps and flashes the disc slot light.",
     "The sleep timer plays white noise for 15 to 90 minutes.",
-    "The calculator is a scientific one.",
-    "Settings has colour themes; pick one that suits your screen.",
+    "This app comes bundled with a scientific calculator.",
+    "Settings has color themes; pick one that suits your screen.",
     "Sound effects and the disc slot light can each be turned off.",
     "Settings > Screensaver sets when the screen saver starts.",
     "Settings > Check for updates now looks for a new version by hand.",
-    "Update checks run in the background, so start-up stays fast.",
+    "Update checks run in the background, so you can start the app fast.",
     "The NAND is locked behind a Konami code, unless you allow it always.",
     "The brick guard refuses changes that would certainly brick the Wii.",
-    "The tag colour on the top bar shows the write permission level.",
+    "The colored tag on the top bar shows how much the app is allowed to change.",
     "All four Wii Remotes and four GameCube pads can be used at once.",
     "Classic Controller, keyboard, PS3 pad and Wii U GamePad all work.",
     "The console's own buttons work the menus when no controller is on.",
@@ -1042,7 +1042,60 @@ static const char *const TIPS[] = {
     "Press A on a drive to open it; B goes back up.",
     "A hint along the bottom doubles as a button: point and press A.",
     "Back up your NAND first: changing it can brick the console.",
+    "Console > Controller battery levels shows each remote's battery as a percentage.",
+    "This tip is a bit of a secret: try the Konami code on the list of drives.",
+    "Quick install in the Console menu downloads Priiloader, Homebrew Browser and more for you.",
+    "Hold B to stop a download.",
+    "A dropped download in Quick install is tried again up to three times.",
+    "NAND backups are saved in GodModeWii/nand on your card.",
+    "Disc dumps and their info files are saved in GodModeWii/dumps.",
+    "A dual layer DVD dump gets an .mds file next to the ISO, for burning programs.",
+    "The screensaver stays off while a disc dump or a NAND backup is running.",
+    "Settings > Show the screensaver now starts it straight away.",
+    "Installing WiiLink channels asks you first if you pick a region other than your Wii's.",
+    "The patched IOS screen lists each IOS it will install before it starts.",
+    "Deleting always asks first, and it cannot be undone.",
+    "Try making a folder named pride and see what happens.",
+    "The info file beside a dump lists every sector the drive could not read.",
+    "Copy, cut and paste work between drives, for example from USB to the SD card.",
+    "Set the clock from the internet in the HOME menu, then adjust the time zone to match yours.",
+    "Point your Wii Remote at the screen and press A to click an item.",
+    "Keep a copy of your NAND backup somewhere other than the Wii's SD card.",
+    "Some tips are hints, not instructions. Try things.",
+    "The Homebrew Browser in Quick install lets you download more apps right on the Wii.",
+    "You can look inside a zip file without unpacking it: open it like a folder.",
+    "Each Wii Remote's battery is shown as a percentage, not just four bars.",
+    "The Console menu can also install the Homebrew Channel and the GodModeWii channel.",
+    "If something looks wrong on your TV, tell us on GitHub and say what kind of TV it is.",
 };
+
+/* British spelling for the areas that use it; the tips are written in American. */
+static bool uk_spelling(void)
+{
+    s32 a = CONF_GetArea();
+    return a == CONF_AREA_EUR || a == CONF_AREA_AUS || a == CONF_AREA_SAF || a == CONF_AREA_HKG || a == CONF_AREA_ASI;
+}
+
+static void localize(char *out, size_t n, const char *in)
+{
+    static const char *const US[] = { "color", "Color", "favorite", "Favorite", "gray", "center" };
+    static const char *const UK[] = { "colour", "Colour", "favourite", "Favourite", "grey", "centre" };
+    bool uk = uk_spelling();
+    size_t o = 0;
+    for (; *in && o + 8 < n;) {
+        bool hit = false;
+        for (size_t k = 0; uk && k < sizeof(US) / sizeof(US[0]) && !hit; k++) {
+            size_t l = strlen(US[k]);
+            if (!strncmp(in, US[k], l)) {
+                o += snprintf(out + o, n - o, "%s", UK[k]);
+                in += l;
+                hit = true;
+            }
+        }
+        if (!hit) out[o++] = *in++;
+    }
+    out[o] = '\0';
+}
 
 void ui_splash(const char *status) { ui_splash_gap(status, 0); }
 
@@ -1073,7 +1126,9 @@ void ui_splash_gap(const char *status, int gap)
     if (!tip_at || now - tip_at >= 8000) tip_at = now;
     const char *t = TIPS[(tip - 1) % (sizeof(TIPS) / sizeof(TIPS[0]))];
     char l1[128], l2[128] = "";
-    snprintf(l1, sizeof l1, "Tip: %s", t);
+    char tl[128];
+    localize(tl, sizeof tl, t);
+    snprintf(l1, sizeof l1, "Tip: %s", tl);
     int lim = g_cols - 4;
     if ((int)strlen(l1) > lim) {                        /* too long for one row: break at a space */
         int k = lim;

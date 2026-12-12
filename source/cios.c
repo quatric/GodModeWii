@@ -1825,6 +1825,35 @@ static void wl_add_job(wl_job_t *jobs, int *nj, const wl_t *t, bool spd)
     (*nj)++;
 }
 
+/* The channels this app installed, so the menu can tell them from ones that came another way. */
+#define WL_MARKS GMW_DIR "/wiilink-installed.txt"
+static void wl_mark(u64 tid)
+{
+    FILE *f = fopen(WL_MARKS, "a");
+    if (!f) return;
+    fprintf(f, "%016llx\n", (unsigned long long)tid);
+    fclose(f);
+}
+
+static bool wl_marked(u64 tid)
+{
+    FILE *f = fopen(WL_MARKS, "r");
+    if (!f) return false;
+    char l[40];
+    bool hit = false;
+    while (!hit && fgets(l, sizeof(l), f)) hit = strtoull(l, NULL, 16) == tid;
+    fclose(f);
+    return hit && wl_ver(tid) >= 0;                      /* and still on the Wii */
+}
+
+static void wl_refresh_marks(bool *inst)
+{
+    for (int i = 0; i < NWLG; i++) {
+        inst[i] = false;
+        for (int k = 0; k < WL_GROUPS[i].nv && !inst[i]; k++) inst[i] = wl_marked(WL_GROUPS[i].v[k].tid);
+    }
+}
+
 void wiilink_install(void)
 {
     g_title = "INSTALL WIILINK";
@@ -1850,7 +1879,8 @@ void wiilink_install(void)
         items[i] = label[i];
         on[i] = true;
     }
-    bool netted = false;
+    bool netted = false, inst[NWLG];
+    wl_refresh_marks(inst);
     int sel = 0;
     for (;;) {
         int nsel = 0;
@@ -1861,7 +1891,7 @@ void wiilink_install(void)
                 snprintf(label[i], sizeof(label[i]), "[x] %s%s%s", g->name, g->nv > 1 ? " - " : "",
                          g->nv > 1 ? g->vname[vsel[i]] : "");
             } else {
-                snprintf(label[i], sizeof(label[i]), "[ ] %s", g->name);
+                snprintf(label[i], sizeof(label[i]), "[ ] %s%s", g->name, inst[i] ? "  (installed by GodModeWii)" : "");
             }
         }
         snprintf(label[ROW_DEST], sizeof(label[ROW_DEST]), "Install to: %s",
@@ -2004,6 +2034,7 @@ void wiilink_install(void)
                     if (jobs[i].spd) continue;
                     strncat(done, jobs[i].t->name, sizeof(done) - strlen(done) - 1);
                     strncat(done, "\n", sizeof(done) - strlen(done) - 1);
+                    wl_mark(jobs[i].t->tid);
                 } else {
                     char m[900];
                     snprintf(m, sizeof(m), "The NAND doesn't show %s v%u after the SD install.", jobs[i].t->name,
@@ -2016,7 +2047,9 @@ void wiilink_install(void)
         } else {
             for (int i = 0; i < nj && !bad; i++) {
                 const char *name = jobs[i].spd ? "WiiLink Address Settings" : jobs[i].t->name;
-                say("Installing...", 100);
+                char what[100];
+                snprintf(what, sizeof(what), "Installing %s...", name);
+                say(what, 100);
                 int r = wad_install_one(paths[i], msg, sizeof(msg));
                 if (r == 0 && !jobs[i].spd && wl_ver(jobs[i].t->tid) != jobs[i].t->ver) {
                     snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show %s v%u.",
@@ -2032,6 +2065,7 @@ void wiilink_install(void)
                 } else {
                     strncat(done, name, sizeof(done) - strlen(done) - 1);
                     strncat(done, "\n", sizeof(done) - strlen(done) - 1);
+                    if (!jobs[i].spd) wl_mark(jobs[i].t->tid);
                 }
             }
             if (bad) continue;
@@ -2039,6 +2073,7 @@ void wiilink_install(void)
         snprintf(q, sizeof(q), "Installed to %s:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.",
                  to_sd ? "the SD card" : "the Wii", done);
         ui_message("WIILINK INSTALLED", C_GREEN, q);
+        wl_refresh_marks(inst);
     }
 }
 
