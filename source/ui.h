@@ -99,6 +99,7 @@ void ui_saver_load(void);
 int ui_saver_minutes(void);
 void ui_saver_set_minutes(int m);
 void ui_saver_start(void);
+void ui_saver_inhibit(bool on);        /* a long job that draws its own progress: no screensaver meanwhile (nests) */
 bool ui_clock_24h(void);                 /* the console's country (Wii Settings) writes the time 24-hour; unknown: 12-hour */
 bool ui_saver_active(void);              /* callers that draw on their own (FTP) must not while it is on */
 void ui_saver_draw(void);                /* input.c: before each flip */

@@ -580,7 +580,7 @@ static void progress(u32 done, u64 began)
 /* off: a DVD-Video is dumped raw, scrambled, like CleanRip (ARccOS discs can stall libdvdcss) */
 static bool use_css = true;
 
-static void dump(out_t *o, result_t *res, bool ask_cancel)
+static void dump_inner(out_t *o, result_t *res, bool ask_cancel)
 {
     u8 *buf = memalign(32, BATCH * SEC);
     if (!buf) {
@@ -933,6 +933,14 @@ static void reset_state(void)
     memset(&S, 0, sizeof(S));
     memset(seg, 0, sizeof(seg));
     spiral_ready = false;
+}
+
+/* a dump can run for an hour with no button pressed: the screensaver would take over the screen the dump draws on */
+static void dump(out_t *o, result_t *res, bool ask_cancel)
+{
+    ui_saver_inhibit(true);
+    dump_inner(o, res, ask_cancel);
+    ui_saver_inhibit(false);
 }
 
 /* Everything after the choices: the output files, the dump, the .txt. msg gets the summary. */

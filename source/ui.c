@@ -1415,6 +1415,8 @@ bool ui_clock_24h(void)
 }
 
 static bool saver_pending;
+static int saver_hold;
+void ui_saver_inhibit(bool on) { saver_hold += on ? 1 : saver_hold > 0 ? -1 : 0; }
 void ui_saver_start(void) { saver_pending = true; }   /* at the next idle poll, once the screen has drawn itself */
 
 static void saver_begin(void)
@@ -1531,7 +1533,7 @@ static void saver_box_blit(void)
     int fw, fh;
     u8 *fb = ui_framebuffer(&fw, &fh);
     for (int y = 0; y < BOX_H; y++)
-        memcpy((u32 *)(fb + (box_y + y) * fw * 2) + (box_x & ~1) / 2, box_px[y], BOX_W * 2);
+        memcpy((u32 *)(fb + ((box_y & ~1) + y) * fw * 2) + (box_x & ~1) / 2, box_px[y], BOX_W * 2);
 }
 
 /* After each input poll. True: swallow this poll (the press only woke the screen up). */
@@ -1548,6 +1550,7 @@ bool ui_saver_input(bool activity)
         }
         return false;
     }
+    if (saver_hold) saver_idle_since = now;      /* a long job is running: not idle */
     if (!saver_on && (saver_pending || (saver_min && now - saver_idle_since >= (u64)saver_min * 60000))) saver_begin();
     return saver_on;
 }
