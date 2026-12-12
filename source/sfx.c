@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <ogc/lwp_watchdog.h>
 #include <math.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -103,11 +104,48 @@ static void play_bank(const unsigned char *b, int i, int rate, int vol)
     last_voice = v;
 }
 
+/* TiVo's clips were recorded at different levels (the select click peaks far above the thumbs up): scale each so its
+ * peak is about 20000, measured once, and never let the same sound play over itself, which doubles its loudness. */
+static int tivo_peak(int i)
+{
+    static int peak[32];
+    if (i < 0 || i >= 32) return 0;
+    if (!peak[i]) {
+        unsigned off = be32(tivo_bin + 8 + i * 8), len = be32(tivo_bin + 12 + i * 8);
+        const unsigned char *d = tivo_bin + off;
+        int pk = 1;
+        for (unsigned k = 0; k + 1 < len; k += 2) {
+            int v = (short)(d[k] << 8 | d[k + 1]);
+            if (v < 0) v = -v;
+            if (v > pk) pk = v;
+        }
+        peak[i] = pk;
+    }
+    return peak[i];
+}
+
 static void play(int id)
 {
     if (id < 0 || id >= SFX_COUNT) return;
-    if (tivo) play_bank(tivo_bin, tivo_set[id], 32000, 230);
-    else      play_bank(sfx_bin, moonshell[id], 48000, 200);
+    if (tivo) {
+        int t = tivo_set[id], vol = 230;
+        static int voice_of[32];
+        static u64 at[32];
+        u64 now = ticks_to_millisecs(gettime());
+        if (t >= 0 && t < 32) {
+            if (voice_of[t] > 0 && asnd_on && now - at[t] < 400) ASND_StopVoice(voice_of[t] - 1);   /* only if it can still be playing */
+            int pk = tivo_peak(t);
+            if (pk > 20000) vol = 230 * 20000 / pk;
+        }
+        last_voice = -1;
+        play_bank(tivo_bin, t, 32000, vol);
+        if (t >= 0 && t < 32) {
+            voice_of[t] = last_voice + 1;
+            at[t] = now;
+        }
+    } else {
+        play_bank(sfx_bin, moonshell[id], 48000, 200);
+    }
 }
 
 bool sfx_tivo(void) { return tivo; }

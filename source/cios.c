@@ -1960,6 +1960,16 @@ void wiilink_install(void)
             if (g->regional && reg != 2) wl_add_job(jobs, &nj, NULL, true);
         }
 
+        /* Forecast and News are system channels (00010002): they can only live on the NAND */
+        bool sysch = false;
+        for (int i = 0; to_sd && i < nj; i++)
+            if (!jobs[i].spd && (jobs[i].t->tid >> 32) == 0x00010002) sysch = true;
+        if (sysch) {
+            fail("The Forecast and News Channels can't be installed to the SD card: they are system channels. "
+                 "Untick them, or install to the Wii (NAND).");
+            continue;
+        }
+
         char list[900] = "";
         for (int i = 0; i < nj; i++) {
             strncat(list, jobs[i].spd ? "WiiLink Address Settings" : jobs[i].t->name, sizeof(list) - strlen(list) - 1);

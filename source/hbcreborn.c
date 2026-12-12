@@ -435,7 +435,10 @@ void gmw_forwarder_install(void)
         size_t nl = sl ? strlen(sl + 1) : 0;
         if (!sl || nl < 5 || strncmp(sl + 1, prefix, strlen(prefix)) || strcmp(sl + 1 + nl - 4, ".zip")) continue;
         snprintf(name, sizeof(name), "%s", sl + 1);
-        const char *q = strstr(json, name);
+        /* the asset's own "name": "vWii-ONLY-x.zip" contains "Wii-ONLY-x.zip", so look for the quoted name */
+        char quoted[sizeof(name) + 2];
+        snprintf(quoted, sizeof(quoted), "\"%s\"", name);
+        const char *q = strstr(json, quoted);
         const char *end = q ? strstr(q, "browser_download_url") : NULL;
         const char *dg = q ? strstr(q, "\"digest\"") : NULL;
         if (dg && end && dg < end && json_str(dg, "digest", hex, sizeof(hex)) && !strncmp(hex, "sha256:", 7) &&

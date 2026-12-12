@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Forwarder install: the right zip's checksum is used on a Wii (the vWii zip's name contains the Wii one's).
+- WiiLink: Forecast and News can't be installed to the SD card (they are system channels).
+- TiVo sounds: levelled to a similar peak, and one never plays over itself.
+- 5 more tips.
 - Tips: plainer wording, 25 new tips (two of them hint at easter eggs without saying what they do), and color / colour follows the Wii's area.
 - WiiLink: the install step names the channel, and channels this app installed are marked in the list.
 - WiiLink channels: "not affiliated" is said once per box; picking a region other than the Wii's asks first; the Select all row is gone.
