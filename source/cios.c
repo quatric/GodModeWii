@@ -1805,7 +1805,6 @@ static int wl_stage_title(int dev, const char *sub, const char *tag, const wl_t 
 }
 
 static const char WL_DISCLAIMER[] =
-    "THIS IS NOT AFFILIATED WITH WIILINK. NOT AFFILIATED WITH WIILINK. NOT AFFILIATED WITH WIILINK.\n\n"
     "GodModeWii has nothing to do with the WiiLink team: it only does what the WiiLink Patcher "
     "(github.com/WiiLink24/WiiLink-Patcher-GUI) does: the channel comes from Nintendo's update server and the "
     "patches from patcher.wiilink24.com. WiiLink does not support, review or maintain this option; don't ask them "
@@ -1843,10 +1842,10 @@ void wiilink_install(void)
     int vsel[NWLG];                     /* the variant picked for each channel, -1 when it isn't ticked */
     for (int i = 0; i < NWLG; i++) vsel[i] = -1;
     bool to_sd = false;
-    const int ROW_ALL = NWLG, ROW_DEST = NWLG + 1, ROW_GO = NWLG + 2, NROWS = NWLG + 3;
-    char label[NWLG + 3][96];
-    const char *items[NWLG + 3];
-    bool on[NWLG + 3];
+    const int ROW_DEST = NWLG, ROW_GO = NWLG + 1, NROWS = NWLG + 2;
+    char label[NWLG + 2][96];
+    const char *items[NWLG + 2];
+    bool on[NWLG + 2];
     for (int i = 0; i < NROWS; i++) {
         items[i] = label[i];
         on[i] = true;
@@ -1865,14 +1864,12 @@ void wiilink_install(void)
                 snprintf(label[i], sizeof(label[i]), "[ ] %s", g->name);
             }
         }
-        snprintf(label[ROW_ALL], sizeof(label[ROW_ALL]), nsel == NWLG ? "Select none" : "Select all");
         snprintf(label[ROW_DEST], sizeof(label[ROW_DEST]), "Install to: %s",
                  to_sd ? "the SD card (runs from the SD card)" : "the Wii (NAND)");
         snprintf(label[ROW_GO], sizeof(label[ROW_GO]), "Install the %d selected", nsel);
         on[ROW_GO] = nsel > 0;
         ui_clear();
-        sel = ui_menu_ex("WIILINK CHANNELS - NOT AFFILIATED WITH WIILINK", items, on, NROWS, sel,
-                         "A Tick   B Back   -   NOT AFFILIATED WITH WIILINK");
+        sel = ui_menu_ex("WIILINK CHANNELS", items, on, NROWS, sel, "A Tick   B Back");
         if (sel < 0) return;
         if (sel < NWLG) {
             const wl_group_t *g = &WL_GROUPS[sel];
@@ -1887,21 +1884,17 @@ void wiilink_install(void)
                 ui_clear();
                 vi = ui_menu_ex(g->name, (const char **)g->vname, von, g->nv, g->by_region ? wl_region() : 0, "A Select   B Back");
                 if (vi < 0) continue;
+                if (g->by_region && vi != wl_region()) {
+                    char w[200];
+                    snprintf(w, sizeof(w), "This Wii is set to %s, and you picked %s.\n\nInstall the channel for the wrong region?",
+                             g->vname[wl_region()], g->vname[vi]);
+                    if (!ui_confirm(g->name, C_YELLOW, w)) continue;
+                }
             }
             vsel[sel] = vi;
             /* Domino's and Just Eat are the same title ID: only one of them can be on the Wii */
             for (int j = 0; j < NWLG; j++)
                 if (j != sel && vsel[j] >= 0 && WL_GROUPS[j].v[vsel[j]].tid == g->v[vi].tid) vsel[j] = -1;
-            continue;
-        }
-        if (sel == ROW_ALL) {
-            bool clear = nsel == NWLG;
-            for (int i = 0; i < NWLG; i++) vsel[i] = clear ? -1 : WL_GROUPS[i].by_region ? wl_region() : 0;
-            /* the same title ID twice (Domino's, Just Eat): keep the first */
-            for (int i = 0; i < NWLG; i++)
-                for (int j = i + 1; j < NWLG; j++)
-                    if (vsel[i] >= 0 && vsel[j] >= 0 && WL_GROUPS[i].v[vsel[i]].tid == WL_GROUPS[j].v[vsel[j]].tid)
-                        vsel[j] = -1;
             continue;
         }
         if (sel == ROW_DEST) {
@@ -1944,14 +1937,14 @@ void wiilink_install(void)
         }
         char q[1900];
         snprintf(q, sizeof(q),
-                 "NOT AFFILIATED WITH WIILINK.\n\nInstall to %s:\n\n%s\nEach channel is downloaded from Nintendo's "
+                 "Install to %s:\n\n%s\nEach channel is downloaded from Nintendo's "
                  "update server (checked against its TMD) and patched with the WiiLink Patcher's patches. It replaces "
                  "the channel of the same title ID if there is one.\n\nNot installed: Mail-Patcher and the other "
                  "homebrew the WiiLink Patcher also fetches (AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), "
                  "if a channel needs them.%s",
                  to_sd ? "the SD card" : "the Wii", list, BACKUP_TIP);
         ui_alert_window(true);
-        bool go = ui_confirm("INSTALL WIILINK - NOT AFFILIATED WITH WIILINK", C_RED, q);
+        bool go = ui_confirm("INSTALL WIILINK", C_RED, q);
         ui_alert_window(false);
         if (!go || !risk_ensure_unlocked()) continue;
         if (!netted && !(netted = net_up())) return;
@@ -2043,7 +2036,7 @@ void wiilink_install(void)
             }
             if (bad) continue;
         }
-        snprintf(q, sizeof(q), "Installed to %s:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.\n\nNot affiliated with WiiLink.",
+        snprintf(q, sizeof(q), "Installed to %s:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.",
                  to_sd ? "the SD card" : "the Wii", done);
         ui_message("WIILINK INSTALLED", C_GREEN, q);
     }
