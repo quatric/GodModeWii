@@ -147,10 +147,13 @@ static u64 mounted_id;      /* disc ID (first 8 bytes) of the disc that is read 
  * disc ID) but synchronously and a bounded number of times. DI_Mount runs as a chain of callbacks
  * that retries every step 16 times and keeps going after its caller gave up waiting: a second
  * DI_Mount then ran over the first, and the drive reset itself forever. */
+static bool last_reset_ok;           /* the last drive_up reset the drive and it answered */
 static bool drive_up(void)
 {
+    last_reset_ok = false;
     for (int t = 0; t < 2; t++) {
         if (DI_Reset() != 0) continue;
+        last_reset_ok = true;
         DI_DriveID drv;
         DI_Identify(&drv);
         u64 id;
@@ -226,7 +229,7 @@ bool virt_disc_raw_begin(void)
     u32 cover = 0;
     if (!di_buf || DI_GetCoverRegister(&cover) != 0 || !(cover & DVD_COVER_DISC_INSERTED)) return false;
     if (!drive_up()) {                  /* a DVD-Video has no Nintendo disc ID; the drive still reads it */
-        DI_Reset();
+        if (!last_reset_ok) DI_Reset();     /* drive_up just reset it twice: a third spin-up is for nothing */
         motor_on = true;
     }
     disc_used_at = disc_ms();
