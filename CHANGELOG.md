@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Console > Quick install apps: USB Loader GX and WiiFlow Lite, downloaded from their GitHub releases, checked against GitHub's SHA-256 and unpacked into apps/.
+- Console > Controller battery levels: each connected controller's battery in percent.
 - Reading a DVD-Video no longer spins the drive up a third time before the dump starts.
 - The screensaver no longer starts during a disc dump or copy (it could take over the screen the dump draws on: intermittent black screens).
 - Screensaver: the bouncing box is drawn on even lines, so an interlaced TV keeps its thin border lines.

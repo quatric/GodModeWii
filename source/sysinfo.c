@@ -12,6 +12,8 @@
 #include "nanddump.h"
 #include "iospatch.h"
 #include "hbcreborn.h"
+#include "quickinstall.h"
+#include <input_wii.h>
 #include "cios.h"
 #include "gputest.h"
 #include "virt.h"
@@ -240,6 +242,21 @@ static void drive_info(void)
         bca_check();
 }
 
+/* Battery of each connected controller, as the Wii Remote reports it (0 - 100%, finer than the HOME menu's four bars). */
+static void battery_show(void)
+{
+    char m[600];
+    size_t n = 0;
+    m[0] = '\0';
+    for (int i = 0, c = INPUT_DeviceCount(); i < c && n + 60 < sizeof(m); i++) {
+        input_device d;
+        if (!INPUT_DeviceGet(i, &d) || d.battery < 0) continue;
+        n += snprintf(m + n, sizeof(m) - n, "%s %d   %d%%\n", d.name, d.port + 1, d.battery);
+    }
+    if (!m[0]) snprintf(m, sizeof(m), "No connected controller reports a battery level.\n\nPress a button on each Wii Remote first.");
+    ui_message("CONTROLLER BATTERY", C_CYAN, m);
+}
+
 void sysinfo_run(void)
 {
     int sel = 0;
@@ -250,6 +267,8 @@ void sysinfo_run(void)
             "Edit setting.txt (region, model, serial)",
             "Install / update HBC Reborn (latest, from GitHub)",
             "Install the GodModeWii channel (forwarder, from GitHub)",
+            "Quick install apps (USB Loader GX, WiiFlow Lite, ...)",
+            "Controller battery levels",
             "Install the latest d2x cIOS (1 click, Wii or vWii)",
             "Install patched IOS (scan, then the missing ones)",
             "Install WiiLink channels (not affiliated with WiiLink)",
@@ -260,10 +279,10 @@ void sysinfo_run(void)
             "Disc drive info (firmware ID)",
             "NAND write test (Risky Mode)",
         };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, !g_is_dolphin,
+        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, true, true, !g_is_dolphin,
                       !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, !g_is_vwii, true };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 14, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 16, sel, "A Select   B Back");
         if (r < 0) return;
         sel = r;
         if (r == 0) {
@@ -279,20 +298,24 @@ void sysinfo_run(void)
         } else if (r == 4) {
             gmw_forwarder_install();
         } else if (r == 5) {
-            cios_install();
+            quickinstall_run();
         } else if (r == 6) {
-            ios_patched_install();
+            battery_show();
         } else if (r == 7) {
-            wiilink_install();
+            cios_install();
         } else if (r == 8) {
-            sysch_restore();
+            ios_patched_install();
         } else if (r == 9) {
-            discdump_stress_test();
+            wiilink_install();
         } else if (r == 10) {
-            gputest_run();
+            sysch_restore();
         } else if (r == 11) {
-            memtest_run();
+            discdump_stress_test();
         } else if (r == 12) {
+            gputest_run();
+        } else if (r == 13) {
+            memtest_run();
+        } else if (r == 14) {
             drive_info();
         } else {
             nand_test_menu();
