@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- A disc dump that runs to the end with unreadable sectors now plays the "done" sound, not the failure one.
 
 ## 0.22.0
 

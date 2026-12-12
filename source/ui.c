@@ -585,10 +585,16 @@ static void draw_text_box(const char *title, int color, const char *text,
 
 void ui_message(const char *title, int color, const char *text)
 {
+    ui_message_sfx(title, color, text, color == C_RED ? SFX_ERROR : color == C_YELLOW ? SFX_BONK : color == C_GREEN ? SFX_DONE : SFX_DIALOG);
+}
+
+/* ui_message with its own sound: a finished-with-warnings result is yellow but still a success */
+void ui_message_sfx(const char *title, int color, const char *text, int sfx)
+{
     int left;
     draw_text_box(title, color, text, "A  OK", 0, NULL, &left);
     /* an error, a "can't do that here" or a success; TiVo mode tells them apart */
-    sfx_play(color == C_RED ? SFX_ERROR : color == C_YELLOW ? SFX_BONK : color == C_GREEN ? SFX_DONE : SFX_DIALOG);
+    sfx_play(sfx);
     if (color == C_RED) wiilight_pattern(WL_BLINK3);
     else wiilight_pulse();
     for (;;) {

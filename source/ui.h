@@ -36,6 +36,7 @@ bool ui_pride_stripe(int i, int n);
 
 /* Dialogs. All of them block and leave the screen for the caller to redraw. */
 void ui_message(const char *title, int color, const char *text);
+void ui_message_sfx(const char *title, int color, const char *text, int sfx);
 /* Several pages of text; L / R (or - / +) flip between them, A closes. */
 void ui_message_pages(const char *title, int color, const char *const *pages, int n);
 /* The same, and true (closed) once the button sequence code[] has been entered on the last page. */

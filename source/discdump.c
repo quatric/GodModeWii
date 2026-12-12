@@ -29,6 +29,7 @@
 
 #include "discdump.h"
 #include "burn.h"
+#include "sfx.h"
 #include "redump.h"
 #include "virt.h"
 #include "vfs.h"
@@ -1121,7 +1122,10 @@ void discdump_run_preset(const dump_preset_t *p)
     result_t r = { 0 };
     char msg[VFS_PATH_MAX + 600];
     bool good = run_dump(dev, &o, &r, src_name, true, msg, sizeof(msg));
-    ui_message(good ? "DISC DUMPED" : T, good ? C_GREEN : r.wfail ? C_RED : C_YELLOW, msg);
+    /* a dump that ran to the end with unreadable sectors is yellow but done: no failure sound */
+    bool finished = !r.wfail && !r.cancelled && !r.stopped && r.secs_done == S.sectors;
+    ui_message_sfx(good ? "DISC DUMPED" : T, good ? C_GREEN : r.wfail ? C_RED : C_YELLOW, msg,
+                   good || finished ? SFX_DONE : r.wfail ? SFX_ERROR : SFX_BONK);
     if (good) {
         redump_verify_offer(S.kind, bytes, r.sha1, g_devs[dev].root);
         burn_offer(o.part_size ? (snprintf(msg, sizeof(msg), "%s.part0.iso", o.base), msg) : o.path);
