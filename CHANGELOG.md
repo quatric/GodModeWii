@@ -14,6 +14,7 @@
 - Minesweeper has three sizes (Easy 9x9, Medium 16x16, Hard 20x16); - changes the size.
 - Fixed the NAND backup and disc dump cancel prompt reopening right after you answered it with B: B is now released before the dump carries on.
 - The HBC Reborn forwarder is credited to cmyksoda.
+- Reading or browsing a DVD-Video spins the drive up once (it was three times): one reset, and the disc ID asked for twice without spinning up again. A Nintendo disc that is slow to give its ID still gets a second spin-up.
 
 ## 0.23.0
 
