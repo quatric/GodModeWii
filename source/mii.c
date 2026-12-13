@@ -579,9 +579,9 @@ static void to_wii(const mii_t *cur)
 /* What - does for the Mii under the cursor. True: the list changed (load it again). */
 static bool actions(int src, bool nand, mii_t *m)
 {
-    enum { A_QR, A_PNG, A_REMOTE, A_WII, A_REMOVE, A_GOLD };
-    const char *items[6];
-    int act[6], n = 0;
+    enum { A_QR, A_PNG, A_REMOTE, A_WII, A_REMOVE, A_GOLD, A_PARADE };
+    const char *items[7];
+    int act[7], n = 0;
     items[n] = "Show as a QR code";               act[n++] = A_QR;
     items[n] = "Save the QR code as a PNG";       act[n++] = A_PNG;
     items[n] = "Copy to a Wii Remote...";         act[n++] = A_REMOTE;
@@ -591,6 +591,10 @@ static bool actions(int src, bool nand, mii_t *m)
     if (!nand || src != SRC_PLAZA) { items[n] = put;  act[n++] = A_WII; }
     if (src == SRC_REMOTE)         { items[n] = "Remove from this Wii Remote"; act[n++] = A_REMOVE; }
     if (nand && src == SRC_PLAZA)  { items[n] = "Gold pants on / off"; act[n++] = A_GOLD; }
+    char par[56];
+    if (marked_count()) snprintf(par, sizeof(par), "Move the %d marked Miis to the Mii Parade", marked_count());
+    else snprintf(par, sizeof(par), "Move to the Mii Parade");
+    if (nand && src == SRC_PLAZA)  { items[n] = par; act[n++] = A_PARADE; }
     int r = ui_menu(m->name, items, NULL, n, 0);
     if (r < 0) return false;
     char path[VFS_PATH_MAX], msg[VFS_PATH_MAX + 32];
@@ -624,6 +628,17 @@ static bool actions(int src, bool nand, mii_t *m)
         u8 id[8];
         memcpy(id, m->data + 0x18, sizeof(id));
         return miiimport_gold_pants(id);
+    }
+    case A_PARADE: {
+        uint8_t (*ids)[8] = malloc((size_t)(nmiis ? nmiis : 1) * 8);
+        if (!ids) return false;
+        int k = 0;
+        for (int i = 0; i < nmiis; i++)
+            if (marked_count() ? miis[i].marked : &miis[i] == m)
+                memcpy(ids[k++], miis[i].data + 0x18, 8);
+        int moved = k ? miiimport_to_parade((const uint8_t (*)[8])ids, k) : 0;
+        free(ids);
+        return moved > 0;
     }
     }
     return false;
