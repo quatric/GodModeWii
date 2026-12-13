@@ -350,6 +350,8 @@ void ui_field(int row, int col, int width, const char *fmt, ...)
     va_end(ap);
     ui_ascii(buf, sizeof(buf), buf);
 
+    if (width < 0)
+        width = 0;
     if (width >= (int)sizeof(buf))
         width = sizeof(buf) - 1;
     int len = strlen(buf);
