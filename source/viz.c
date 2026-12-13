@@ -1,14 +1,21 @@
 /*
  * Visualizers for the audio player, drawn from the samples it hands to the output (so they follow whatever plays:
  * files, streams, CD tracks): spectrum bars, an oscilloscope, a scrolling spectrogram, and a goniometer with level
- * meters. One small picture, blitted under the text, at half resolution.
+ * meters. One small picture, blitted under the text, at half resolution. On the Wii there is MilkDrop too: projectM
+ * presets drawn with GX by libmilkdrop, at full resolution, straight into that part of the screen.
  */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "viz.h"
 #include "ui.h"
+#ifndef GMU
+#include <milkdrop.h>
+#include "media.h"                      /* model_gx_init: the GX FIFO shared with the viewers */
+#include "pda.h"                        /* pda_dir: GodModeWii/presets on the SD card or a USB drive */
+#endif
 
 #define RING 8192                       /* stereo frames kept (a power of two) */
 #define FFT 1024
@@ -23,8 +30,24 @@ static u8 *pix;
 static int pw, ph;                      /* the picture, in its own pixels */
 static int last_mode = -1;
 
+#ifdef GMU
 static const char *names[VIZ_MODES] = { "off", "spectrum", "scope", "spectrogram", "stereo" };
-const char *viz_name(int mode) { return mode >= 0 && mode < VIZ_MODES ? names[mode] : ""; }
+#else
+static const char *names[VIZ_MODES] = { "off", "spectrum", "scope", "spectrogram", "stereo", "MilkDrop" };
+#endif
+const char *viz_name(int mode)
+{
+#ifndef GMU
+    if (mode == VIZ_MILKDROP) {         /* with the preset playing, or why there isn't one */
+        static char s[200];
+        char st[160];
+        milkdrop_status(st, sizeof(st));
+        snprintf(s, sizeof(s), st[0] ? "MilkDrop: %s" : "MilkDrop", st);
+        return s;
+    }
+#endif
+    return mode >= 0 && mode < VIZ_MODES ? names[mode] : "";
+}
 
 #ifdef GMU
 static int cell_x(int col) { return 16 + col * 8; }
@@ -253,6 +276,35 @@ static void draw_stereo(u64 at)
     }
 }
 
+#ifndef GMU
+/* MilkDrop: the samples heard since the last picture go to projectM, which draws straight into the framebuffer.
+ * False when it couldn't start (the reason is in viz_name). */
+static bool draw_milkdrop(int x, int y, int w, int h, u64 at, bool fresh)
+{
+    static float l[2048], r[2048];
+    static s16 st[2048 * 2];
+    static u64 last;
+    static char dir[512];
+    if (fresh || at < last || at - last > 2048) last = at > 2048 ? at - 2048 : 0;
+    int n = (int)(at - last);
+    last = at;
+    if (n > 0) {
+        window(at, n, l, r);
+        for (int i = 0; i < n; i++) {
+            st[i * 2] = (s16)(l[i] * 32767);
+            st[i * 2 + 1] = (s16)(r[i] * 32767);
+        }
+    }
+    int fw, fh;
+    void *fb = ui_framebuffer(&fw, &fh);
+    if (fresh && !pda_dir("presets", dir, sizeof(dir), false)) dir[0] = 0;
+    model_gx_init();
+    return milkdrop_frame(st, n, fb, fw, x, y, w, h, dir[0] ? dir : NULL);
+}
+
+void viz_next_preset(void) { milkdrop_next(); }
+#endif
+
 void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate)
 {
     if (mode <= 0 || mode >= VIZ_MODES || row1 <= row0 || col1 <= col0) return;
@@ -260,6 +312,24 @@ void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate
     int x = cell_x(col0), y = cell_y(row0), w = (cell_x(col1) - x) / SCALE, h = (cell_y(row1) - y) / SCALE;
     if (w < 16 || h < 8) return;
     bool fresh = mode != last_mode || w != pw || h != ph;
+#ifndef GMU
+    if (mode == VIZ_MILKDROP) {
+        bool md_fresh = mode != last_mode;
+        last_mode = mode;
+        if (draw_milkdrop(x, y, w * SCALE, h * SCALE, at, md_fresh) || !md_fresh) return;
+        /* it couldn't start: an empty panel under the reason, once */
+        if (w != pw || h != ph || !pix) {
+            free(pix);
+            pix = calloc((size_t)w * h, 4);
+            if (!pix) { pw = ph = 0; return; }
+            pw = w;
+            ph = h;
+        }
+        clear();
+        ui_blit_rgba(x, y, pix, pw, ph, SCALE);
+        return;
+    }
+#endif
     if (w != pw || h != ph || !pix) {
         free(pix);
         pix = calloc((size_t)w * h, 4);
@@ -282,6 +352,9 @@ void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate
 
 void viz_free(void)
 {
+#ifndef GMU
+    milkdrop_stop();
+#endif
     free(pix);
     pix = NULL;
     pw = ph = 0;

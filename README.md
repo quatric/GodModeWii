@@ -113,8 +113,10 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Images in every GX format, PNG, JPEG, 3DS MPO, WebP, TGA, BMP, GIF and PSD
 * Banners and layouts (BRLYT with BRLAN animations)
 * Audio: BRSTM, BCSTM, BFSTM, DSP, WAV, MP3, M4A, FLAC, Ogg Vorbis and more
-* Fast-forward and rewind in the audio player, and visualizers (Up / Down): spectrum, oscilloscope, spectrogram and a
-  stereo goniometer with level meters
+* Fast-forward and rewind in the audio player, and visualizers (Up / Down): spectrum, oscilloscope, spectrogram, a
+  stereo goniometer with level meters, and MilkDrop: [projectM](https://github.com/projectM-visualizer/projectm)
+  presets drawn with the Wii's GPU, the 547 that [WiiJukebox](https://github.com/cmyksoda/wiijukebox) ships built in
+  (2 for another preset; .milk files in GodModeWii/presets/ are added)
 * Audio CDs in a USB CD / DVD drive, played like a CD player, with the names from MusicBrainz or CD-TEXT (see [Audio
   CDs](#audio-cds))
 * Tracker modules: `.mod`, `.s3m`, `.xm`, `.it`

@@ -18,6 +18,7 @@
 - Exiting waits (up to 15 seconds, B skips) for the start-up update check to stop when it is still setting up the network, instead of leaving while it waits on IOS: a likely cause of the occasional DSI on exit.
 - Text fields: + opens an on-screen keyboard (libwiiosk) to point at with the Wii Remote; - now does the jump of 10 that + did. The keyboard only offers the characters the field accepts.
 - Settings: "Mark the internet connection as tested" sets the connection-test-passed flag of every connection set up in Wii Settings, like Offline Network Enabler, after copying the file to GodModeWii/net-backups/.
+- Audio player: a MilkDrop visualizer (Up / Down), projectM with WiiRadio's GX renderer as WiiJukebox builds it, and the 547 presets WiiJukebox ships built in. A random preset every 25 seconds with a 5-second blend, 2 for another one now, and any .milk files in GodModeWii/presets/ are added. Not yet tried on a real Wii.
 
 ## 0.23.0
 
