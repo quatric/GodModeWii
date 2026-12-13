@@ -282,6 +282,92 @@ static void battery_show(void)
     ui_message("CONTROLLER BATTERY", C_CYAN, m);
 }
 
+/* #67: an SD Gecko checked end to end: a test file written, read back and compared, then removed, with speeds. */
+static void gecko_test(void)
+{
+    const char *T = "SD GECKO TEST";
+    int devs[2], n = 0;
+    const char *names[2];
+    for (int d = DEV_GCA; d <= DEV_GCB; d++)
+        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) { devs[n] = d; names[n++] = g_devs[d].name; }
+    if (!n) {
+        char msg[300];
+        snprintf(msg, sizeof(msg), "No SD Gecko with a readable card was found.\n\nSlot A: %s\nSlot B: %s\n\n"
+                 "An SD Gecko goes in a GameCube memory card slot (only Wiis that have them). The card has to be FAT32. "
+                 "Insert it before starting GodModeWii, or use Remount drives in the HOME menu.",
+                 g_devs[DEV_GCA].note[0] ? g_devs[DEV_GCA].note : "nothing found",
+                 g_devs[DEV_GCB].note[0] ? g_devs[DEV_GCB].note : "nothing found");
+        ui_message(T, C_YELLOW, msg);
+        return;
+    }
+    int r = n == 1 ? 0 : ui_menu("WHICH SD GECKO?", names, NULL, n, 0);
+    if (r < 0) return;
+    int dev = devs[r];
+    char q[300], path[VFS_PATH_MAX];
+    snprintf(path, sizeof(path), "%sGodModeWii-gecko-test.bin", g_devs[dev].root);
+    snprintf(q, sizeof(q), "Write a 4 MB test file to %s, read it back and compare it, then delete it?\n\nNothing "
+             "else on the card is touched. It needs 4 MB free.", g_devs[dev].name);
+    if (!ui_confirm(T, C_CYAN, q)) return;
+
+    const u32 SZ = 4u * 1024 * 1024, CH = 64u * 1024;
+    u8 *buf = memalign(32, CH), *rd = memalign(32, CH);
+    if (!buf || !rd) {
+        free(buf);
+        free(rd);
+        ui_message(T, C_RED, "Out of memory.");
+        return;
+    }
+    const char *fail = NULL;
+    u64 t0 = gettime(), tw = 0, tr = 0;
+    vfs_file f;
+    ui_busy_begin("Writing the test file...");
+    if (!vfs_open_write(&f, path)) fail = "Couldn't create the test file (is the card write-protected?).";
+    else {
+        vfs_unbuffered(&f);
+        for (u32 done = 0; done < SZ && !fail; done += CH) {
+            for (u32 i = 0; i < CH; i++) buf[i] = (u8)((done + i) * 2654435761u >> 24);
+            if (vfs_write(&f, buf, CH) != (s32)CH) fail = "Writing failed part way (is the card full?).";
+            ui_busy_progress(done + CH, SZ * 2);
+        }
+        if (!vfs_close_checked(&f) && !fail) fail = "Closing the test file failed.";
+    }
+    tw = gettime() - t0;
+    u32 bad = 0;
+    if (!fail) {
+        t0 = gettime();
+        if (!vfs_open_read(&f, path)) fail = "Couldn't open the test file again to read it.";
+        else {
+            vfs_unbuffered(&f);
+            for (u32 done = 0; done < SZ && !fail; done += CH) {
+                if (vfs_read(&f, rd, CH) != (s32)CH) { fail = "Reading it back failed part way."; break; }
+                for (u32 i = 0; i < CH; i++)
+                    if (rd[i] != (u8)((done + i) * 2654435761u >> 24)) bad++;
+                ui_busy_progress(SZ + done + CH, SZ * 2);
+            }
+            vfs_close(&f);
+        }
+        tr = gettime() - t0;
+    }
+    ui_busy_end();
+    vfs_remove(path, false);
+    free(buf);
+    free(rd);
+
+    char msg[400];
+    u32 wms = ticks_to_millisecs(tw), rms = ticks_to_millisecs(tr);
+    if (fail)
+        snprintf(msg, sizeof(msg), "%s\n\n%s", g_devs[dev].name, fail);
+    else
+        snprintf(msg, sizeof(msg), "%s\n\nWrite: %u KB/s\nRead: %u KB/s\n\n%s", g_devs[dev].name,
+                 wms ? (unsigned)(4096u * 1000 / wms) : 0, rms ? (unsigned)(4096u * 1000 / rms) : 0,
+                 bad ? "The data read back was DIFFERENT from what was written." : "All 4 MB read back the same.");
+    if (bad) {
+        size_t l = strlen(msg);
+        snprintf(msg + l, sizeof(msg) - l, " (%u bytes differ)", (unsigned)bad);
+    }
+    ui_message(T, fail || bad ? C_RED : C_GREEN, msg);
+}
+
 bool sysinfo_run(void)
 {
     int sel = 0;
@@ -305,11 +391,12 @@ bool sysinfo_run(void)
             "RAM test (bad memory, dots, crashes)",
             "Disc drive info (firmware ID)",
             "NAND write test (Risky Mode)",
+            "SD Gecko test (write, read back, speed)",
         };
         bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, !g_is_dolphin, true, true, true, true, true, !g_is_dolphin,
-                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, !g_is_vwii, true };
+                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, !g_is_vwii, true, !g_is_vwii };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 18, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 19, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
         if (r == 3) {
@@ -354,8 +441,10 @@ bool sysinfo_run(void)
             memtest_run();
         } else if (r == 15) {
             drive_info();
-        } else {
+        } else if (r == 16) {
             nand_test_menu();
+        } else {
+            gecko_test();
         }
     }
 }
