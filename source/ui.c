@@ -1042,7 +1042,7 @@ static const char *const TIPS[] = {
     "Press A on a drive to open it; B goes back up.",
     "A hint along the bottom doubles as a button: point and press A.",
     "Back up your NAND first: changing it can brick the console.",
-    "Console > Controller battery levels shows each remote's battery as a percentage.",
+    "Console > Controller battery levels shows each remote's battery as a percentage and four bars.",
     "This tip is a bit of a secret: try the Konami code on the list of drives.",
     "Quick install in the Console menu downloads Priiloader, Homebrew Browser and more for you.",
     "Hold B to stop a download.",
@@ -1069,7 +1069,7 @@ static const char *const TIPS[] = {
     "Some tips are hints, not instructions. Try things.",
     "The Homebrew Browser in Quick install lets you download more apps right on the Wii.",
     "You can look inside a zip file without unpacking it: open it like a folder.",
-    "Each Wii Remote's battery is shown as a percentage, not just four bars.",
+    "Each Wii Remote's battery is shown as a percentage beside the HOME Menu's four bars.",
     "The Console menu can also install the Homebrew Channel and the GodModeWii channel.",
     "If something looks wrong on your TV, tell us on GitHub and say what kind of TV it is.",
 };

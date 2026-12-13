@@ -23,7 +23,7 @@
 - Set the clock from the internet: read IPL.CB as a long item (the clock setting is found again).
 - DVD dumps: the Wii's own drive is asked for the layerbreak too, so a dual-layer disc gets its .mds.
 - Console > Quick install apps: USB Loader GX and WiiFlow Lite, downloaded from their GitHub releases, checked against GitHub's SHA-256 and unpacked into apps/.
-- Console > Controller battery levels: each connected controller's battery in percent.
+- Console > Controller battery levels: each connected controller's battery in percent, with the HOME Menu's four bars beside each Wii Remote, and the Balance Board when one is connected.
 - Reading a DVD-Video no longer spins the drive up a third time before the dump starts.
 - The screensaver no longer starts during a disc dump or copy (it could take over the screen the dump draws on: intermittent black screens).
 - Screensaver: the bouncing box is drawn on even lines, so an interlaced TV keeps its thin border lines.

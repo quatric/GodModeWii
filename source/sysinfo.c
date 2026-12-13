@@ -14,6 +14,7 @@
 #include "hbcreborn.h"
 #include "quickinstall.h"
 #include <input_wii.h>
+#include <wiiuse/wpad.h>
 #include "cios.h"
 #include "gputest.h"
 #include "virt.h"
@@ -242,17 +243,39 @@ static void drive_info(void)
         bca_check();
 }
 
-/* Battery of each connected controller, as the Wii Remote reports it (0 - 100%, finer than the HOME menu's four bars). */
+/* The HOME Menu's four bars for a status-report battery byte (about 0xC0 with fresh batteries), using the
+ * thresholds of Nintendo's WPAD library: 4 from 0x55, 3 from 0x44, 2 from 0x33, 1 from 0x03. */
+static int battery_bars(int raw)
+{
+    return raw >= 0x55 ? 4 : raw >= 0x44 ? 3 : raw >= 0x33 ? 2 : raw >= 0x03 ? 1 : 0;
+}
+
+static size_t battery_line(char *m, size_t size, const char *name, int port, int raw)
+{
+    int pct = raw * 100 / 0xC0, bars = battery_bars(raw);
+    if (pct > 100) pct = 100;
+    return snprintf(m, size, "%-13s %d   %3d%%   [%.*s%.*s]\n", name, port, pct, bars, "||||", 4 - bars, "----");
+}
+
+/* Battery of each connected controller, as the Wii Remote reports it: a percentage (0 - 100%, finer than the HOME
+ * menu's four bars, the same 0 - 192 reading PowerCheck uses) and the four bars beside it. */
 static void battery_show(void)
 {
-    char m[600];
+    char m[700];
     size_t n = 0;
     m[0] = '\0';
     for (int i = 0, c = INPUT_DeviceCount(); i < c && n + 60 < sizeof(m); i++) {
         input_device d;
         if (!INPUT_DeviceGet(i, &d) || d.battery < 0) continue;
-        n += snprintf(m + n, sizeof(m) - n, "%s %d   %d%%\n", d.name, d.port + 1, d.battery);
+        if (d.kind == INPUT_DEV_WIIMOTE)
+            n += battery_line(m + n, sizeof(m) - n, d.name, d.port + 1, WPAD_BatteryLevel(d.port));
+        else
+            n += snprintf(m + n, sizeof(m) - n, "%-13s %d   %3d%%\n", d.name, d.port + 1, d.battery);
     }
+    /* The Balance Board has a channel of its own, which the input library doesn't list. */
+    u32 type = 0;
+    if (n + 60 < sizeof(m) && WPAD_Probe(WPAD_BALANCE_BOARD, &type) == WPAD_ERR_NONE)
+        n += battery_line(m + n, sizeof(m) - n, "Balance Board", 1, WPAD_BatteryLevel(WPAD_BALANCE_BOARD));
     if (!m[0]) snprintf(m, sizeof(m), "No connected controller reports a battery level.\n\nPress a button on each Wii Remote first.");
     ui_message("CONTROLLER BATTERY", C_CYAN, m);
 }
