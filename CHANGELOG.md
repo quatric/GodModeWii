@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Exiting waits (up to 15 seconds, B skips) for the start-up update check to stop when it is still setting up the network, instead of leaving while it waits on IOS: a likely cause of the occasional DSI on exit.
 - Updating: the screen is drawn once per stage and then only the percentage line and the bar change, so the tip no longer flashes at every 1%.
 - B in the Console menu goes back to "Console and system" instead of closing the HOME menu (HOME still closes it).
 - Fixed a crash when pressing 1 and 2 together (the screenshot shortcut): the picture was read from a doubly converted address.
