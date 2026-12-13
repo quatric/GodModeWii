@@ -265,7 +265,10 @@ static void run_import(const char *what, int total, int dest, const char *single
         p += snprintf(msg + p, sizeof(msg) - p, "Added %d of %d Mii(s) to the %s.", t.added, t.files,
                       dest == DEST_PARADE ? "Mii Parade" : "Mii Channel plaza");
         if (t.duplicate)
-            p += snprintf(msg + p, sizeof(msg) - p, "\n%d already in the plaza.", t.duplicate);
+            p += snprintf(msg + p, sizeof(msg) - p, dest == DEST_PARADE
+                          ? "\n%d already in the plaza. To move one to the Parade, open the plaza's list, pick it "
+                            "and choose Move to the Mii Parade (-)."
+                          : "\n%d already in the plaza.", t.duplicate);
         if (t.invalid + t.bad)
             p += snprintf(msg + p, sizeof(msg) - p, "\n%d the Wii would refuse or couldn't be read.", t.invalid + t.bad);
         if (t.full)
@@ -464,6 +467,73 @@ bool miiimport_gold_pants(const uint8_t id[8])
         snprintf(msg, sizeof(msg), "%s\n\nBackup: %s", gold ? "The gold pants are gone." : "Gold pants on.", where);
     ui_message("GOLD PANTS", r < 0 ? C_RED : C_GREEN, msg);
     return r >= 0;
+}
+
+/* #66: plaza Miis moved into the Mii Parade (the plaza blocked it, as they were already there). */
+int miiimport_to_parade(const uint8_t (*ids)[8], int n)
+{
+    const char *T = "MOVE TO THE MII PARADE";
+    char q[600];
+    snprintf(q, sizeof(q),
+             "Move %d Mii%s from the Mii Channel plaza to the Mii Parade?\n\nIn the Parade a Mii can travel to other "
+             "Wiis, games no longer offer it, and it loses its birthday, favourite mark and creator's name (the "
+             "Parade keeps none). Special Miis (gold pants) can't go to the Parade and are left where they are.\n\n"
+             "The Mii database is copied to GodModeWii/mii-backups/ first. Close the Mii Channel and games first.",
+             n, n == 1 ? "" : "s");
+    if (!ui_confirm(T, C_YELLOW, q) || !risk_ensure_unlocked())
+        return 0;
+    ui_splash("Backing up the Mii database...");
+    char where[VFS_PATH_MAX] = "";
+    if (backup_db(where, sizeof(where)) < 0) {
+        ui_message(T, C_RED, "Couldn't back up the Mii database (no writable SD card or USB drive, or the database "
+                   "can't be read), so nothing was changed.");
+        return 0;
+    }
+    mii_db db = { 0 };
+    int r = mii_db_load(&db);
+    if (r < 0) {
+        char msg[200];
+        snprintf(msg, sizeof(msg), "Couldn't read the Mii database: %s.", mii_strerror(r));
+        ui_message(T, C_RED, msg);
+        return 0;
+    }
+    int moved = 0, special = 0, failed = 0;
+    for (int i = 0; i < n; i++) {
+        mii m, keep;
+        int slot = mii_db_find(&db, ids[i]);
+        if (slot < 0 || mii_db_get(&db, slot, &m) < 0) { failed++; continue; }
+        if (!(mii_id_flags(m.id) & MII_ID_NORMAL)) { special++; continue; }
+        keep = m;
+        m.local_only = 0;               /* the Parade holds Miis that can mingle */
+        if (mii_db_remove(&db, slot) < 0) { failed++; continue; }
+        if (mii_hidden_put(&db, &m) < 0) {
+            mii_db_put(&db, slot, &keep);   /* back where it was */
+            failed++;
+            continue;
+        }
+        moved++;
+    }
+    char msg[VFS_PATH_MAX + 300];
+    if (moved) {
+        ui_splash("Saving the Mii database...");
+        r = mii_db_save(&db);
+        if (r == MII_E_IO || r == MII_E_VERIFY)
+            r = mii_db_save(&db);
+        if (r < 0) {
+            snprintf(msg, sizeof(msg), "The Mii database couldn't be saved: %s. Nothing was moved.\n\nBackup: %s",
+                     mii_strerror(r), where);
+            mii_db_free(&db);
+            ui_message(T, C_RED, msg);
+            return 0;
+        }
+    }
+    mii_db_free(&db);
+    int p = snprintf(msg, sizeof(msg), "%d moved to the Mii Parade.", moved);
+    if (special) p += snprintf(msg + p, sizeof(msg) - p, "\n%d special (gold pants), left in the plaza.", special);
+    if (failed) p += snprintf(msg + p, sizeof(msg) - p, "\n%d couldn't be moved and stayed in the plaza.", failed);
+    snprintf(msg + p, sizeof(msg) - p, "\n\nBackup: %s", where);
+    ui_message(T, moved ? C_GREEN : C_YELLOW, msg);
+    return moved;
 }
 
 void miiimport_file(const char *path)
