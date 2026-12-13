@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does. Only the country in SYSCONF changes, with a backup on the SD card.
 - Console: an SD Gecko test writes a 4 MB file to the SD Gecko, reads it back and compares it, deletes it and shows the speeds; with no SD Gecko found it says what each slot holds.
 - Miis: plaza Miis can be moved to the Mii Parade (- in the plaza's list, for the Mii under the cursor or the marked ones). The database is backed up first; special Miis (gold pants) stay in the plaza. Importing a plaza Mii's file into the Parade now says how to move it.
 - Hex and text viewers: 1 searches (text with any case, and hex bytes like DE AD BE EF in the hex viewer), with Find next; the match is shown in yellow and the search wraps round to the start. 2 jumps to the end of the file, and from there back to the start. The text viewer searches the part it has loaded (the first 1 MiB).
