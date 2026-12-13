@@ -1385,8 +1385,12 @@ bool vfs_list(const char *path, vfs_entry **out, int *count)
             }
 
             list = calloc(got ? got : 1, sizeof(vfs_entry));
+            if (!list) {
+                free(buf);
+                return false;
+            }
             const char *p = buf;
-            for (u32 i = 0; i < got && list; i++) {
+            for (u32 i = 0; i < got; i++) {
                 size_t l = strlen(p);
                 if (l) {
                     vfs_entry *e = &list[n++];

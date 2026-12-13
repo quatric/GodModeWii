@@ -545,7 +545,7 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
     }
 
     int ncont = be16(tmd + W_TMD_NCONT);
-    if (W_TMD_CONTENTS + (u32)ncont * 0x24 > h.tmd_len) {
+    if (ncont > W2B_MAX_CONTENTS || W_TMD_CONTENTS + (u32)ncont * 0x24 > h.tmd_len) {
         ret = ES_EINVAL;
         goto out;
     }
@@ -1404,7 +1404,7 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
         goto out;
     }
     int ncont = be16(tmd + W_TMD_NCONT);
-    if (W_TMD_CONTENTS + (u32)ncont * 0x24 > h.tmd_len) goto out;
+    if (ncont > W2B_MAX_CONTENTS || W_TMD_CONTENTS + (u32)ncont * 0x24 > h.tmd_len) goto out;
     u64 tid = be64(tik + W_TIK_TID);
     if (tid != be64(tmd + W_TMD_TID)) {
         snprintf(msg, msz, "The ticket and the TMD are for different titles.");

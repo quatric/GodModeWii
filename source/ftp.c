@@ -790,7 +790,10 @@ static void do_stor(sess_t *s, const char *arg)
     char name[16], tmp[VFS_PATH_MAX];
     for (int i = 0; i < 20; i++) {
         snprintf(name, sizeof(name), ".gmw%04x.tmp", (unsigned)(rand() & 0xFFFF));
-        vfs_join(tmp, sizeof(tmp), dir, name);
+        if (!vfs_join(tmp, sizeof(tmp), dir, name)) {
+            reply(s, "550 Path too long");
+            return;
+        }
         if (!vfs_exists(tmp)) break;
     }
     s->buf = memalign(32, IO_CHUNK);

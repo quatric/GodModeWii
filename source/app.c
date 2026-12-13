@@ -618,6 +618,10 @@ static void hexview(const char *path)
     int L = rows - 5;
     int per = 16;
     u8 *buf = memalign(32, (size_t)L * per + 32);
+    if (!buf) {
+        vfs_close(&f);
+        return;
+    }
     u64 off = 0;
     bool redraw = true;
     int got = 0;
@@ -642,7 +646,7 @@ static void hexview(const char *path)
                 if (base >= got) break;
                 ui_goto(2 + r, 1);
                 ui_color(C_CYAN, true);
-                printf("%08X ", (unsigned)(off + base));
+                printf("%08llX ", (unsigned long long)(off + base));
                 ui_color(C_WHITE, false);
                 for (int c = 0; c < per; c++) {
                     if (base + c < got) printf("%02X ", buf[base + c]);
@@ -658,7 +662,7 @@ static void hexview(const char *path)
             char tsz[24];
             ui_fmt_size(tsz, sizeof(tsz), f.size);
             ui_color(C_CYAN, true);
-            ui_field(rows - 3, 1, cols - 2, "Offset %08X / %s", (unsigned)off, tsz);
+            ui_field(rows - 3, 1, cols - 2, "Offset %08llX / %s", (unsigned long long)off, tsz);
             ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x16 pages  B Close");
             ui_reset();
             redraw = false;
