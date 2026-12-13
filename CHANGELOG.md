@@ -32,6 +32,7 @@
 - Miis: coming back from a Mii list, the Miis menu sits over the drive list again instead of on a black screen.
 - Homebrew Channel icon: GodModeWii's ASCII-art logo from the start-up screen, in cyan outline.
 - B in the Console menu goes back to "Console and system" instead of closing the HOME menu (HOME still closes it).
+- Patched IOS: an IOS whose ES module can't be read is listed as not checked (in yellow) instead of being counted as already patched, which made "Every IOS ... already patched" show on a Wii without them. d2x cIOS: when the only slots left are ones it won't overwrite, it says so instead of "or newer is in slots 248 to 251".
 
 ## 0.23.0
 
