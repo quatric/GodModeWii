@@ -412,7 +412,9 @@ void gputest_run(void)
         if (spent[i])
             len += snprintf(msg + len, sizeof(msg) - len, "%s: %u fps\n", NAMES[i],
                             (unsigned)((u64)frames[i] * 1000 / spent[i]));
-    ui_clear();
+    /* The patterns cover the whole screen, but clearing the text only clears the console's area: the bands above
+     * and below it kept the last pattern (#64). Wipe all of it, in the theme's background. */
+    ui_wipe();
     ui_message(T, C_CYAN, msg);
 }
 
