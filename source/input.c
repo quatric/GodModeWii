@@ -43,7 +43,15 @@ bool input_console_nav(void)
     return INPUT_DeviceCount() == 0 && !INPUT_KeyboardConnected() && !INPUT_MouseConnected();
 }
 
-void input_console_power(void) { power_presses++; }
+/* The power button can bounce or re-fire while held: one press a 400 ms, and never more than one queued. */
+void input_console_power(void)
+{
+    static u64 last;
+    u64 now = ticks_to_millisecs(gettime());
+    if (last && now - last < 400) return;
+    last = now;
+    power_presses = 1;
+}
 
 static u32 console_buttons(void)
 {
@@ -185,6 +193,11 @@ u32 input_pressed(void)
         if (down & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) sfx_play(SFX_UPDOWN);   /* a tick a step, like TiVo */
     }
     return down;
+}
+
+bool input_dpad_held(void)
+{
+    return (INPUT_ButtonsHeld() & DPAD) != 0;
 }
 
 bool input_cancel_held(void)

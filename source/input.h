@@ -29,6 +29,7 @@ void input_flush(void);
 
 /* Non-blocking check used by long operations to allow cancelling. */
 bool input_cancel_held(void);
+bool input_dpad_held(void);
 
 /* The console's Power / Reset / Eject buttons as a controller (see input.c): mode 0 auto (no controller
  * connected), 1 always, 2 off; saved on the SD card. */
