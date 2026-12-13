@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- Fixed a crash when pressing 1 and 2 together (the screenshot shortcut): the picture was read from a doubly converted address.
+- DVD-Video and data DVDs in the Wii's drive can be browsed: the disc's ISO 9660 / UDF volume appears as disc.iso (no longer "unreadable or blank disc").
+- WiiLink: choose the Wii or the SD card for each channel as you tick it (Forecast and News are always the Wii).
+- NAND backup shows BootMii's block display live: a grid of the blocks as they are read, with ECC-corrected and bad blocks marked.
+- Every download (updates, cIOS, WADs, the forwarder, Quick install, redump DATs, Wii Office) retries a dropped connection up to three times.
+- A success message plays the TiVo thumbs-up instead of the tag-up chime.
+- Text that differs between American and British spelling (favorite, color, center) follows the console's area in more places.
 - d2x cIOS credits moved to the CREDITS menu (XFlak spelled that way); Console info no longer shows the Console menu behind its box.
 - Forwarder install: the right zip's checksum is used on a Wii (the vWii zip's name contains the Wii one's).
 - WiiLink: Forecast and News can't be installed to the SD card (they are system channels).

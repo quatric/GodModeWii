@@ -8,6 +8,7 @@
 #include <ogc/lwp_watchdog.h>
 
 #include "quickinstall.h"
+#include "netget.h"
 #include "wiiupdate.h"
 #include "ftp.h"
 #include "ui.h"
@@ -70,23 +71,6 @@ static int progress(void *ctx, long long done, long long total)
     return input_cancel_held();
 }
 
-/* A flaky connection drops a transfer now and then: up to three tries, none after B was held. */
-static int get_retry(const char *url, const char *accept, char **data, size_t *len, size_t max,
-                     int (*prog)(void *, long long, long long), void *ctx)
-{
-    int r = -1;
-    for (int t = 0; t < 3 && r < 0; t++) {
-        if (t) {
-            ui_splash("The connection dropped. Trying again...");
-            WIIUPDATE_Wait(2000);
-        }
-        *data = NULL;
-        r = WIIUPDATE_Get(url, accept, NULL, data, len, max, prog, ctx);
-        if (r < 0 && input_cancel_held()) break;
-    }
-    return r;
-}
-
 /* The path of a node inside the zip ("apps/x/boot.dol"), from its parents' names. */
 static bool node_path(const archive_t *a, int i, char *out, size_t n)
 {
@@ -144,7 +128,7 @@ void quickinstall_run(void)
     WIIUPDATE_Wait(15000);
     ui_splash("Asking the Open Shop Channel for its app list...");
     char *json = NULL;
-    if (get_retry(CATALOG, "application/json", &json, NULL, 1u << 20, NULL, NULL) < 0) {
+    if (net_get_retry(CATALOG, "application/json", &json, NULL, 1u << 20, NULL, NULL) < 0) {
         say(T, C_RED, "Couldn't get the Open Shop Channel's app list. Is the network up?");
         return;
     }
@@ -177,7 +161,7 @@ void quickinstall_run(void)
 
     char *zip = NULL;
     size_t zl = 0;
-    if (get_retry(url, NULL, &zip, &zl, ZIP_MAX, progress, (void *)app->name) < 0) {
+    if (net_get_retry(url, NULL, &zip, &zl, ZIP_MAX, progress, (void *)app->name) < 0) {
         say(T, input_cancel_held() ? C_YELLOW : C_RED,
             input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the zip.");
         return;

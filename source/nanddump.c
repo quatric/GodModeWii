@@ -381,6 +381,29 @@ static void bar(const char *title, const char *line1, const char *line2, u64 don
     ui_bar(r + 2, (cols - 50) / 2, 50, total ? (int)(done * 100 / total) : 0, C_GREEN);
 }
 
+/* BootMii's block display: a grid for the NAND's blocks as they are read. Each cell is the worst state among its
+ * blocks (1 read, 2 ECC corrected, 3 bad or unreadable), a dot while none of them has been read yet. */
+static void block_map(const u8 *st, u32 blocks, u32 done)
+{
+    enum { MC = 64, MR = 4 };
+    int row = ui_rows() / 2 + 7, col = (ui_cols() - MC) / 2;
+    u32 per = (blocks + MC * MR - 1) / (MC * MR);
+    for (int y = 0; y < MR; y++) {
+        ui_goto(row + y, col);
+        for (int x = 0; x < MC; x++) {
+            u32 first = (u32)(y * MC + x) * per, worst = 0;
+            for (u32 k = first; k < first + per && k < done; k++)
+                if (st[k] > worst) worst = st[k];
+            static const char CH[4] = { '.', '#', '+', 'X' };
+            static const int CO[4] = { C_WHITE, C_GREEN, C_YELLOW, C_RED };
+            ui_color(CO[worst], worst != 0);
+            putchar(CH[worst]);
+        }
+    }
+    ui_color(C_WHITE, false);
+    ui_field(row + MR, 0, ui_cols() - 1, "%*s%s", (ui_cols() - 40) / 2, "", "# read   + ECC corrected   X bad block");
+}
+
 static bool write_keys(const char *path, const u8 keys[0x400])
 {
     FILE *f = fopen(path, "wb");
@@ -510,11 +533,13 @@ static void run_inner(bool full)
         sha_init(&sha);
 
         u32 bad = 0, corrected = 0, uncorrectable = 0, ioerr = 0;
+        u8 *st = calloc(blocks, 1);                                  /* each block's state, for the block display */
         u64 began = ticks_to_millisecs(gettime()), last = 0;
         bool stop = false, wfail = false;
 
         for (u32 b = 0; b < blocks && !stop && !wfail; b++) {
             u8 *blk = buf + (b % group) * block_sz;
+            u32 bad0 = bad, cor0 = corrected, unc0 = uncorrectable, io0 = ioerr;
             for (u32 p = 0; p < pages; p++) {
                 u8 *pg = blk + p * page_sz;
                 int r = read_page(b * pages + p, pg);
@@ -527,6 +552,7 @@ static void run_inner(bool full)
                 else if (r == FLASH_ECC_CRIT) uncorrectable++;
                 else if (r < 0) ioerr++;
             }
+            if (st) st[b] = bad > bad0 || uncorrectable > unc0 || ioerr > io0 ? 3 : corrected > cor0 ? 2 : 1;
             sha_update(&sha, blk, block_sz);
             u32 cnt = b % group + 1;
             if ((cnt == group || b + 1 == blocks) && fwrite(buf, (size_t)block_sz * cnt, 1, fp) != 1) wfail = true;
@@ -539,12 +565,14 @@ static void run_inner(bool full)
                 snprintf(l2, sizeof(l2), "bad blocks %u, ECC corrected %u, uncorrectable %u", (unsigned)bad,
                          (unsigned)corrected, (unsigned)uncorrectable);
                 bar(T, l1, l2, b + 1, blocks);
+                if (st) block_map(st, blocks, b + 1);
             }
 
             if (input_cancel_held() && ui_confirm(T, C_YELLOW, "Stop the NAND backup? The unfinished file is deleted."))
                 stop = true;
         }
 
+        free(st);
         memcpy(buf, keys, 0x400);
         sha_update(&sha, buf, 0x400);
         sha_finish(&sha, hash);

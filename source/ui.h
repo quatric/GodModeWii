@@ -56,6 +56,7 @@ bool ui_text_input(const char *title, char *buf, int maxlen);
  * lines). */
 bool ui_text_edit(const char *title, char *buf, int maxlen);
 
+const char *ui_spell(const char *us);   /* US spelling in, the console area's spelling out */
 void ui_splash(const char *status);
 void ui_splash_gap(const char *status, int gap);
 

@@ -1102,6 +1102,16 @@ static void localize(char *out, size_t n, const char *in)
     out[o] = '\0';
 }
 
+/* Text written in American spelling, in British for the areas that use it. Several results can be live at once. */
+const char *ui_spell(const char *us)
+{
+    static char buf[8][1400];
+    static int k;
+    char *o = buf[k++ & 7];
+    localize(o, sizeof buf[0], us);
+    return o;
+}
+
 void ui_splash(const char *status) { ui_splash_gap(status, 0); }
 
 /* gap: extra rows between the status line and the tip, for a screen that writes its own lines under the status */
@@ -1364,7 +1374,7 @@ bool ui_screenshot(char *out, size_t n)
                      PNG_FILTER_TYPE_DEFAULT);
         png_write_info(png, info);
         for (int y = 0; y < h; y++) {
-            const u8 *row = (const u8 *)MEM_K0_TO_K1(fb) + (size_t)y * w * 2;
+            const u8 *row = fb + (size_t)y * w * 2;      /* front and xfb are already uncached (K1) pointers */
             for (int x = 0; x < w; x += 2) {                 /* YUY2: Y0 U Y1 V */
                 int y0 = row[x * 2] - 16, u = row[x * 2 + 1] - 128, y1 = row[x * 2 + 2] - 16, v = row[x * 2 + 3] - 128;
                 for (int k = 0; k < 2; k++) {

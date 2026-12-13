@@ -22,6 +22,7 @@
 #include <poll.h>
 
 #include "cios.h"
+#include "netget.h"
 #include "wiiupdate.h"
 #include "wadinstall.h"
 #include "ftp.h"
@@ -949,7 +950,7 @@ static u8 *get_release_zip(const char *repo, bool vwii, size_t *len, char *tag, 
     g_l1 = "Asking GitHub for the latest d2x release";
     g_step = 0;
     g_steps = 1;
-    if (WIIUPDATE_Get(url, "application/vnd.github+json", NULL, &json, NULL, 512 * 1024, gh_pg, NULL) < 0) return NULL;
+    if (net_get_retry(url, "application/vnd.github+json", &json, NULL, 512 * 1024, gh_pg, NULL) < 0) return NULL;
     json_val(json, "tag_name", tag, tn);
     char burl[400] = "", name[96] = "";
     *have_sum = false;
@@ -980,7 +981,7 @@ static u8 *get_release_zip(const char *repo, bool vwii, size_t *len, char *tag, 
         char l[120];
         snprintf(l, sizeof(l), "Downloading %s", name);
         g_l1 = l;
-        if (WIIUPDATE_Get(burl, NULL, NULL, &zip, len, 4u << 20, gh_pg, NULL) < 0) return NULL;
+        if (net_get_retry(burl, NULL, &zip, len, 4u << 20, gh_pg, NULL) < 0) return NULL;
         return (u8 *)zip;
     }
     free(json);
@@ -1566,7 +1567,7 @@ static u8 *wl_get(const char *url, u32 *len, u32 max)
 {
     char *d = NULL;
     size_t n = 0;
-    if (WIIUPDATE_Get(url, NULL, NULL, &d, &n, max, gh_pg, NULL) < 0) return NULL;
+    if (net_get_retry(url, NULL, &d, &n, max, gh_pg, NULL) < 0) return NULL;
     *len = (u32)n;
     return (u8 *)d;
 }
@@ -1813,14 +1814,20 @@ static const char WL_DISCLAIMER[] =
 typedef struct {
     const wl_t *t;
     bool spd;                   /* the WiiLink Address Settings WAD instead of a table entry */
+    bool sd;                    /* installed to the SD card instead of the NAND */
 } wl_job_t;
 
-static void wl_add_job(wl_job_t *jobs, int *nj, const wl_t *t, bool spd)
+/* A title two channels both need goes to the NAND if either of them does. */
+static void wl_add_job(wl_job_t *jobs, int *nj, const wl_t *t, bool spd, bool sd)
 {
     for (int i = 0; i < *nj; i++)
-        if (jobs[i].spd == spd && (spd || jobs[i].t == t || jobs[i].t->tid == t->tid)) return;
+        if (jobs[i].spd == spd && (spd || jobs[i].t == t || jobs[i].t->tid == t->tid)) {
+            jobs[i].sd = jobs[i].sd && sd;
+            return;
+        }
     jobs[*nj].t = t;
     jobs[*nj].spd = spd;
+    jobs[*nj].sd = sd;
     (*nj)++;
 }
 
@@ -1869,11 +1876,11 @@ void wiilink_install(void)
 
     int vsel[NWLG];                     /* the variant picked for each channel, -1 when it isn't ticked */
     for (int i = 0; i < NWLG; i++) vsel[i] = -1;
-    bool to_sd = false;
-    const int ROW_DEST = NWLG, ROW_GO = NWLG + 1, NROWS = NWLG + 2;
-    char label[NWLG + 2][96];
-    const char *items[NWLG + 2];
-    bool on[NWLG + 2];
+    bool sdsel[NWLG] = { false };       /* where each ticked channel goes: the SD card or the Wii's NAND */
+    const int ROW_GO = NWLG, NROWS = NWLG + 1;
+    char label[NWLG + 1][96];
+    const char *items[NWLG + 1];
+    bool on[NWLG + 1];
     for (int i = 0; i < NROWS; i++) {
         items[i] = label[i];
         on[i] = true;
@@ -1887,14 +1894,12 @@ void wiilink_install(void)
             const wl_group_t *g = &WL_GROUPS[i];
             if (vsel[i] >= 0) {
                 nsel++;
-                snprintf(label[i], sizeof(label[i]), "[x] %s%s%s", g->name, g->nv > 1 ? " - " : "",
-                         g->nv > 1 ? g->vname[vsel[i]] : "");
+                snprintf(label[i], sizeof(label[i]), "[x] %s%s%s  (%s)", g->name, g->nv > 1 ? " - " : "",
+                         g->nv > 1 ? g->vname[vsel[i]] : "", sdsel[i] ? "SD card" : "Wii");
             } else {
                 snprintf(label[i], sizeof(label[i]), "[ ] %s%s", g->name, inst[i] ? "  (installed by GodModeWii)" : "");
             }
         }
-        snprintf(label[ROW_DEST], sizeof(label[ROW_DEST]), "Install to: %s",
-                 to_sd ? "the SD card (runs from the SD card)" : "the Wii (NAND)");
         snprintf(label[ROW_GO], sizeof(label[ROW_GO]), "Install the %d selected", nsel);
         on[ROW_GO] = nsel > 0;
         ui_clear();
@@ -1920,20 +1925,32 @@ void wiilink_install(void)
                     if (!ui_confirm(g->name, C_YELLOW, w)) continue;
                 }
             }
+            /* Forecast and News are system channels: they can only live on the NAND. The others can go either way. */
+            bool sd = false;
+            if ((g->v[vi].tid >> 32) != 0x00010002) {
+                static const char *const WHERE[2] = { "The Wii (NAND)", "The SD card (runs only from this card)" };
+                bool won[2] = { true, true };
+                ui_clear();
+                int w = ui_menu_ex(g->name, WHERE, won, 2, 0, "A Select   B Back");
+                if (w < 0) continue;
+                sd = w == 1;
+                if (sd && (!g_devs[DEV_SD].mounted || vfs_is_readonly(vfs_dev_root(DEV_SD)))) {
+                    fail("Insert a writable SD card: a title installed to the SD card only runs from the SD card.");
+                    continue;
+                }
+            }
+            sdsel[sel] = sd;
             vsel[sel] = vi;
             /* Domino's and Just Eat are the same title ID: only one of them can be on the Wii */
             for (int j = 0; j < NWLG; j++)
                 if (j != sel && vsel[j] >= 0 && WL_GROUPS[j].v[vsel[j]].tid == g->v[vi].tid) vsel[j] = -1;
             continue;
         }
-        if (sel == ROW_DEST) {
-            to_sd = !to_sd;
-            continue;
-        }
-
         /* Install the ticked channels */
+        bool any_sd = false;
+        for (int i = 0; i < NWLG; i++) any_sd = any_sd || (vsel[i] >= 0 && sdsel[i]);
         int dev;
-        if (to_sd) {
+        if (any_sd) {
             dev = DEV_SD;
             if (!g_devs[DEV_SD].mounted || vfs_is_readonly(vfs_dev_root(DEV_SD))) {
                 fail("Insert a writable SD card: a title installed to the SD card only runs from the SD card.");
@@ -1952,36 +1969,26 @@ void wiilink_install(void)
         for (int i = 0; i < NWLG; i++) {
             if (vsel[i] < 0) continue;
             const wl_group_t *g = &WL_GROUPS[i];
-            if (g_is_vwii) wl_add_job(jobs, &nj, &WL_EULA[reg], false);
-            if (g->extra == 1) wl_add_job(jobs, &nj, &WL_REGSEL[g->by_region ? vsel[i] : reg], false);
-            if (g->extra == 2) wl_add_job(jobs, &nj, &WL_INET[reg], false);
-            wl_add_job(jobs, &nj, &g->v[vsel[i]], false);
-            if (g->regional && reg != 2) wl_add_job(jobs, &nj, NULL, true);
-        }
-
-        /* Forecast and News are system channels (00010002): they can only live on the NAND */
-        bool sysch = false;
-        for (int i = 0; to_sd && i < nj; i++)
-            if (!jobs[i].spd && (jobs[i].t->tid >> 32) == 0x00010002) sysch = true;
-        if (sysch) {
-            fail("The Forecast and News Channels can't be installed to the SD card: they are system channels. "
-                 "Untick them, or install to the Wii (NAND).");
-            continue;
+            if (g_is_vwii) wl_add_job(jobs, &nj, &WL_EULA[reg], false, sdsel[i]);
+            if (g->extra == 1) wl_add_job(jobs, &nj, &WL_REGSEL[g->by_region ? vsel[i] : reg], false, sdsel[i]);
+            if (g->extra == 2) wl_add_job(jobs, &nj, &WL_INET[reg], false, sdsel[i]);
+            wl_add_job(jobs, &nj, &g->v[vsel[i]], false, sdsel[i]);
+            if (g->regional && reg != 2) wl_add_job(jobs, &nj, NULL, true, false);
         }
 
         char list[900] = "";
         for (int i = 0; i < nj; i++) {
             strncat(list, jobs[i].spd ? "WiiLink Address Settings" : jobs[i].t->name, sizeof(list) - strlen(list) - 1);
-            strncat(list, "\n", sizeof(list) - strlen(list) - 1);
+            strncat(list, jobs[i].sd ? "  -> SD card\n" : "  -> Wii\n", sizeof(list) - strlen(list) - 1);
         }
         char q[1900];
         snprintf(q, sizeof(q),
-                 "Install to %s:\n\n%s\nEach channel is downloaded from Nintendo's "
+                 "Install:\n\n%s\nEach channel is downloaded from Nintendo's "
                  "update server (checked against its TMD) and patched with the WiiLink Patcher's patches. It replaces "
                  "the channel of the same title ID if there is one.\n\nNot installed: Mail-Patcher and the other "
                  "homebrew the WiiLink Patcher also fetches (AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), "
                  "if a channel needs them.%s",
-                 to_sd ? "the SD card" : "the Wii", list, BACKUP_TIP);
+                 list, BACKUP_TIP);
         ui_alert_window(true);
         bool go = ui_confirm("INSTALL WIILINK", C_RED, q);
         ui_alert_window(false);
@@ -2035,14 +2042,18 @@ void wiilink_install(void)
         if (bad) continue;
 
         char done[900] = "";
-        if (to_sd) {
+        char *pp_sd[NWLG * 4];
+        int nsd = 0;
+        for (int i = 0; i < nj; i++)
+            if (jobs[i].sd) pp_sd[nsd++] = paths[i];
+        if (nsd) {
             /* wad2bin: content on the SD card, ticket and TMD on the NAND; asks for its own go-ahead */
-            wad_install_sd(pp, nj);
+            wad_install_sd(pp_sd, nsd);
             for (int i = 0; i < nj; i++) {
-                if (jobs[i].spd || wl_ver(jobs[i].t->tid) == jobs[i].t->ver) {
-                    if (jobs[i].spd) continue;
+                if (!jobs[i].sd) continue;
+                if (wl_ver(jobs[i].t->tid) == jobs[i].t->ver) {
                     strncat(done, jobs[i].t->name, sizeof(done) - strlen(done) - 1);
-                    strncat(done, "\n", sizeof(done) - strlen(done) - 1);
+                    strncat(done, "  (SD card)\n", sizeof(done) - strlen(done) - 1);
                     wl_mark(jobs[i].t->tid);
                 } else {
                     char m[900];
@@ -2052,35 +2063,34 @@ void wiilink_install(void)
                     bad = true;
                 }
             }
-            if (!done[0] || bad) continue;
-        } else {
-            for (int i = 0; i < nj && !bad; i++) {
-                const char *name = jobs[i].spd ? "WiiLink Address Settings" : jobs[i].t->name;
-                char what[100];
-                snprintf(what, sizeof(what), "Installing %s...", name);
-                say(what, 100);
-                int r = wad_install_one(paths[i], msg, sizeof(msg));
-                if (r == 0 && !jobs[i].spd && wl_ver(jobs[i].t->tid) != jobs[i].t->ver) {
-                    snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show %s v%u.",
-                             name, (unsigned)jobs[i].t->ver);
-                    r = -1;
-                }
-                if (r != 0) {
-                    char m[1500];
-                    snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s%s", name, msg,
-                             done[0] ? "\n\nInstalled so far:\n" : "", done);
-                    fail(m);
-                    bad = true;
-                } else {
-                    strncat(done, name, sizeof(done) - strlen(done) - 1);
-                    strncat(done, "\n", sizeof(done) - strlen(done) - 1);
-                    if (!jobs[i].spd) wl_mark(jobs[i].t->tid);
-                }
-            }
             if (bad) continue;
         }
-        snprintf(q, sizeof(q), "Installed to %s:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.",
-                 to_sd ? "the SD card" : "the Wii", done);
+        for (int i = 0; i < nj && !bad; i++) {
+            if (jobs[i].sd) continue;
+            const char *name = jobs[i].spd ? "WiiLink Address Settings" : jobs[i].t->name;
+            char what[100];
+            snprintf(what, sizeof(what), "Installing %s...", name);
+            say(what, 100);
+            int r = wad_install_one(paths[i], msg, sizeof(msg));
+            if (r == 0 && !jobs[i].spd && wl_ver(jobs[i].t->tid) != jobs[i].t->ver) {
+                snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show %s v%u.",
+                         name, (unsigned)jobs[i].t->ver);
+                r = -1;
+            }
+            if (r != 0) {
+                char m[1500];
+                snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s%s", name, msg,
+                         done[0] ? "\n\nInstalled so far:\n" : "", done);
+                fail(m);
+                bad = true;
+            } else {
+                strncat(done, name, sizeof(done) - strlen(done) - 1);
+                strncat(done, "  (Wii)\n", sizeof(done) - strlen(done) - 1);
+                if (!jobs[i].spd) wl_mark(jobs[i].t->tid);
+            }
+        }
+        if (bad) continue;
+        snprintf(q, sizeof(q), "Installed:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.", done);
         ui_message("WIILINK INSTALLED", C_GREEN, q);
         wl_refresh_marks(inst);
     }

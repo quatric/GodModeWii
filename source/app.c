@@ -1006,7 +1006,7 @@ static void show_credits(void)
         "- GerbilSoft's rom-properties: save banners and icons\n"
         "- Gervill's soundbank: MIDI\n"
         "- GlowWii: controller input, the disc slot light\n"
-        "- GodMode9 (d0k3) and GodMode9i (DS-Homebrew): inspiration, write permission colours\n"
+        "- GodMode9 (d0k3) and GodMode9i (DS-Homebrew): inspiration, the write-permission highlighting\n"
         "- HBC Reborn (Monsterray): installed from its releases\n"
         "- jaames' mii-qr.py: how a Mii QR code is encrypted\n"
         "- KakarottoCake's RiftWii: RVZ / WIA design, HID and queue code\n"
@@ -1144,8 +1144,8 @@ static void pride_check(const char *name)
     char msg[400];
     snprintf(msg, sizeof(msg), "%s%s\n\nSwitch to it now?",
              first
-             ? "Happy Pride! You've unlocked the Pride theme: the colours of the rainbow flag (with the trans flag's "
-               "pink and light blue), in the HOME menu's Theme list from now on."
+             ? ui_spell("Happy Pride! You've unlocked the Pride theme: the colors of the rainbow flag (with the trans flag's "
+               "pink and light blue), in the HOME menu's Theme list from now on.")
              : "Happy Pride! The Pride theme is waiting in the HOME menu's Theme list.",
              saved ? "" : "\n\n(It couldn't be saved on the SD card, so it's here until GodModeWii exits.)");
     if (ui_confirm("HAPPY PRIDE!", C_MAGENTA, msg))
@@ -1759,7 +1759,7 @@ static void actions_menu(void)
     if (!fav_ok && !here_path[0]) fav_ok = fav_program(cwd, fav_prog, sizeof(fav_prog));
     if (fav_ok) {
         fav_at = fav_find(fav_prog);
-        items[n] = fav_at >= 0 ? "Remove from HOME menu favorites" : "Add to HOME menu favorites";
+        items[n] = ui_spell(fav_at >= 0 ? "Remove from HOME menu favorites" : "Add to HOME menu favorites");
         en[n] = true;
         code[n++] = A_FAV;
     }
@@ -1925,8 +1925,8 @@ static void actions_menu(void)
         } else if (fav_add(fav_prog)) {
             status(C_GREEN, "Added to HOME > Favorite apps.");
         } else {
-            ui_message("FAVORITES", C_YELLOW, fav_count() >= FAV_MAX ? "The favorites are full (16): remove one first."
-                                              : "Couldn't save the favorites to the SD card.");
+            ui_message(ui_spell("FAVORITES"), C_YELLOW, ui_spell(fav_count() >= FAV_MAX ? "The favorites are full (16): remove one first."
+                                              : "Couldn't save the favorites to the SD card."));
         }
         break;
 
@@ -1997,8 +1997,8 @@ static bool favorites_menu(void)
         if (!n) return false;
         const char *items[FAV_MAX + 1];
         for (int i = 0; i < n; i++) items[i] = fav_name(i);
-        items[n] = "Remove a favorite...";
-        int r = ui_menu_ex("FAVORITE APPS", items, NULL, n + 1, 0, "A Start   B Back");
+        items[n] = ui_spell("Remove a favorite...");
+        int r = ui_menu_ex(ui_spell("FAVORITE APPS"), items, NULL, n + 1, 0, "A Start   B Back");
         if (r < 0) return false;
         if (r == n) {
             int k = ui_menu_ex("REMOVE WHICH?", items, NULL, n, 0, "A Remove   B Back");
@@ -2008,8 +2008,8 @@ static bool favorites_menu(void)
         if (!vfs_exists(fav_path(r))) {
             char q[VFS_PATH_MAX + 96];
             snprintf(q, sizeof(q), "%s isn't there any more (was the SD card or USB drive changed?).\n\nRemove it from "
-                     "the favorites?", fav_path(r));
-            if (ui_confirm("FAVORITE APPS", C_YELLOW, q)) fav_remove(r);
+                     "%s?", fav_path(r), ui_spell("the favorites"));
+            if (ui_confirm(ui_spell("FAVORITE APPS"), C_YELLOW, q)) fav_remove(r);
             continue;
         }
         if (launch_prepare(fav_path(r))) {
@@ -2092,7 +2092,7 @@ static bool system_menu(void)
             ITEM("Wiiload (receive apps, WADs and files)", M_WIILOAD);
             ITEM("Remount drives (SD / Gecko / USB)", M_REMOUNT);
             fav_reload();
-            if (fav_count()) ITEM("Favorite apps", M_FAV);
+            if (fav_count()) ITEM(ui_spell("Favorite apps"), M_FAV);
             if (risk_unlocked() && !risk_forced()) ITEM("Lock risky options again", M_LOCK);
             ITEM("Discs...", HOME_GROUP(G_DISCS));
             ITEM("Saves and backups...", HOME_GROUP(G_SAVES));

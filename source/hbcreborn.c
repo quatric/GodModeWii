@@ -17,6 +17,7 @@
 
 #include "hbcreborn.h"
 #include "wiiupdate.h"
+#include "netget.h"
 #include "wadinstall.h"
 #include "ftp.h"
 #include "ui.h"
@@ -241,7 +242,7 @@ void hbcreborn_install(void)
 
     ui_splash("Asking GitHub for HBC Reborn's latest release...");
     char *json = NULL;
-    if (WIIUPDATE_Get(API_URL, "application/vnd.github+json", NULL, &json, NULL, 512 * 1024, NULL, NULL) < 0) {
+    if (net_get_retry(API_URL, "application/vnd.github+json", &json, NULL, 512 * 1024, NULL, NULL) < 0) {
         fail("Couldn't get HBC Reborn's latest release from GitHub (api.github.com). Is the network up?");
         return;
     }
@@ -310,7 +311,7 @@ void hbcreborn_install(void)
     /* SHA256SUMS, then the WAD, into memory */
     char *sums = NULL;
     prog_t pr = { "Downloading SHA256SUMS", 0, NULL };
-    if (WIIUPDATE_Get(sums_url, NULL, NULL, &sums, NULL, 64 * 1024, progress, &pr) < 0) {
+    if (net_get_retry(sums_url, NULL, &sums, NULL, 64 * 1024, progress, &pr) < 0) {
         fail("Couldn't download SHA256SUMS from the release.");
         return;
     }
@@ -328,7 +329,7 @@ void hbcreborn_install(void)
     snprintf(what, sizeof(what), "Downloading %s", name);
     pr.what = what;
     pr.last = 0;
-    if (WIIUPDATE_Get(url, NULL, NULL, &wad, &len, WAD_MAX, progress, &pr) < 0) {
+    if (net_get_retry(url, NULL, &wad, &len, WAD_MAX, progress, &pr) < 0) {
         fail(input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the channel WAD.");
         return;
     }
@@ -418,7 +419,7 @@ void gmw_forwarder_install(void)
     WIIUPDATE_Wait(15000);
     ui_splash("Asking GitHub for the channel's latest release...");
     char *json = NULL;
-    if (WIIUPDATE_Get(FWD_API, "application/vnd.github+json", NULL, &json, NULL, 512 * 1024, NULL, NULL) < 0) {
+    if (net_get_retry(FWD_API, "application/vnd.github+json", &json, NULL, 512 * 1024, NULL, NULL) < 0) {
         ui_alert_window(true);
         ui_message(T, C_RED, "Couldn't get the channel's latest release from GitHub. Is the network up?");
         ui_alert_window(false);
@@ -476,7 +477,7 @@ void gmw_forwarder_install(void)
     char what[128];
     snprintf(what, sizeof(what), "Downloading %s", name);
     prog_t pr = { what, 0, T };
-    if (WIIUPDATE_Get(url, NULL, NULL, &zip, &zl, 4u << 20, progress, &pr) < 0) {
+    if (net_get_retry(url, NULL, &zip, &zl, 4u << 20, progress, &pr) < 0) {
         ui_alert_window(true);
         ui_message(T, input_cancel_held() ? C_YELLOW : C_RED,
                    input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the channel's zip.");

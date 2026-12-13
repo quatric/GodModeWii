@@ -6,6 +6,7 @@
 
 #include "wiioffice.h"
 #include "ui.h"
+#include "netget.h"
 #include "input.h"
 #include "colors.h"
 #include "vfs.h"
@@ -99,7 +100,7 @@ static void download(void)
     char *zip = NULL;
     size_t zl = 0;
     ui_busy_begin("Downloading WiiOffice  (hold B to stop)");
-    int r = WIIUPDATE_Get(WO_URL, NULL, NULL, &zip, &zl, WO_CAP, wo_progress, NULL);
+    int r = net_get_retry(WO_URL, NULL, &zip, &zl, WO_CAP, wo_progress, NULL);
     ui_busy_end();
     if (r < 0 || !zip) {
         ui_message(WO_TITLE, C_RED, "Couldn't download WiiOffice from GitHub (quatric/WiiOffice). Is the network up?");

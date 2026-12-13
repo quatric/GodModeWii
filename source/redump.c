@@ -18,6 +18,7 @@
 #include "archive.h"
 #include "vfs.h"
 #include "ui.h"
+#include "netget.h"
 #include "input.h"
 
 #define T "REDUMP"
@@ -152,7 +153,7 @@ void redump_verify_offer(const char *kind, u64 size, const char *sha1, const cha
             char url[96];
             snprintf(url, sizeof(url), "https://redump.info/datfile/%s/", slug);
             char *d = NULL;
-            if (WIIUPDATE_Get(url, NULL, NULL, &d, &zl, DAT_MAX, dl_pg, NULL) < 0) {
+            if (net_get_retry(url, NULL, &d, &zl, DAT_MAX, dl_pg, NULL) < 0) {
                 ui_alert_window(true);
                 ui_message(T, input_cancel_held() ? C_YELLOW : C_RED,
                            input_cancel_held() ? "Stopped."

@@ -116,7 +116,7 @@ static void draw_details(const u8 *r, const char *name, const char *creator, int
     ui_field(row + 4, col, width, "Color     %s", COLOR_NAMES[fav_color(r)]);
     ui_field(row + 5, col, width, "Height    %u / 127", r[0x16] & 0x7F);
     ui_field(row + 6, col, width, "Weight    %u / 127", r[0x17] & 0x7F);
-    ui_field(row + 7, col, width, "Favorite  %s", f & 1 ? "Yes" : "No");
+    ui_field(row + 7, col, width, ui_spell("Favorite  %s"), f & 1 ? "Yes" : "No");
     ui_field(row + 8, col, width, "Mii ID    %02X%02X%02X%02X", r[0x18], r[0x19], r[0x1A], r[0x1B]);
     ui_reset();
 }

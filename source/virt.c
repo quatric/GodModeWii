@@ -22,7 +22,7 @@
 #define FST_MAX   (16u * 1024 * 1024)
 
 enum { V_SEEPROM = 1, V_DISC, V_KEYS, V_MCARD };
-enum { DISC_NONE, DISC_GC, DISC_WII, DISC_RAW };
+enum { DISC_NONE, DISC_GC, DISC_WII, DISC_RAW, DISC_DVD };
 
 #define GC_DISC_SIZE 1459978240ULL
 #define SECTOR 2048u
@@ -39,6 +39,7 @@ static u8 *fst;             /* file system table of the disc */
 static u32 fst_count;
 static const char *fst_names;
 static int fst_shift;       /* Wii stores offsets divided by 4 */
+static u64 dvd_size;        /* a DVD-Video or data DVD: its size in bytes, from the ISO 9660 volume descriptor */
 static u32 part_raw_off;    /* Wii data partition, to reopen it after a drive reset */
 
 /* The motor is stopped when the disc isn't needed: at start-up, once nothing has read it for DISC_IDLE_MS,
@@ -518,10 +519,39 @@ static s32 disc_read_tolerant(u64 pos, u8 *out, u32 len)
     return (s32)done;
 }
 
+/* Any byte range of a DVD, a few sectors at a time; a failed read resets the drive and tries again. */
+static s32 dvd_read_bytes(u64 pos, u8 *out, u32 len)
+{
+    u32 done = 0;
+    while (done < len) {
+        u64 at = pos + done;
+        u32 lba = (u32)(at / SECTOR), skew = (u32)(at % SECTOR);
+        u32 nsec = (skew + (len - done) + SECTOR - 1) / SECTOR;
+        if (nsec > DI_BLOCK / SECTOR) nsec = DI_BLOCK / SECTOR;
+        bool ok = false;
+        for (int t = 0; t < 3 && !ok && !virt_disc_raw_dead(); t++) {
+            if (!motor_on) {                    /* stopped when idle: the DVD read needs no more than a reset */
+                DI_Reset();
+                cold = true;
+                motor_on = true;
+            }
+            ok = virt_disc_raw_read(lba, nsec, di_buf, true);
+            if (!ok) virt_disc_raw_reset();
+        }
+        if (!ok) return done ? (s32)done : -1;
+        u32 n = nsec * SECTOR - skew;
+        if (n > len - done) n = len - done;
+        memcpy(out + done, di_buf + skew, n);
+        done += n;
+    }
+    return (s32)done;
+}
+
 /* Any byte range of the (decrypted) disc file area. */
 static s32 disc_read_bytes(u64 pos, void *dst, u32 len)
 {
     u8 *out = dst;
+    if (disc_kind == DISC_DVD) return dvd_read_bytes(pos, out, len);
     if (tol_on)
         return disc_read_tolerant(pos, out, len);
     u32 done = 0;
@@ -645,6 +675,28 @@ static void di_start(void)
     di_started = true;
 }
 
+/* A DVD (DVD-Video, a data DVD) in the Wii's drive: its ISO 9660 / UDF bridge volume is offered as disc.iso, which the
+ * archive viewer opens like any disc image. The sectors come from the drive's DVD read, as the disc dumper reads them. */
+static bool dvd_mount(void)
+{
+    if (!di_buf) di_buf = memalign(32, DI_BLOCK);
+    if (!di_buf) return false;
+    motor_on = true;
+    disc_used_at = disc_ms();
+    cold = true;
+    u8 *b = di_buf;
+    if (!virt_disc_raw_read(16, 1, b, true) || b[0] != 1 || memcmp(b + 1, "CD001", 5)) return false;
+    u32 sectors = b[80] | b[81] << 8 | b[82] << 16 | (u32)b[83] << 24;
+    if (!sectors) return false;
+    dvd_size = (u64)sectors * SECTOR;
+    disc_kind = DISC_DVD;
+    fst_shift = 0;
+    iso_ok = true;
+    g_devs[DEV_DISC].mounted = true;
+    set_note(DEV_DISC, "DVD  read-only");
+    return true;
+}
+
 static void refresh_disc(void)
 {
     vfs_dev *d = &g_devs[DEV_DISC];
@@ -654,7 +706,7 @@ static void refresh_disc(void)
         u32 cover = 0;
         u64 id;
         if (DI_GetCoverRegister(&cover) == 0 && (cover & DVD_COVER_DISC_INSERTED) &&
-            (motor_on ? DI_ReadDiscID(&id) == 0 && id == mounted_id : spin_up()))
+            (disc_kind == DISC_DVD || (motor_on ? DI_ReadDiscID(&id) == 0 && id == mounted_id : spin_up())))
             return;
     }
 
@@ -682,6 +734,8 @@ static void refresh_disc(void)
         return;
     }
     if (!drive_up()) {
+        /* A DVD-Video has no Nintendo disc ID, but the drive reads it with its DVD read command */
+        if (last_reset_ok && dvd_mount()) return;
         motor_off();
         set_note(DEV_DISC, "unreadable or blank disc");
         return;
@@ -875,7 +929,7 @@ static const sysfile *sys_lookup(const char *norm)
     return NULL;
 }
 
-static u64 iso_size(void) { return GC_DISC_SIZE; }
+static u64 iso_size(void) { return disc_kind == DISC_DVD ? dvd_size : GC_DISC_SIZE; }
 
 /* ---------------------------------------------------------------- public */
 

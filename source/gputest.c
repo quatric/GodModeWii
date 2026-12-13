@@ -334,12 +334,12 @@ static const char *const NAMES[PATTERNS] = { "flat fields", "fog and blending", 
 void gputest_run(void)
 {
     if (!ui_confirm(T, C_YELLOW,
-        "Draws full-screen patterns with the graphics chip flat out: flat colours, fog and blending, overdraw, "
+        ui_spell("Draws full-screen patterns with the graphics chip flat out: flat colors, fog and blending, overdraw, "
         "gradients, big textures read from main memory, the picture fed back into itself, intersecting planes "
         "and a heavy mesh, 8 seconds each in turn. Watch the whole screen for dots, specks, flicker or lines "
         "that aren't part of the pattern: on some old consoles they show up under load, often only on the "
         "texture and feedback patterns. The patterns can flash fast: not for anyone sensitive to that.\n\n"
-        "A: next   2: previous   1: stay on this one   Hold B: stop")) return;
+        "A: next   2: previous   1: stay on this one   Hold B: stop"))) return;
     model_gx_setup();
     int fw, fh;
     void *xfb = ui_framebuffer(&fw, &fh);
