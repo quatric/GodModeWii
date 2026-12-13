@@ -1162,6 +1162,14 @@ void ui_splash_gap(const char *status, int gap)
     ui_reset();
 }
 
+/* Only the status line of a splash already on screen, for a progress screen that changes often: the logo and the tip
+ * stay as they are (ui_splash clears the whole screen, which shows on a TV as the tip flashing at every step). */
+void ui_splash_status(const char *status)
+{
+    ui_reset();
+    ui_field(g_rows / 2 + 1, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
+}
+
 /* ---------------------------------------------------------------- loading box */
 
 static int busy_depth;

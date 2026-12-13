@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Updating: the screen is drawn once per stage and then only the percentage line and the bar change, so the tip no longer flashes at every 1%.
 - New Safe zone test in the Console menu: outlines at 100%, 95%, 90% (action safe) and 80% (title safe), a grid, and a white field, to see how much of the picture your TV crops.
 - New Controller test in the Console menu: every connected controller with its buttons lit while held, sticks, analog triggers, battery and pointer. Hold HOME for 2 seconds to leave.
 - Settings > Screensaver opens a list (Off, 1, 2, 5, 10, 30 minutes) instead of cycling through the values.

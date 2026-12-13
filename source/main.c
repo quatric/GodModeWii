@@ -155,7 +155,7 @@ bool install_update(void)
     if (WIIUPDATE_Install() < 0)
         return false;
 
-    wiiupdate_install_state st;
+    wiiupdate_install_state st, drawn = WIIUPDATE_INSTALL_DONE;
     int shown = -1;
 
     while ((st = WIIUPDATE_InstallState()) == WIIUPDATE_INSTALL_DOWNLOADING ||
@@ -167,7 +167,12 @@ bool install_update(void)
                      st == WIIUPDATE_INSTALL_DOWNLOADING ? "Downloading" : "Installing",
                      WIIUPDATE_Latest(), pct,
                      st == WIIUPDATE_INSTALL_DOWNLOADING ? "   B  Cancel" : "");
-            ui_splash(status);
+            if (st != drawn) {                  /* the whole splash once per stage, then only the line and the bar */
+                ui_splash(status);
+                drawn = st;
+            } else {
+                ui_splash_status(status);
+            }
             ui_bar(ui_rows() / 2 + 3, (ui_cols() - 50) / 2, 50, pct, C_GREEN);
             shown = pct;
         }
