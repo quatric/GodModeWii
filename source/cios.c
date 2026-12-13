@@ -1227,7 +1227,7 @@ void ios_patched_install(void)
     scan_t sc[16];
     int ns = g_is_vwii ? (int)(sizeof(VWII_SET) / sizeof(VWII_SET[0])) : NWII;
     char list[600] = "", skip[480] = "";
-    int unread = 0; /* installed IOS whose ES module couldn't be read: neither "patched" nor "to do" */
+    int n_unread = 0; /* installed IOS whose ES module couldn't be read: neither "patched" nor "to do" */
     for (int i = 0; i < ns; i++) {
         scan_t *s = &sc[i];
         s->ios = g_is_vwii ? VWII_SET[i].ios : WII_SET[i].ios;
@@ -1252,7 +1252,7 @@ void ios_patched_install(void)
             char one[64];
             snprintf(one, sizeof(one), "IOS%d: its ES module couldn't be read\n", s->ios);
             strncat(skip, one, sizeof(skip) - strlen(skip) - 1);
-            unread++;
+            n_unread++;
         }
         if (!s->why) continue;
         todo++;
@@ -1262,10 +1262,10 @@ void ios_patched_install(void)
     }
 
     char q[1100];
-    if (!todo && unread) {
+    if (!todo && n_unread) {
         snprintf(q, sizeof(q),
                  "Nothing was installed, but %d IOS couldn't be checked, so whether they are patched is not "
-                 "known.\n\nNot checked:\n%s", unread, skip);
+                 "known.\n\nNot checked:\n%s", n_unread, skip);
         ui_message(g_title, C_YELLOW, q);
         return;
     }
