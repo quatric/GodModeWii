@@ -1093,7 +1093,7 @@ void cios_install(void)
 
     /* which of the slots */
     char list[400] = "";
-    int todo = 0;
+    int todo = 0, skipped = 0;
     bool want[NCIOS];
     int run = IOS_GetVersion(), smi = sm_ios();
     for (int i = 0; i < NCIOS; i++) {
@@ -1102,6 +1102,7 @@ void cios_install(void)
         if (want[i] && (CIOS_SET[i].slot == run || CIOS_SET[i].slot == smi)) {
             /* never overwrite the IOS this runs on or the one the Wii Menu boots with */
             want[i] = false;
+            skipped++;
             char one[96];
             snprintf(one, sizeof(one), "(IOS%d skipped: %s)  ", CIOS_SET[i].slot,
                      CIOS_SET[i].slot == run ? "GodModeWii runs on it" : "the Wii Menu boots with it");
@@ -1115,6 +1116,13 @@ void cios_install(void)
         strncat(list, one, sizeof(list) - strlen(list) - 1);
     }
     char q[900];
+    if (!todo && skipped) {
+        /* a slot left alone isn't "or newer is installed" (#10) */
+        snprintf(q, sizeof(q), "Nothing was installed. The other slots already hold the d2x cIOS %s (revision %d) "
+                 "or newer, and these were left alone:\n\n%s", tag, grp->rev, list);
+        ui_message(g_title, C_YELLOW, q);
+        goto done;
+    }
     if (!todo) {
         snprintf(q, sizeof(q),
                  "Nothing to install: the d2x cIOS %s (revision %d) or newer is in slots 248 to 251.\n\n%s", tag,
@@ -1218,7 +1226,8 @@ void ios_patched_install(void)
     ui_splash("Checking the installed IOS...");
     scan_t sc[16];
     int ns = g_is_vwii ? (int)(sizeof(VWII_SET) / sizeof(VWII_SET[0])) : NWII;
-    char list[600] = "", skip[160] = "";
+    char list[600] = "", skip[480] = "";
+    int unread = 0; /* installed IOS whose ES module couldn't be read: neither "patched" nor "to do" */
     for (int i = 0; i < ns; i++) {
         scan_t *s = &sc[i];
         s->ios = g_is_vwii ? VWII_SET[i].ios : WII_SET[i].ios;
@@ -1237,7 +1246,14 @@ void ios_patched_install(void)
         if (s->have < 0) s->why = "not installed";
         else if (s->stub) s->why = "a stub";
         else if (es == 0) s->why = "not patched";
-        /* es == -1: its ES module couldn't be read, so it's left alone rather than rewritten blind */
+        /* es == -1: its ES module couldn't be read, so it's left alone rather than rewritten blind, and said so:
+         * counting it as patched made "Every IOS ... already patched" show on a Wii that had none of them (#10) */
+        if (!s->why && es < 0) {
+            char one[64];
+            snprintf(one, sizeof(one), "IOS%d: its ES module couldn't be read\n", s->ios);
+            strncat(skip, one, sizeof(skip) - strlen(skip) - 1);
+            unread++;
+        }
         if (!s->why) continue;
         todo++;
         char one[64];
@@ -1246,6 +1262,13 @@ void ios_patched_install(void)
     }
 
     char q[1100];
+    if (!todo && unread) {
+        snprintf(q, sizeof(q),
+                 "Nothing was installed, but %d IOS couldn't be checked, so whether they are patched is not "
+                 "known.\n\nNot checked:\n%s", unread, skip);
+        ui_message(g_title, C_YELLOW, q);
+        return;
+    }
     if (!todo) {
         snprintf(q, sizeof(q),
                  "Every IOS this checks is installed and already patched (fakesign, ES_Identify, NAND permissions, "
