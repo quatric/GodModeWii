@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Audio player: a MilkDrop visualizer (Up / Down), projectM with WiiRadio's GX renderer as WiiJukebox builds it, and the 547 presets WiiJukebox ships built in. A random preset every 25 seconds with a 5-second blend, 2 for another one now, and any .milk files in GodModeWii/presets/ are added. Not yet tried on a real Wii.
 - Console: "Install the original Homebrew Channel" installs FIX94's open-source build 1.1.4-1 from GitHub (checked against its SHA-256) in place of the installed Homebrew Channel, to go back from HBC Reborn.
 - Settings: "Mark the internet connection as tested" sets the connection-test-passed flag of every connection set up in Wii Settings, like Offline Network Enabler, after copying the file to GodModeWii/net-backups/.
 - Patched IOS: an IOS whose ES module can't be read is listed as not checked (in yellow) instead of being counted as already patched, which made "Every IOS ... already patched" show on a Wii without them. d2x cIOS: when the only slots left are ones it won't overwrite, it says so instead of "or newer is in slots 248 to 251".
