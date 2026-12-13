@@ -1195,6 +1195,50 @@ int wad_install_sd(char **paths, int n)
     return ok;
 }
 
+/* For moving a channel to the SD card (Console > Titles on the Wii): the WAD made into an SD card package with this
+ * console's keys, as wad_install_sd does, but with no questions and nothing installed. cbin gets content.bin's path,
+ * bogus the ticket + TMD WAD's ("" when it couldn't be written). 0 when done, otherwise err says why. */
+int wad_sd_convert(const char *wadpath, char *cbin, size_t cn, char *bogus, size_t bn, char *err, size_t en)
+{
+    cbin[0] = bogus[0] = err[0] = '\0';
+    if (!g_devs[DEV_SD].mounted || vfs_is_readonly(vfs_dev_root(DEV_SD))) {
+        snprintf(err, en, "No writable SD card.");
+        return -1;
+    }
+    w2b_keys_t keys;
+    if (!wad_console_keys(&keys, err, en)) return -1;
+    vfs_file f;
+    if (!vfs_open_read(&f, wadpath)) {
+        memset(&keys, 0, sizeof(keys));
+        snprintf(err, en, "Can't open %s.", vfs_basename(wadpath));
+        return -1;
+    }
+    src_t s = { vsrc_read, vsrc_close, &f, f.size };
+    const char *name = vfs_basename(wadpath);
+    w2b_io_t io = { (void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, vio_progress };
+    w2b_opts_t opt = { false, 0 };
+    w2b_result_t res;
+    progress(name, "Converting for the SD card...", 0, 1);
+    int rc = w2b_convert(&s, vfs_dev_root(DEV_SD), &keys, &opt, &io, &res);
+    vfs_close(&f);
+    memset(&keys, 0, sizeof(keys));
+    vfs_update_space(DEV_SD);
+    if (rc) {
+        snprintf(err, en, "%s", res.err[0] ? res.err : "The SD card package couldn't be made.");
+        return -1;
+    }
+    snprintf(cbin, cn, "%s", res.path);
+    snprintf(bogus, bn, "%s", res.bogus);
+    return 0;
+}
+
+/* Only the ticket and the TMD from a WAD, the way a channel moved to the SD card is left on the NAND. */
+int wad_install_ticket_tmd(const char *path, char *msg, size_t msz)
+{
+    char note[300] = "";
+    return install_one(path, msg, msz, note, sizeof(note), true);
+}
+
 /* ---------------------------------------------------------------- split DLC WADs (dlc-wad-splitter) */
 
 bool wad_is_dlc(const char *path)
