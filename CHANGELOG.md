@@ -15,6 +15,7 @@
 - Fixed the NAND backup and disc dump cancel prompt reopening right after you answered it with B: B is now released before the dump carries on.
 - The HBC Reborn forwarder is credited to cmyksoda.
 - Reading or browsing a DVD-Video spins the drive up once (it was three times): one reset, and the disc ID asked for twice without spinning up again. A Nintendo disc that is slow to give its ID still gets a second spin-up.
+- Exiting waits (up to 15 seconds, B skips) for the start-up update check to stop when it is still setting up the network, instead of leaving while it waits on IOS: a likely cause of the occasional DSI on exit.
 
 ## 0.23.0
 
