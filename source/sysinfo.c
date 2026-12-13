@@ -271,7 +271,7 @@ static void gecko_test(void)
     for (int d = DEV_GCA; d <= DEV_GCB; d++)
         if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) { devs[n] = d; names[n++] = g_devs[d].name; }
     if (!n) {
-        char msg[300];
+        char msg[640];
         snprintf(msg, sizeof(msg), "No SD Gecko with a readable card was found.\n\nSlot A: %s\nSlot B: %s\n\n"
                  "An SD Gecko goes in a GameCube memory card slot (only Wiis that have them). The card has to be FAT32. "
                  "Insert it before starting GodModeWii, or use Remount drives in the HOME menu.",
