@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- B in the Console menu goes back to "Console and system" instead of closing the HOME menu (HOME still closes it).
 - Fixed a crash when pressing 1 and 2 together (the screenshot shortcut): the picture was read from a doubly converted address.
 - DVD-Video and data DVDs in the Wii's drive can be browsed: the disc's ISO 9660 / UDF volume appears as disc.iso (no longer "unreadable or blank disc").
 - WiiLink: choose the Wii or the SD card for each channel as you tick it (Forecast and News are always the Wii).

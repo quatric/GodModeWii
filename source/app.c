@@ -2420,9 +2420,10 @@ static bool system_menu(void)
             reload_keep_safe();
             return false;
 
+        /* B in the CONSOLE menu comes back to "Console and system"; HOME there closes every menu. */
         case M_CONSOLE:
-            sysinfo_run();
-            return false;
+            if (sysinfo_run()) return false;
+            break;
 
         case M_NAND:
             nanddump_menu();
