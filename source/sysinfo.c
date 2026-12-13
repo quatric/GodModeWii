@@ -14,6 +14,7 @@
 #include "hbcreborn.h"
 #include "quickinstall.h"
 #include "setupwiz.h"
+#include "launch.h"
 #include <input_wii.h>
 #include <wiiuse/wpad.h>
 #include "cios.h"
@@ -289,7 +290,7 @@ bool sysinfo_run(void)
             "Show console info (model, region, boot2)",
             "Check boot1 / boot2 (reads the NAND chip)",
             "Edit setting.txt (region, model, serial)",
-            "Set up this Wii, step by step (cIOS, IOS, HBC, WiiLink)",
+            "Set up this Wii, step by step (cIOS, IOS, HBC, Priiloader...)",
             "Install / update HBC Reborn (latest, from GitHub)",
             "Install the original Homebrew Channel (1.1.4, FIX94)",
             "Install the GodModeWii channel (forwarder, from GitHub)",
@@ -313,6 +314,7 @@ bool sysinfo_run(void)
         sel = r;
         if (r == 3) {
             setupwiz_run();
+            if (launch_pending()) return true;  /* Priiloader's installer: leave the menus so it can start */
             continue;
         }
         if (r > 3) r--;                         /* the rows below the set-up wizard keep their old numbers */

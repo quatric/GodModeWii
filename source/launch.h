@@ -16,6 +16,9 @@ bool launch_prepare(const char *path);
 /* A program built into this one (its bytes, and the name to pass as its own path). */
 bool launch_prepare_memory(const unsigned char *data, unsigned size, const char *name);
 
+/* A program was prepared and waits for EXIT_LAUNCH (a menu deeper down asked to start it). */
+bool launch_pending(void);
+
 /* Called last, after the drives and controllers are shut down. Doesn't return. */
 void launch_go(void);
 

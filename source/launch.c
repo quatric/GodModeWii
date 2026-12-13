@@ -172,6 +172,12 @@ bool launch_prepare_memory(const u8 *data, u32 size, const char *name)
     return true;
 }
 
+/* A program has been read in and waits to be started. */
+bool launch_pending(void)
+{
+    return app != NULL;
+}
+
 void launch_go(void)
 {
     if (!app)

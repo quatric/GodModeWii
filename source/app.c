@@ -2424,9 +2424,16 @@ static bool system_menu(void)
             return false;
 
         /* B in the CONSOLE menu comes back to "Console and system"; HOME there closes every menu. */
-        case M_CONSOLE:
-            if (sysinfo_run()) return false;
+        case M_CONSOLE: {
+            bool back = sysinfo_run();
+            if (launch_pending()) {         /* the set-up wizard started Priiloader's installer */
+                launch_requested = true;
+                exit_req = EXIT_LAUNCH;
+                return true;
+            }
+            if (back) return false;
             break;
+        }
 
         case M_NAND:
             nanddump_menu();

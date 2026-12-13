@@ -243,6 +243,45 @@ void quickinstall_run(void)
     }
 }
 
+/* ---------------------------------------------------------------- Priiloader's installer, for the set-up wizard (#15) */
+
+/* Puts the Priiloader installer on a drive the way Quick install does, then finds its program. */
+bool quickinstall_priiloader(char *dol, size_t n)
+{
+    const char *T = "PRIILOADER";
+    dol[0] = '\0';
+    int dev = hbc_pick_drive();
+    if (dev < 0) {
+        say(T, C_RED, "There is no writable SD card or USB drive to put the installer on.");
+        return false;
+    }
+    char *json = qi_catalog(T);
+    if (!json) return false;
+    char url[300] = "", ver[40] = "";
+    u8 sum[16];
+    bool found = qi_entry(strstr(json, "\"slug\":\"priiloader\""), url, sizeof(url), sum, ver, sizeof(ver));
+    free(json);
+    if (!found) {
+        say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for Priiloader, so nothing was downloaded.");
+        return false;
+    }
+    if (qi_unpack(T, "Priiloader", url, sum, dev) <= 0) return false;
+
+    const char *root = g_devs[dev].root;
+    static const char *const progs[] = { "apps/priiloader/boot.dol", "apps/priiloader/boot.elf" };
+    for (size_t i = 0; i < sizeof(progs) / sizeof(progs[0]); i++) {
+        vfs_file f;
+        char path[VFS_PATH_MAX];
+        snprintf(path, sizeof(path), "%s%s", root, progs[i]);
+        if (vfs_open_read(&f, path)) {
+            vfs_close(&f);
+            snprintf(dol, n, "%s", path);
+            break;
+        }
+    }
+    return true;
+}
+
 /* ---------------------------------------------------------------- WiiLink's homebrew (#15) */
 
 /* The homebrew the WiiLink Patcher also sets up (its Mail Patcher and other tools), from the Open Shop Channel and not
