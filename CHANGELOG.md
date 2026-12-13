@@ -37,6 +37,9 @@
 - Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel. Not available on a Wii mini or under Dolphin. Not yet tried on a real Wii.
 - Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel, and last Priiloader: its installer is downloaded from the Open Shop Channel and can be started as the wizard ends (skipped if Priiloader is already installed). Not available on a Wii mini or under Dolphin. Not yet tried on a real Wii.
 - Loading screens: 1 and 2 go back and forth through the tips, and the one you pick stays for 8 seconds. It works on the splash screens that show progress (start-up, drive scans, disc reads, updates); a load that doesn't update its screen picks up the press at its next update.
+- Console: the WiiLink installer also offers the Wii Speak Channel with the WiiLink Patcher's Wiimmfi patch (your region's first), and the Photo Channel 1.1, unpatched, in whatever version Nintendo's server has.
+- HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does. Only the country in SYSCONF changes, with a backup on the SD card.
+- Console: an SD Gecko test writes a 4 MB file to the SD Gecko, reads it back and compares it, deletes it and shows the speeds; with no SD Gecko found it says what each slot holds.
 
 ## 0.23.0
 

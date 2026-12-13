@@ -1427,6 +1427,16 @@ static const wl_t WL_DOMINOS[1] = {
     T("Food Channel Dominos (English)", "Dominos", 0x000100014843484a, 512, 1, 0,
       { "Dominos_0", 0 }, { "Dominos_1", 1 }, { "Dominos_2", 2 }),
 };
+/* Extras: the Photo Channel 1.1 as Nintendo's server has it (version 0: whichever is newest there), and the Wii Speak
+ * Channel with the patcher's Wiimmfi patch */
+static const wl_t WL_PHOTO[1] = {
+    T("Photo Channel 1.1", NULL, 0x0001000248415a41, 0, 0, 0, { 0 }),
+};
+static const wl_t WL_SPEAK[3] = {
+    T("Wii Speak Channel (USA)", "ws", 0x0001000148434645, 512, 0, 0, { "WiiSpeak_1_USA", 1 }),
+    T("Wii Speak Channel (PAL)", "ws", 0x0001000148434650, 512, 0, 0, { "WiiSpeak_1_PAL", 1 }),
+    T("Wii Speak Channel (Japan)", "ws", 0x000100014843464a, 512, 0, 0, { "WiiSpeak_1_Japan", 1 }),
+};
 static const wl_t WL_EATER[1] = {
     T("Food Channel Just Eat (English)", "eater", 0x000100014843484a, 512, 1, 0,
       { "JustEat_0_English", 0 }, { "JustEat_1_English", 1 }, { "JustEat_2_English", 2 }),
@@ -1475,6 +1485,8 @@ static const wl_group_t WL_GROUPS[] = {
     { "Kirby TV Channel", WL_KIRBY, 1, false, true, 0, { "Kirby TV Channel" } },
     { "Food Channel: Domino's (US, Canada)", WL_DOMINOS, 1, false, true, 2, { "English" } },
     { "Food Channel: Just Eat (some of Europe)", WL_EATER, 1, false, true, 0, { "English" } },
+    { "Wii Speak Channel (Wiimmfi)", WL_SPEAK, 3, true, false, 0, { "USA", "PAL (Europe)", "Japan" } },
+    { "Photo Channel 1.1 (from Nintendo, unpatched)", WL_PHOTO, 1, false, false, 0, { "Photo Channel 1.1" } },
 };
 #define NWLG NV(WL_GROUPS)
 
@@ -1602,6 +1614,24 @@ static u8 *wl_get(const char *url, u32 *len, u32 max)
 
 /* The channel `t` as a WAD at `path`: Nintendo's contents, checked against their TMD, patched, encrypted again with
  * the title key and written one at a time (the biggest title is 44 MB; it isn't held in memory). */
+/* A title whose table version is 0 takes whichever version Nintendo's server has; the one built is kept here, so the
+ * check after the install knows what to look for. */
+static struct { u64 tid; u16 ver; } wl_got[8];
+static int wl_ngot;
+static void wl_got_set(u64 tid, u16 ver)
+{
+    for (int i = 0; i < wl_ngot; i++)
+        if (wl_got[i].tid == tid) { wl_got[i].ver = ver; return; }
+    if (wl_ngot < 8) wl_got[wl_ngot].tid = tid, wl_got[wl_ngot++].ver = ver;
+}
+static u16 wl_want(const wl_t *t)
+{
+    if (t->ver) return t->ver;
+    for (int i = 0; i < wl_ngot; i++)
+        if (wl_got[i].tid == t->tid) return wl_got[i].ver;
+    return 0;
+}
+
 static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
 {
     u8 *t0 = NULL, *tmd = NULL, *tik = NULL, *certsys = NULL, *c = NULL, *pt = NULL, *zero = NULL, *hd = NULL;
@@ -1617,7 +1647,10 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
     g_step = 0;
     g_steps = 3;
     g_l1 = "Getting the TMD";
-    snprintf(url, sizeof(url), "/ccs/download/%s/tmd.%u", tid16, (unsigned)t->ver);
+    if (t->ver)
+        snprintf(url, sizeof(url), "/ccs/download/%s/tmd.%u", tid16, (unsigned)t->ver);
+    else
+        snprintf(url, sizeof(url), "/ccs/download/%s/tmd", tid16);
     g_cap = 64 * 1024;
     t0 = nus_get(url, &l);
     g_cap = WL_CAP;
@@ -1627,8 +1660,9 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
     int n = be16(t0 + 0x1DE);
     u32 tl = RECS + REC * (u32)n;
     if (n < 1 || n > MAXC || l < tl || be32(t0 + 0x18C) != (u32)(t->tid >> 32) || be32(t0 + 0x190) != (u32)t->tid ||
-        be16(t0 + 0x1DC) != t->ver)
+        (t->ver && be16(t0 + 0x1DC) != t->ver))
         FAIL("Nintendo's TMD is for a different title or version.");
+    wl_got_set(t->tid, be16(t0 + 0x1DC));
 
     /* byte 0x183 of the TMD is the vWii flag: a Wii IOS on a vWii (or the reverse) bricks, whatever the title ID says */
     if ((t->tid >> 32) == 1 && (t0[0x183] != 0) != g_is_vwii)
@@ -2081,14 +2115,14 @@ void wiilink_install(void)
             wad_install_sd(pp_sd, nsd);
             for (int i = 0; i < nj; i++) {
                 if (!jobs[i].sd) continue;
-                if (wl_ver(jobs[i].t->tid) == jobs[i].t->ver) {
+                if (wl_ver(jobs[i].t->tid) == wl_want(jobs[i].t)) {
                     strncat(done, jobs[i].t->name, sizeof(done) - strlen(done) - 1);
                     strncat(done, "  (SD card)\n", sizeof(done) - strlen(done) - 1);
                     wl_mark(jobs[i].t->tid);
                 } else {
                     char m[900];
                     snprintf(m, sizeof(m), "The NAND doesn't show %s v%u after the SD install.", jobs[i].t->name,
-                             (unsigned)jobs[i].t->ver);
+                             (unsigned)wl_want(jobs[i].t));
                     fail(m);
                     bad = true;
                 }
@@ -2102,9 +2136,9 @@ void wiilink_install(void)
             snprintf(what, sizeof(what), "Installing %s...", name);
             say(what, 100);
             int r = wad_install_one(paths[i], msg, sizeof(msg));
-            if (r == 0 && !jobs[i].spd && wl_ver(jobs[i].t->tid) != jobs[i].t->ver) {
+            if (r == 0 && !jobs[i].spd && wl_ver(jobs[i].t->tid) != wl_want(jobs[i].t)) {
                 snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show %s v%u.",
-                         name, (unsigned)jobs[i].t->ver);
+                         name, (unsigned)wl_want(jobs[i].t));
                 r = -1;
             }
             if (r != 0) {
