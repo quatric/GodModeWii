@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Settings: "Mark the internet connection as tested" sets the connection-test-passed flag of every connection set up in Wii Settings, like Offline Network Enabler, after copying the file to GodModeWii/net-backups/.
 - Patched IOS: an IOS whose ES module can't be read is listed as not checked (in yellow) instead of being counted as already patched, which made "Every IOS ... already patched" show on a Wii without them. d2x cIOS: when the only slots left are ones it won't overwrite, it says so instead of "or newer is in slots 248 to 251".
 - Text fields: + opens an on-screen keyboard (libwiiosk) to point at with the Wii Remote; - now does the jump of 10 that + did. The keyboard only offers the characters the field accepts.
 - Exiting waits (up to 15 seconds, B skips) for the start-up update check to stop when it is still setting up the network, instead of leaving while it waits on IOS: a likely cause of the occasional DSI on exit.

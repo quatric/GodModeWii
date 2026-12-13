@@ -35,6 +35,7 @@
 #include "mime.h"
 #include "zipwrite.h"
 #include "sntp.h"
+#include "netenable.h"
 #include "editor.h"
 #include "risk.h"
 #include "mii.h"
@@ -2061,6 +2062,7 @@ static bool system_menu(void)
         M_BOOTMII,
         M_PRIILOADER,
         M_SNTP,
+        M_NETOK,
         M_CONBTN,
         M_POINTER,
         M_FAV
@@ -2148,6 +2150,7 @@ static bool system_menu(void)
             ITEM(ptr_ir_enabled() ? "Wii Remote pointer: ON (select to turn off)"
                                   : "Wii Remote pointer: OFF (select to turn on)", M_POINTER);
             ITEM("Set the clock from the internet (SNTP)", M_SNTP);
+            ITEM("Mark the connection as tested (Offline Network Enabler)", M_NETOK);
             ITEM("Check for updates now", M_UPDATE);
             ITEM("About / credits", M_ABOUT);
             break;
@@ -2507,6 +2510,10 @@ static bool system_menu(void)
 
         case M_SNTP:
             sntp_run();
+            return false;
+
+        case M_NETOK:
+            netenable_run();
             return false;
 
         case M_WIIMENU: exit_req = EXIT_MENU; return true;
