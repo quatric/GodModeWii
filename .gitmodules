@@ -7,3 +7,6 @@
 [submodule "libwiiir"]
 	path = libwiiir
 	url = https://github.com/quatric/libwiiir.git
+[submodule "libwiiosk"]
+	path = libwiiosk
+	url = https://github.com/quatric/libwiiosk.git
