@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hex and text viewers: 1 searches (text with any case, and hex bytes like DE AD BE EF in the hex viewer), with Find next; the match is shown in yellow and the search wraps round to the start. 2 jumps to the end of the file, and from there back to the start. The text viewer searches the part it has loaded (the first 1 MiB).
+- Hex editor: a warning before editing save data (a Wii save's folder on the NAND, a data.bin export, .gci / .sav and other save files), since many games check their saves and may call a changed one corrupted.
+- GPU test: the whole screen is wiped when it ends, so no band of the last pattern is left above and below the text.
 - British spelling never touches a file name or path (favorites.txt, GodModeWii/colors stay as they are), only whole words change, and "centered" becomes "centred" (it was "centreed").
 - Updating: the screen is drawn once per stage and then only the percentage line and the bar change, so the tip no longer flashes at every 1%.
 - New Safe zone test in the Console menu: outlines at 100%, 95%, 90% (action safe) and 80% (title safe), a grid, and a white field, to see how much of the picture your TV crops.

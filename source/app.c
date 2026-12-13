@@ -57,6 +57,7 @@
 #include "usage.h"
 #include "sweeper.h"
 #include "irremote.h"
+#include "viewfind.h"
 
 volatile bool g_quit_request;
 volatile bool g_power_request;
@@ -628,9 +629,11 @@ static void hexview(const char *path)
         vfs_close(&f);
         return;
     }
-    u64 off = 0;
+    u64 off = 0, hit = 0;
+    int hit_len = 0;                    /* the last search match, shown in yellow */
     bool redraw = true;
     int got = 0;
+    static viewfind_t find;             /* kept between files, for Find next */
 
     for (;;) {
         if (redraw) {
@@ -655,13 +658,22 @@ static void hexview(const char *path)
                 printf("%08llX ", (unsigned long long)(off + base));
                 ui_color(C_WHITE, false);
                 for (int c = 0; c < per; c++) {
-                    if (base + c < got) printf("%02X ", buf[base + c]);
-                    else printf("   ");
+                    u64 at = off + base + c;
+                    bool lit = hit_len && at >= hit && at < hit + hit_len;
+                    if (lit) { ui_bg(C_YELLOW); ui_color(C_BLACK, false); }
+                    if (base + c < got) printf("%02X", buf[base + c]);
+                    else printf("  ");
+                    if (lit) { ui_bg(C_BLACK); ui_color(C_WHITE, false); }
+                    putchar(' ');
                 }
-                ui_color(C_YELLOW, false);
                 for (int c = 0; c < per && base + c < got; c++) {
                     u8 b = buf[base + c];
+                    u64 at = off + base + c;
+                    bool lit = hit_len && at >= hit && at < hit + hit_len;
+                    if (lit) { ui_bg(C_YELLOW); ui_color(C_BLACK, false); }
+                    else ui_color(C_YELLOW, false);
                     putchar(b >= 32 && b < 127 ? b : '.');
+                    if (lit) ui_bg(C_BLACK);
                 }
             }
             ui_reset();
@@ -669,7 +681,7 @@ static void hexview(const char *path)
             ui_fmt_size(tsz, sizeof(tsz), f.size);
             ui_color(C_CYAN, true);
             ui_field(rows - 3, 1, cols - 2, "Offset %08llX / %s", (unsigned long long)off, tsz);
-            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x16 pages  B Close");
+            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x16 pages  1 Search  2 End/start  B Close");
             ui_reset();
             redraw = false;
         }
@@ -686,6 +698,21 @@ static void hexview(const char *path)
         if (p & WPAD_BUTTON_LEFT)  o = o >= page ? o - page : 0;
         if (p & WPAD_BUTTON_PLUS)  o += page * 16;
         if (p & WPAD_BUTTON_MINUS) o = o >= page * 16 ? o - page * 16 : 0;
+        /* #65: 2 jumps to the end of the file, and from there back to the start */
+        if (p & WPAD_BUTTON_2) o = off >= last ? 0 : last;
+        if (p & WPAD_BUTTON_1) {
+            bool next;
+            if (viewfind_ask(&find, true, &next)) {
+                u64 at, from = hit_len && next ? hit + 1 : off;
+                if (viewfind_file(&f, from, &find, &at)) {
+                    hit = at;
+                    hit_len = find.len;
+                    o = at / per * per;
+                    o = o >= (u64)per * 2 ? o - per * 2 : 0;      /* a couple of lines above it */
+                }
+            }
+            redraw = true;
+        }
 
         if (o > last) o = last;
         if (o != off) {
@@ -811,9 +838,10 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
     }
     lines[nl] = got;       /* sentinel (cap always leaves room) */
 
-    u32 top = 0;
-    bool redraw = true;
+    u32 top = 0, hit_line = (u32)-1, hit_at = 0;
+    bool redraw = true, hit_on = false;
     char row_text[256];
+    static viewfind_t find;             /* kept between files, for Find next */
     for (;;) {
         if (redraw) {
 
@@ -847,7 +875,9 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
                     }
                 }
                 row_text[k] = '\0';
+                if (hit_on && li == hit_line) { ui_bg(C_YELLOW); ui_color(C_BLACK, false); }
                 ui_field(2 + r, 1, width, "%s", row_text);
+                if (hit_on && li == hit_line) { ui_bg(C_BLACK); ui_color(C_WHITE, true); }
             }
             ui_reset();
 
@@ -857,7 +887,7 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
             ui_color(C_CYAN, true);
             ui_field(rows - 3, 1, cols - 2, "Line %u / %u  (%d%%)   %s%s", (unsigned)(top + 1),
                      (unsigned)nl, pct, tsz, truncated ? "  - first 1 MiB shown" : "");
-            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x10 pages  B Close");
+            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x10 pages  1 Search  2 End/start  B Close");
             ui_reset();
             redraw = false;
             UI_TEST_SHOT();
@@ -871,6 +901,26 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
         if (p & WPAD_BUTTON_LEFT)  t = t > (u32)(L - 1) ? t - (L - 1) : 0;
         if (p & WPAD_BUTTON_PLUS)  t += (L - 1) * 10;
         if (p & WPAD_BUTTON_MINUS) t = t > (u32)((L - 1) * 10) ? t - (L - 1) * 10 : 0;
+        if (p & WPAD_BUTTON_2) t = top >= last ? 0 : last;     /* #65: the end, and back to the start */
+        if (p & WPAD_BUTTON_1) {
+            bool next;
+            if (viewfind_ask(&find, false, &next)) {
+                u32 at, from = hit_on ? (next ? hit_at + 1 : hit_at) : (top < nl ? lines[top] : 0);
+                if (viewfind_mem(buf, got, from, &find, &at)) {
+                    u32 lo = 0, hi = nl;                /* the wrapped line that holds the match */
+                    while (hi - lo > 1) {
+                        u32 mid = (lo + hi) / 2;
+                        if (lines[mid] <= at) lo = mid;
+                        else hi = mid;
+                    }
+                    hit_on = true;
+                    hit_at = at;
+                    hit_line = lo;
+                    t = lo > 2 ? lo - 2 : 0;
+                }
+            }
+            redraw = true;
+        }
 
         if (t > last) t = last;
         if (t != top) {
