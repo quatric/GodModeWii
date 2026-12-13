@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Console power button as Down: a press is debounced (one per 400 ms), so a bouncing or held button no longer spams Down.
+- Menus: holding a d-pad button no longer lets the pointer snap the cursor back to the row under it (the jitter on HOME).
 - Fixed a crash when pressing 1 and 2 together (the screenshot shortcut): the picture was read from a doubly converted address.
 - DVD-Video and data DVDs in the Wii's drive can be browsed: the disc's ISO 9660 / UDF volume appears as disc.iso (no longer "unreadable or blank disc").
 - WiiLink: choose the Wii or the SD card for each channel as you tick it (Forecast and News are always the Wii).
