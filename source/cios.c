@@ -1,7 +1,7 @@
 /*
  * One-click d2x cIOS and patched IOS installers. See cios.h.
  *
- * Credits: the d2x cIOS is by davebaol, Xflak, and the d2x contributors (github.com/wiidev/d2x-cios); the cIOS
+ * Credits: the d2x cIOS is by davebaol, XFlak, and the d2x contributors (github.com/wiidev/d2x-cios); the cIOS
  * recipe (ciosmaps.xml: which Nintendo IOS, which bytes patched, which modules added) and the way it is built on
  * the console are the d2x cIOS installer's (github.com/xperia64/d2x-cios-installer, davebaol's d2x-cios-installer);
  * the set and slots are the ones wii.hacks.guide/cios installs; the IOS patches (fakesign, ES_Identify, NAND
@@ -1125,8 +1125,7 @@ void cios_install(void)
         q, sizeof(q),
         "Install the d2x cIOS %s (revision %d) for the %s?\n\n%s\n\nNintendo's IOS is downloaded over the network, "
         "checked, patched and given the d2x modules as the d2x cIOS installer does, then installed to slots 248 to "
-        "251, as wii.hacks.guide/cios does. Slots 248 to 251 hold no official IOS.\n\nd2x cIOS by davebaol, Xflak and "
-        "contributors; recipe and installer by davebaol and xperia64.%s",
+        "251, as wii.hacks.guide/cios does. Slots 248 to 251 hold no official IOS.%s",
         tag, grp->rev, g_is_vwii ? "vWii (the Wii U's)" : "Wii", list, BACKUP_TIP);
     if (!ui_confirm(g_title, C_YELLOW, q) || !risk_ensure_unlocked()) goto done;
 

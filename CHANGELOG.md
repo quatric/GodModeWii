@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- d2x cIOS credits moved to the CREDITS menu (XFlak spelled that way); Console info no longer shows the Console menu behind its box.
 - Forwarder install: the right zip's checksum is used on a Wii (the vWii zip's name contains the Wii one's).
 - WiiLink: Forecast and News can't be installed to the SD card (they are system channels).
 - TiVo sounds: levelled to a similar peak, and one never plays over itself.

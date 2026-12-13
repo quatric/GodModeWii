@@ -991,6 +991,7 @@ static void show_credits(void)
         "- CleanRip (emu_kidid) and spycrab's CleanRip: disc dumps\n"
         "- csm-installer (Naim2000) and mym-to-csm (cmyksoda): Wii Menu themes\n"
         "- devkitPPC and libogc2 (devkitPro, Extrems): the build\n"
+        "- d2x cIOS (davebaol, XFlak and contributors; the installer recipe by davebaol and xperia64): installed from the Console menu; patches as in libWiiSharp / Sharpii (mogzol), the way ModMii (XFlak) uses them\n"
         "- Dolphin: the RVZ / WIA format description\n"
         "- dolxz (FIX94): the small boot.dol\n"
         "- dr_libs (David Reid): WAV, AIFF, MP3 and FLAC\n"

@@ -286,10 +286,12 @@ void sysinfo_run(void)
         if (r < 0) return;
         sel = r;
         if (r == 0) {
+            ui_clear();                         /* the Console menu would show through behind the info box */
             show_info();
         } else if (r == 1) {
             char out[700];
             int ok = nanddump_boot_report(out, sizeof(out));
+            ui_clear();
             ui_message(ok == 0 ? "BOOT1 / BOOT2" : "BOOT1 / BOOT2: COULDN'T READ", ok == 0 ? C_CYAN : C_RED, out);
         } else if (r == 2) {
             setting_editor();
