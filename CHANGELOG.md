@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel. Not available on a Wii mini or under Dolphin. Not yet tried on a real Wii.
 - British spelling never touches a file name or path (favorites.txt, GodModeWii/colors stay as they are), only whole words change, and "centered" becomes "centred" (it was "centreed").
 - Loading screens: 1 and 2 go back and forth through the tips, and the one you pick stays for 8 seconds. It works on the splash screens that show progress (start-up, drive scans, disc reads, updates); a load that doesn't update its screen picks up the press at its next update.
 - Audio player: a MilkDrop visualizer (Up / Down), projectM with WiiRadio's GX renderer as WiiJukebox builds it, and the 547 presets WiiJukebox ships built in. A random preset every 25 seconds with a 5-second blend, 2 for another one now, and any .milk files in GodModeWii/presets/ are added. Not yet tried on a real Wii.

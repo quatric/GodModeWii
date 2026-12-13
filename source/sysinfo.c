@@ -13,6 +13,7 @@
 #include "iospatch.h"
 #include "hbcreborn.h"
 #include "quickinstall.h"
+#include "setupwiz.h"
 #include <input_wii.h>
 #include <wiiuse/wpad.h>
 #include "cios.h"
@@ -288,6 +289,7 @@ bool sysinfo_run(void)
             "Show console info (model, region, boot2)",
             "Check boot1 / boot2 (reads the NAND chip)",
             "Edit setting.txt (region, model, serial)",
+            "Set up this Wii, step by step (cIOS, IOS, HBC, WiiLink)",
             "Install / update HBC Reborn (latest, from GitHub)",
             "Install the original Homebrew Channel (1.1.4, FIX94)",
             "Install the GodModeWii channel (forwarder, from GitHub)",
@@ -303,12 +305,17 @@ bool sysinfo_run(void)
             "Disc drive info (firmware ID)",
             "NAND write test (Risky Mode)",
         };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, true, true, true, !g_is_dolphin,
+        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, !g_is_dolphin, true, true, true, true, true, !g_is_dolphin,
                       !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, !g_is_vwii, true };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 17, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 18, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
+        if (r == 3) {
+            setupwiz_run();
+            continue;
+        }
+        if (r > 3) r--;                         /* the rows below the set-up wizard keep their old numbers */
         if (r == 0) {
             ui_clear();                         /* the Console menu would show through behind the info box */
             show_info();

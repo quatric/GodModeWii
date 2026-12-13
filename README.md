@@ -172,7 +172,11 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Install WiiLink channels (CONSOLE menu), made the way the [WiiLink Patcher](https://github.com/WiiLink24/WiiLink-Patcher-GUI)
   makes them (Nintendo's channel plus the patcher's patches), so no separate WAD installer is needed. Not affiliated with
   WiiLink in any way (the menu says so on every screen); tick any number of channels and choose whether they go on the
-  Wii (NAND) or the SD card (wad2bin). Wii Room Anywhere and the homebrew the patcher also downloads are not included
+  Wii (NAND) or the SD card (wad2bin). Wii Room Anywhere is not included; the homebrew the patcher also downloads (Mail
+  Patcher and its other tools) can be installed from the Open Shop Channel by the set-up wizard
+* Set up this Wii, step by step (CONSOLE menu): a NAND backup, the d2x cIOS, patched IOS, missing system channels, HBC
+  Reborn or the original Homebrew Channel, then WiiLink, one after the other with the installers above. Each step is
+  asked first and can be skipped
 * Restore system channels (CONSOLE menu), after [system-channel-restorer](https://github.com/Naim2000/system-channel-restorer)
   by thepikachugamer: tick the EULA, Region Select, Set Personal Data (Japan), Mii Channel, Photo Channel 1.0, Wii Shop
   Channel (with IOS61 on a Wii), Internet Channel or IOS58 (Wii) to put back from Nintendo's update server. Photo Channel
