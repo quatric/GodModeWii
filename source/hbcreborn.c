@@ -392,6 +392,143 @@ void hbcreborn_install(void)
         fail(text);
 }
 
+/* ------------------------------------------------------------------ the original Homebrew Channel */
+
+/* The open-source Homebrew Channel as FIX94 built it (github.com/FIX94/hbc, release 1.1.4-1, the one with the vWii
+ * fixes wii.hacks.guide points to), for going back from HBC Reborn (#8). Its one WAD is fakesigned under its own
+ * title ID, 00010001-OHBC, the same as HBC Reborn's own channel; for the Homebrew Channel's IDs (LULZ, or the older
+ * JODI / HAXX) it is given that ID like HBC Reborn's LULZ WAD. The release has no checksum file, so the WAD is
+ * checked against the SHA-256 it had when this was written. */
+#define ORIG_URL "https://github.com/FIX94/hbc/releases/download/1.1.4-1/Homebrew.Channel.-.OHBC.wad"
+#define ORIG_LEN 1642240u
+static const u8 ORIG_SHA256[32] = {
+    0xec, 0x9a, 0x17, 0xf3, 0xdd, 0xc3, 0x2a, 0xa5, 0xfe, 0x22, 0x04, 0x6e, 0xf1, 0xcc, 0x05, 0x4f,
+    0x41, 0x33, 0x93, 0x2d, 0xf3, 0x56, 0xda, 0x1b, 0x6c, 0x5c, 0x48, 0x04, 0xa9, 0xe7, 0xfb, 0xe9,
+};
+#define ORIG_T "HOMEBREW CHANNEL"
+
+static void orig_fail(const char *msg)
+{
+    ui_alert_window(true);
+    ui_message(ORIG_T, C_RED, msg);
+    ui_alert_window(false);
+}
+
+void hbc_original_install(void)
+{
+    static const char *const AS[NIDS] = {
+        "the Homebrew Channel (LULZ)",
+        "its own channel (OHBC, where HBC Reborn's own channel goes)",
+        "the Homebrew Channel 1.0.x (JODI)",
+        "the Homebrew Channel beta (HAXX)",
+    };
+    int ver[NIDS], ninst = 0;
+    for (int i = 0; i < NIDS; i++)
+        ninst += (ver[i] = installed_version(IDS[i].id)) >= 0;
+
+    int dev = hbc_pick_drive();
+    if (dev < 0) {
+        orig_fail("The WAD is downloaded to the SD card or a USB drive first, and there is no writable one.");
+        return;
+    }
+
+    /* where it goes: the installed one, in place; asked when there are several or none */
+    int target = -1;
+    if (ninst == 1) {
+        for (int i = 0; i < NIDS; i++)
+            if (ver[i] >= 0) target = i;
+    } else {
+        const char *items[NIDS];
+        char labels[NIDS][96];
+        int map[NIDS], n = 0;
+        for (int i = 0; i < NIDS; i++) {
+            if (ninst ? ver[i] < 0 : i > 1) continue;
+            if (ver[i] >= 0)
+                snprintf(labels[n], sizeof(labels[n]), "Replace %s, installed v%d", IDS[i].what, ver[i]);
+            else
+                snprintf(labels[n], sizeof(labels[n]), i == 0 ? "As the Homebrew Channel (LULZ)" :
+                                                                "As its own channel (OHBC)");
+            items[n] = labels[n];
+            map[n++] = i;
+        }
+        ui_clear();
+        int r = ui_menu(ninst ? "WHICH HOMEBREW CHANNEL?" : "INSTALL THE HOMEBREW CHANNEL", items, NULL, n, 0);
+        if (r < 0) return;
+        target = map[r];
+    }
+
+    char now[48] = "";
+    if (ver[target] >= 0) snprintf(now, sizeof(now), "\nInstalled now: title version %d.", ver[target]);
+    char q[800];
+    snprintf(q, sizeof(q),
+        "Install the original Homebrew Channel 1.1.4 (FIX94's open-source build, release 1.1.4-1) as %s "
+        "(00010001-%08X)?%s\n\nThe channel WAD is downloaded from GitHub, checked against its known SHA-256 and "
+        "installed %s. It is fakesigned, which GodModeWii's patched IOS accepts.%s\n\nHave a BootMii NAND backup "
+        "and Priiloader first.",
+        AS[target], (unsigned)IDS[target].id, now,
+        ver[target] < 0 ? "as a new channel" : "in place (its saved settings stay)",
+        target == 1 ? "\n\nThis is the same title ID as HBC Reborn's own channel, so that one is replaced." : "");
+    if (!ui_confirm(ORIG_T, C_YELLOW, q)) return;
+
+    ui_splash("Connecting...");
+    if (!ftp_net_start()) return;
+    WIIUPDATE_Wait(15000);              /* GodModeWii's own update check shares the HTTPS code */
+
+    char *wad = NULL;
+    size_t len = 0;
+    prog_t pr = { "Downloading the Homebrew Channel 1.1.4-1", 0, ORIG_T };
+    if (net_get_retry(ORIG_URL, NULL, &wad, &len, WAD_MAX, progress, &pr) < 0) {
+        orig_fail(input_cancel_held() ? "Stopped. Nothing was installed."
+                                      : "Couldn't download the channel WAD from GitHub (FIX94/hbc, release 1.1.4-1).");
+        return;
+    }
+    u8 got[32];
+    WIIUPDATE_Sha256(wad, len, got);
+    if (len != ORIG_LEN || memcmp(got, ORIG_SHA256, 32)) {
+        free(wad);
+        orig_fail("The downloaded WAD isn't the one this was made for (its SHA-256 differs), so it wasn't installed.");
+        return;
+    }
+    if (target != 1 && !retitle((u8 *)wad, (u32)len, IDS[target].id)) {
+        free(wad);
+        orig_fail("Couldn't give the WAD this channel's title ID (an unexpected WAD layout, or no common key).");
+        return;
+    }
+
+    /* to <drive>/GodModeWii/hbc-original/, then the usual install */
+    char lo[5] = { (char)(IDS[target].id >> 24), (char)(IDS[target].id >> 16), (char)(IDS[target].id >> 8),
+                   (char)IDS[target].id, 0 };
+    char dir[VFS_PATH_MAX], path[VFS_PATH_MAX], file[64];
+    snprintf(dir, sizeof(dir), "%sGodModeWii", g_devs[dev].root);
+    if (!vfs_exists(dir)) vfs_mkdir(dir);
+    snprintf(dir, sizeof(dir), "%sGodModeWii/hbc-original", g_devs[dev].root);
+    if (!vfs_exists(dir)) vfs_mkdir(dir);
+    snprintf(file, sizeof(file), "hbc-1.1.4-1-%s.wad", lo);
+    vfs_file f;
+    bool good = vfs_join(path, sizeof(path), dir, file) && vfs_open_write(&f, path);
+    if (good) {
+        good = vfs_write(&f, wad, (u32)len) == (s32)len;
+        good = vfs_close_checked(&f) && good;
+    }
+    free(wad);
+    if (!good) {
+        char m[VFS_PATH_MAX + 64];
+        snprintf(m, sizeof(m), "Couldn't save the WAD as %s.", path);
+        orig_fail(m);
+        return;
+    }
+
+    char msg[600];
+    int r = wad_install_one(path, msg, sizeof(msg));
+    char text[VFS_PATH_MAX + 700];
+    snprintf(text, sizeof(text), "%s\n\n%s%s", file, msg,
+             r == 0 ? "\n\nThe WAD stays in GodModeWii/hbc-original/." : "");
+    if (r == 0)
+        ui_message("HOMEBREW CHANNEL INSTALLED", C_GREEN, text);
+    else
+        orig_fail(text);
+}
+
 /* ------------------------------------------------------------------ GodModeWii's forwarder channel */
 
 #define FWD_API  "https://api.github.com/repos/cmyksoda/godmodewii-forwarder-channel/releases/latest"
