@@ -21,6 +21,8 @@
 - Audio player: a MilkDrop visualizer (Up / Down), projectM with WiiRadio's GX renderer as WiiJukebox builds it, and the 547 presets WiiJukebox ships built in. A random preset every 25 seconds with a 5-second blend, 2 for another one now, and any .milk files in GodModeWii/presets/ are added. Not yet tried on a real Wii.
 - Miis: plaza Miis can be moved to the Mii Parade (- in the plaza's list, for the Mii under the cursor or the marked ones). The database is backed up first; special Miis (gold pants) stay in the plaza. Importing a plaza Mii's file into the Parade now says how to move it.
 - HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does. Only the country in SYSCONF changes, with a backup on the SD card.
+- Console has "Titles on the Wii": the channels, game channels, DLC and game saves on the NAND with their sizes. A title can be deleted, and before anything is deleted the title is saved as a WAD and its save copied, to the SD card or a USB drive; nothing is deleted unless both backups were made and there is room for them. IOS, the Wii Menu, system channels and the Homebrew Channel can't be deleted.
+- "Titles on the Wii" can move a channel to the SD card: it becomes the Wii Menu's own SD card package and runs from the SD Card Menu, and its save stays on the Wii. If the SD card is too full it says how much is needed and changes nothing. A moved channel can be moved back.
 
 ## 0.23.0
 
