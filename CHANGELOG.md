@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Hex and text viewers: 1 searches (text with any case, and hex bytes like DE AD BE EF in the hex viewer), with Find next; the match is shown in yellow and the search wraps round to the start. 2 jumps to the end of the file, and from there back to the start. The text viewer searches the part it has loaded (the first 1 MiB).
+- Hex editor: a warning before editing save data (a Wii save's folder on the NAND, a data.bin export, .gci / .sav and other save files), since many games check their saves and may call a changed one corrupted.
+- GPU test: the whole screen is wiped when it ends, so no band of the last pattern is left above and below the text.
 - Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel, and last Priiloader: its installer is downloaded from the Open Shop Channel and can be started as the wizard ends (skipped if Priiloader is already installed). Not available on a Wii mini or under Dolphin. Not yet tried on a real Wii.
 - British spelling never touches a file name or path (favorites.txt, GodModeWii/colors stay as they are), only whole words change, and "centered" becomes "centred" (it was "centreed").
 - Loading screens: 1 and 2 go back and forth through the tips, and the one you pick stays for 8 seconds. It works on the splash screens that show progress (start-up, drive scans, disc reads, updates); a load that doesn't update its screen picks up the press at its next update.
