@@ -289,6 +289,7 @@ bool sysinfo_run(void)
             "Check boot1 / boot2 (reads the NAND chip)",
             "Edit setting.txt (region, model, serial)",
             "Install / update HBC Reborn (latest, from GitHub)",
+            "Install the original Homebrew Channel (1.1.4, FIX94)",
             "Install the GodModeWii channel (forwarder, from GitHub)",
             "Quick install apps (Priiloader, Homebrew Browser, ...)",
             "Controller battery levels",
@@ -302,10 +303,10 @@ bool sysinfo_run(void)
             "Disc drive info (firmware ID)",
             "NAND write test (Risky Mode)",
         };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, true, true, !g_is_dolphin,
+        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, true, true, true, !g_is_dolphin,
                       !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, !g_is_vwii, true };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 16, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 17, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
         if (r == 0) {
@@ -321,26 +322,28 @@ bool sysinfo_run(void)
         } else if (r == 3) {
             hbcreborn_install();
         } else if (r == 4) {
-            gmw_forwarder_install();
+            hbc_original_install();
         } else if (r == 5) {
-            quickinstall_run();
+            gmw_forwarder_install();
         } else if (r == 6) {
-            battery_show();
+            quickinstall_run();
         } else if (r == 7) {
-            cios_install();
+            battery_show();
         } else if (r == 8) {
-            ios_patched_install();
+            cios_install();
         } else if (r == 9) {
-            wiilink_install();
+            ios_patched_install();
         } else if (r == 10) {
-            sysch_restore();
+            wiilink_install();
         } else if (r == 11) {
-            discdump_stress_test();
+            sysch_restore();
         } else if (r == 12) {
-            gputest_run();
+            discdump_stress_test();
         } else if (r == 13) {
-            memtest_run();
+            gputest_run();
         } else if (r == 14) {
+            memtest_run();
+        } else if (r == 15) {
             drive_info();
         } else {
             nand_test_menu();

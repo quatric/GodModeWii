@@ -163,6 +163,8 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
   what each boot2 copy is (official, BootMii, RGD SDBoot / NANDBoot), read from the NAND chip
 * Edit `setting.txt` (region, video, model, serial), backed up first
 * Install or update HBC Reborn from its latest GitHub release, replacing the installed Homebrew Channel in place
+* Install the original open-source Homebrew Channel 1.1.4 ([FIX94's build](https://github.com/FIX94/hbc), release 1.1.4-1),
+  in place of the installed one, to go back from HBC Reborn (CONSOLE menu)
 * Install [GodModeWii's forwarder channel](https://github.com/cmyksoda/godmodewii-forwarder-channel) (GMWA, by Jaxi)
   from its latest GitHub release, the Wii or vWii version for this console (CONSOLE menu)
 * Install WiiLink channels (CONSOLE menu), made the way the [WiiLink Patcher](https://github.com/WiiLink24/WiiLink-Patcher-GUI)

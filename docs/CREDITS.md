@@ -41,6 +41,8 @@
   (HBC Reborn), with **[Mbed TLS](https://github.com/Mbed-TLS/mbedtls)** (Apache-2.0) and **[miniz](https://github.com/richgel999/miniz)**
   by Rich Geldreich (MIT) inside.
 * **[libwiiosk](https://github.com/quatric/libwiiosk)** (quatric, zlib) — the on-screen keyboard that + opens in a text field.
+* **[The Homebrew Channel](https://github.com/FIX94/hbc)** (fail0verflow, built by FIX94, GPL-2.0-or-later) — the original
+  channel's WAD (release 1.1.4-1), downloaded from GitHub when you install it, not carried in GodModeWii.
 * **[Logitech Harmony IR archive](https://github.com/pickysysadmin/logitech-harmony-ir-archive)** (pickysysadmin, CC0) — the IR remote's devices, Logitech Harmony's whole infrared database, packed as
   `irdb.dat` when a release is built. libwiiir's protocols follow Flipper Zero's infrared app.
 * **[lwext4](https://github.com/gkostka/lwext4)** by Grzegorz Kostka (GPL-2.0 / BSD; Extrems' big-endian fork) with Extrems'
