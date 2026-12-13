@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <ogc/lwp_watchdog.h>
 
 #include "quickinstall.h"
@@ -108,75 +109,59 @@ static void say(const char *title, int color, const char *text)
     ui_alert_window(false);
 }
 
-void quickinstall_run(void)
+/* The catalog, after bringing the network up; NULL (and a message said) when it couldn't be fetched. */
+static char *qi_catalog(const char *T)
 {
-    const char *T = "QUICK INSTALL";
-    const char *items[NAPPS];
-    for (int i = 0; i < NAPPS; i++) items[i] = APPS[i].name;
-    int sel = ui_menu(T, items, NULL, NAPPS, 0);
-    if (sel < 0) return;
-    const qapp_t *app = &APPS[sel];
-
-    int dev = hbc_pick_drive();
-    if (dev < 0) {
-        say(T, C_RED, "There is no writable SD card or USB drive to install to.");
-        return;
-    }
-
     ui_splash("Connecting...");
-    if (!ftp_net_start()) return;
+    if (!ftp_net_start()) return NULL;
     WIIUPDATE_Wait(15000);
     ui_splash("Asking the Open Shop Channel for its app list...");
     char *json = NULL;
     if (net_get_retry(CATALOG, "application/json", &json, NULL, 1u << 20, NULL, NULL) < 0) {
         say(T, C_RED, "Couldn't get the Open Shop Channel's app list. Is the network up?");
-        return;
+        return NULL;
     }
+    return json;
+}
 
-    /* the app's entry: "slug":"<slug>", then its archive's url and MD5 */
-    char key[80], url[300] = "", hex[48] = "", ver[40] = "";
-    snprintf(key, sizeof(key), "\"slug\":\"%s\"", app->slug);
-    const char *e = strstr(json, key);
+/* The archive's url, MD5 and the version of the catalog entry that starts at e. */
+static bool qi_entry(const char *e, char *url, size_t un, u8 sum[16], char *ver, size_t vn)
+{
+    char hex[48] = "";
     const char *ar = e ? strstr(e, "\"archive\"") : NULL;
-    bool found = ar && json_str(ar, "url", url, sizeof(url)) && json_str(ar, "hash", hex, sizeof(hex)) &&
+    bool found = ar && json_str(ar, "url", url, un) && json_str(ar, "hash", hex, sizeof(hex)) &&
                  strlen(hex) == 32 && !strncmp(url, "https://", 8);
-    u8 sum[16];
     for (int i = 0; found && i < 16; i++) {
         unsigned v = 0;
         found = sscanf(hex + i * 2, "%2x", &v) == 1;
         sum[i] = (u8)v;
     }
-    if (found) json_str(e, "version", ver, sizeof(ver));
-    free(json);
-    if (!found) {
-        say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for this app, so nothing was installed.");
-        return;
-    }
+    ver[0] = '\0';
+    if (found) json_str(e, "version", ver, vn);
+    return found;
+}
 
-    char q[420];
-    snprintf(q, sizeof(q), "Install %s %s?\n\n%s It is downloaded from the Open Shop Channel, checked against the "
-             "MD5 it lists, and unpacked onto the %s. Files of an older copy are overwritten.",
-             app->name, ver, app->about, dev == DEV_SD ? "SD card" : "USB drive");
-    if (!ui_confirm(T, C_YELLOW, q)) return;
-
+/* Downloads, checks and unpacks one app onto the drive; says what went wrong. The number of files written, or -1. */
+static int qi_unpack(const char *T, const char *name, const char *url, const u8 sum[16], int dev)
+{
     char *zip = NULL;
     size_t zl = 0;
-    if (net_get_retry(url, NULL, &zip, &zl, ZIP_MAX, progress, (void *)app->name) < 0) {
+    if (net_get_retry(url, NULL, &zip, &zl, ZIP_MAX, progress, (void *)name) < 0) {
         say(T, input_cancel_held() ? C_YELLOW : C_RED,
             input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the zip.");
-        return;
+        return -1;
     }
     u8 got[16];
     md5(zip, zl, got);
     if (memcmp(got, sum, 16)) {
         free(zip);
         say(T, C_RED, "The download doesn't match the checksum the Open Shop Channel lists for it, so nothing was installed.");
-        return;
+        return -1;
     }
     archive_t *za = archive_open_memory((uint8_t *)zip, zl, "app.zip");   /* owns zip from here */
     if (!za) {
         say(T, C_RED, "The download isn't a zip this can read.");
-        return;
+        return -1;
     }
 
     const char *root = g_devs[dev].root;
@@ -205,13 +190,174 @@ void quickinstall_run(void)
     }
     archive_close(za);
 
-    char msg[200];
     if (!files || bad) {
-        snprintf(msg, sizeof(msg), "%d file%s written, %d failed. Is the card full or write-protected?", files,
-                 files == 1 ? "" : "s", bad);
+        char msg[200];
+        snprintf(msg, sizeof(msg), "%s: %d file%s written, %d failed. Is the card full or write-protected?", name,
+                 files, files == 1 ? "" : "s", bad);
         say(T, C_RED, msg);
-    } else {
+        return -1;
+    }
+    return files;
+}
+
+void quickinstall_run(void)
+{
+    const char *T = "QUICK INSTALL";
+    const char *items[NAPPS];
+    for (int i = 0; i < NAPPS; i++) items[i] = APPS[i].name;
+    int sel = ui_menu(T, items, NULL, NAPPS, 0);
+    if (sel < 0) return;
+    const qapp_t *app = &APPS[sel];
+
+    int dev = hbc_pick_drive();
+    if (dev < 0) {
+        say(T, C_RED, "There is no writable SD card or USB drive to install to.");
+        return;
+    }
+
+    char *json = qi_catalog(T);
+    if (!json) return;
+
+    /* the app's entry: "slug":"<slug>", then its archive's url and MD5 */
+    char key[80], url[300] = "", ver[40] = "";
+    u8 sum[16];
+    snprintf(key, sizeof(key), "\"slug\":\"%s\"", app->slug);
+    bool found = qi_entry(strstr(json, key), url, sizeof(url), sum, ver, sizeof(ver));
+    free(json);
+    if (!found) {
+        say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for this app, so nothing was installed.");
+        return;
+    }
+
+    char q[420];
+    snprintf(q, sizeof(q), "Install %s %s?\n\n%s It is downloaded from the Open Shop Channel, checked against the "
+             "MD5 it lists, and unpacked onto the %s. Files of an older copy are overwritten.",
+             app->name, ver, app->about, dev == DEV_SD ? "SD card" : "USB drive");
+    if (!ui_confirm(T, C_YELLOW, q)) return;
+
+    int files = qi_unpack(T, app->name, url, sum, dev);
+    if (files > 0) {
+        char msg[200];
         snprintf(msg, sizeof(msg), "%s %s is installed: %d files.", app->name, ver, files);
+        ui_message("INSTALLED", C_GREEN, msg);
+    }
+}
+
+/* ---------------------------------------------------------------- WiiLink's homebrew (#15) */
+
+/* The homebrew the WiiLink Patcher also sets up (its Mail Patcher and other tools), from the Open Shop Channel and not
+ * from anyone else's copy, as WiiLink asked. An entry counts when its slug or name has one of these, case aside, or
+ * its author is WiiLink. */
+static const char *const WL_KEYS[] = { "mail-patcher", "mail patcher", "anyglobe", "wsr-patcher", "wsr patcher",
+                                       "account linker", "account-linker" };
+
+static bool has_ci(const char *hay, size_t n, const char *needle)
+{
+    size_t l = strlen(needle);
+    for (size_t i = 0; i + l <= n; i++)
+        if (!strncasecmp(hay + i, needle, l)) return true;
+    return false;
+}
+
+#define WL_MAX 8
+void quickinstall_wiilink_apps(void)
+{
+    const char *T = "WIILINK'S HOMEBREW";
+    char *json = qi_catalog(T);
+    if (!json) return;
+
+    const char *ent[WL_MAX];
+    char names[WL_MAX][64], authors[WL_MAX][48];
+    int n = 0;
+    for (const char *e = strstr(json, "\"slug\":\""); e && n < WL_MAX;) {
+        const char *next = strstr(e + 8, "\"slug\":\"");
+        size_t len = next ? (size_t)(next - e) : strlen(e);
+        char nm[64] = "", au[48] = "";
+        /* the entry's own fields: its name and author may come before its slug, so look back a little too */
+        const char *from = e - (e - json > 400 ? 400 : e - json);
+        const char *prev = from;
+        for (const char *q = from; q < e; q++) if (!strncmp(q, "},{", 3)) prev = q + 3;
+        size_t span = (size_t)(e - prev) + len;
+        char *seg = malloc(span + 1);
+        if (seg) {
+            memcpy(seg, prev, span);
+            seg[span] = '\0';
+            json_str(seg, "name", nm, sizeof(nm));
+            json_str(seg, "author", au, sizeof(au));
+            bool hit = has_ci(au, strlen(au), "wiilink");
+            for (size_t k = 0; !hit && k < sizeof(WL_KEYS) / sizeof(WL_KEYS[0]); k++)
+                hit = has_ci(e, 8 + 64 < len ? 8 + 64 : len, WL_KEYS[k]) || has_ci(nm, strlen(nm), WL_KEYS[k]);
+            free(seg);
+            if (hit && nm[0]) {
+                ent[n] = e;
+                snprintf(names[n], sizeof(names[n]), "%s", nm);
+                snprintf(authors[n], sizeof(authors[n]), "%s", au);
+                n++;
+            }
+        }
+        e = next;
+    }
+    if (!n) {
+        free(json);
+        say(T, C_YELLOW, "The Open Shop Channel's list has none of WiiLink's homebrew right now (Mail Patcher, AnyGlobe "
+            "Changer, WSR-Patcher, WiiLink Account Linker), so there is nothing to install.");
+        return;
+    }
+
+    bool tick[WL_MAX];
+    char label[WL_MAX + 1][120];
+    const char *items[WL_MAX + 1];
+    for (int i = 0; i < n; i++) tick[i] = true;
+    int sel = 0;
+    for (;;) {
+        int c = 0;
+        for (int i = 0; i < n; i++) {
+            snprintf(label[i], sizeof(label[i]), "[%c] %s%s%s", tick[i] ? 'x' : ' ', names[i],
+                     authors[i][0] ? " by " : "", authors[i]);
+            items[i] = label[i];
+            c += tick[i];
+        }
+        snprintf(label[n], sizeof(label[n]), "Install the %d ticked", c);
+        items[n] = label[n];
+        ui_clear();
+        sel = ui_menu_ex(T, items, NULL, n + 1, sel, "A Tick   B Back");
+        if (sel < 0) { free(json); return; }
+        if (sel < n) { tick[sel] = !tick[sel]; continue; }
+        if (c) break;
+    }
+
+    int dev = hbc_pick_drive();
+    if (dev < 0) {
+        free(json);
+        say(T, C_RED, "There is no writable SD card or USB drive to install to.");
+        return;
+    }
+    char done[400] = "";
+    size_t dl = 0;
+    int ok = 0, tried = 0;
+    for (int i = 0; i < n; i++) {
+        if (!tick[i]) continue;
+        tried++;
+        char url[300], ver[40];
+        u8 sum[16];
+        if (!qi_entry(ent[i], url, sizeof(url), sum, ver, sizeof(ver))) {
+            char m[160];
+            snprintf(m, sizeof(m), "The Open Shop Channel's list has no zip or checksum for %s, so it was skipped.", names[i]);
+            say(T, C_RED, m);
+            continue;
+        }
+        int files = qi_unpack(T, names[i], url, sum, dev);
+        if (files > 0) {
+            ok++;
+            if (dl + 80 < sizeof(done)) dl += snprintf(done + dl, sizeof(done) - dl, "\n%s %s (%d files)", names[i], ver, files);
+        }
+        if (input_cancel_held()) break;
+    }
+    free(json);
+    if (ok) {
+        char msg[520];
+        snprintf(msg, sizeof(msg), "%d of %d installed onto the %s, from the Open Shop Channel:\n%s", ok, tried,
+                 dev == DEV_SD ? "SD card" : "USB drive", done);
         ui_message("INSTALLED", C_GREEN, msg);
     }
 }

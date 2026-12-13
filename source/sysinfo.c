@@ -12,6 +12,7 @@
 #include "nanddump.h"
 #include "iospatch.h"
 #include "hbcreborn.h"
+#include "setupwiz.h"
 #include "quickinstall.h"
 #include <input_wii.h>
 #include "cios.h"
@@ -268,6 +269,7 @@ bool sysinfo_run(void)
             "Show console info (model, region, boot2)",
             "Check boot1 / boot2 (reads the NAND chip)",
             "Edit setting.txt (region, model, serial)",
+            "Set up this Wii, step by step (cIOS, IOS, HBC, WiiLink)",
             "Install / update HBC Reborn (latest, from GitHub)",
             "Install the original Homebrew Channel (1.1.4, FIX94)",
             "Install the GodModeWii channel (forwarder, from GitHub)",
@@ -286,11 +288,11 @@ bool sysinfo_run(void)
             "NAND write test (Risky Mode)",
             "Titles on the Wii (delete, move to the SD card)",
         };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, true, true, true, !g_is_dolphin,
-                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true, !g_is_vwii, true,
-                      !g_is_dolphin };
+        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, !g_is_dolphin, true, true, true, true, true,
+                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true,
+                      !g_is_vwii, true, !g_is_dolphin };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 20, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 21, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
         if (r == 0) {
@@ -304,36 +306,38 @@ bool sysinfo_run(void)
         } else if (r == 2) {
             setting_editor();
         } else if (r == 3) {
-            hbcreborn_install();
+            setupwiz_run();
         } else if (r == 4) {
-            hbc_original_install();
+            hbcreborn_install();
         } else if (r == 5) {
-            gmw_forwarder_install();
+            hbc_original_install();
         } else if (r == 6) {
-            quickinstall_run();
+            gmw_forwarder_install();
         } else if (r == 7) {
-            battery_show();
+            quickinstall_run();
         } else if (r == 8) {
-            cios_install();
+            battery_show();
         } else if (r == 9) {
-            ios_patched_install();
+            cios_install();
         } else if (r == 10) {
-            wiilink_install();
+            ios_patched_install();
         } else if (r == 11) {
-            sysch_restore();
+            wiilink_install();
         } else if (r == 12) {
-            discdump_stress_test();
+            sysch_restore();
         } else if (r == 13) {
-            gputest_run();
+            discdump_stress_test();
         } else if (r == 14) {
-            memtest_run();
+            gputest_run();
         } else if (r == 15) {
-            safezone_run();
+            memtest_run();
         } else if (r == 16) {
-            padtest_run();
+            safezone_run();
         } else if (r == 17) {
-            drive_info();
+            padtest_run();
         } else if (r == 18) {
+            drive_info();
+        } else if (r == 19) {
             nand_test_menu();
         } else {
             titlemgr_run();
