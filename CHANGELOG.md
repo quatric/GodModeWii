@@ -35,6 +35,7 @@
 - Patched IOS: an IOS whose ES module can't be read is listed as not checked (in yellow) instead of being counted as already patched, which made "Every IOS ... already patched" show on a Wii without them. d2x cIOS: when the only slots left are ones it won't overwrite, it says so instead of "or newer is in slots 248 to 251".
 - Console: "Install the original Homebrew Channel" installs FIX94's open-source build 1.1.4-1 from GitHub (checked against its SHA-256) in place of the installed Homebrew Channel, to go back from HBC Reborn.
 - Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel. Not available on a Wii mini or under Dolphin. Not yet tried on a real Wii.
+- Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel, and last Priiloader: its installer is downloaded from the Open Shop Channel and can be started as the wizard ends (skipped if Priiloader is already installed). Not available on a Wii mini or under Dolphin. Not yet tried on a real Wii.
 
 ## 0.23.0
 

@@ -2,7 +2,8 @@
  * Set up this Wii (#15): runs the installers GodModeWii already has, one after the other, in the order a softmod
  * guide would. Each step says what it does and asks first; it can be skipped, and B or Stop ends the wizard. The
  * installers keep all their own checks (a Wii mini refused, the NAND guards, checksums, their own confirmations).
- * No USB loader or media player is offered: the steps are the essentials, as agreed on the issue.
+ * No USB loader or media player is offered: the steps are the essentials, as agreed on the issue. Priiloader comes
+ * last: its installer is downloaded and, if wanted, started as GodModeWii closes, since only it can install itself.
  */
 #include <stdio.h>
 #include <string.h>
@@ -13,12 +14,14 @@
 #include "cios.h"
 #include "hbcreborn.h"
 #include "quickinstall.h"
+#include "bootopts.h"
+#include "launch.h"
 #include "ui.h"
 #include "vfs.h"
 
 #define T "SET UP THIS WII"
 
-typedef enum { ST_NAND, ST_CIOS, ST_IOS, ST_SYSCH, ST_HBC, ST_WIILINK, ST_N } step_t;
+typedef enum { ST_NAND, ST_CIOS, ST_IOS, ST_SYSCH, ST_HBC, ST_WIILINK, ST_PRII, ST_N } step_t;
 
 static const struct {
     const char *name, *about;
@@ -43,6 +46,10 @@ static const struct {
     [ST_WIILINK] = { "Install WiiLink",
                      "WiiLink's channels, made like the WiiLink Patcher makes them (not affiliated with WiiLink), then "
                      "WiiLink's own homebrew from the Open Shop Channel, like the Mail Patcher.", true },
+    [ST_PRII] = { "Install Priiloader",
+                  "Priiloader starts before the Wii Menu, so holding RESET at power-on opens a menu that can start "
+                  "the Homebrew Channel even if the Wii Menu breaks. Its installer comes from the Open Shop Channel; "
+                  "at the end you can start it, and it installs Priiloader itself.", true },
 };
 
 /* 0 do it, 1 skip, -1 stop */
@@ -80,7 +87,7 @@ void setupwiz_run(void)
     char intro[700];
     snprintf(intro, sizeof(intro),
              "This runs the usual set-up steps one after the other:\n\n%s"
-             "- d2x cIOS\n- Patched IOS\n- Missing system channels\n- A Homebrew Channel\n- WiiLink\n\n"
+             "- d2x cIOS\n- Patched IOS\n- Missing system channels\n- A Homebrew Channel\n- WiiLink\n- Priiloader\n\n"
              "Each step says what it does and asks first, and you can skip it. The installers ask again before they "
              "change anything. Keep the Wii plugged in and don't turn it off while one runs.%s",
              use[ST_NAND] ? "- A NAND backup (suggested first)\n" : "",
@@ -89,7 +96,8 @@ void setupwiz_run(void)
     if (!ui_confirm(T, C_YELLOW, intro)) return;
 
     int shown = 0, done = 0, skipped = 0;
-    char log[600] = "";
+    char log[600] = "", prii[VFS_PATH_MAX] = "";
+    bool prii_put = false;
     size_t ll = 0;
     for (int i = 0; i < ST_N; i++) {
         if (!use[i]) continue;
@@ -125,14 +133,31 @@ void setupwiz_run(void)
                 quickinstall_wiilink_apps();
             break;
         }
+        case ST_PRII:
+            if (priiloader_present()) {
+                ui_message("PRIILOADER", C_GREEN, "Priiloader is already installed in front of the Wii Menu, so "
+                           "there is nothing to do here. To update it, start its installer from the Homebrew Channel.");
+                break;
+            }
+            prii_put = quickinstall_priiloader(prii, sizeof(prii));
+            break;
         }
         done++;
         if (ll + 80 < sizeof(log)) ll += snprintf(log + ll, sizeof(log) - ll, "Ran: %s\n", STEPS[i].name);
     }
     if (!done && !skipped) return;
-    char end[700];
+    char end[900];
     snprintf(end, sizeof(end), "%s\nEach installer showed what it did as it went. To run one again on its own, it is "
-             "in the Console menu.", log);
+             "in the Console menu.%s", log,
+             prii_put && !prii[0] ? "\n\nPriiloader's installer is in apps/priiloader on the drive. Start it from the "
+                                    "Homebrew Channel to install Priiloader." : "");
     ui_clear();
     ui_message("SET-UP FINISHED", C_GREEN, end);
+    if (prii[0]) {
+        ui_clear();
+        if (ui_confirm("START PRIILOADER'S INSTALLER?", C_YELLOW,
+                       "GodModeWii closes and starts Priiloader's installer, which asks before it installs. Follow "
+                       "its own prompts.\n\nIf you'd rather do it later, it is in the Homebrew Channel."))
+            launch_prepare(prii);
+    }
 }

@@ -175,8 +175,9 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
   Wii (NAND) or the SD card (wad2bin). Wii Room Anywhere is not included; the homebrew the patcher also downloads (Mail
   Patcher and its other tools) can be installed from the Open Shop Channel by the set-up wizard
 * Set up this Wii, step by step (CONSOLE menu): a NAND backup, the d2x cIOS, patched IOS, missing system channels, HBC
-  Reborn or the original Homebrew Channel, then WiiLink, one after the other with the installers above. Each step is
-  asked first and can be skipped
+  Reborn or the original Homebrew Channel, WiiLink, then Priiloader, one after the other with the installers above. Each
+  step is asked first and can be skipped. For Priiloader, its installer comes from the Open Shop Channel and can be
+  started as the wizard ends
 * Restore system channels (CONSOLE menu), after [system-channel-restorer](https://github.com/Naim2000/system-channel-restorer)
   by thepikachugamer: tick the EULA, Region Select, Set Personal Data (Japan), Mii Channel, Photo Channel 1.0, Wii Shop
   Channel (with IOS61 on a Wii), Internet Channel or IOS58 (Wii) to put back from Nintendo's update server. Photo Channel
