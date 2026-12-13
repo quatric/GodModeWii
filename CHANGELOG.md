@@ -20,6 +20,7 @@
 - Settings: "Mark the internet connection as tested" sets the connection-test-passed flag of every connection set up in Wii Settings, like Offline Network Enabler, after copying the file to GodModeWii/net-backups/.
 - Audio player: a MilkDrop visualizer (Up / Down), projectM with WiiRadio's GX renderer as WiiJukebox builds it, and the 547 presets WiiJukebox ships built in. A random preset every 25 seconds with a 5-second blend, 2 for another one now, and any .milk files in GodModeWii/presets/ are added. Not yet tried on a real Wii.
 - Miis: plaza Miis can be moved to the Mii Parade (- in the plaza's list, for the Mii under the cursor or the marked ones). The database is backed up first; special Miis (gold pants) stay in the plaza. Importing a plaza Mii's file into the Parade now says how to move it.
+- HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does. Only the country in SYSCONF changes, with a backup on the SD card.
 
 ## 0.23.0
 

@@ -35,6 +35,7 @@
 #include "mime.h"
 #include "zipwrite.h"
 #include "sntp.h"
+#include "country.h"
 #include "netenable.h"
 #include "editor.h"
 #include "risk.h"
@@ -2122,6 +2123,7 @@ static bool system_menu(void)
         M_BOOTMII,
         M_PRIILOADER,
         M_SNTP,
+        M_COUNTRY,
         M_NETOK,
         M_CONBTN,
         M_POINTER,
@@ -2210,6 +2212,7 @@ static bool system_menu(void)
             ITEM(ptr_ir_enabled() ? "Wii Remote pointer: ON (select to turn off)"
                                   : "Wii Remote pointer: OFF (select to turn on)", M_POINTER);
             ITEM("Set the clock from the internet (SNTP)", M_SNTP);
+            ITEM("Change the country (any country, as AnyGlobe Changer does)", M_COUNTRY);
             ITEM("Mark the connection as tested (Offline Network Enabler)", M_NETOK);
             ITEM("Check for updates now", M_UPDATE);
             ITEM("About / credits", M_ABOUT);
@@ -2573,6 +2576,10 @@ static bool system_menu(void)
 
         case M_SNTP:
             sntp_run();
+            return false;
+
+        case M_COUNTRY:
+            country_run();
             return false;
 
         case M_NETOK:
