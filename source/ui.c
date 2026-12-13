@@ -214,6 +214,7 @@ void ui_goto(int row, int col)
 static int cur_bg = -1;
 static int cur_fg = C_WHITE;
 static bool cur_bold;
+static bool tip_up;                                     /* a splash with its tip is on screen (ui_clear ends it) */
 
 /* the footer hint lines ("A Open  B Back ..."), kept so the pointer can click them (see ui_hint_update) */
 static struct { bool on; int col; int fg; bool bold; char text[120]; } hint[2];
@@ -225,6 +226,7 @@ void ui_clear(void)
     hints_forget();
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
+    tip_up = false;
     printf("\x1b[0m\x1b[2J");
 }
 
@@ -986,6 +988,7 @@ static const char *const TIPS[] = {
     "2 on a file or folder opens its actions menu.",
     "Hold B to cancel a copy; half-written files are cleaned up.",
     "Press 1 and 2 together to save a screenshot as a PNG.",
+    "While something loads, 1 and 2 go back and forth through these tips.",
     "Screenshots are saved in GodModeWii/screenshots/ on the card.",
     "Multi-select files, then copy, cut or delete them all at once.",
     "Select all, deselect all and invert selection are in Actions > Select.",
@@ -1161,6 +1164,65 @@ const char *ui_spell(const char *us)
     return o;
 }
 
+/* The tip on the splash. A progress screen redraws often, so the tip holds still for 8 seconds; 1 and 2 page
+ * through them by hand (#31) while a load updates the splash. */
+#define N_TIPS (sizeof(TIPS) / sizeof(TIPS[0]))
+static unsigned tip;                                    /* 1-based, 0 before the first splash */
+static u64 tip_at;
+static int tip_row;
+static bool tip_two;                                    /* the tip on screen takes two rows */
+static int busy_depth;                                  /* the loading box (below) covers the tip */
+static bool busy_shown;
+
+static void tip_draw(bool advance)
+{
+    u64 now = ticks_to_millisecs(gettime());
+    if (!tip) tip = (unsigned)(now / 7) % N_TIPS + 1;
+    else if (advance && now - tip_at >= 8000) tip++;
+    if (!tip_at || (advance && now - tip_at >= 8000)) tip_at = now;
+    const char *t = TIPS[(tip - 1) % N_TIPS];
+    char l1[128], l2[128] = "";
+    char tl[128];
+    localize(tl, sizeof tl, t);
+    snprintf(l1, sizeof l1, "Tip: %s", tl);
+    int lim = g_cols - 4;
+    if ((int)strlen(l1) > lim) {                        /* too long for one row: break at a space */
+        int k = lim;
+        while (k > 0 && l1[k] != ' ') k--;
+        snprintf(l2, sizeof l2, "%s", l1 + k + 1);
+        l1[k] = '\0';
+    }
+    ui_color(C_MAGENTA, true);
+    ui_field(tip_row, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
+    if (l2[0] || tip_two) ui_field(tip_row + 1, 0, g_cols - 1, "%*s%s", l2[0] ? (g_cols - (int)strlen(l2)) / 2 : 0, "", l2);
+    tip_two = l2[0] != 0;
+    ui_reset();
+}
+
+/* 1 and 2 on a splash that a load keeps redrawing: the previous or the next tip, held for another 8 seconds. Only
+ * what calls ui_busy_tick or ui_splash_status during the load gets here, so a load that doesn't redraw reacts at
+ * its next redraw. */
+static void tip_keys(void)
+{
+    static u64 last;
+    if (!tip_up || !tip || (busy_depth && busy_shown)) return;
+    u64 now = ticks_to_millisecs(gettime());
+    if (now - last < 30) return;
+    last = now;
+    u32 k = input_loading_keys();
+    if (!k) return;
+    unsigned cur = (tip - 1) % N_TIPS;
+    cur = (k & WPAD_BUTTON_2) ? (cur + 1) % N_TIPS : (cur + N_TIPS - 1) % N_TIPS;
+    tip = cur + 1;
+    tip_at = now;
+    int sbg = cur_bg, sfg = cur_fg;
+    bool sbold = cur_bold;
+    tip_draw(false);
+    ui_color(sfg, sbold);
+    if (sbg >= 0) ui_bg(sbg);
+    fflush(stdout);
+}
+
 void ui_splash(const char *status) { ui_splash_gap(status, 0); }
 
 /* gap: extra rows between the status line and the tip, for a screen that writes its own lines under the status */
@@ -1182,27 +1244,10 @@ void ui_splash_gap(const char *status, int gap)
     }
     ui_reset();
     ui_field(r + 7, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
-    static unsigned tip = 0;
-    static u64 tip_at;                                  /* a progress screen redraws often: the tip holds still */
-    u64 now = ticks_to_millisecs(gettime());
-    if (!tip) tip = (unsigned)(now / 7) % (sizeof(TIPS) / sizeof(TIPS[0])) + 1;
-    else if (now - tip_at >= 8000) tip++;
-    if (!tip_at || now - tip_at >= 8000) tip_at = now;
-    const char *t = TIPS[(tip - 1) % (sizeof(TIPS) / sizeof(TIPS[0]))];
-    char l1[128], l2[128] = "";
-    char tl[128];
-    localize(tl, sizeof tl, t);
-    snprintf(l1, sizeof l1, "Tip: %s", tl);
-    int lim = g_cols - 4;
-    if ((int)strlen(l1) > lim) {                        /* too long for one row: break at a space */
-        int k = lim;
-        while (k > 0 && l1[k] != ' ') k--;
-        snprintf(l2, sizeof l2, "%s", l1 + k + 1);
-        l1[k] = '\0';
-    }
-    ui_color(C_MAGENTA, true);
-    ui_field(r + 10 + gap, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
-    if (l2[0]) ui_field(r + 11 + gap, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l2)) / 2, "", l2);
+    tip_row = r + 10 + gap;
+    tip_two = false;
+    tip_draw(true);
+    tip_up = true;
     ui_reset();
 }
 
@@ -1210,6 +1255,7 @@ void ui_splash_gap(const char *status, int gap)
  * stay as they are (ui_splash clears the whole screen, which shows on a TV as the tip flashing at every step). */
 void ui_splash_status(const char *status)
 {
+    tip_keys();
     ui_reset();
     ui_field(g_rows / 2 + 1, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
 }
@@ -1286,6 +1332,7 @@ static void busy_draw(void)
 
 void ui_busy_tick(void)
 {
+    tip_keys();
     if (!busy_depth) return;
     u64 now = gettime();
     if (ticks_to_millisecs(now - busy_start) < 400) return;         /* quick loads show nothing */
