@@ -17,6 +17,7 @@
 - Reading or browsing a DVD-Video spins the drive up once (it was three times): one reset, and the disc ID asked for twice without spinning up again. A Nintendo disc that is slow to give its ID still gets a second spin-up.
 - Exiting waits (up to 15 seconds, B skips) for the start-up update check to stop when it is still setting up the network, instead of leaving while it waits on IOS: a likely cause of the occasional DSI on exit.
 - Text fields: + opens an on-screen keyboard (libwiiosk) to point at with the Wii Remote; - now does the jump of 10 that + did. The keyboard only offers the characters the field accepts.
+- Settings: "Mark the internet connection as tested" sets the connection-test-passed flag of every connection set up in Wii Settings, like Offline Network Enabler, after copying the file to GodModeWii/net-backups/.
 
 ## 0.23.0
 
