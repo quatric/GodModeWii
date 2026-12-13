@@ -31,6 +31,7 @@
 - Titles on the Wii: accented letters in channel names show as plain letters (My Pokemon Ranch) instead of ?.
 - Miis: coming back from a Mii list, the Miis menu sits over the drive list again instead of on a black screen.
 - Homebrew Channel icon: GodModeWii's ASCII-art logo from the start-up screen, in cyan outline.
+- B in the Console menu goes back to "Console and system" instead of closing the HOME menu (HOME still closes it).
 
 ## 0.23.0
 

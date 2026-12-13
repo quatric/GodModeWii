@@ -260,7 +260,7 @@ static void battery_show(void)
     ui_message("CONTROLLER BATTERY", C_CYAN, m);
 }
 
-void sysinfo_run(void)
+bool sysinfo_run(void)
 {
     int sel = 0;
     for (;;) {
@@ -289,7 +289,7 @@ void sysinfo_run(void)
                       !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true, !g_is_vwii, true, !g_is_dolphin };
         ui_clear();
         int r = ui_menu_ex("CONSOLE", items, on, 19, sel, "A Select   B Back");
-        if (r < 0) return;
+        if (r < 0) return r == UI_MENU_HOME;
         sel = r;
         if (r == 0) {
             ui_clear();                         /* the Console menu would show through behind the info box */
