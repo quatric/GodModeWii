@@ -179,7 +179,7 @@ static int scan(void)
             title_t *t = &g_t[g_n];
             memset(t, 0, sizeof(*t));
             t->tid = TID(kinds[k], lo);
-            char td[64];
+            char td[VFS_PATH_MAX];
             snprintf(td, sizeof(td), "%s/%s", dir, e[i].name);
             read_title(t, td);
             if (!t->tmd && !t->ssize && !t->on_sd) continue;        /* an empty folder */
@@ -481,7 +481,7 @@ void titlemgr_run(void)
             ui_message(T, C_YELLOW, "No channels, DLC or game saves were found on the NAND.");
             return;
         }
-        static char rows[MAXT][72];
+        static char rows[MAXT][96];
         const char *items[MAXT];
         for (int i = 0; i < g_n; i++) {
             title_t *t = &g_t[i];
