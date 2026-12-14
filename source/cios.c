@@ -1679,9 +1679,16 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
         raw = nus_get(url, &l);
         g_cap = WL_CAP;
     }
-    if (!raw || l < 0x2A4 || be32(raw) != 0x10001 || be32(raw + 0x1DC) != (u32)(t->tid >> 32) ||
-        be32(raw + 0x1E0) != (u32)t->tid)
-        FAIL("Couldn't get a ticket for %s.", t->name);
+    /* each way it can fail says which, so a report tells where to look (#44) */
+    if (!raw)
+        FAIL("Couldn't download the ticket for %s from %s.", t->name,
+             t->tik ? "the WiiLink Patcher's server (patcher.wiilink24.com)" : "Nintendo's update server");
+    if (l < 0x2A4 || be32(raw) != 0x10001)
+        FAIL("What came back as the ticket for %s isn't a ticket (%u bytes, from %s).", t->name, (unsigned)l,
+             t->tik ? "the WiiLink Patcher's server" : "Nintendo's update server");
+    if (be32(raw + 0x1DC) != (u32)(t->tid >> 32) || be32(raw + 0x1E0) != (u32)t->tid)
+        FAIL("The ticket for %s is for another title (%08X-%08X).", t->name, (unsigned)be32(raw + 0x1DC),
+             (unsigned)be32(raw + 0x1E0));
     memcpy(tik, raw, 0x2A4);
     free(raw);
     raw = NULL;
@@ -1926,6 +1933,7 @@ void wiilink_install(void)
     }
     ISFS_Initialize();
     if (!nand_guards(sm_ios())) return;
+    ui_clear();                         /* the Console menu would show through around the warning box */
     ui_alert_window(true);
     bool agreed = ui_confirm("NOT AFFILIATED WITH WIILINK", C_RED, WL_DISCLAIMER);
     ui_alert_window(false);
@@ -2046,6 +2054,7 @@ void wiilink_install(void)
                  "homebrew the WiiLink Patcher also fetches (AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), "
                  "if a channel needs them.%s",
                  list, BACKUP_TIP);
+        ui_clear();                     /* the channel list would show through around the box */
         ui_alert_window(true);
         bool go = ui_confirm("INSTALL WIILINK", C_RED, q);
         ui_alert_window(false);

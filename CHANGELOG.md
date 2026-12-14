@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Setting the clock from the internet (SNTP): the time request goes out on a connected socket, which hands IOS the server's address as the 8 bytes it takes. It was sent with a 16-byte address, the likely reason no time server answered.
+- WiiLink installer: when a channel's ticket can't be had, the message says whether the download failed, what came back wasn't a ticket, or the ticket was for another title, and which server it came from.
+- WiiLink installer: the warning boxes clear the screen first, so the Console menu and the channel list don't show around them.
 - Console has "Titles on the Wii": the channels, game channels, DLC and game saves on the NAND with their sizes. A title can be deleted, and before anything is deleted the title is saved as a WAD and its save copied, to the SD card or a USB drive; nothing is deleted unless both backups were made and there is room for them. IOS, the Wii Menu, system channels and the Homebrew Channel can't be deleted.
 - "Titles on the Wii" can move a channel to the SD card: it becomes the Wii Menu's own SD card package and runs from the SD Card Menu, and its save stays on the Wii. If the SD card is too full it says how much is needed and changes nothing. A moved channel can be moved back.
 - Console: the WiiLink installer also offers the Wii Speak Channel with the WiiLink Patcher's Wiimmfi patch (your region's first), and the Photo Channel 1.1, unpatched, in whatever version Nintendo's server has.
