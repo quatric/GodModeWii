@@ -29,6 +29,9 @@ void input_flush(void);
 
 /* Non-blocking check used by long operations to allow cancelling. */
 bool input_cancel_held(void);
+/* Waits (up to about 3 s) for B to be let go. Call it after a prompt that B answered "No", or the same press still counts as
+ * "hold B to stop" and the prompt opens again at once. */
+void input_wait_cancel_release(void);
 bool input_dpad_held(void);
 
 /* The console's Power / Reset / Eject buttons as a controller (see input.c): mode 0 auto (no controller

@@ -568,8 +568,14 @@ static void run_inner(bool full)
                 if (st) block_map(st, blocks, b + 1);
             }
 
-            if (input_cancel_held() && ui_confirm(T, C_YELLOW, "Stop the NAND backup? The unfinished file is deleted."))
-                stop = true;
+            if (input_cancel_held()) {
+                if (ui_confirm(T, C_YELLOW, "Stop the NAND backup? The unfinished file is deleted.")) {
+                    stop = true;
+                } else {
+                    input_wait_cancel_release();                         /* the B that said No must not count as holding B */
+                    last = 0;                                            /* and the progress screen is drawn again at once */
+                }
+            }
         }
 
         free(st);

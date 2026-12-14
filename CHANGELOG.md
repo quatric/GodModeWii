@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New Safe zone test in the Console menu: outlines at 100%, 95%, 90% (action safe) and 80% (title safe), a grid, and a white field, to see how much of the picture your TV crops.
+- New Controller test in the Console menu: every connected controller with its buttons lit while held, sticks, analog triggers, battery and pointer. Hold HOME for 2 seconds to leave.
+- Settings > Screensaver opens a list (Off, 1, 2, 5, 10, 30 minutes) instead of cycling through the values.
+- Minesweeper has three sizes (Easy 9x9, Medium 16x16, Hard 20x16); - changes the size.
+- Fixed the NAND backup and disc dump cancel prompt reopening right after you answered it with B: B is now released before the dump carries on.
+- The HBC Reborn forwarder is credited to cmyksoda.
+
 ## 0.23.0
 
 - Console power button as Down: a press is debounced (one per 400 ms), so a bouncing or held button no longer spams Down.

@@ -206,6 +206,11 @@ bool input_cancel_held(void)
     return (INPUT_ButtonsHeld() & WPAD_BUTTON_B) != 0;
 }
 
+void input_wait_cancel_release(void)
+{
+    for (int i = 0; i < 180 && input_cancel_held(); i++) usleep(16000);
+}
+
 void input_flush(void)
 {
     for (int i = 0; i < 3; i++)

@@ -466,7 +466,7 @@ void gmw_forwarder_install(void)
     char q[700], nowv[64] = "";
     if (have >= 0) snprintf(nowv, sizeof(nowv), "\nInstalled now: title version %d.", have);
     snprintf(q, sizeof(q),
-             "Install GodModeWii's channel %s (%s version) as 00010001-GMWA?%s\n\nA forwarder made by Jaxi: it starts "
+             "Install GodModeWii's channel %s (%s version) as 00010001-GMWA?%s\n\nA forwarder made by cmyksoda: it starts "
              "apps/GodModeWii/boot.dol from the SD card or a USB drive. It needs IOS58, and is downloaded from GitHub, "
              "checked and installed with the usual WAD installer.",
              tag, g_is_vwii ? "vWii" : "Wii", nowv);
