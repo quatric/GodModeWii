@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
+
 - Console power button as Down: a press is debounced (one per 400 ms), so a bouncing or held button no longer spams Down.
 - Menus: holding a d-pad button no longer lets the pointer snap the cursor back to the row under it (the jitter on HOME).
 - Fixed a crash when pressing 1 and 2 together (the screenshot shortcut): the picture was read from a doubly converted address.
