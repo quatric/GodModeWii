@@ -42,13 +42,20 @@ static bool ask(u32 *utc2000)
         if (s < 0) continue;
         struct sockaddr_in a;
         memset(&a, 0, sizeof(a));
+        a.sin_len = 8;                          /* IOS takes an 8-byte address; net_sendto passed it as 16 bytes, the
+                                                   likely reason no server answered (#34) */
         a.sin_family = AF_INET;
         a.sin_port = htons(123);
         memcpy(&a.sin_addr, he->h_addr_list[0], 4);
         u8 pkt[48] = { 0x1B };                  /* LI 0, version 3, client */
         bool ok = false;
+        /* a connected UDP socket: the address is given once, the way net_connect hands it to IOS */
+        if (net_connect(s, (struct sockaddr *)&a, sizeof(a)) < 0) {
+            net_close(s);
+            continue;
+        }
         for (int tries = 0; tries < 3 && !ok; tries++) {
-            if (net_sendto(s, pkt, 48, 0, (struct sockaddr *)&a, sizeof(a)) != 48) break;
+            if (net_send(s, pkt, 48, 0) != 48) break;
             struct pollsd p = { s, POLLIN, 0 };
             if (net_poll(&p, 1, 2000) <= 0) continue;
             u8 r[48];

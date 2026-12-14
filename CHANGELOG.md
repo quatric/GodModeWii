@@ -40,6 +40,8 @@
 - Console: the WiiLink installer also offers the Wii Speak Channel with the WiiLink Patcher's Wiimmfi patch (your region's first), and the Photo Channel 1.1, unpatched, in whatever version Nintendo's server has.
 - HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does. Only the country in SYSCONF changes, with a backup on the SD card.
 - Console: an SD Gecko test writes a 4 MB file to the SD Gecko, reads it back and compares it, deletes it and shows the speeds; with no SD Gecko found it says what each slot holds.
+- Setting the clock from the internet (SNTP): the time request goes out on a connected socket, which hands IOS the server's address as the 8 bytes it takes. It was sent with a 16-byte address, the likely reason no time server answered.
+- WiiLink installer: when a channel's ticket can't be had, the message says whether the download failed, what came back wasn't a ticket, or the ticket was for another title, and which server it came from.
 
 ## 0.23.0
 
