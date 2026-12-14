@@ -536,9 +536,9 @@ static bool reader_extract(reader_t *rd, u64 size, wsink_t *w, char *buf, char *
         return false;
     }
     if (!w) return true;
-    size_t left = (size_t)size;
+    u64 left = size;
     while (left) {
-        size_t c = left > CHUNK ? CHUNK : left;
+        size_t c = left > CHUNK ? CHUNK : (size_t)left;
         if (!ar_entry_uncompress(rd->ar, buf, c)) {
             set_err(err, errsz, "Couldn't unpack a file (damaged, encrypted or out of memory)");
             return false;

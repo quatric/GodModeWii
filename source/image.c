@@ -885,7 +885,14 @@ static u8 *ssbb_decode(const u8 *in, u32 n, u32 *len)
             u8 ctl = d[p++];
             for (int bit = 7; bit >= 0 && p < dn; bit--) {
                 if (!(ctl & (1 << bit))) {
-                    if (on >= cap && !(cap < FILE_MAX && (out = realloc(out, cap *= 2)))) goto lz_done;
+                    if (on >= cap) {
+                        if (cap >= FILE_MAX) goto lz_done;
+                        u32 ncap = cap * 2;
+                        u8 *nb = realloc(out, ncap);
+                        if (!nb) goto lz_done;
+                        out = nb;
+                        cap = ncap;
+                    }
                     out[on++] = d[p++];
                     continue;
                 }
@@ -901,7 +908,12 @@ static u8 *ssbb_decode(const u8 *in, u32 n, u32 *len)
                 }
                 if (dist > on) goto lz_done;
                 while (on + l > cap) {
-                    if (cap >= FILE_MAX || !(out = realloc(out, cap *= 2))) goto lz_done;
+                    if (cap >= FILE_MAX) goto lz_done;
+                    u32 ncap = cap * 2;
+                    u8 *nb = realloc(out, ncap);
+                    if (!nb) goto lz_done;
+                    out = nb;
+                    cap = ncap;
                 }
                 for (u32 i = 0; i < l; i++, on++) out[on] = out[on - dist];
             }

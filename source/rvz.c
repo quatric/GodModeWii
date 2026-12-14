@@ -87,7 +87,7 @@ static void junk_seed(junk_t *j, const uint8_t *seed)
 
 static void junk_out(junk_t *j, uint8_t *dst, uint32_t n, bool write)
 {
-    static const int shift[4] = { 24, 18, 8, 0 };
+    static const int shift[4] = { 24, 16, 8, 0 };
     while (n) {
         if (j->pos == 521 * 4) {
             junk_advance(j);

@@ -355,6 +355,8 @@ void ui_field(int row, int col, int width, const char *fmt, ...)
     va_end(ap);
     ui_ascii(buf, sizeof(buf), buf);
 
+    if (width < 0)
+        width = 0;
     if (width >= (int)sizeof(buf))
         width = sizeof(buf) - 1;
     int len = strlen(buf);
@@ -810,7 +812,8 @@ int ui_menu_ex(const char *title, const char **items, const bool *enabled, int n
         ui_reset();
 
         u32 p = input_pressed() | ptr_ui_buttons();
-        int hov = ptr_hover_item(row, view, left + 1, left + w - 1, &last_hover);
+        /* a held d-pad button owns the cursor: the pointer drifting over another row must not pull it back */
+        int hov = input_dpad_held() ? -1 : ptr_hover_item(row, view, left + 1, left + w - 1, &last_hover);
         int hit = ptr_item_at(row, view, left + 1, left + w - 1);
         if (hov >= 0 && scroll + hov != sel) {
             sel = scroll + hov;

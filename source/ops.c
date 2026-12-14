@@ -340,7 +340,7 @@ static bool copy_file(const char *src, const char *dst)
     }
     X.file_total = in.size;
     int dd = vfs_dev_of(dst);
-    if (dd < DEV_NAND && !g_devs[dd].exfat && !g_devs[dd].ntfs && in.size > 0xFFFFFFFFULL) {
+    if (dd >= 0 && dd < DEV_NAND && !g_devs[dd].exfat && !g_devs[dd].ntfs && in.size > 0xFFFFFFFFULL) {
         vfs_close(&in);
         fail("Too big for FAT (4 GiB file limit)", dst);
         return false;
@@ -672,7 +672,14 @@ static void summary(const char *verb, bool ok)
 
 bool ops_paste(char **srcs, int n, bool cut, const char *dst_dir)
 {
-    if (vfs_is_readonly(dst_dir) || (cut && vfs_is_readonly(srcs[0]))) {
+    if (n <= 0)
+        return false;
+    bool ro = vfs_is_readonly(dst_dir);
+    if (cut) {
+        for (int i = 0; i < n && !ro; i++)
+            if (vfs_is_readonly(srcs[i])) ro = true;
+    }
+    if (ro) {
         ui_message(
             "READ-ONLY", C_YELLOW,
             "That location is read-only (SEEPROM, disc, keys and archives can only be copied from).");

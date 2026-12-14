@@ -49,14 +49,14 @@ uint8_t *gif_decode(const uint8_t *d, uint32_t n, int *out_w, int *out_h)
             p += ct_n * 3;
         }
         if (!sw || !sh) sw = fx + fw, sh = fy + fh;
-        if (!ct || !fw || !fh || !sw || !sh || sw > GIF_MAX_SIDE || sh > GIF_MAX_SIDE || p >= n) return NULL;
+        if (!ct || !fw || !fh || !sw || !sh || fw > GIF_MAX_SIDE || fh > GIF_MAX_SIDE || sw > GIF_MAX_SIDE || sh > GIF_MAX_SIDE || p >= n) return NULL;
         unsigned min = d[p++];
         if (min < 2 || min > 11) return NULL;
 
         /* the LZW data, its sub-blocks joined */
         uint32_t q = p, total = 0;
         while (q < n && d[q]) total += d[q], q += d[q] + 1u;
-        uint8_t *lz = malloc(total + 1);
+        uint8_t *lz = calloc(total + 1, 1);
         uint8_t *idx = malloc((size_t)fw * fh);
         uint16_t *prefix = malloc(4096 * sizeof(uint16_t));
         uint8_t *suffix = malloc(4096), *stack = malloc(4097);

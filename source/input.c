@@ -43,7 +43,15 @@ bool input_console_nav(void)
     return INPUT_DeviceCount() == 0 && !INPUT_KeyboardConnected() && !INPUT_MouseConnected();
 }
 
-void input_console_power(void) { power_presses++; }
+/* The power button can bounce or re-fire while held: one press a 400 ms, and never more than one queued. */
+void input_console_power(void)
+{
+    static u64 last;
+    u64 now = ticks_to_millisecs(gettime());
+    if (last && now - last < 400) return;
+    last = now;
+    power_presses = 1;
+}
 
 static u32 console_buttons(void)
 {
@@ -198,6 +206,11 @@ u32 input_loading_keys(void)
     u32 fresh = held & ~was;
     was = held;
     return held == both ? 0 : fresh;
+}
+
+bool input_dpad_held(void)
+{
+    return (INPUT_ButtonsHeld() & DPAD) != 0;
 }
 
 bool input_cancel_held(void)

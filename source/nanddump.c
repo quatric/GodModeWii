@@ -697,9 +697,15 @@ int nanddump_boot_report(char *out, size_t n)
     char b1 = '?';
     if (r == 0 || r == FLASH_ECC)
         b1 = pg[0x40] == 0x99 ? 'a' : pg[0x40] == 0xC1 ? 'b' : pg[0x40] == 0xFC ? 'c' : pg[0x40] == 0x48 ? 'd' : '?';
-    p += snprintf(out + p, n - p, "boot1%c%s\n", b1,
-                  b1 == 'a' || b1 == 'b' ? "  (BootMii can be installed as boot2)"
-                  : b1 == '?' ? "  (not recognised)" : "  (BootMii only as an IOS: boot1 checks boot2's signature)");
+#define APPEND_FMT(...) do { \
+    if (p < n) { \
+        int w_ = snprintf(out + p, n - p, __VA_ARGS__); \
+        if (w_ > 0) p += (size_t)w_ < n - p ? (size_t)w_ : n - p; \
+    } \
+} while (0)
+    APPEND_FMT("boot1%c%s\n", b1,
+               b1 == 'a' || b1 == 'b' ? "  (BootMii can be installed as boot2)"
+               : b1 == '?' ? "  (not recognised)" : "  (BootMii only as an IOS: boot1 checks boot2's signature)");
 
     /* blocks 0-7: bad ones, and ECC trouble in their pages */
     u32 bad = 0, corrected = 0, uncorrectable = 0, ioerr = 0;
@@ -731,18 +737,19 @@ int nanddump_boot_report(char *out, size_t n)
     IOS_Close(fl_fd);
     fl_fd = -1;
 
-    p += snprintf(out + p, n - p, "Boot blocks 0-7: %s%s%s\n", bad ? "bad block(s):" : "no bad blocks", badlist,
-                  uncorrectable || ioerr ? "  (!)" : "");
-    p += snprintf(out + p, n - p, "  ECC corrected %u, uncorrectable %u, read errors %u\n", (unsigned)corrected,
-                  (unsigned)uncorrectable, (unsigned)ioerr);
-    p += snprintf(out + p, n - p, "boot2 copies:");
+    APPEND_FMT("Boot blocks 0-7: %s%s%s\n", bad ? "bad block(s):" : "no bad blocks", badlist,
+               uncorrectable || ioerr ? "  (!)" : "");
+    APPEND_FMT("  ECC corrected %u, uncorrectable %u, read errors %u\n", (unsigned)corrected,
+               (unsigned)uncorrectable, (unsigned)ioerr);
+    APPEND_FMT("boot2 copies:");
     int shown = 0;
     for (int b = 1; b < 8; b++)
         if (found[b - 1][0]) {
-            p += snprintf(out + p, n - p, "%s block %d %s", shown ? "," : "", b, found[b - 1]);
+            APPEND_FMT("%s block %d %s", shown ? "," : "", b, found[b - 1]);
             shown++;
         }
-    if (!shown) p += snprintf(out + p, n - p, " none recognised");
-    snprintf(out + p, n - p, "\n");
+    if (!shown) APPEND_FMT(" none recognised");
+    APPEND_FMT("\n");
+#undef APPEND_FMT
     return 0;
 }

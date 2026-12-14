@@ -42,7 +42,7 @@ static bool parse(const uint8_t *d, uint32_t n, uint64_t size, hdr_t *o)
         int32_t hh = (int32_t)u32le(d + 22);
         o->w = (int32_t)u32le(d + 18);
         o->topdown = hh < 0;
-        o->h = hh < 0 ? -hh : hh;
+        o->h = hh < 0 ? (int32_t)(0u - (uint32_t)hh) : hh;   /* INT_MIN stays negative and is rejected below */
         o->bits = (int)u16le(d + 28);
         o->comp = (int)u32le(d + 30);
         o->ncolors = u32le(d + 46);
