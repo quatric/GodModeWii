@@ -1652,6 +1652,7 @@ archive_t *arc_pdf_open(const src_t *f, const char *name)
     if (!a->src.ctx) {
         memset(&a->base, 0, sizeof(a->base));
         archive_close(a);
+        free(o.blob.p);
         return NULL;
     }
     return a;

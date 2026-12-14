@@ -296,7 +296,9 @@ int thp_open(RgbSource *out, const char *path)
             audio_sz[i]  = asize;
             if (audio_off[i] + asize > sz) goto fail;
         }
-        off += (framesz ? framesz : 1);
+        uint64_t next_off = (uint64_t)off + (framesz ? framesz : 1);
+        if (i + 1 < c->framecnt && next_off > (uint64_t)sz) goto fail;
+        off = (long)next_off;
         framesz = rb32(c->buf + h);   /* size of the next frame */
     }
 

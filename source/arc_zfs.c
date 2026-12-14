@@ -339,10 +339,12 @@ static uint32_t dn_datablk(const uint8_t *dn) { return (uint32_t)le16(dn + 8) <<
 static const uint8_t *dn_block(zfs *z, const uint8_t *dn, uint64_t blkid, uint32_t *len)
 {
     uint32_t levels = dn[2], nbp = dn[3], ibs = dn[1], dbs = dn_datablk(dn);
-    if (!levels || !nbp || ibs < 12 || ibs > 24 || !dbs) return NULL;
+    if (!levels || !nbp || nbp > 3 || ibs < 12 || ibs > 24 || !dbs) return NULL;
     uint32_t epbs = ibs - 7;
     uint8_t bp[BP_SIZE];
-    uint64_t top = blkid >> ((levels - 1) * epbs);
+    uint32_t shift = (levels - 1) * epbs;
+    if (shift >= 64 && blkid != 0) return NULL;
+    uint64_t top = shift < 64 ? (blkid >> shift) : 0;
     if (top >= nbp) return NULL;
     memcpy(bp, dn_bp(dn, (int)top), BP_SIZE);
     for (uint32_t l = levels - 1; l > 0; l--) {
@@ -521,8 +523,13 @@ static bool zap_lookup(zfs *z, const objset_t *os, uint64_t obj, const char *nam
 
 static const uint8_t *bonus(const uint8_t *dn, uint32_t *len)
 {
-    *len = le16(dn + 10);
-    return dn + 64 + dn[3] * BP_SIZE;
+    uint32_t nbp = dn[3];
+    if (nbp > 3) { *len = 0; return dn + 64; }
+    uint32_t off = 64 + nbp * BP_SIZE;
+    uint32_t maxl = DN_SIZE - off;
+    uint32_t bl = le16(dn + 10);
+    *len = bl <= maxl ? bl : maxl;
+    return dn + off;
 }
 
 typedef struct { zfs *z; const char *prefix; } childctx;
@@ -659,6 +666,7 @@ static bool object_attrs(zfs *z, dataset_t *d, const uint8_t *dn, uint16_t *mode
         if (id >= 64) return false;
         uint32_t len = (uint32_t)d->sa_len[id];
         if (!len) {
+            if (6 + lens_used * 2 + 2 > bl) break;
             len = le16(b + 6 + lens_used * 2);
             lens_used++;
         }

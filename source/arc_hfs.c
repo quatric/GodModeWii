@@ -177,12 +177,14 @@ static bool list_dir(archive_t *a, int parent_node, uint32_t dir)
         if (kind == -1) break;                                  /* leaf */
         if (kind != 0) { ok = false; break; }
         uint32_t nrec = be16(node + 10), pick = 0;
+        if (nrec == 0) { ok = false; break; }
         for (uint32_t r = 0; r < nrec; r++) {
             uint32_t ro = be16(node + ns - 2 * (r + 1));
             if (ro + 8 > ns) continue;
             if (be32(node + ro + 2) < dir) pick = r;
         }
         uint32_t ro = be16(node + ns - 2 * (pick + 1));
+        if (ro + 2 > ns) { ok = false; break; }
         uint32_t klen = be16(node + ro), po = (ro + 2 + klen + 1) & ~1u;
         if (po + 4 > ns) { ok = false; break; }
         cur = be32(node + po);

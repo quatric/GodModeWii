@@ -892,6 +892,7 @@ static int predict_motion(MobiDecoder *s, int width, int height, int index,
         int adjy = index == 8 ? height / 2 : 0;
         width  -= adjx;
         height -= adjy;
+        if (width <= 1 && height <= 1) return -1;
         tidx = get_index(height) * 4 + get_index(width);
 
         for (int i = 0; i < 2; i++) {

@@ -204,9 +204,9 @@ static bool open_stm(snd_t *s, u8 *h, u32 hlen, bool nw4c)
         u32 count = nw4c ? rd32(s, t) : t[0];
         if (count != (u32)s->nch) goto out;
         for (int ch = 0; ch < s->nch; ch++) {
-            u32 o = (nw4c ? table : 8) + rd32(s, t + 4 + ch * 8 + 4);
+            u64 o = (u64)(nw4c ? table : 8) + rd32(s, t + 4 + ch * 8 + 4);
             if (o + 8 > size) goto out;
-            u32 o2 = (nw4c ? o : 8) + rd32(s, b + o + 4);
+            u64 o2 = (u64)(nw4c ? o : 8) + rd32(s, b + o + 4);
             if (o2 + 32 > size) goto out;
             load_coefs(s, ch, b + o2);
         }
@@ -259,13 +259,13 @@ static bool open_wav(snd_t *s, u8 *h, u32 hlen)
         s->loop_start = enc == 2 ? nibbles_to_samples(ls) : ls;
         if (!s->nch || s->nch > MAXCH) goto out;
         for (int ch = 0; ch < s->nch; ch++) {
-            if (8 + tab + 4 * ch + 4 > size) goto out;
+            if (8 + (u64)tab + (u64)ch * 4 + 4 > size) goto out;
             u32 ci = rd32(s, w + tab + 4 * ch);
-            if (8 + ci + 8 > size) goto out;
+            if (8 + (u64)ci + 8 > size) goto out;
             s->choff[ch] = data + 8 + rd32(s, w + ci);
             if (enc == 2) {
                 u32 ai = rd32(s, w + ci + 4);
-                if (8 + ai + 32 > size) goto out;
+                if (8 + (u64)ai + 32 > size) goto out;
                 load_coefs(s, ch, w + ai);
             }
         }

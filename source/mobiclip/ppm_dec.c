@@ -411,11 +411,11 @@ int ppm_open(RgbSource *out, const char *path)
     c->frame_offsets = malloc((size_t)c->num_offsets * sizeof(*c->frame_offsets));
     if (!c->frame_offsets) goto fail;
     for (n = 0; n < c->num_offsets; n++) {
-        long entry = 0x6A8 + (long)n * 4, ptr;
+        long entry = 0x6A8 + (long)n * 4;
         if (entry + 4 > c->size) goto fail;
-        ptr = 0x6A8 + (long)offset_table_length + rl32(c->buf + entry);
-        if (ptr >= c->size) goto fail;
-        c->frame_offsets[n] = ptr;
+        uint64_t ptr64 = 0x6A8ULL + offset_table_length + rl32(c->buf + entry);
+        if (ptr64 >= (uint64_t)c->size) goto fail;
+        c->frame_offsets[n] = (uint32_t)ptr64;
     }
     if (c->frame_count > c->num_offsets)
         c->frame_count = c->num_offsets;

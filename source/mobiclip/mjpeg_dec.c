@@ -44,8 +44,9 @@ static int avi_walk(avi_t *a, long end, int in_movi)
     uint8_t h[12];
     while (ftell(f) + 8 <= end && fread(h, 1, 8, f) == 8) {
         uint32_t sz = le32(h + 4);
-        long body = ftell(f), next = body + ((sz + 1) & ~1u);
-        if (next > end) next = end;
+        long body = ftell(f);
+        uint64_t next64 = (uint64_t)body + (((uint64_t)sz + 1) & ~1ull);
+        long next = (next64 > (uint64_t)end) ? end : (long)next64;
         if (!memcmp(h, "LIST", 4) || !memcmp(h, "RIFF", 4)) {
             if (fread(h + 8, 1, 4, f) != 4) return 0;
             int movi = !memcmp(h + 8, "movi", 4);
@@ -126,14 +127,14 @@ static int mov_open(Mj *m)
             if (fread(h + 8, 1, 8, f) != 8) break;
             sz = (uint64_t)be32(h + 8) << 32 | be32(h + 12);
         } else if (sz == 0) sz = size - pos;
-        if (sz < 8 || pos + (long)sz > size) break;
+        if (sz < 8 || sz > (uint64_t)(size - pos)) break;
         if (!memcmp(h + 4, "moov", 4)) {
             uint32_t hdr = be32(h) == 1 ? 16 : 8;
             if (sz - hdr > (16u << 20)) break;
             mn = sz - hdr;
             moov = malloc(mn);
             fseek(f, pos + hdr, SEEK_SET);
-            if (!moov || fread(moov, 1, mn, f) != mn) break;
+            if (!moov || fread(moov, 1, mn, f) != mn) { free(moov); moov = NULL; break; }
             break;
         }
         pos += sz;

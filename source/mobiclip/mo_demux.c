@@ -126,9 +126,12 @@ int mo_demux_open(MoDemux *m, const char *path)
         }
     }
 
-    if (!done) { fclose(m->f); m->f = NULL; return -3; }
-    if ((m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0) {
-        fclose(m->f); m->f = NULL; return -4;
+    if (!done || (m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0) {
+        int rc = !done ? -3 : -4;
+        free(m->file_buf); m->file_buf = NULL;
+        for (int i = 0; i < 3; i++) { free(m->vh[i]); m->vh[i] = NULL; }
+        fclose(m->f); m->f = NULL;
+        return rc;
     }
 
     m->data_start = ftell(m->f);
@@ -188,8 +191,9 @@ int mo_demux_read(MoDemux *m, MoPacket *pkt)
 
     uint32_t chunk_size = rl32(m->f);
     uint32_t video_size = rl32(m->f);
-    if (feof(m->f) || chunk_size < video_size + 8) { m->eof = 1; return 0; }
+    if (feof(m->f) || chunk_size < 8 || video_size > 0x10000000u || chunk_size - 8 < video_size) { m->eof = 1; return 0; }
     uint32_t audio_size = chunk_size - video_size - 8;
+    if (audio_size > 0x10000000u) { m->eof = 1; return 0; }
 
     if (!ensure(&g_vbuf, &g_vcap, video_size ? video_size : 1)) return -1;
     if (fread(g_vbuf, 1, video_size, m->f) != video_size) { m->eof = 1; return 0; }

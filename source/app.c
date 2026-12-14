@@ -182,6 +182,12 @@ static bool load_dir(const char *path, const char *select_name)
     ents = list;
     nents = n;
     marks = calloc(n ? n : 1, sizeof(bool));
+    if (!marks) {
+        ents = NULL;
+        nents = 0;
+        free(list);
+        return false;
+    }
     snprintf(cwd, sizeof(cwd), "%s", path);
     cursor = scroll = 0;
     int off = clip_n ? 1 : 0;

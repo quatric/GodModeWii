@@ -109,6 +109,8 @@ static archive_t *mb_done(mb_t *m, const src_t *f)
     if (!m->a->src.ctx) {
         memset(&m->a->base, 0, sizeof(m->a->base));
         archive_close(m->a);
+        free(m->blob);
+        m->blob = NULL;
         return NULL;
     }
     return m->a;
