@@ -238,7 +238,7 @@ static void play_file(const char *path)
         } else {
             mo_audio_init(&audio_dec, mux.audio_type, ach);
         }
-        if (has_audio)
+        if (has_audio && ach > 0 && (size_t)ach <= SIZE_MAX / ((size_t)AUDIO_PACKET_FRAMES * sizeof(int16_t)))
             audio_buf = malloc((size_t)AUDIO_PACKET_FRAMES * ach * sizeof(int16_t));
         if (!audio_buf) has_audio = 0;
     }

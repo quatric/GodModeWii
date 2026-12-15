@@ -242,7 +242,7 @@ int thp_open(RgbSource *out, const char *path)
     first_frame   = rb32(c->buf + 40);
 
     if (fps < 0.1f || fps > 1000.f || framecnt == 0 || framecnt > 1000000) goto fail;
-    if (compoff + 4 + 16 > (uint32_t)sz) goto fail;
+    if ((uint64_t)compoff + 20 > (uint64_t)sz) goto fail;
 
     /* component structure */
     compcount = (int)rb32(c->buf + compoff);

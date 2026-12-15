@@ -80,7 +80,7 @@ int mo_demux_open(MoDemux *m, const char *path)
             switch (marker) {
             case FMT_FASTAUDIO:        m->audio_type = MO_AUDIO_FASTAUDIO;        m->channels = 1; break;
             case FMT_FASTAUDIO_STEREO: m->audio_type = MO_AUDIO_FASTAUDIO_STEREO; m->channels = 2; break;
-            case FMT_PCM:              m->audio_type = MO_AUDIO_PCM;              m->channels = ch_count ? ch_count : 2; break;
+            case FMT_PCM:              if (ch_count <= 16) { m->audio_type = MO_AUDIO_PCM; m->channels = ch_count ? (int)ch_count : 2; } break;
             case FMT_ADPCM:            m->audio_type = MO_AUDIO_ADPCM;            m->channels = 1; break;
             case FMT_ADPCM_STEREO:     m->audio_type = MO_AUDIO_ADPCM_STEREO;     m->channels = 2; break;
             }
@@ -126,7 +126,8 @@ int mo_demux_open(MoDemux *m, const char *path)
         }
     }
 
-    if (!done || (m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0) {
+    if (!done || (m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0
+        || m->width > 2048 || m->height > 2048) {
         int rc = !done ? -3 : -4;
         free(m->file_buf); m->file_buf = NULL;
         for (int i = 0; i < 3; i++) { free(m->vh[i]); m->vh[i] = NULL; }
