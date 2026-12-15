@@ -145,23 +145,28 @@ static void draw_all(void)
 
 static void reveal(int x, int y)
 {
+    if (state[y][x] != HIDDEN) return;
     /* flood fill without recursion: a small stack of squares to open */
     static u8 stack[MAXW * MAXH][2];
     int sp = 0;
+    state[y][x] = SHOWN;
+    shown++;
+    draw_cell(x, y);
     stack[sp][0] = (u8)x, stack[sp][1] = (u8)y, sp++;
     while (sp) {
         sp--;
         int px = stack[sp][0], py = stack[sp][1];
-        if (state[py][px] != HIDDEN) continue;
-        state[py][px] = SHOWN;
-        shown++;
-        draw_cell(px, py);
         if (near_[py][px] || mine[py][px]) continue;
         for (int dy = -1; dy <= 1; dy++)
             for (int dx = -1; dx <= 1; dx++) {
                 int nx = px + dx, ny = py + dy;
-                if (nx >= 0 && ny >= 0 && nx < BW && ny < BH && state[ny][nx] == HIDDEN && sp < MAXW * MAXH)
-                    stack[sp][0] = (u8)nx, stack[sp][1] = (u8)ny, sp++;
+                if (nx >= 0 && ny >= 0 && nx < BW && ny < BH && state[ny][nx] == HIDDEN) {
+                    state[ny][nx] = SHOWN;
+                    shown++;
+                    draw_cell(nx, ny);
+                    if (sp < MAXW * MAXH)
+                        stack[sp][0] = (u8)nx, stack[sp][1] = (u8)ny, sp++;
+                }
             }
     }
 }

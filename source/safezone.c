@@ -164,6 +164,7 @@ void safezone_run(void)
     for (;;) {
         if (draw) {
             ptr_hide();
+            ui_clear();
             if (page == 0) page_areas();
             else if (page == 1) page_grid();
             else page_white();
