@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <stdarg.h>
 #include <malloc.h>
 #include <unistd.h>
@@ -1086,17 +1087,36 @@ static bool uk_spelling(void)
     return a == CONF_AREA_EUR || a == CONF_AREA_AUS || a == CONF_AREA_SAF || a == CONF_AREA_HKG || a == CONF_AREA_ASI;
 }
 
+/* A file name or path stays as it is (#43): a word inside one ("favorites.txt", "GodModeWii/colors", "fav_color")
+ * is never respelled. A token is the run of characters between spaces, quotes and brackets. */
+static bool in_file_name(const char *start, const char *at)
+{
+    const char *a = at, *z = at;
+    while (a > start && !strchr(" \t\n\"'()[]<>,;", a[-1])) a--;
+    while (*z && !strchr(" \t\n\"'()[]<>,;", *z)) z++;
+    for (const char *q = a; q < z; q++) {
+        if (*q == '/' || *q == '\\' || *q == '_' || *q == ':') return true;
+        if (*q == '.' && q + 1 < z && isalnum((unsigned char)q[1])) return true;   /* an extension; not a full stop */
+    }
+    return false;
+}
+
 static void localize(char *out, size_t n, const char *in)
 {
-    static const char *const US[] = { "color", "Color", "favorite", "Favorite", "gray", "center" };
-    static const char *const UK[] = { "colour", "Colour", "favourite", "Favourite", "grey", "centre" };
+    /* longer forms first: "centered" is "centred", not "centreed" */
+    static const char *const US[] = { "centered", "Centered", "centering", "Centering", "color", "Color", "favorite",
+                                      "Favorite", "gray", "Gray", "center", "Center" };
+    static const char *const UK[] = { "centred", "Centred", "centring", "Centring", "colour", "Colour", "favourite",
+                                      "Favourite", "grey", "Grey", "centre", "Centre" };
     bool uk = uk_spelling();
+    const char *start = in;
     size_t o = 0;
     for (; *in && o + 8 < n;) {
         bool hit = false;
-        for (size_t k = 0; uk && k < sizeof(US) / sizeof(US[0]) && !hit; k++) {
+        bool word_start = in == start || !isalnum((unsigned char)in[-1]);
+        for (size_t k = 0; uk && word_start && k < sizeof(US) / sizeof(US[0]) && !hit; k++) {
             size_t l = strlen(US[k]);
-            if (!strncmp(in, US[k], l)) {
+            if (!strncmp(in, US[k], l) && !in_file_name(start, in)) {
                 o += snprintf(out + o, n - o, "%s", UK[k]);
                 in += l;
                 hit = true;
@@ -1160,6 +1180,14 @@ void ui_splash_gap(const char *status, int gap)
     ui_field(r + 10 + gap, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
     if (l2[0]) ui_field(r + 11 + gap, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l2)) / 2, "", l2);
     ui_reset();
+}
+
+/* Only the status line of a splash already on screen, for a progress screen that changes often: the logo and the tip
+ * stay as they are (ui_splash clears the whole screen, which shows on a TV as the tip flashing at every step). */
+void ui_splash_status(const char *status)
+{
+    ui_reset();
+    ui_field(g_rows / 2 + 1, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
 }
 
 /* ---------------------------------------------------------------- loading box */

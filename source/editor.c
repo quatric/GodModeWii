@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <malloc.h>
 
 #include "editor.h"
@@ -133,9 +134,50 @@ static u8 *load_file(const char *path, u32 max, u32 *len, size_t extra)
 
 /* ------------------------------------------------------------- hex editor */
 
+/* Case aside, does hay contain needle? */
+static bool has_ci(const char *hay, const char *needle)
+{
+    size_t l = strlen(needle);
+    for (; *hay; hay++)
+        if (!strncasecmp(hay, needle, l)) return true;
+    return false;
+}
+
+/* Save data (#57): a Wii save's folder on the NAND, a data.bin export, or a save file of a known kind. Most games
+ * check their saves, so a changed byte can make the game call the save corrupted. 0 not a save, 1 a save, 2 a
+ * data.bin (encrypted and signed, so any change breaks it). */
+static int save_kind(const char *path)
+{
+    const char *base = vfs_basename(path);
+    if (!strcasecmp(base, "data.bin") && (has_ci(path, "/private/wii/title/") || has_ci(path, "/save-export/")))
+        return 2;
+    if (has_ci(path, "/title/0001000") && has_ci(path, "/data/")) return 1;
+    if (has_ci(path, "/saves/") || has_ci(path, "/save-export/") || has_ci(path, "/gci/")) return 1;
+    static const char *const ext[] = { ".gci", ".gcs", ".sps", ".sav", ".srm", ".sra", ".dsv", ".eep", ".fla",
+                                       ".mcr", ".mcd" };
+    size_t bl = strlen(base);
+    for (size_t i = 0; i < sizeof(ext) / sizeof(ext[0]); i++) {
+        size_t el = strlen(ext[i]);
+        if (bl > el && !strcasecmp(base + bl - el, ext[i])) return 1;
+    }
+    return 0;
+}
+
+static bool save_warning(const char *path)
+{
+    int k = save_kind(path);
+    if (!k) return true;
+    return ui_confirm("SAVE DATA", C_YELLOW, k == 2 ?
+        "This is a data.bin save export. It is encrypted and signed with the console's keys, so changing any byte "
+        "here makes Data Management refuse to copy it back.\n\nOpen it in the hex editor anyway?" :
+        "This looks like save data. Many games keep a checksum in their saves, so after a change the game may say "
+        "the save is corrupted and offer to delete it. Keep a copy of the file before you save any change.\n\n"
+        "Open it in the hex editor anyway?");
+}
+
 void editor_hex(const char *path)
 {
-    if (!editable_here(path))
+    if (!editable_here(path) || !save_warning(path))
         return;
     u32 size;
     u8 *buf = load_file(path, HEX_MAX_BYTES, &size, 0);

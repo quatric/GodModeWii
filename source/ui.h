@@ -59,6 +59,7 @@ bool ui_text_edit(const char *title, char *buf, int maxlen);
 const char *ui_spell(const char *us);   /* US spelling in, the console area's spelling out */
 void ui_splash(const char *status);
 void ui_splash_gap(const char *status, int gap);
+void ui_splash_status(const char *status);   /* just the status line of the splash on screen */
 
 /* A loading box with an old-style text progress bar, for loads that take a while. Between begin and
  * end, ticks (from file reads) draw it once the load has run for a moment and animate it; progress

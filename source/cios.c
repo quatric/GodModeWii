@@ -1874,6 +1874,7 @@ void wiilink_install(void)
     }
     ISFS_Initialize();
     if (!nand_guards(sm_ios())) return;
+    ui_clear();                         /* the Console menu would show through around the warning box */
     ui_alert_window(true);
     bool agreed = ui_confirm("NOT AFFILIATED WITH WIILINK", C_RED, WL_DISCLAIMER);
     ui_alert_window(false);
@@ -1994,6 +1995,7 @@ void wiilink_install(void)
                  "homebrew the WiiLink Patcher also fetches (AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), "
                  "if a channel needs them.%s",
                  list, BACKUP_TIP);
+        ui_clear();                     /* the channel list would show through around the box */
         ui_alert_window(true);
         bool go = ui_confirm("INSTALL WIILINK", C_RED, q);
         ui_alert_window(false);
