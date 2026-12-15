@@ -152,7 +152,7 @@ archive_t *arc_hfsc_open(const src_t *file, const char *name)
     uint32_t blk = be32(m + 20), ct_size = be32(m + 146);
     uint32_t ct_ext[3];
     for (int i = 0; i < 3; i++) ct_ext[i] = (uint32_t)rd16(m + 150 + i * 4) << 16 | rd16(m + 152 + i * 4);
-    if (blk < 512 || blk % 512 || !ct_size || ct_size > MAX_CATALOG) return NULL;
+    if (blk < 512 || blk % 512 || ct_size < 512 || ct_size > MAX_CATALOG) return NULL;
 
     hfsc *h = calloc(1, sizeof(*h));
     archive_t *a = h ? archive_alloc("HFS") : NULL;
@@ -186,6 +186,7 @@ archive_t *arc_hfsc_open(const src_t *file, const char *name)
             if (!kl || nl > 31 || 7 + nl > kl + 1 || ro + 2 > ns) continue;
             int type = nb[ro];
             if (type != 1 && type != 2) continue;           /* thread records */
+            if (type == 1 && ro + 10 > ns) continue;
             if (type == 2 && ro + 98 > ns) continue;
             if (h->n >= 2 * MAX_ENTRIES) break;
             if (h->n == cap) {

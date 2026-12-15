@@ -449,7 +449,7 @@ static bool zap_each(zfs *z, const uint8_t *dn, zap_fn fn, void *ctx)
             if (e[0] != 252) continue;
             uint32_t intlen = e[1], nname = le16(e + 6), nval = le16(e + 10);
             uint32_t nchunk = le16(e + 4), vchunk = le16(e + 8);
-            if (nname == 0 || nname > 256 || nval > 1024 || !intlen || intlen > 8) continue;
+            if (nname == 0 || nname > 256 || !nval || nval > 1024 || !intlen || intlen > 8) continue;
 
             char name[257];
             uint32_t got = 0;

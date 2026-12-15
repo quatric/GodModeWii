@@ -27,24 +27,28 @@ typedef struct {
 static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 static uint64_t le64(const uint8_t *p) { return le32(p) | (uint64_t)le32(p + 4) << 32; }
 
-static int32_t udf_file_read(archive_t *a, int pref, uint32_t icb, uint64_t off, void *buf, uint32_t len);
+static int32_t udf_file_read_d(archive_t *a, int pref, uint32_t icb, uint64_t off, void *buf, uint32_t len, int depth);
 
 /* len bytes at byte off of block lbn of partition pref */
-static bool blk_read(archive_t *a, int pref, uint32_t lbn, uint64_t off, void *buf, uint32_t len)
+static bool blk_read_d(archive_t *a, int pref, uint32_t lbn, uint64_t off, void *buf, uint32_t len, int depth)
 {
     udfpriv *p = a->priv;
-    if (pref < 0 || pref >= p->n) return false;
+    if (pref < 0 || pref >= p->n || depth > 2) return false;
     if (p->kind[pref] == 1) return src_read_full(&a->src, (uint64_t)(p->start[pref] + lbn) * SEC + off, buf, len);
-    if (p->kind[pref] == 2) return udf_file_read(a, p->under[pref], p->start[pref], (uint64_t)lbn * SEC + off, buf, len) == (int32_t)len;
+    if (p->kind[pref] == 2) return udf_file_read_d(a, p->under[pref], p->start[pref], (uint64_t)lbn * SEC + off, buf, len, depth + 1) == (int32_t)len;
     return false;
+}
+static bool blk_read(archive_t *a, int pref, uint32_t lbn, uint64_t off, void *buf, uint32_t len)
+{
+    return blk_read_d(a, pref, lbn, off, buf, len, 0);
 }
 
 /* Reads len bytes of the file whose File Entry is at block icb of partition pref, from off; bytes read or -1. */
-static int32_t udf_file_read(archive_t *a, int pref, uint32_t icb, uint64_t off, void *buf, uint32_t len)
+static int32_t udf_file_read_d(archive_t *a, int pref, uint32_t icb, uint64_t off, void *buf, uint32_t len, int depth)
 {
     udfpriv *p = a->priv;
     uint8_t e[SEC];
-    if (!blk_read(a, pref, icb, 0, e, SEC)) return -1;
+    if (depth > 2 || !blk_read_d(a, pref, icb, 0, e, SEC, depth + 1)) return -1;
     uint16_t tag = le16(e);
     if (tag != 261 && tag != 266) return -1;
     uint32_t ead = tag == 261 ? 168 : 208, ad_off = ead + 8 + le32(e + ead), ad_len = le32(e + ead + 4);
@@ -75,7 +79,7 @@ static int32_t udf_file_read(archive_t *a, int pref, uint32_t icb, uint64_t off,
         if (pos + xl > off + done) {
             uint32_t in = (uint32_t)(off + done - pos), n = xl - in < len - done ? xl - in : len - done;
             if (xt == 0) {
-                if (!blk_read(a, xp, lba, in, d + done, n)) return done ? (int32_t)done : -1;
+                if (!blk_read_d(a, xp, lba, in, d + done, n, depth + 1)) return done ? (int32_t)done : -1;
             } else {
                 memset(d + done, 0, n);                                  /* allocated but never written */
             }
@@ -84,6 +88,11 @@ static int32_t udf_file_read(archive_t *a, int pref, uint32_t icb, uint64_t off,
         pos += xl;
     }
     return (int32_t)done;
+}
+
+static int32_t udf_file_read(archive_t *a, int pref, uint32_t icb, uint64_t off, void *buf, uint32_t len)
+{
+    return udf_file_read_d(a, pref, icb, off, buf, len, 0);
 }
 
 static int32_t udf_read(archive_t *a, const tnode *n, uint64_t off, void *buf, uint32_t len)

@@ -270,6 +270,7 @@ static void parse_dir_block(archive_t *a, int node, const uint8_t *blk, uint32_t
             o += l;
             continue;
         }
+        if (o + 12 > end) break;
         uint64_t ino = be64(blk + o);
         uint32_t nl = blk[o + 8];
         uint32_t sz = (8 + 1 + nl + (x->ftype ? 1 : 0) + 2 + 7) & ~7u;
@@ -388,7 +389,8 @@ archive_t *arc_xfs_open(const src_t *file, const char *name)
     uint32_t incompat = x->v5 ? be32(sb + 0xD8) : 0;
     if (incompat & 0x10)
         g_archive_err = "XFS volumes with large extent counts are not supported";
-    else if (x->bs != (1u << x->blocklog) || x->dirblklog > 8 || x->inopblock != (1u << x->inopblog))
+    else if (x->blocklog > 16 || x->inopblog > 8 || x->agblklog >= 64 || x->inopblog + x->agblklog >= 64
+             || x->bs != (1u << x->blocklog) || x->dirblklog > 8 || x->inopblock != (1u << x->inopblog))
         g_archive_err = "Bad XFS superblock";
     else if (!fsc_init(&x->c, file))
         g_archive_err = "Out of memory";

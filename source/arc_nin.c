@@ -1188,7 +1188,7 @@ archive_t *arc_narc_open(const src_t *f, const char *name)
     for (int k = 0; k < 3 && p + 8 <= len; k++) {
         uint32_t sz = le32(b + p + 4);
         if (sz < 8 || sz > len - p) break;   /* p + sz could wrap */
-        if (!memcmp(b + p, "BTAF", 4)) fat_at = p + 12, fat_len = sz - 12;
+        if (!memcmp(b + p, "BTAF", 4)) { if (sz < 12) break; fat_at = p + 12, fat_len = sz - 12; }
         else if (!memcmp(b + p, "BTNF", 4)) fnt_at = p + 8, fnt_len = sz - 8;
         else if (!memcmp(b + p, "GMIF", 4)) gmif = p + 8;
         p += sz;

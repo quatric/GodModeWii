@@ -1521,7 +1521,7 @@ static u8 *bspatch(const u8 *old, u32 oldlen, const u8 *pt, u32 ptl, u32 *newlen
 {
     if (ptl < 32 || memcmp(pt, "BSDIFF40", 8)) return NULL;
     s64 cl = offtin(pt + 8), dl = offtin(pt + 16), nl = offtin(pt + 24);
-    if (cl < 0 || dl < 0 || nl < 0 || nl > (s64)WL_CAP || 32 + cl + dl > (s64)ptl) return NULL;
+    if (cl < 0 || dl < 0 || nl < 0 || nl > (s64)WL_CAP || cl > (s64)ptl - 32 || dl > (s64)ptl - 32 - cl) return NULL;
     u8 *nw = memalign(32, (u32)nl + 32);
     if (!nw) return NULL;
     memset(nw, 0, (u32)nl + 32);
@@ -1536,13 +1536,13 @@ static u8 *bspatch(const u8 *old, u32 oldlen, const u8 *pt, u32 ptl, u32 *newlen
         ok = bzr_read(&c, b, 24);
         if (!ok) break;
         for (int i = 0; i < 3; i++) ct[i] = offtin(b + i * 8);
-        if (ct[0] < 0 || ct[1] < 0 || np + ct[0] > nl) { ok = false; break; }
+        if (ct[0] < 0 || ct[1] < 0 || ct[0] > nl - np) { ok = false; break; }
         if (!bzr_read(&d, nw + np, (u32)ct[0])) { ok = false; break; }
         for (s64 i = 0; i < ct[0]; i++)
             if (op + i >= 0 && op + i < (s64)oldlen) nw[np + i] = (u8)(nw[np + i] + old[op + i]);
         np += ct[0];
         op += ct[0];
-        if (np + ct[1] > nl) { ok = false; break; }
+        if (ct[1] > nl - np) { ok = false; break; }
         if (!bzr_read(&e, nw + np, (u32)ct[1])) { ok = false; break; }
         np += ct[1];
         op += ct[2];
