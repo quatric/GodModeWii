@@ -53,6 +53,7 @@
 #define CTL_IDLE_MS     (5 * 60 * 1000)
 #define DATA_IDLE_MS    (30 * 1000)
 #define DATA_WAIT_MS    (20 * 1000)
+#define DATA_SOCKBUF    (32 * 1024)
 #define IOS_NONBLOCK    0x04
 
 enum { T_NONE, T_ACCEPT, T_CONNECT, T_SEND_FILE, T_RECV_FILE, T_SEND_LIST, T_LINGER };
@@ -133,6 +134,14 @@ static void set_nonblock(s32 s)
 static bool would_block(s32 r)
 {
     return r == -EAGAIN || r == -EINPROGRESS || r == -EALREADY;
+}
+
+/* GodModeU's default buffers capped transfers at half ftpiiu's speed; 32 KiB fixed it. IOS may ignore it. */
+static void tune_data(s32 fd)
+{
+    int size = DATA_SOCKBUF;
+    net_setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &size, sizeof(size));
+    net_setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &size, sizeof(size));
 }
 
 static s32 make_listener(int port)
@@ -420,6 +429,7 @@ static void begin_data(sess_t *s, int op, const char *real)
             return;
         }
         set_nonblock(s->ds);
+        tune_data(s->ds);
         s32 r = net_connect(s->ds, (struct sockaddr *)&s->port_addr, sizeof(s->port_addr));
         if (r < 0 && !would_block(r) && r != -EISCONN) {
             reply(s, "425 Can't open data connection");
@@ -497,6 +507,7 @@ static bool pump_transfer(sess_t *s)
                 return true;
             }
             set_nonblock(c);
+            tune_data(c);
             s->ds = c;
             net_close(s->pasv);
             s->pasv = -1;
@@ -825,6 +836,7 @@ static void do_pasv(sess_t *s, bool ext)
         int port = 49152 + (rand() % 16000);
         s32 l = make_listener(port);
         if (l < 0) continue;
+        tune_data(l);
         s->pasv = l;
         u32 ip = net_gethostip();
         if (ext)

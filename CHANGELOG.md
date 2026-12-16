@@ -37,6 +37,7 @@
 - Set the clock from the internet: when no time server answers, the time comes from the Date header of Nintendo's update server, which the Wii reaches over plain HTTP.
 - Loading screens: 1 and 2 page the tips during WiiLink and update downloads and while the drives are mounted at start-up; before, the press was only seen when the status line changed.
 - FTP server: the screensaver stays off while the server runs, since drawing it slowed transfers down.
+- FTP server: 32 KiB socket buffers for transfers, as GodModeU uses (it doubled GodModeU's speed).
 
 ## 0.23.0
 
