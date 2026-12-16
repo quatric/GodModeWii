@@ -48,6 +48,7 @@
 - FTP server: Read/write is the first choice and the one already selected, with Read-only below it.
 - Menus and lists: the left analog stick (GameCube, Classic Controller, Nunchuk and other pads) moves like the D-pad, including the repeat when held.
 - 3D model viewer: the right stick turns the model and the left stick moves the view, as in GodModeU; + and − still zoom.
+- Controller test: the bar for holding HOME to leave is drawn on the hint line, no longer over the raw buttons on 4:3 TVs.
 
 ## 0.23.0
 

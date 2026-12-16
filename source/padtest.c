@@ -131,9 +131,13 @@ static void draw_panel(const input_device *d, int n, int focus, const char *leav
         ui_field(top + 5 + BOXH + 5, 1, cols - 2, "Raw buttons %08X   extension %08X", (unsigned)x->raw, (unsigned)x->raw_ext);
     }
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2, "%s", leave);
+    if (leave_pct > 0) {                            /* on the hint's own line: the row above it holds the raw bits */
+        ui_field(rows - 2, 1, cols - 2, "Leaving");
+        ui_bar(rows - 2, 9, 30, leave_pct, C_YELLOW);
+    } else {
+        ui_field(rows - 2, 1, cols - 2, "%s", leave);
+    }
     ui_reset();
-    if (leave_pct > 0) ui_bar(rows - 3, 1, 30, leave_pct, C_YELLOW);
 }
 
 static unsigned hash_step(unsigned h, unsigned v) { return (h ^ v) * 16777619u; }
