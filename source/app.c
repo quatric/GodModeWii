@@ -2284,14 +2284,15 @@ static bool system_menu(void)
 
         case M_FTP: {
             const char *modes[] = {
-                "Read-only (browse and download)",
                 "Read/write (upload, rename, delete, install apps)",
+                "Read-only (browse and download)",
             };
             int m = ui_menu("FTP SERVER", modes, NULL, 2, 0);
             if (m < 0)
                 break;                  /* back to this menu */
+            bool rw = m == 0;
             int inst = FTP_INSTALL_OFF;
-            if (m == 1) {
+            if (rw) {
                 const char *what[] = {
                     "Just upload (archives stay as they are)",
                     "Install apps: unpack uploaded archives onto the SD card",
@@ -2303,7 +2304,7 @@ static bool system_menu(void)
                 inst = w == 1 ? FTP_INSTALL_SD : w == 2 ? FTP_INSTALL_USB : FTP_INSTALL_OFF;
             }
             sfx_cancel();               /* the click comes once the network is up */
-            ftp_run(m == 1, inst);
+            ftp_run(rw, inst);
             reload_keep_safe();
             return false;
         }

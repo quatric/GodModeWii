@@ -45,6 +45,7 @@
 - Titles on the Wii: accented letters in channel names show as plain letters (My Pokemon Ranch) instead of ?.
 - Miis: coming back from a Mii list, the Miis menu sits over the drive list again instead of on a black screen.
 - Homebrew Channel icon: GodModeWii's ASCII-art logo from the start-up screen, in cyan outline.
+- FTP server: Read/write is the first choice and the one already selected, with Read-only below it.
 
 ## 0.23.0
 
