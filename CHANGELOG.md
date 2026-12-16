@@ -40,6 +40,7 @@
 - FTP server: 32 KiB socket buffers for transfers, as GodModeU uses (it doubled GodModeU's speed).
 - FTP server: during a transfer the loop waits on its sockets (5 ms at most) instead of a whole video frame.
 - HOME menu: the Console item is "Console (info, tests, installers)".
+- HOME menu: "Set the clock from the internet", "Change the country (AnyGlobe Changer)" and "Mark the connection as tested" moved from Settings to Tools.
 
 ## 0.23.0
 
