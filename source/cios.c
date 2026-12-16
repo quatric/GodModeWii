@@ -83,6 +83,7 @@ static int net_pg(u32 got, long want)
         int sub = want > 0 ? (int)((u64)got * 100 / (u64)want) : 0;
         say(l2, (g_step * 100 + sub) / g_steps);
     }
+    ui_tip_keys();
     return input_cancel_held();
 }
 

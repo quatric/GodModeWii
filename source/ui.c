@@ -1225,9 +1225,9 @@ static void tip_draw(bool advance)
 }
 
 /* 1 and 2 on a splash that a load keeps redrawing: the previous or the next tip, held for another 8 seconds. Only
- * what calls ui_busy_tick or ui_splash_status during the load gets here, so a load that doesn't redraw reacts at
- * its next redraw. */
-static void tip_keys(void)
+ * what calls this, ui_busy_tick or ui_splash_status during the load gets here, so a load that doesn't redraw reacts
+ * at its next redraw. */
+void ui_tip_keys(void)
 {
     static u64 last;
     if (!tip_up || !tip || (busy_depth && busy_shown)) return;
@@ -1280,7 +1280,7 @@ void ui_splash_gap(const char *status, int gap)
  * stay as they are (ui_splash clears the whole screen, which shows on a TV as the tip flashing at every step). */
 void ui_splash_status(const char *status)
 {
-    tip_keys();
+    ui_tip_keys();
     ui_reset();
     ui_field(g_rows / 2 + 1, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
 }
@@ -1357,7 +1357,7 @@ static void busy_draw(void)
 
 void ui_busy_tick(void)
 {
-    tip_keys();
+    ui_tip_keys();
     if (!busy_depth) return;
     u64 now = gettime();
     if (ticks_to_millisecs(now - busy_start) < 400) return;         /* quick loads show nothing */
