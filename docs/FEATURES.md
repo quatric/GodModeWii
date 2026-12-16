@@ -286,7 +286,8 @@ backups, console and system, tools, settings, and **Exit / power...** with the w
 * **FTP server**, **FTP install server** and **Wiiload**: see [Network](NETWORK.md).
 * **IR presets** can be deleted several at a time from a checklist. Codes go out the way OptimizeIR's blaster sends them:
   the frame worked out first, then whole carrier cycles timed from the time base, so the pulses don't drift.
-* **Set the clock from the internet:** asks pool.ntp.org, time.google.com or time.cloudflare.com (SNTP), guesses the time zone
+* **Set the clock from the internet:** asks pool.ntp.org, time.google.com or time.cloudflare.com (SNTP), or the Date header of
+  Nintendo's update server when none answers, guesses the time zone
   from the Wii's own clock to the nearest 15 minutes and lets you change it in 30-minute steps, then sets the Wii's clock (the
   `IPL.CB` bias in `SYSCONF`, backed up to `GodModeWii/SYSCONF.bak` first).
 * **Boot BootMii** (when its IOS is installed), **Priiloader's menu** or **the Wii Menu** (when Priiloader is installed, it is
