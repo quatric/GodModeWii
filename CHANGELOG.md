@@ -50,6 +50,7 @@
 - Settings > Console buttons: the choice comes first, with "What the console's buttons do" at the bottom of it; B goes back one step at a time and no box is drawn over another.
 - Starting from the GodModeWii channel no longer flashes the screen green: libogc2 clears the top of MEM1 as it starts, where the channel's splash picture still is, so the memory GodModeWii uses ends below it.
 - Miis: B goes back to "Console and system" instead of closing the HOME menu, like the Console item.
+- Console menu and its groups, and Settings > Console buttons: drawn over the drive list like the other HOME menus, instead of on a black screen.
 
 ## 0.23.0
 
