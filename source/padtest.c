@@ -1,9 +1,8 @@
 /*
  * Controller test, in the style of the Visual Controller Test on WiiBrew. One panel for the controller that was used last
- * (the list above it shows all of them): its buttons light up while held, its sticks show as a dot in a box, the analog
- * triggers as bars, and a Wii Remote's pointer and battery as numbers. The folded button mask libwiiinput gives is what the
- * rest of GodModeWii sees, so a button that lights here is one the menus can use; the controller's own raw bits are printed
- * under it for any button that has no label here (a Classic Controller's X or ZL, say).
+ * (the list above it shows all of them): its own buttons light up while held, its sticks show as a dot in a box, the
+ * analog triggers as bars, and a Wii Remote's pointer and battery as numbers. A controller with no table of names (a
+ * DualShock 3, say) shows the Wii Remote buttons it works as; its raw bits are printed too.
  */
 #include <stdio.h>
 #include <string.h>
@@ -16,6 +15,7 @@
 #include "input.h"
 #include "pointer.h"
 #include "ui.h"
+#include "irremote.h"
 
 #define MAXDEV 12
 #define LISTROWS 5                                   /* controllers shown in the list; the panel can show any of them */
@@ -23,14 +23,15 @@
 #define BOXW 11
 #define BOXH 5
 
-static const struct { u32 bit; const char *name; } BTN[] = {
+static const pad_btn BTN[] = {
     { WPAD_BUTTON_A, "A" }, { WPAD_BUTTON_B, "B" }, { WPAD_BUTTON_1, "1" }, { WPAD_BUTTON_2, "2" },
     { WPAD_BUTTON_PLUS, "+" }, { WPAD_BUTTON_MINUS, "-" }, { WPAD_BUTTON_HOME, "HOME" },
     { WPAD_BUTTON_UP, "Up" }, { WPAD_BUTTON_DOWN, "Down" }, { WPAD_BUTTON_LEFT, "Left" }, { WPAD_BUTTON_RIGHT, "Right" },
     { INPUT_BUTTON_Z, "Z" }, { INPUT_BUTTON_C, "C" },
 };
 #define NBTN ((int)(sizeof(BTN) / sizeof(BTN[0])))
-#define CELL 7                                       /* columns a button cell takes */
+#define CELL 6                                       /* columns a button cell takes */
+#define BTNROWS 3
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -41,21 +42,40 @@ static void centred(char *dst, size_t n, const char *s, int w)
     snprintf(dst, n, "%*s%s%*s", left, "", s, w - left - l > 0 ? w - left - l : 0, "");
 }
 
-static void draw_buttons(int row, int col, u32 held)
+/* One table's buttons from cell k on; returns the next free cell. */
+static int draw_table(int row, int col, int k, const pad_btn *t, size_t n, u32 held)
 {
-    for (int i = 0; i < NBTN; i++) {
-        int r = row + (i >= 7 ? 1 : 0), c = col + (i >= 7 ? i - 7 : i) * CELL;
-        char t[CELL + 1];
-        centred(t, sizeof(t), BTN[i].name, CELL - 1);
-        if (held & BTN[i].bit) {
+    int per_row = (ui_cols() - col - 1) / CELL;
+    for (size_t i = 0; i < n && k < per_row * BTNROWS; i++) {
+        if (!strcmp(t[i].name, "Power")) continue;      /* not a button bit: pressing it turns the remote off */
+        int r = row + k / per_row, c = col + (k % per_row) * CELL;
+        k++;
+        char s[CELL + 1];
+        centred(s, sizeof(s), t[i].name, CELL - 1);
+        if (held & t[i].bit) {
             ui_bg(C_GREEN);
             ui_color(C_BLACK, true);
         } else {
             ui_color(C_WHITE, false);
         }
-        ui_field(r, c, CELL - 1, "%s", t);
+        ui_field(r, c, CELL - 1, "%s", s);
         ui_reset();
     }
+    return k;
+}
+
+static void draw_buttons(int row, int col, const input_device *x)
+{
+    size_t n, ne = 0;
+    const pad_btn *t = pad_buttons_of(x->kind, false, x->name, &n);
+    if (!t) {
+        draw_table(row, col, 0, BTN, NBTN, x->held);
+        return;
+    }
+    const pad_btn *e = x->kind == INPUT_DEV_WIIMOTE ? pad_buttons_of(x->kind, true, x->name, &ne) : NULL;
+    int per_row = (ui_cols() - col - 1) / CELL;
+    int k = draw_table(row, col, 0, t, n, x->raw);
+    if (e) draw_table(row, col, (k + per_row - 1) / per_row * per_row, e, ne, x->raw_ext);   /* on a row of its own */
 }
 
 /* A stick as a dot in a box: the centre is marked, and x/y are printed beside it. */
@@ -121,7 +141,7 @@ static void draw_panel(const input_device *d, int n, int focus, const char *leav
         ui_color(C_WHITE, true);
         ui_field(top, 1, cols - 2, "%s (port %d)", x->name, x->port + 1);
         ui_reset();
-        draw_buttons(top + 2, 1, x->held);
+        draw_buttons(top + 2, 1, x);
         draw_stick(top + 5, 1, "Left stick", x->lx, x->ly);
         draw_stick(top + 5, 26, "Right stick", x->rx, x->ry);
         draw_trigger(top + 5 + BOXH + 3, 1, "L", x->lt);

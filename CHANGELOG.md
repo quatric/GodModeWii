@@ -52,6 +52,7 @@
 - Music player: + shows the visualizer on the whole screen with no text, and + or B goes back (B doesn't stop the song); − alone switches the channel pairs, and both are labeled. The visualizer's name has the bottom line to itself, so a MilkDrop preset's name is no longer cut off, and MilkDrop keeps its preset when the picture changes size.
 - Image viewer and music player: holding the left stick pans a big picture or scrubs through a song, as holding the D-pad does.
 - 3D model viewer: the keys take two lines, so the sticks fit: D-Pad/R stick/Point+A drag Rotate, L stick Move, +/- Zoom; then A Shading, 1 Next, 2 Anim or Info, B Close.
+- Controller test: each controller shows its own buttons (a GameCube pad's A B X Y Z L R Start, a Classic Controller's, a Nunchuk's Z and C on their own row); controllers without a table still show the Wii Remote buttons they work as.
 
 ## 0.23.0
 

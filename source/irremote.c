@@ -81,10 +81,7 @@ static u64 now_ms(void)
 
 /* ---------------------------------------------------------------- button names */
 
-typedef struct {
-    u32 bit;
-    const char *name;
-} btn;
+typedef pad_btn btn;
 
 /* A Wii Remote's power button: not a button bit (pressing it turns the remote off), so it gets one of its own */
 #define POWER_BIT 0x80000000u
@@ -146,8 +143,7 @@ static const btn gc_btns[] = {
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
-/* The names of a device's buttons; NULL when it has no table (any bit is then taken). */
-static const btn *buttons_of(int kind, bool ext, const char *ext_name, size_t *n)
+const btn *pad_buttons_of(int kind, bool ext, const char *ext_name, size_t *n)
 {
     if (ext) {
         if (!strcmp(ext_name, "Nunchuk")) return *n = COUNT(nunchuk_btns), nunchuk_btns;
@@ -185,7 +181,7 @@ static const char *kind_name(int kind)
 static void bind_label(const binding *b, char *out, size_t size)
 {
     size_t n;
-    const btn *t = buttons_of(b->kind, b->ext, b->ext_name, &n);
+    const btn *t = pad_buttons_of(b->kind, b->ext, b->ext_name, &n);
     const char *dev = b->ext ? b->ext_name : kind_name(b->kind);
     for (size_t i = 0; t && i < n; i++)
         if (t[i].bit == b->bit) {
@@ -202,7 +198,7 @@ static void bind_label(const binding *b, char *out, size_t size)
 static u32 bindable(int kind, bool ext, const char *ext_name, u32 pressed)
 {
     size_t n;
-    const btn *t = buttons_of(kind, ext, ext_name, &n);
+    const btn *t = pad_buttons_of(kind, ext, ext_name, &n);
     if (!t && ext)
         return 0; /* an extension we have no names for (Guitar, Drums...): left alone */
     for (int i = 0; i < 32; i++) {
