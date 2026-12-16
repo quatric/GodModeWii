@@ -38,6 +38,8 @@ bool input_cancel_held(void);
  * "hold B to stop" and the prompt opens again at once. */
 void input_wait_cancel_release(void);
 bool input_dpad_held(void);
+/* Whether the left stick moves like the D-pad (on by default); a screen that reads the sticks itself turns it off. */
+void input_stick_dpad(bool on);
 
 /* The console's Power / Reset / Eject buttons as a controller (see input.c): mode 0 auto (no controller
  * connected), 1 always, 2 off; saved on the SD card. */
