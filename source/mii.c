@@ -13,6 +13,7 @@
 #include <png.h>
 #include <wiiuse/wpad.h>
 
+#include "app.h"
 #include "mii.h"
 #include "ui.h"
 #include "input.h"
@@ -766,7 +767,7 @@ static void mii_sources(const char *path, bool remotes)
             snprintf(title, sizeof(title), "WII REMOTE %d", r - 1);
             mii_list(SRC_REMOTE, NULL, r - 2, title);
         }
-        ui_clear();                      /* a message box ("...is empty") leaves its window behind otherwise */
+        app_redraw();                    /* the menu sits over the list again, as it did the first time */
     }
 }
 

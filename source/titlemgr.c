@@ -77,15 +77,37 @@ static u8 *slurp(const char *path, u32 max, u32 *len)
     return b;
 }
 
-/* UTF-16BE to plain text; letters outside ASCII become '?' */
+/* One UTF-16 unit as UTF-8 (3 bytes at most); returns the length. */
+static int utf8_of(u16 c, char *out)
+{
+    if (c < 0x80) {
+        out[0] = (char)c;
+        return 1;
+    }
+    if (c < 0x800) {
+        out[0] = (char)(0xC0 | c >> 6);
+        out[1] = (char)(0x80 | (c & 0x3F));
+        return 2;
+    }
+    out[0] = (char)(0xE0 | c >> 12);
+    out[1] = (char)(0x80 | (c >> 6 & 0x3F));
+    out[2] = (char)(0x80 | (c & 0x3F));
+    return 3;
+}
+
+/* UTF-16BE to plain text through ui_ascii, so accents drop as they do on every other screen; other scripts become '?' */
 static void u16_text(char *out, size_t n, const u8 *p, int chars)
 {
+    char utf8[3 * 42 + 1];
     size_t o = 0;
-    for (int i = 0; i < chars && o + 1 < n; i++) {
+    for (int i = 0; i < chars && o + 3 < sizeof(utf8); i++) {
         u16 c = be16p(p + i * 2);
         if (!c) break;
-        out[o++] = c == '\n' ? ' ' : c < 0x20 ? ' ' : c < 0x7F ? (char)c : '?';
+        o += utf8_of(c < 0x20 || c == 0x7F ? ' ' : c, utf8 + o);
     }
+    utf8[o] = 0;
+    ui_ascii(out, n, utf8);
+    o = strlen(out);
     while (o && out[o - 1] == ' ') o--;
     out[o] = 0;
 }
@@ -121,14 +143,16 @@ static void read_title(title_t *t, const char *dir)
             else if (!(type & 0x4000)) t->contents = false;          /* a DLC piece may be absent */
             if (be16p(r + 4) == 0) { c0 = cid; have_c0 = true; }
         }
-        /* a channel's name: the English one in the IMET header of content 0 */
+        /* the English name in content 0's IMET header: at 0x40, or at 0x80 when a build tag comes first (most channels) */
         if (have_c0 && TID_HI(t->tid) != 0x00010005) {
             snprintf(p, sizeof(p), "%s/content/%08x.app", dir, (unsigned)c0);
             vfs_file f;
             if (vfs_open_read(&f, p)) {
-                u8 *h = memalign(32, 0x100);
-                if (h && vfs_read(&f, h, 0x100) == 0x100 && !memcmp(h + 0x40, "IMET", 4))
-                    u16_text(t->name, sizeof(t->name), h + 0xB0, 42);
+                u8 *h = memalign(32, 0x200);
+                if (h && vfs_read(&f, h, 0x200) == 0x200) {
+                    int at = !memcmp(h + 0x40, "IMET", 4) ? 0x40 : !memcmp(h + 0x80, "IMET", 4) ? 0x80 : 0;
+                    if (at) u16_text(t->name, sizeof(t->name), h + at + 0x70, 42);
+                }
                 free(h);
                 vfs_close(&f);
             }

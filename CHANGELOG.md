@@ -23,6 +23,14 @@
 - Console has "Titles on the Wii": the channels, game channels, DLC and game saves on the NAND with their sizes. A title can be deleted, and before anything is deleted the title is saved as a WAD and its save copied, to the SD card or a USB drive; nothing is deleted unless both backups were made and there is room for them. IOS, the Wii Menu, system channels and the Homebrew Channel can't be deleted.
 - "Titles on the Wii" can move a channel to the SD card: it becomes the Wii Menu's own SD card package and runs from the SD Card Menu, and its save stays on the Wii. If the SD card is too full it says how much is needed and changes nothing. A moved channel can be moved back.
 - HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does, and the region inside it by number (Wii Settings can't set a region for a country from another region). Only those two numbers in SYSCONF change, with a backup on the SD card.
+- WiiLink installer: the WiiLink Patcher's server (patcher.wiilink24.com) is trusted, so its tickets, TMDs and patches download (libwiiupdate now trusts GTS Root R4).
+- FTP server: the screensaver stays off while the server runs, since drawing it slowed transfers down.
+- HOME menu: the Console item is "Console (info, tests, installers)".
+- HOME menu: "Set the clock from the internet", "Change the country (AnyGlobe Changer)" and "Mark the connection as tested" moved from Settings to Tools.
+- Titles on the Wii: channels show their names; the name was looked for at 0x40 of content 0, but most channels have it at 0x80.
+- Titles on the Wii: accented letters in channel names show as plain letters (My Pokemon Ranch) instead of ?.
+- Miis: coming back from a Mii list, the Miis menu sits over the drive list again instead of on a black screen.
+- Homebrew Channel icon: GodModeWii's ASCII-art logo from the start-up screen, in cyan outline.
 
 ## 0.23.0
 
