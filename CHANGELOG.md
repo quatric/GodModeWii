@@ -46,6 +46,18 @@
 - Disc drive: swapping a DVD for another disc reads the new one; the DVD's disc.iso stayed and opening it retried a mount over and over.
 - Set the clock from the internet: when no time server answers, the time comes from the Date header of Nintendo's update server, which the Wii reaches over plain HTTP.
 - Loading screens: 1 and 2 page the tips during WiiLink and update downloads and while the drives are mounted at start-up; before, the press was only seen when the status line changed.
+- FTP server: Read/write is the first choice and the one already selected, with Read-only below it.
+- Menus and lists: the left analog stick (GameCube, Classic Controller, Nunchuk and other pads) moves like the D-pad, including the repeat when held.
+- 3D model viewer: the right stick turns the model and the left stick moves the view, as in GodModeU; + and − still zoom.
+- Controller test: the bar for holding HOME to leave is drawn on the hint line, no longer over the raw buttons on 4:3 TVs.
+- Music player: + shows the visualizer on the whole screen with no text, and + or B goes back (B doesn't stop the song); − alone switches the channel pairs, and both are labeled. The visualizer's name has the bottom line to itself, so a MilkDrop preset's name is no longer cut off, and MilkDrop keeps its preset when the picture changes size.
+- Image viewer and music player: holding the left stick pans a big picture or scrubs through a song, as holding the D-pad does.
+- 3D model viewer: the keys take two lines, so the sticks fit: D-Pad/R stick/Point+A drag Rotate, L stick Move, +/- Zoom; then A Shading, 1 Next, 2 Anim or Info, B Close.
+- Controller test: each controller shows its own buttons (a GameCube pad's A B X Y Z L R Start, a Classic Controller's, a Nunchuk's Z and C on their own row); controllers without a table still show the Wii Remote buttons they work as.
+- Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
+- Drive list and file browser: the hint names Start for the system menu while a GameCube controller is plugged in (HOME/Start with a Wii Remote too).
+- Titles on the Wii: a channel whose files are gone but whose record and ticket stay (what the Wii Menu's own channel delete leaves) says so in the list, and can have that leftover record removed.
+- Tips: 60 reworded in plainer words, with menu names that match the screens (the clock is in HOME > Tools now) and Quick install's "three tries in all"; a duplicate clock tip is gone.
 
 ## 0.23.0
 
