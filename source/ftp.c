@@ -50,6 +50,7 @@
 #define LIST_CHUNK      (32 * 1024)
 #define SEND_BURST      4             /* sends per pump while the socket stays writable */
 #define RECV_FLUSH_MIN  (32 * 1024)   /* write to storage once this much has arrived */
+#define DATA_POLL_MS    5
 #define CTL_IDLE_MS     (5 * 60 * 1000)
 #define DATA_IDLE_MS    (30 * 1000)
 #define DATA_WAIT_MS    (20 * 1000)
@@ -1329,6 +1330,29 @@ static bool pump_session(sess_t *s)
 
 static u64 inst_last_draw;
 
+/* While a transfer runs, waits up to DATA_POLL_MS for one of its sockets instead of a whole frame; false when none runs. */
+static bool wait_data(void)
+{
+    struct pollsd sds[MAX_SESS * 2];
+    int n = 0;
+    for (int i = 0; i < MAX_SESS; i++) {
+        sess_t *s = &S[i];
+        if (!s->used || s->ts == T_NONE)
+            continue;
+        sds[n++] = (struct pollsd){ s->ctl, POLLIN, 0 };
+        if (s->ts == T_ACCEPT)
+            sds[n++] = (struct pollsd){ s->pasv, POLLIN, 0 };
+        else if (s->ts == T_RECV_FILE || s->ts == T_LINGER)
+            sds[n++] = (struct pollsd){ s->ds, POLLIN, 0 };
+        else
+            sds[n++] = (struct pollsd){ s->ds, POLLOUT, 0 };
+    }
+    if (!n)
+        return false;
+    net_poll(sds, n, DATA_POLL_MS);
+    return true;
+}
+
 static bool install_progress(const char *file, u64 done, u64 total)
 {
     u64 t = now_ms();
@@ -1569,7 +1593,7 @@ bool ftp_run(bool read_write, int install_mode)
             continue;
         }
 
-        u32 btn = progress ? input_poll_nowait() : DetectInput(IN_DOWN);
+        u32 btn = (progress || wait_data()) ? input_poll_nowait() : DetectInput(IN_DOWN);
         if (btn & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) {
             bool busy = false;
             for (int i = 0; i < MAX_SESS; i++)
