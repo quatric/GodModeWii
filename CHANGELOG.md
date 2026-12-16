@@ -31,6 +31,20 @@
 - Titles on the Wii: accented letters in channel names show as plain letters (My Pokemon Ranch) instead of ?.
 - Miis: coming back from a Mii list, the Miis menu sits over the drive list again instead of on a black screen.
 - Homebrew Channel icon: GodModeWii's ASCII-art logo from the start-up screen, in cyan outline.
+- B in the Console menu goes back to "Console and system" instead of closing the HOME menu (HOME still closes it).
+- Patched IOS: an IOS whose ES module can't be read is listed as not checked (in yellow) instead of being counted as already patched, which made "Every IOS ... already patched" show on a Wii without them. d2x cIOS: when the only slots left are ones it won't overwrite, it says so instead of "or newer is in slots 248 to 251".
+- Console: "Install the original Homebrew Channel" installs FIX94's open-source build 1.1.4-1 from GitHub (checked against its SHA-256) in place of the installed Homebrew Channel, to go back from HBC Reborn.
+- Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel, and last Priiloader: its installer is downloaded from the Open Shop Channel and can be started as the wizard ends (skipped if Priiloader is already installed). Not available on a Wii mini or under Dolphin.
+- Loading screens: 1 and 2 go back and forth through the tips, and the one you pick stays for 8 seconds. It works on the splash screens that show progress (start-up, drive scans, disc reads, updates); a load that doesn't update its screen picks up the press at its next update.
+- Console: the WiiLink installer also offers the Wii Speak Channel with the WiiLink Patcher's Wiimmfi patch (your region's first), and the Photo Channel 1.1, unpatched, in whatever version Nintendo's server has.
+- Setting the clock from the internet (SNTP): the time request goes out on a connected socket, which hands IOS the server's address as the 8 bytes it takes. It was sent with a 16-byte address, the likely reason no time server answered.
+- WiiLink installer: when a channel's ticket can't be had, the message says whether the download failed, what came back wasn't a ticket, or the ticket was for another title, and which server it came from.
+- WiiLink installer: Photo Channel 1.1 downloads again; it asked Nintendo's server for the wrong title (HAZA instead of HAYA, 00010002-48415941).
+- Disc drive: swapping a DVD for another disc reads the new one; the DVD's disc.iso stayed and opening it retried a mount over and over.
+- Set the clock from the internet: when no time server answers, the time comes from the Date header of Nintendo's update server, which the Wii reaches over plain HTTP.
+- Loading screens: 1 and 2 page the tips during WiiLink and update downloads and while the drives are mounted at start-up; before, the press was only seen when the status line changed.
+- Tips: 60 reworded in plainer words, with menu names that match the screens (the clock is in HOME > Tools now) and Quick install's "three tries in all"; a duplicate clock tip is gone.
+- Install patched IOS: the scan's tip no longer shows behind the list of IOS to install.
 
 ## 0.23.0
 

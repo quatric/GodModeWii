@@ -215,6 +215,7 @@ void ui_goto(int row, int col)
 static int cur_bg = -1;
 static int cur_fg = C_WHITE;
 static bool cur_bold;
+static bool tip_up;                                     /* a splash with its tip is on screen (ui_clear ends it) */
 
 /* the footer hint lines ("A Open  B Back ..."), kept so the pointer can click them (see ui_hint_update) */
 static struct { bool on; int col; int fg; bool bold; char text[120]; } hint[2];
@@ -226,6 +227,7 @@ void ui_clear(void)
     hints_forget();
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
+    tip_up = false;
     printf("\x1b[0m\x1b[2J");
 }
 
@@ -988,121 +990,121 @@ bool ui_text_edit(const char *title, char *buf, int maxlen)
 
 /* One tip under the logo, a different one each time the splash is drawn (start-up, drive scans, disc reads). */
 static const char *const TIPS[] = {
-    "HOME opens the menu: drives, discs, saves, console, settings.",
-    "2 on a file or folder opens its actions menu.",
+    "Press HOME to open the menu for drives, discs, saves, console and settings.",
+    "Press 2 on a file or folder to open its Actions menu.",
     "Hold B to cancel a copy; half-written files are cleaned up.",
     "Press 1 and 2 together to save a screenshot as a PNG.",
+    "While something loads, 1 and 2 go back and forth through these tips.",
     "Screenshots are saved in GodModeWii/screenshots/ on the card.",
     "Multi-select files, then copy, cut or delete them all at once.",
     "Select all, deselect all and invert selection are in Actions > Select.",
     "Info on a folder shows its total size; disk usage lists what takes the most space.",
-    "Disk usage draws a share bar for each entry in a folder.",
-    "Text and hex editors only write your edits when you save.",
-    "Hex compare shows a file against the clipboard file, side by side.",
-    "Hex compare draws the bytes that differ in red.",
-    "Zip files and folders from Actions > More.",
+    "Disk usage gives each item in a folder a bar and a percentage of the folder's total.",
+    "The text editor and hex editor (for raw bytes) only write your edits when you save.",
+    "Copy a file, then pick another and use Actions > View / edit > Compare with the copied file (hex).",
+    "The hex comparison puts both files side by side and draws the bytes that differ in red.",
+    "To zip a file, a folder or your marked items, use Actions > More.",
     "Archives open like folders: zip, 7z, RAR, U8, RARC and more.",
     "The app looks inside a file to pick the right viewer, so a wrong file name does not matter.",
-    "Disc images open like folders: ISO, GCM, WBFS, CISO, RVZ, WIA.",
-    "WADs open like folders, decrypted, so you can look inside them.",
-    "BootMii nand.bin and content.bin browse decrypted, too.",
-    "BRRES, J3D and other 3D models can be viewed, lit and textured.",
-    "Images open in every GX format, PNG, JPEG, WebP, GIF and more.",
-    "Banners and layouts (BRLYT) play their BRLAN animations.",
+    "Disc images (ISO, GCM, WBFS, CISO, RVZ, WIA) open like folders.",
+    "WADs (Wii installer files) open like folders, decrypted, so you can look inside them.",
+    "BootMii backups (nand.bin) and content.bin files also open like folders, decrypted.",
+    "3D models (BRRES, J3D and more) open in a viewer with lighting and textures.",
+    "Images open in every GX (Wii graphics) format, plus PNG, JPEG, WebP, GIF and more.",
+    "Wii banners and layouts (BRLYT) play their animations (BRLAN).",
     "The audio player fast-forwards and rewinds.",
-    "Tracker modules (.mod, .s3m, .xm, .it) play right in the browser.",
-    "MIDI files play through SoundFonts.",
+    "Tracker music files (.mod, .s3m, .xm, .it) play right in the file browser.",
+    "MIDI files play through SoundFonts (banks of instrument sounds).",
     "Mobiclip, THP and Flipnote videos play with sound.",
-    "Title info shows the ID, version, IOS and region of WADs and titles.",
+    "Title info shows the ID, version, IOS (system software) and region of WADs and titles.",
     "Copying from a disc carries on past read errors and lists bad sectors.",
     "Files marked read-only on a card can still be deleted.",
     "Point at the hints along the bottom and press A to use them.",
-    "Up to 8 USB volumes work at once, hubs and card readers included.",
+    "Up to 8 USB drives or partitions work at once, hubs and card readers included.",
     "FAT, FAT32, exFAT and NTFS drives can be read and written.",
-    "ext2/3/4, HFS+, APFS, XFS, OpenZFS and WFS drives open read-only.",
+    "Linux, Mac and Wii U drives (ext2/3/4, HFS+, APFS, XFS, OpenZFS, WFS) open read-only.",
     "Disk images and drive partitions open like folders.",
     "GameCube memory cards can be copied to and from as .gci files.",
-    "Wii U USB drives are read with the keys saved by GodModeU.",
+    "Wii U USB drives are read with the keys saved by GodModeU, the Wii U app.",
     "keys:/ is a drive that holds your console's keys.",
-    "Install WADs to the NAND, an emulated NAND or the SD card.",
+    "Install WADs to the NAND (the Wii's internal storage), an emulated NAND or the SD card.",
     "Before a WAD is installed, it is checked for anything that could brick your Wii.",
-    "neek2o, uneek, WiiFlow and Dolphin NAND layouts all work.",
-    "WADs can be installed to the SD card as content.bin (wad2bin).",
-    "Older DLC, like Rock Band 2's, can use a null key.",
+    "An emulated NAND (Wii storage on a card or drive) can use neek2o, uneek, WiiFlow or Dolphin layouts.",
+    "WADs can go to the SD card as content.bin (wad2bin), using none of the Wii's internal storage.",
+    "When DLC (downloadable content) goes to the SD card, older games like Rock Band 2 can use a null key.",
     "DLC WADs with missing pieces can still be installed.",
     "A DLC WAD can be split into one small WAD per song.",
     "Install Wii Menu themes (.csm, .mym); backups are made first.",
     "A .mym can be turned into a .csm without touching the NAND.",
-    "Launching a .dol or .elf passes along its meta.xml arguments.",
-    "Favorite apps: Actions > More > Add to HOME menu favorites.",
+    "Launching a .dol or .elf app gives it any arguments listed in its meta.xml.",
+    "To add a favorite app to the HOME menu, use Actions > More > Add to HOME menu favorites.",
     "Programs made for Wii development consoles also run on a normal Wii.",
     "Boot a Wii game disc with TinyLoad from the Discs menu.",
-    "Dump a disc to ISO: GameCube, Wii, DVD-Video and CD.",
+    "Dump (copy) a GameCube, Wii, DVD-Video or CD disc to an ISO file.",
     "A dump shows a percentage while it runs.",
     "Dual layer Wii discs can be dumped as well.",
-    "Dumps can be split into parts for FAT32 drives.",
-    "A clean dump can be checked against Redump's database.",
-    "Redump's datfile is downloaded once and kept on the card.",
+    "Dumps can be split into parts, because FAT32 drives can't hold files over 4 GB.",
+    "A clean dump (one with no read errors) can be checked against Redump's database.",
+    "Redump's datfile (its list of known-good dumps) is downloaded once and kept on the card.",
     "Copy a disc straight to a blank DVD-R in a USB burner.",
     "Burn a dumped ISO to a DVD-R in a USB burner.",
-    "Quick actions are dumps set up your way; the file is on the card.",
-    "Saves are never deleted, and are backed up before a title installs.",
+    "Quick actions are disc dumps with your settings saved, in quick_actions.txt on the card.",
+    "Installing a WAD never deletes your saves, and they are backed up first.",
     "Export all saves as folders or data.bin files.",
     "A data.bin save can be imported even for a never-started game.",
-    "Back up the whole NAND as a BootMii nand.bin, no BootMii needed.",
+    "Back up the whole NAND (the Wii's internal storage) as a BootMii nand.bin, no BootMii needed.",
     "You can also back up only the console keys.",
-    "The Console menu shows your Wii's model, region and serial number, and its boot1 and boot2 info.",
-    "setting.txt can be edited; it is backed up first.",
-    "Console menu: install or update HBC Reborn from GitHub.",
-    "Console menu: install the GodModeWii channel for Wii or vWii.",
-    "Console menu: install d2x cIOS in one go over the network.",
-    "Console menu: scan which IOS you have, then install the patched ones you are missing.",
+    "The Console menu shows your Wii's model, region, serial number and boot1/boot2 (startup code) info.",
+    "You can edit setting.txt (your Wii's region, model and serial number); it is backed up first.",
+    "In the Console menu, you can install or update HBC Reborn (the Homebrew Channel) from GitHub.",
+    "In the Console menu, install the GodModeWii channel (a Wii Menu icon) for Wii or vWii.",
+    "In the Console menu, install the d2x cIOS (a custom IOS for homebrew) in one go over the network.",
+    "In the Console menu, scan which IOS (system software) you have, then install the missing patched ones.",
     "Hold B to stop the disc stress test.",
-    "The GPU stress test looks for dots on old consoles.",
-    "GPU test: 2 goes to the previous pattern, 1 holds this one.",
+    "The GPU stress test draws patterns so you can watch the screen for dots, which some old consoles show.",
+    "In the GPU test, press 2 for the previous pattern or 1 to stay on this one.",
     "The RAM test writes patterns over free memory and reads them back.",
     "The drive info screen shows your disc drive's firmware ID.",
-    "FTP server: pick Read-only to just browse and download.",
-    "FTP read/write can unpack uploaded archives to install apps.",
+    "The FTP server lets your computer reach the Wii's files. Pick Read-only to just browse and download.",
+    "In FTP Read/write mode, the server can unpack uploaded archives to install apps.",
     "FTP and Wiiload only accept connections from your home network, not the internet.",
     "Wiiload lets you send apps, WADs and files from your computer to the Wii.",
-    "Miis: browse the plaza, the Parade and the ten Miis on each remote.",
+    "In Miis, browse the plaza, the Mii Parade (Miis your Wii has met) and the ten Miis on each Wii Remote.",
     "A Mii can be shown as a QR code for Mii Maker on a 3DS or Wii U.",
-    "Gold pants: press - in Miis to make a Mii special or normal.",
+    "In Miis, press Minus (-) on a Mii and pick Gold pants on / off to make it special or normal.",
     "A whole folder of Mii files can be imported at once.",
     "Sketchpad works with a pointer, mouse, pen tablet or uDraw tablet.",
     "Voice memos record with a Wii Speak or a USB microphone.",
-    "The IR remote sends TV, receiver and set-top box codes.",
-    "Set the clock from the internet (SNTP); adjust the time zone.",
+    "The IR remote tool turns the Wii's sensor bar into a remote for your TV, receiver or set-top box.",
     "Boot BootMii or Priiloader's menu from HOME > Exit / power.",
-    "The clock in the top bar tells the time in the browser.",
+    "The top bar has a clock, so you can check the time while you browse.",
     "The alarm clock beeps and flashes the disc slot light.",
-    "The sleep timer plays white noise for 15 to 90 minutes.",
+    "The alarm clock also has a Sleep timer that plays white noise for 15 to 90 minutes.",
     "This app comes bundled with a scientific calculator.",
     "Settings has color themes; pick one that suits your screen.",
     "Sound effects and the disc slot light can each be turned off.",
     "Settings > Screensaver sets when the screen saver starts.",
-    "Settings > Check for updates now looks for a new version by hand.",
+    "Settings > Check for updates now looks for a new version whenever you ask.",
     "Update checks run in the background, so you can start the app fast.",
-    "The NAND is locked behind a Konami code, unless you allow it always.",
+    "The NAND (internal storage) stays locked until you enter the Konami code, unless Risky Mode is always on.",
     "The brick guard refuses changes that would certainly brick the Wii.",
-    "The colored tag on the top bar shows how much the app is allowed to change.",
+    "The colored tag in the top bar (SAFE, UNLOCKED, CONSOLE DATA or FORCED) shows how much the app is allowed to change.",
     "All four Wii Remotes and four GameCube pads can be used at once.",
     "Classic Controller, keyboard, PS3 pad and Wii U GamePad all work.",
-    "The console's own buttons work the menus when no controller is on.",
+    "With no controller connected, you can use the Wii's own Power and Reset buttons in the menus.",
     "GodModeWii works on a Wii U in vWii mode.",
-    "Tools can format a drive as FAT32 for HBC.",
-    "Drop an app archive on Wiiload or FTP and it installs to apps/.",
-    "Back up installed titles as WADs the way YABDM does.",
+    "If the Homebrew Channel can't read your drive, HOME > Tools can format it as FAT32.",
+    "Send an app archive (.zip, .7z or .rar) with Wiiload or FTP and it installs to apps/.",
+    "Actions > More > Back up as WAD saves an installed title as a WAD, the way YABDM does.",
     "Press A on a drive to open it; B goes back up.",
     "A hint along the bottom doubles as a button: point and press A.",
-    "Back up your NAND first: changing it can brick the console.",
-    "Console > Controller battery levels shows each remote's battery as a percentage.",
+    "Back up your NAND (the Wii's internal storage) first, because changing it can brick the console.",
+    "In the Console menu, Controller battery levels shows each remote's battery as a percentage.",
     "This tip is a bit of a secret: try the Konami code on the list of drives.",
     "Quick install in the Console menu downloads Priiloader, Homebrew Browser and more for you.",
     "Hold B to stop a download.",
     "Try marking a file named Mark.",
-    "A dropped download in Quick install is tried again up to three times.",
+    "If a download drops in Quick install, it is tried up to three times in all.",
     "NAND backups are saved in GodModeWii/nand on your card.",
     "NAND backups are named after your console's serial number, like the keys backup.",
     "Disc dumps and their info files are saved in GodModeWii/dumps.",
@@ -1117,10 +1119,10 @@ static const char *const TIPS[] = {
     "Try making a folder named pride and see what happens.",
     "The info file beside a dump lists every sector the drive could not read.",
     "Copy, cut and paste work between drives, for example from USB to the SD card.",
-    "Set the clock from the internet in the HOME menu, then adjust the time zone to match yours.",
+    "When you set the clock from the internet (HOME > Tools), you can pick a different time zone first.",
     "Point your Wii Remote at the screen and press A to click an item.",
     "Keep a copy of your NAND backup somewhere other than the Wii's SD card.",
-    "The Quick install app list is fetched fresh each time, so it is never out of date.",
+    "Quick install downloads its app list fresh each time, so it is never out of date.",
     "Some tips are hints, not instructions. Try things.",
     "The Homebrew Browser in Quick install lets you download more apps right on the Wii.",
     "You can look inside a zip file without unpacking it: open it like a folder.",
@@ -1186,6 +1188,65 @@ const char *ui_spell(const char *us)
     return o;
 }
 
+/* The tip on the splash. A progress screen redraws often, so the tip holds still for 8 seconds; 1 and 2 page
+ * through them by hand (#31) while a load updates the splash. */
+#define N_TIPS (sizeof(TIPS) / sizeof(TIPS[0]))
+static unsigned tip;                                    /* 1-based, 0 before the first splash */
+static u64 tip_at;
+static int tip_row;
+static bool tip_two;                                    /* the tip on screen takes two rows */
+static int busy_depth;                                  /* the loading box (below) covers the tip */
+static bool busy_shown;
+
+static void tip_draw(bool advance)
+{
+    u64 now = ticks_to_millisecs(gettime());
+    if (!tip) tip = (unsigned)(now / 7) % N_TIPS + 1;
+    else if (advance && now - tip_at >= 8000) tip++;
+    if (!tip_at || (advance && now - tip_at >= 8000)) tip_at = now;
+    const char *t = TIPS[(tip - 1) % N_TIPS];
+    char l1[128], l2[128] = "";
+    char tl[128];
+    localize(tl, sizeof tl, t);
+    snprintf(l1, sizeof l1, "Tip: %s", tl);
+    int lim = g_cols - 4;
+    if ((int)strlen(l1) > lim) {                        /* too long for one row: break at a space */
+        int k = lim;
+        while (k > 0 && l1[k] != ' ') k--;
+        snprintf(l2, sizeof l2, "%s", l1 + k + 1);
+        l1[k] = '\0';
+    }
+    ui_color(C_MAGENTA, true);
+    ui_field(tip_row, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
+    if (l2[0] || tip_two) ui_field(tip_row + 1, 0, g_cols - 1, "%*s%s", l2[0] ? (g_cols - (int)strlen(l2)) / 2 : 0, "", l2);
+    tip_two = l2[0] != 0;
+    ui_reset();
+}
+
+/* 1 and 2 on a splash that a load keeps redrawing: the previous or the next tip, held for another 8 seconds. Only
+ * what calls this, ui_busy_tick or ui_splash_status during the load gets here, so a load that doesn't redraw reacts
+ * at its next redraw. */
+void ui_tip_keys(void)
+{
+    static u64 last;
+    if (!tip_up || !tip || (busy_depth && busy_shown)) return;
+    u64 now = ticks_to_millisecs(gettime());
+    if (now - last < 30) return;
+    last = now;
+    u32 k = input_loading_keys();
+    if (!k) return;
+    unsigned cur = (tip - 1) % N_TIPS;
+    cur = (k & WPAD_BUTTON_2) ? (cur + 1) % N_TIPS : (cur + N_TIPS - 1) % N_TIPS;
+    tip = cur + 1;
+    tip_at = now;
+    int sbg = cur_bg, sfg = cur_fg;
+    bool sbold = cur_bold;
+    tip_draw(false);
+    ui_color(sfg, sbold);
+    if (sbg >= 0) ui_bg(sbg);
+    fflush(stdout);
+}
+
 void ui_splash(const char *status) { ui_splash_gap(status, 0); }
 
 /* gap: extra rows between the status line and the tip, for a screen that writes its own lines under the status */
@@ -1207,27 +1268,10 @@ void ui_splash_gap(const char *status, int gap)
     }
     ui_reset();
     ui_field(r + 7, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
-    static unsigned tip = 0;
-    static u64 tip_at;                                  /* a progress screen redraws often: the tip holds still */
-    u64 now = ticks_to_millisecs(gettime());
-    if (!tip) tip = (unsigned)(now / 7) % (sizeof(TIPS) / sizeof(TIPS[0])) + 1;
-    else if (now - tip_at >= 8000) tip++;
-    if (!tip_at || now - tip_at >= 8000) tip_at = now;
-    const char *t = TIPS[(tip - 1) % (sizeof(TIPS) / sizeof(TIPS[0]))];
-    char l1[128], l2[128] = "";
-    char tl[128];
-    localize(tl, sizeof tl, t);
-    snprintf(l1, sizeof l1, "Tip: %s", tl);
-    int lim = g_cols - 4;
-    if ((int)strlen(l1) > lim) {                        /* too long for one row: break at a space */
-        int k = lim;
-        while (k > 0 && l1[k] != ' ') k--;
-        snprintf(l2, sizeof l2, "%s", l1 + k + 1);
-        l1[k] = '\0';
-    }
-    ui_color(C_MAGENTA, true);
-    ui_field(r + 10 + gap, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
-    if (l2[0]) ui_field(r + 11 + gap, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l2)) / 2, "", l2);
+    tip_row = r + 10 + gap;
+    tip_two = false;
+    tip_draw(true);
+    tip_up = true;
     ui_reset();
 }
 
@@ -1235,6 +1279,7 @@ void ui_splash_gap(const char *status, int gap)
  * stay as they are (ui_splash clears the whole screen, which shows on a TV as the tip flashing at every step). */
 void ui_splash_status(const char *status)
 {
+    ui_tip_keys();
     ui_reset();
     ui_field(g_rows / 2 + 1, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
 }
@@ -1311,6 +1356,7 @@ static void busy_draw(void)
 
 void ui_busy_tick(void)
 {
+    ui_tip_keys();
     if (!busy_depth) return;
     u64 now = gettime();
     if (ticks_to_millisecs(now - busy_start) < 400) return;         /* quick loads show nothing */

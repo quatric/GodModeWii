@@ -12,6 +12,8 @@
 #include "nanddump.h"
 #include "iospatch.h"
 #include "hbcreborn.h"
+#include "setupwiz.h"
+#include "launch.h"
 #include "quickinstall.h"
 #include <input_wii.h>
 #include "cios.h"
@@ -260,7 +262,7 @@ static void battery_show(void)
     ui_message("CONTROLLER BATTERY", C_CYAN, m);
 }
 
-void sysinfo_run(void)
+bool sysinfo_run(void)
 {
     int sel = 0;
     for (;;) {
@@ -268,7 +270,9 @@ void sysinfo_run(void)
             "Show console info (model, region, boot2)",
             "Check boot1 / boot2 (reads the NAND chip)",
             "Edit setting.txt (region, model, serial)",
+            "Set up this Wii, step by step (cIOS, IOS, HBC, Priiloader...)",
             "Install / update HBC Reborn (latest, from GitHub)",
+            "Install the original Homebrew Channel (1.1.4, FIX94)",
             "Install the GodModeWii channel (forwarder, from GitHub)",
             "Quick install apps (Priiloader, Homebrew Browser, ...)",
             "Controller battery levels",
@@ -285,11 +289,12 @@ void sysinfo_run(void)
             "NAND write test (Risky Mode)",
             "Titles on the Wii (delete, move to the SD card)",
         };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, true, true, !g_is_dolphin,
-                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true, !g_is_vwii, true, !g_is_dolphin };
+        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, !g_is_dolphin, true, true, true, true, true,
+                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true,
+                      !g_is_vwii, true, !g_is_dolphin };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 19, sel, "A Select   B Back");
-        if (r < 0) return;
+        int r = ui_menu_ex("CONSOLE", items, on, 21, sel, "A Select   B Back");
+        if (r < 0) return r == UI_MENU_HOME;
         sel = r;
         if (r == 0) {
             ui_clear();                         /* the Console menu would show through behind the info box */
@@ -302,34 +307,39 @@ void sysinfo_run(void)
         } else if (r == 2) {
             setting_editor();
         } else if (r == 3) {
-            hbcreborn_install();
+            setupwiz_run();
+            if (launch_pending()) return true;  /* Priiloader's installer: leave the menus so it can start */
         } else if (r == 4) {
-            gmw_forwarder_install();
+            hbcreborn_install();
         } else if (r == 5) {
-            quickinstall_run();
+            hbc_original_install();
         } else if (r == 6) {
-            battery_show();
+            gmw_forwarder_install();
         } else if (r == 7) {
-            cios_install();
+            quickinstall_run();
         } else if (r == 8) {
-            ios_patched_install();
+            battery_show();
         } else if (r == 9) {
-            wiilink_install();
+            cios_install();
         } else if (r == 10) {
-            sysch_restore();
+            ios_patched_install();
         } else if (r == 11) {
-            discdump_stress_test();
+            wiilink_install();
         } else if (r == 12) {
-            gputest_run();
+            sysch_restore();
         } else if (r == 13) {
-            memtest_run();
+            discdump_stress_test();
         } else if (r == 14) {
-            safezone_run();
+            gputest_run();
         } else if (r == 15) {
-            padtest_run();
+            memtest_run();
         } else if (r == 16) {
-            drive_info();
+            safezone_run();
         } else if (r == 17) {
+            padtest_run();
+        } else if (r == 18) {
+            drive_info();
+        } else if (r == 19) {
             nand_test_menu();
         } else {
             titlemgr_run();

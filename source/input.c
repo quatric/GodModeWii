@@ -157,11 +157,24 @@ u32 input_poll_nowait(void)
     return detect(IN_DOWN, false);
 }
 
+static volatile u32 reader_keys;                /* 1 and 2 the reader thread saw, until a loading screen takes them */
+static volatile bool reader_on;
+
+void input_reader_live(bool on)
+{
+    reader_on = on;
+    reader_keys = 0;
+}
+
 /* For the start-up code reader, which runs in its own small thread: no cursor, hint or alarm work. */
 u32 input_poll_raw(void)
 {
     INPUT_Update();
-    return INPUT_ButtonsDown();
+    u32 down = INPUT_ButtonsDown();
+    u32 level = IRQ_Disable();
+    reader_keys |= down & (WPAD_BUTTON_1 | WPAD_BUTTON_2);
+    IRQ_Restore(level);
+    return down;
 }
 
 #define DPAD (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT)
@@ -198,6 +211,26 @@ u32 input_pressed(void)
 bool input_dpad_held(void)
 {
     return (INPUT_ButtonsHeld() & DPAD) != 0;
+}
+
+/* For a loading screen that pages through tips (#31): 1 or 2 just pressed, from the buttons held, so it works
+ * whoever else calls INPUT_Update during the load. Both at once give nothing (that's the screenshot shortcut). */
+u32 input_loading_keys(void)
+{
+    static u32 was;
+    const u32 both = WPAD_BUTTON_1 | WPAD_BUTTON_2;
+    if (reader_on) {                    /* that thread calls INPUT_Update; a second caller would race it */
+        u32 level = IRQ_Disable();
+        u32 k = reader_keys;
+        reader_keys = 0;
+        IRQ_Restore(level);
+        return k == both ? 0 : k;
+    }
+    INPUT_Update();
+    u32 held = INPUT_ButtonsHeld() & both;
+    u32 fresh = held & ~was;
+    was = held;
+    return held == both ? 0 : fresh;
 }
 
 bool input_cancel_held(void)

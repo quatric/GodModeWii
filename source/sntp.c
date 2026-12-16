@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <malloc.h>
 #include <time.h>
 #include <gccore.h>
@@ -42,13 +43,20 @@ static bool ask(u32 *utc2000)
         if (s < 0) continue;
         struct sockaddr_in a;
         memset(&a, 0, sizeof(a));
+        a.sin_len = 8;                          /* IOS takes an 8-byte address; net_sendto passed it as 16 bytes, the
+                                                   likely reason no server answered (#34) */
         a.sin_family = AF_INET;
         a.sin_port = htons(123);
         memcpy(&a.sin_addr, he->h_addr_list[0], 4);
         u8 pkt[48] = { 0x1B };                  /* LI 0, version 3, client */
         bool ok = false;
+        /* a connected UDP socket: the address is given once, the way net_connect hands it to IOS */
+        if (net_connect(s, (struct sockaddr *)&a, sizeof(a)) < 0) {
+            net_close(s);
+            continue;
+        }
         for (int tries = 0; tries < 3 && !ok; tries++) {
-            if (net_sendto(s, pkt, 48, 0, (struct sockaddr *)&a, sizeof(a)) != 48) break;
+            if (net_send(s, pkt, 48, 0) != 48) break;
             struct pollsd p = { s, POLLIN, 0 };
             if (net_poll(&p, 1, 2000) <= 0) continue;
             u8 r[48];
@@ -61,6 +69,65 @@ static bool ask(u32 *utc2000)
         if (ok) return true;
     }
     return false;
+}
+
+/* Seconds since 2000 for a UTC date (days from the civil calendar; newlib has no timegm). */
+static u32 utc_2000(int y, int mo, int d, int h, int mi, int sec)
+{
+    y -= mo <= 2;
+    int era = y / 400, yoe = y - era * 400;
+    int doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 730425;     /* 730425: 2000-03-01 → 2000-01-01 */
+    return (u32)days * 86400u + h * 3600 + mi * 60 + sec;
+}
+
+/* No NTP server answered (#34): the Date header of Nintendo's update server, which the Wii reaches over plain HTTP. */
+static bool ask_http(u32 *utc2000)
+{
+    static const char host[] = "nus.cdn.shop.wii.com";
+    struct hostent *he = net_gethostbyname(host);
+    if (!he || he->h_length != 4 || !he->h_addr_list || !he->h_addr_list[0]) return false;
+    s32 s = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
+    if (s < 0) return false;
+    struct sockaddr_in a;
+    memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET;
+    a.sin_port = htons(80);
+    memcpy(&a.sin_addr, he->h_addr_list[0], 4);
+    bool ok = false;
+    char buf[1024];
+    u32 got = 0;
+    if (net_connect(s, (struct sockaddr *)&a, sizeof(a)) >= 0) {
+        int rl = snprintf(buf, sizeof(buf), "HEAD / HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\n"
+                          "Connection: close\r\n\r\n", host);
+        if (net_send(s, buf, rl, 0) == rl) {
+            while (got < sizeof(buf) - 1) {
+                struct pollsd p = { s, POLLIN, 0 };
+                if (net_poll(&p, 1, 5000) <= 0) break;
+                s32 r = net_recv(s, buf + got, sizeof(buf) - 1 - got, 0);
+                if (r <= 0) break;
+                got += r;
+                buf[got] = '\0';
+                if (strstr(buf, "\r\n\r\n")) break;
+            }
+        }
+    }
+    net_close(s);
+    buf[got] = '\0';
+    static const char *const mon[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    for (char *l = strstr(buf, "\r\n"); l && !ok; l = strstr(l + 2, "\r\n")) {
+        int d, y, h, mi, sec;
+        char m[4];
+        if (strncasecmp(l + 2, "date:", 5) || sscanf(l + 7, " %*3s, %d %3s %d %d:%d:%d", &d, m, &y, &h, &mi, &sec) != 6)
+            continue;
+        for (int i = 0; i < 12; i++)
+            if (!strcmp(m, mon[i]) && y >= 2000 && y < 2136) {
+                *utc2000 = utc_2000(y, i + 1, d, h, mi, sec);
+                ok = true;
+            }
+    }
+    return ok;
 }
 
 /* IPL.CB in the SYSCONF image: a "long" item (type 5, as in libogc; 4 is a short) */
@@ -100,9 +167,10 @@ void sntp_run(void)
     if (!ftp_net_start()) { free(b); return; }
     ui_splash("Asking the time server...");
     u32 utc;
-    if (!ask(&utc)) {
+    if (!ask(&utc) && !ask_http(&utc)) {
         free(b);
-        ui_message(T, C_RED, "No time server answered (pool.ntp.org, time.google.com, time.cloudflare.com).");
+        ui_message(T, C_RED, "No time server answered (pool.ntp.org, time.google.com, time.cloudflare.com, nor "
+                   "Nintendo's update server).");
         return;
     }
     /* the zone in use: how far the Wii's clock is from UTC, to the nearest 15 minutes */

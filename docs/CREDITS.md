@@ -42,6 +42,8 @@
   by Rich Geldreich (MIT) inside.
 * **[libwiiosk](https://github.com/quatric/libwiiosk)** (quatric, zlib) — the on-screen keyboard that + opens in a text field.
 * **[projectM](https://github.com/projectM-visualizer/projectm)** 2.0.1 (LGPL-2.1-or-later) with Scanff's GX renderer from **[WiiRadio](https://github.com/scanff/wiiradio)** (GPL), as **[WiiJukebox](https://github.com/cmyksoda/wiijukebox)** (cmyksoda, GPL-3.0) builds it — the audio player's MilkDrop visualizer (libmilkdrop). The 547 presets are the set WiiJukebox ships, each named after its author; the packed presets file and its loader come from GodModeU's libpmsoft.
+* **[The Homebrew Channel](https://github.com/FIX94/hbc)** (fail0verflow, built by FIX94, GPL-2.0-or-later) — the original
+  channel's WAD (release 1.1.4-1), downloaded from GitHub when you install it, not carried in GodModeWii.
 * **[Logitech Harmony IR archive](https://github.com/pickysysadmin/logitech-harmony-ir-archive)** (pickysysadmin, CC0) — the IR remote's devices, Logitech Harmony's whole infrared database, packed as
   `irdb.dat` when a release is built. libwiiir's protocols follow Flipper Zero's infrared app.
 * **[lwext4](https://github.com/gkostka/lwext4)** by Grzegorz Kostka (GPL-2.0 / BSD; Extrems' big-endian fork) with Extrems'
