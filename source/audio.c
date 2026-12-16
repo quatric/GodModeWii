@@ -1546,7 +1546,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
 static bool play_gen(const char *path)
 {
     bool ok = play_gen_ex(path, NULL) != PG_NONE;
-    viz_free();                         /* (and MilkDrop's projectM) */
+    viz_free();
     return ok;
 }
 

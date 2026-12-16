@@ -367,11 +367,9 @@ static void draw_rect(int mode, int x, int y, int w, int h, u64 at, u32 rate)
     ui_blit_rgba(x, y, pix, pw, ph, SCALE);
 }
 
+/* MilkDrop's projectM stays for the next song: its teardown leaks about 100 KB each time (measured in GodModeU). */
 void viz_free(void)
 {
-#ifndef GMU
-    milkdrop_stop();
-#endif
     free(pix);
     pix = NULL;
     pw = ph = 0;
