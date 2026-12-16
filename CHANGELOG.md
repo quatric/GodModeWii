@@ -43,6 +43,7 @@
 - HOME menu: "Set the clock from the internet", "Change the country (AnyGlobe Changer)" and "Mark the connection as tested" moved from Settings to Tools.
 - Titles on the Wii: channels show their names; the name was looked for at 0x40 of content 0, but most channels have it at 0x80.
 - Titles on the Wii: accented letters in channel names show as plain letters (My Pokemon Ranch) instead of ?.
+- Miis: coming back from a Mii list, the Miis menu sits over the drive list again instead of on a black screen.
 
 ## 0.23.0
 
