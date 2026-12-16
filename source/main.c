@@ -11,6 +11,7 @@
 #include <ogc/ipc.h>
 #include <ogc/wiilaunch.h>
 #include <ogc/lwp_watchdog.h>
+#include <ogc/libversion.h>
 #include <wiiuse/wpad.h>
 #include <wiiupdate.h>
 #include <network.h>
