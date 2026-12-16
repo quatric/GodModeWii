@@ -216,6 +216,13 @@ static int scan(void)
         }
         free(e);
     }
+    /* the leftover records go to the bottom, each part in the order it was found */
+    static title_t sorted[MAXT];
+    int k = 0;
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < g_n; i++)
+            if (g_t[i].leftover == (pass == 1)) sorted[k++] = g_t[i];
+    memcpy(g_t, sorted, (size_t)g_n * sizeof(title_t));
     return g_n;
 }
 
@@ -532,6 +539,7 @@ void titlemgr_run(void)
             return;
         }
         static char rows[MAXT][96];
+        bool any_left = false;
         const char *items[MAXT];
         for (int i = 0; i < g_n; i++) {
             title_t *t = &g_t[i];
@@ -541,16 +549,16 @@ void titlemgr_run(void)
             u64 s = t->csize + t->ssize;
             if (s >= 1048576) snprintf(sz, sizeof(sz), "%u MB", MB(s));
             else snprintf(sz, sizeof(sz), "%u KB", (unsigned)((s + 1023) / 1024));
-            if (t->leftover)
-                snprintf(rows[i], sizeof(rows[i]), "%-4s  (not on the Wii or the SD card, only its record is left)", a);
-            else
-                snprintf(rows[i], sizeof(rows[i]), "%-30.30s %s  %-12s %s%s", t->name, a, kind_of(t->tid), sz,
-                         t->on_sd ? "  (on SD card)" : "");
+            snprintf(rows[i], sizeof(rows[i]), "%-30.30s %s  %-12s %s%s", t->leftover ? "(record only)" : t->name, a,
+                     kind_of(t->tid), sz, t->on_sd ? "  (on SD card)" : "");
+            any_left |= t->leftover;
             items[i] = rows[i];
         }
         if (sel >= g_n) sel = g_n - 1;
         ui_clear();
-        int r = ui_menu_ex(T, items, NULL, g_n, sel, "A Choose   B Back");
+        int r = ui_menu_ex(T, items, NULL, g_n, sel,
+                           any_left ? "A Choose   B Back   (record only): only its record is left"
+                                    : "A Choose   B Back");
         if (r < 0) return;
         sel = r;
         title_t *t = &g_t[r];

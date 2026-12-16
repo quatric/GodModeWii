@@ -67,6 +67,7 @@
 - MilkDrop: going full screen and back resizes projectM in place instead of building it again, which ran the Wii out of memory ("std::bad_alloc") after a few switches.
 - Music player: leaving full screen clears the whole picture, so none of it stays on the screen's edges.
 - Music player: with only a GameCube controller plugged in, the keys are named as on it (Y Loop, Z Full screen, X Next preset, L Channels); with a Wii Remote too, both (1/Y).
+- Titles on the Wii: leftover records sit at the bottom of the list as "(record only)" in the name column, so the columns stay straight; the hint bar says what it means.
 
 ## 0.23.0
 
