@@ -1506,7 +1506,7 @@ static bool view(const char *start_path)
 
         ptr_show();
         u32 p = input_pressed();
-        u32 held = INPUT_ButtonsHeld();
+        u32 held = input_held();
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         if (rgba && (p & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) &&
             (held & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) == (WPAD_BUTTON_1 | WPAD_BUTTON_2)) {

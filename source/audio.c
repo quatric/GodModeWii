@@ -1447,7 +1447,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
 
         /* Fast-forward / rewind: LEFT and RIGHT jump 5 s, and held they keep scrubbing (3 s, then 10 s
          * a step), playing a short bit at each stop like a tape. */
-        u32 held = INPUT_ButtonsHeld();
+        u32 held = input_held();
         int dir = (held & WPAD_BUTTON_RIGHT) ? 1 : (held & WPAD_BUTTON_LEFT) ? -1 : 0;
         if (!dir) {
             if (hold_steps > 1) sfx_play(SFX_SLOWDOWN);    /* TiVo mode: back to play after a scrub */

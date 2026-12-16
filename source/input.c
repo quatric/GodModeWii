@@ -266,6 +266,11 @@ bool input_stick(int which, float *x, float *y)
     return true;
 }
 
+u32 input_held(void)
+{
+    return INPUT_ButtonsHeld() | stick_now;
+}
+
 bool input_dpad_held(void)
 {
     return ((INPUT_ButtonsHeld() | stick_now) & DPAD) != 0;
