@@ -176,6 +176,7 @@ bool install_update(void)
             ui_bar(ui_rows() / 2 + 3, (ui_cols() - 50) / 2, 50, pct, C_GREEN);
             shown = pct;
         }
+        ui_tip_keys();
         if (DetectInput(IN_DOWN) & WPAD_BUTTON_B)
             WIIUPDATE_Cancel();
     }
