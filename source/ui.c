@@ -1111,7 +1111,7 @@ static const char *const TIPS[] = {
     "Disc dumps and their info files are saved in GodModeWii/dumps.",
     "Try to delete something from a disc, and read what it says.",
     "A dual layer DVD dump gets an .mds file next to the ISO, for burning programs.",
-    "The screensaver stays off while a disc dump or a NAND backup is running.",
+    "The screensaver stays off while a disc dump, a NAND backup or the FTP server is running.",
     "Settings > Show the screensaver now starts it straight away.",
     "Installing WiiLink channels asks you first if you pick a region other than your Wii's.",
     "The patched IOS screen lists each IOS it will install before it starts.",
