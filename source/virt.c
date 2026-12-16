@@ -49,6 +49,8 @@ static u32 part_raw_off;    /* Wii data partition, to reopen it after a drive re
 static volatile bool motor_on;
 static volatile u64 disc_used_at;
 static bool cover_in;       /* a disc was in at the last look */
+static u32 cover_outs;      /* times the drive was seen empty: a DVD has no disc ID to tell a swap by */
+static u32 dvd_outs;
 static u64 cover_seen_at;
 static u64 disc_ms(void) { return ticks_to_millisecs(gettime()); }
 static bool spin_up(void);
@@ -696,6 +698,7 @@ static bool dvd_mount(void)
     if (!sectors) return false;
     dvd_size = (u64)sectors * SECTOR;
     disc_kind = DISC_DVD;
+    dvd_outs = cover_outs;
     fst_shift = 0;
     iso_ok = true;
     g_devs[DEV_DISC].mounted = true;
@@ -712,7 +715,8 @@ static void refresh_disc(void)
         u32 cover = 0;
         u64 id;
         if (DI_GetCoverRegister(&cover) == 0 && (cover & DVD_COVER_DISC_INSERTED) &&
-            (disc_kind == DISC_DVD || (motor_on ? DI_ReadDiscID(&id) == 0 && id == mounted_id : spin_up())))
+            (disc_kind == DISC_DVD ? dvd_outs == cover_outs
+                                   : motor_on ? DI_ReadDiscID(&id) == 0 && id == mounted_id : spin_up()))
             return;
     }
 
@@ -1196,6 +1200,7 @@ bool virt_disc_ejected(void)
     if (DI_GetCoverRegister(&cover) != 0) return false;
     int in = (cover & DVD_COVER_DISC_INSERTED) != 0;
     bool out = was == 1 && !in;
+    if (!in) cover_outs++;
     was = in;
     return out;
 }
@@ -1228,6 +1233,7 @@ void virt_disc_idle(void)
     u32 cover = 0;
     if (DI_GetCoverRegister(&cover) != 0) return;
     bool in = cover & DVD_COVER_DISC_INSERTED;
+    if (!in) cover_outs++;
     if (in && !cover_in) {              /* put in just now: the drive spins it up by itself */
         motor_on = true;
         disc_used_at = t;
