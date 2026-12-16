@@ -24,6 +24,7 @@
 - "Titles on the Wii" can move a channel to the SD card: it becomes the Wii Menu's own SD card package and runs from the SD Card Menu, and its save stays on the Wii. If the SD card is too full it says how much is needed and changes nothing. A moved channel can be moved back.
 - HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does, and the region inside it by number (Wii Settings can't set a region for a country from another region). Only those two numbers in SYSCONF change, with a backup on the SD card.
 - WiiLink installer: the WiiLink Patcher's server (patcher.wiilink24.com) is trusted, so its tickets, TMDs and patches download (libwiiupdate now trusts GTS Root R4).
+- FTP server: the screensaver stays off while the server runs, since drawing it slowed transfers down.
 
 ## 0.23.0
 

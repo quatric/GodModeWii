@@ -1533,6 +1533,8 @@ bool ftp_run(bool read_write, int install_mode)
     }
     ftp_log("Listening on port %d", g_port);
 
+    /* Transfers run for minutes with no button pressed, and each saver frame costs the loop time its sockets need. */
+    ui_saver_inhibit(true);
     bool stop = false;
     draw(ip, true);
     u64 last_draw = now_ms();
@@ -1574,6 +1576,7 @@ bool ftp_run(bool read_write, int install_mode)
         }
     }
 
+    ui_saver_inhibit(false);
     for (int i = 0; i < MAX_SESS; i++)
         if (S[i].used)
             sess_close(&S[i]);
