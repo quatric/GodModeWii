@@ -36,6 +36,7 @@
 #include "arcfs.h"
 #include "cdmeta.h"
 #include "viz.h"
+#include "pointer.h"
 #include "audio_gen.h"
 #include "seqsynth.h"
 #include "midisynth.h"
@@ -1310,13 +1311,16 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
     }
 
     ui_color(C_CYAN, true);
-    ui_field(rows - 3, 1, cols - 2, "A Pause  B Stop  Left/Right Rewind/Forward  Up/Down Visualizer: %s",
-             viz_name(viz_mode));
+    ui_field(rows - 3, 1, cols - 2, "A Pause  B Stop  Left/Right Rewind/Forward  Up/Down Visualizer");
     if (cd)
         ui_field(rows - 2, 1, cols - 2, "-/+ Track  1 Repeat  2 Shuffle");
     else
-        ui_field(rows - 2, 1, cols - 2, "1 Loop%s%s", in->channels > 2 ? "  +/- Channels" : "",
-                 viz_mode == VIZ_MILKDROP ? "  2 Next preset" : "");
+        ui_field(rows - 2, 1, cols - 2, "1 Loop%s%s%s", in->channels > 2 ? "  - Channels" : "",
+                 viz_mode ? "  + Full screen" : "", viz_mode == VIZ_MILKDROP ? "  2 Next preset" : "");
+    ui_reset();
+    /* on its own line, so a MilkDrop preset's long name isn't cut off; col 2 so it doesn't read as a key */
+    ui_color(C_WHITE, false);
+    ui_field(rows - 1, 2, cols - 3, "Visualizer: %s", viz_name(viz_mode));
     ui_reset();
 }
 
@@ -1345,6 +1349,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
     bool can_seek = true;
     bool repeat = cd && cd->repeat == CD_ONE, paused = false, ended = false;
     int pair = 0, chans[2] = { 0, nch > 1 ? 1 : 0 }, frame = 0, vframe = 0;
+    bool full = false;                  /* the visualizer on the whole screen, with no text */
     const char *name = vfs_basename(path);
     draw_gen(in, name, 0, false, repeat, pair, true, cd);
 #ifdef GMW_AUTOTEST
@@ -1390,13 +1395,30 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         }
 
         u32 p = DetectInput(IN_DOWN);
+        bool leave_full = full && (p & (WPAD_BUTTON_B | WPAD_BUTTON_PLUS));    /* B goes back, it doesn't stop */
+        if (leave_full) p &= ~(WPAD_BUTTON_B | WPAD_BUTTON_PLUS);
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
             break;
         if (p & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) {
             viz_mode = (viz_mode + (p & WPAD_BUTTON_DOWN ? 1 : VIZ_MODES - 1)) % VIZ_MODES;
-            u64 played = pos_base + oq_played(submitted);
-            if (in->total) played %= in->total + 1;
-            draw_gen(in, name, played, paused, repeat, pair, true, cd);
+            if (full && !viz_mode) leave_full = true;
+            else if (full) ui_wipe();
+            else {
+                u64 played = pos_base + oq_played(submitted);
+                if (in->total) played %= in->total + 1;
+                draw_gen(in, name, played, paused, repeat, pair, true, cd);
+            }
+        }
+        if (leave_full) {
+            full = false;
+            ptr_overlay(true);
+            p |= 1;                         /* redraw */
+            draw_gen(in, name, 0, paused, repeat, pair, true, cd);
+        } else if (!full && !cd && viz_mode && (p & WPAD_BUTTON_PLUS)) {
+            full = true;
+            ptr_hide();
+            ptr_overlay(false);
+            ui_wipe();
         }
         if (cd && (p & WPAD_BUTTON_PLUS)) {
             result = PG_NEXT;
@@ -1474,20 +1496,23 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         }
         if ((p & WPAD_BUTTON_2) && !cd && viz_mode == VIZ_MILKDROP)
             viz_next_preset();
-        if ((p & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS)) && nch > 2 && !cd) {
+        if ((p & WPAD_BUTTON_MINUS) && nch > 2 && !cd) {
             int pairs = (nch + 1) / 2;
-            pair = (pair + (p & WPAD_BUTTON_PLUS ? 1 : pairs - 1)) % pairs;
+            pair = (pair + 1) % pairs;
             chans[0] = pair * 2;
             chans[1] = pair * 2 + 1 < nch ? pair * 2 + 1 : pair * 2;
         }
-        if (p || ++frame % 15 == 0) {
+        if (!full && (p || ++frame % 15 == 0)) {
             u64 played = pos_base + oq_played(submitted);
             if (in->total) played %= in->total + 1;
             draw_gen(in, name, played, paused, repeat, pair, false, cd);
         }
-        if (viz_mode && (++vframe & 1))     /* about 30 times a second */
-            viz_draw(viz_mode, cd ? 10 : 12, ui_rows() - 3, 2, ui_cols() - 2, oq_played(submitted), in->rate);
+        if (viz_mode && (++vframe & 1)) {   /* about 30 times a second */
+            if (full) viz_draw_full(viz_mode, oq_played(submitted), in->rate);
+            else viz_draw(viz_mode, cd ? 10 : 12, ui_rows() - 3, 2, ui_cols() - 2, oq_played(submitted), in->rate);
+        }
     }
+    if (full) ptr_overlay(true);
     (void)decoded;
 #ifdef GMW_AUTOTEST
     {
