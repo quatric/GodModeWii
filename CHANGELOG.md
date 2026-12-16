@@ -56,6 +56,7 @@
 - Music player: with only a GameCube controller plugged in, the keys are named as on it (Y Loop, Z Full screen, X Next preset, L Channels); with a Wii Remote too, both (1/Y).
 - Titles on the Wii: leftover records sit at the bottom of the list as "(record only)" in the name column, so the columns stay straight; the hint bar says what it means.
 - MilkDrop: projectM stays loaded between songs instead of being freed and started again each time, which leaked memory.
+- MilkDrop: each song, and each switch to MilkDrop, starts on a new random preset.
 
 ## 0.23.0
 
