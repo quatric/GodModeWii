@@ -39,6 +39,8 @@ bool input_cancel_held(void);
 void input_wait_cancel_release(void);
 /* The buttons held, with the left stick as the D-pad (for screens that act while a direction is held). */
 u32 input_held(void);
+/* The system menu button for the hints: "Start" with only GameCube pads plugged in, "HOME/Start" with others too. */
+const char *input_home_name(void);
 bool input_dpad_held(void);
 /* Whether the left stick moves like the D-pad (on by default); a screen that reads the sticks itself turns it off. */
 void input_stick_dpad(bool on);

@@ -53,6 +53,7 @@
 - 3D model viewer: the keys take two lines, so the sticks fit: D-Pad/R stick/Point+A drag Rotate, L stick Move, +/- Zoom; then A Shading, 1 Next, 2 Anim or Info, B Close.
 - Controller test: each controller shows its own buttons (a GameCube pad's A B X Y Z L R Start, a Classic Controller's, a Nunchuk's Z and C on their own row); controllers without a table still show the Wii Remote buttons they work as.
 - Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
+- Drive list and file browser: the hint names Start for the system menu while a GameCube controller is plugged in (HOME/Start with a Wii Remote too).
 
 ## 0.23.0
 

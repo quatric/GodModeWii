@@ -431,7 +431,7 @@ static void draw_browser(void)
     else
         ui_field(rows - 2, 1, cols - 2, "A Open  B Back  1 Mark  2 Menu  + Copy  - Cut");
     ui_color(C_WHITE, false);
-    ui_field(rows - 1, 1, cols - 2, "HOME System menu    D-Pad L/R Page");
+    ui_field(rows - 1, 1, cols - 2, "%s System menu    D-Pad L/R Page", input_home_name());
     ui_reset();
 }
 
@@ -589,8 +589,8 @@ static void draw_home(void)
         ui_field(rows - 4, 1, cols - 2, "%d/%d", home_cursor + 1, n);
     }
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2, n > vis ? "A Open drive  D-Pad L/R Page  HOME System menu"
-                                            : "A Open drive  HOME System menu");
+    ui_field(rows - 2, 1, cols - 2, n > vis ? "A Open drive  D-Pad L/R Page  %s System menu" : "A Open drive  %s System menu",
+             input_home_name());
     ui_color(status_color, true);
     ui_field(rows - 3, 1, cols - 2, "%s", status_msg);
     ui_reset();

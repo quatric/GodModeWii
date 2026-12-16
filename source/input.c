@@ -266,6 +266,18 @@ bool input_stick(int which, float *x, float *y)
     return true;
 }
 
+const char *input_home_name(void)
+{
+    bool gc = false, other = false;
+    input_device d;
+    for (int i = 0; i < INPUT_DeviceCount(); i++)
+        if (INPUT_DeviceGet(i, &d)) {
+            if (d.kind == INPUT_DEV_GAMECUBE || d.kind == INPUT_DEV_GCADAPTER) gc = true;
+            else other = true;
+        }
+    return gc ? (other ? "HOME/Start" : "Start") : "HOME";
+}
+
 u32 input_held(void)
 {
     return INPUT_ButtonsHeld() | stick_now;
