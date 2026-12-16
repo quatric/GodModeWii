@@ -2052,9 +2052,15 @@ static void reload_keep_safe(void)
         reload_keep();
 }
 
+static bool app_live;                   /* app_run has started: there is a drive list to draw */
+
 /* The drives or the folder listing, repainted whole: what a tool's own menu sits over each time it comes back. */
 void app_redraw(void)
 {
+    if (!app_live) {                    /* a tool opened at start-up (the IR remote shortcut) */
+        ui_clear();
+        return;
+    }
     cursor_only = false;
     if (cwd[0])
         draw_browser();
@@ -2699,6 +2705,7 @@ static void open_drive(int dev)
 
 int app_run(void)
 {
+    app_live = true;
     bool dirty = true;
     int last_hover = -1, shown_minute = -2;
 

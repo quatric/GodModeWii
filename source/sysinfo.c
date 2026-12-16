@@ -462,6 +462,7 @@ static bool group_run(const group_t *g)
         int r = ui_menu_ex(g->title, items, on, g->n, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
+        app_redraw();                       /* each item's own box or screen starts clean, not over this menu */
         item_run(g->ids[r]);
     }
 }
