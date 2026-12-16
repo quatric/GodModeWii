@@ -25,6 +25,7 @@
 #include "netget.h"
 #include "wiiupdate.h"
 #include "wadinstall.h"
+#include "wad2bin.h"
 #include "ftp.h"
 #include "ui.h"
 #include "vfs.h"
@@ -1497,13 +1498,35 @@ static int wl_region(void)          /* 0 USA, 1 PAL, 2 Japan; the console's (Kor
     return r == CONF_REGION_EU ? 1 : r == CONF_REGION_JP ? 2 : 0;
 }
 
+/* Content 0 on the NAND, or the whole title in content.bin on the SD card: the Wii Menu's own channel delete
+ * removes the contents but leaves the TMD and ticket, which alone don't make it installed. */
+static bool wl_has_content(u64 tid, const u8 *tmd, u32 size)
+{
+    u16 n = be16(tmd + 0x1DE);
+    for (u16 i = 0; i < n && 0x1E4 + (u32)(i + 1) * 0x24 <= size; i++) {
+        const u8 *r = tmd + 0x1E4 + i * 0x24;
+        if (be16(r + 4) != 0) continue;
+        if (be16(r + 6) & 0x8000) return true;          /* shared: kept in /shared1 */
+        char p[96];
+        snprintf(p, sizeof(p), "nand:/title/%08x/%08x/content/%08x.app", (unsigned)(tid >> 32), (unsigned)tid,
+                 (unsigned)be32(r));
+        if (vfs_exists(p)) return true;
+        break;
+    }
+    char a[5], p[64];
+    w2b_tid_ascii(tid, a);
+    snprintf(p, sizeof(p), "sd:/private/wii/title/%s/content.bin", a);
+    return vfs_exists(p);
+}
+
 static int wl_ver(u64 tid)
 {
     u32 size = 0;
     if (ES_GetStoredTMDSize(tid, &size) < 0 || !size) return -1;
     u8 *tmd = memalign(32, (size + 31) & ~31u);
     int v = -1;
-    if (tmd && ES_GetStoredTMD(tid, (signed_blob *)tmd, size) >= 0) v = be16(tmd + 0x1DC);
+    if (tmd && ES_GetStoredTMD(tid, (signed_blob *)tmd, size) >= 0 && wl_has_content(tid, tmd, size))
+        v = be16(tmd + 0x1DC);
     free(tmd);
     return v;
 }
