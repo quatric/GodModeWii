@@ -1268,6 +1268,7 @@ void ios_patched_install(void)
         strncat(list, one, sizeof(list) - strlen(list) - 1);
     }
 
+    ui_clear();                         /* the scan's splash and its tip would show around the box */
     char q[1100];
     if (!todo && n_unread) {
         snprintf(q, sizeof(q),
