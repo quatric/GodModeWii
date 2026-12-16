@@ -1537,7 +1537,7 @@ bool ui_screenshot(char *out, size_t n)
 #define SAVER_DROPS 40
 static int saver_min = 5;                     /* 0: never by itself */
 static bool saver_on;
-static u64 saver_idle_since, saver_frame;
+static u64 saver_idle_since, saver_frame, saver_last_poll;
 static u8 *saver_fb;
 static struct { short row, col, width; u32 hash, gen; } saver_fcache[FCACHE];
 static u32 saver_row_gen[64];
@@ -1614,7 +1614,11 @@ bool ui_clock_24h(void)
 
 static bool saver_pending;
 static int saver_hold;
-void ui_saver_inhibit(bool on) { saver_hold += on ? 1 : saver_hold > 0 ? -1 : 0; }
+void ui_saver_inhibit(bool on)
+{
+    saver_hold += on ? 1 : saver_hold > 0 ? -1 : 0;
+    if (!saver_hold) saver_idle_since = saver_now();    /* the idle count starts when the job ends */
+}
 void ui_saver_start(void) { saver_pending = true; }   /* at the next idle poll, once the screen has drawn itself */
 
 static void saver_begin(void)
@@ -1740,6 +1744,9 @@ bool ui_saver_input(bool activity)
     u64 now = saver_now();
     if (!saver_idle_since)                      /* the clock counts from the console's start: idle from now on */
         saver_idle_since = now;
+    if (saver_last_poll && now - saver_last_poll > 2000)
+        saver_idle_since = now;                 /* no polls for a while: a long job was running, not an idle user */
+    saver_last_poll = now;
     if (activity) {
         saver_idle_since = now;
         if (saver_on) {
