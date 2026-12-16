@@ -238,21 +238,18 @@ extern "C" bool milkdrop_frame(const s16 *stereo, int frames, void *xfb, int fb_
     if (w < 64 || eh < 32 || w > rm->fbWidth) return false;
 
     if (!engine || w != open_w || eh != open_h) {
-        if (failed && w == fail_w && eh == fail_h) return false;   /* tried already at this size */
-        unsigned keep = 0;
-        bool had = engine && engine->selectedPresetIndex(keep);
-        prepare(rm);
-        if (!open_engine(w, eh, preset_dir)) {
-            fail_w = w;
-            fail_h = eh;
-            return false;
-        }
-        if (had) {                          /* a new size (full screen and back) keeps the picture's preset */
-            try {
-                engine->selectPreset(keep, true);
-            } catch (...) {
+        if (engine) {                       /* a new size (full screen and back) only moves the viewport */
+            engine->projectM_resetGL(w, eh);
+            open_w = w;
+            open_h = eh;
+        } else {
+            if (failed && w == fail_w && eh == fail_h) return false;   /* tried already at this size */
+            prepare(rm);
+            if (!open_engine(w, eh, preset_dir)) {
+                fail_w = w;
+                fail_h = eh;
+                return false;
             }
-            update_name();
         }
     }
     try {
