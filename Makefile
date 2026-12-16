@@ -24,12 +24,18 @@ LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,-wrap,__lwp_heap_allocate 
 
 LIBS	:=	-lbz2 -lpng16 -ljpeg -lwebp -lsharpyuv -lz -ldi -lfat -lwiikeyboard -lwiiuse -lbte -lasnd -lvorbisidec -logg -logc -lm
 LIBS	:=	-lmxml -lwiiupdate $(LIBS)
+# libwiiosk: the on-screen keyboard (+ in a text field); ahead of -lwiiuse -lbte -logc, which it uses
+LIBS	:=	-lwiiosk $(LIBS)
+# libmilkdrop: projectM (MilkDrop presets) for the audio player's visualizer; C++, so libstdc++ after it
+LIBS	:=	-lmilkdrop -lstdc++ $(LIBS)
 # M4A (AAC) playback: only when devkitPro's ppc-faad2 is installed (dkp-pacman -S ppc-faad2)
 ifneq ($(wildcard $(PORTLIBS_PATH)/ppc/lib/libfaad.a),)
 LIBS	:=	-lfaad $(LIBS)
 endif
 LIBDIRS	:=	$(CURDIR)/libwiiinput # headers: <input_wii.h>
 LIBDIRS	+=	$(CURDIR)/libwiiupdate
+LIBDIRS	+=	$(CURDIR)/libwiiosk # headers: <wiiosk.h>; built into libwiiosk/lib
+LIBDIRS	+=	$(CURDIR)/libmilkdrop # headers: <milkdrop.h>; built into libmilkdrop/lib
 LIBDIRS	+=	$(CURDIR)/libwiiir # headers: <ir_wii.h>; its sources are built in (SOURCES)
 # libpng, libjpeg, libwebp, zlib, libmad, tremor: devkitPro portlibs (ppc-libpng, ppc-libjpeg-turbo, ppc-libwebp, ...)
 LIBDIRS	+=	$(PORTLIBS_PATH)/ppc
@@ -150,10 +156,15 @@ $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
-$(BUILD): libwiiupdate-lib appboot-bin res/tinyload.elf
-.PHONY: libwiiupdate-lib appboot-bin
+$(BUILD): libwiiupdate-lib libwiiosk-lib libmilkdrop-lib appboot-bin res/tinyload.elf
+.PHONY: libwiiupdate-lib libwiiosk-lib libmilkdrop-lib appboot-bin
 libwiiupdate-lib:
 	@$(MAKE) --no-print-directory -C libwiiupdate
+libwiiosk-lib:
+	@$(MAKE) --no-print-directory -C libwiiosk
+# projectM with WiiRadio's GX renderer, for the audio player's MilkDrop visualizer: old C++, so its own flags.
+libmilkdrop-lib:
+	@$(MAKE) --no-print-directory -C libmilkdrop
 
 # The app booter used to launch .dol / .elf files (from YAWM ModMii Edition),
 # built on its own and linked in as data/appboot.bin.
@@ -170,6 +181,8 @@ clean:
 	@echo clean ...
 	@rm -fr $(BUILD) $(OUTPUT).elf $(OUTPUT).dol $(OUTPUT)-xz.dol data/appboot.bin
 	@$(MAKE) --no-print-directory -C appboot clean
+	@$(MAKE) --no-print-directory -C libwiiosk clean
+	@$(MAKE) --no-print-directory -C libmilkdrop clean
 
 run:
 	wiiload $(TARGET).dol

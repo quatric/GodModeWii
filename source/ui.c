@@ -19,6 +19,8 @@
 #include "pointer.h"
 #include "sfx.h"
 #include "wiilight.h"
+#include "media.h" /* model_gx_init: the GX set-up shared with the viewers */
+#include <wiiosk.h>
 
 /* Everything draws into xfb, a back buffer; ui_flip copies it into whichever of `fronts` is off
  * screen and switches to it at the next retrace, so the TV never shows a wipe, a half-drawn screen
@@ -835,6 +837,47 @@ static const char CHARSET[] =
     " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     ".-_()[]+,!#&'@~";
 
+/* The on-screen keyboard only offers the characters the field's roller has. */
+static bool osk_charset_filter(uint32_t cp, void *user)
+{
+    return cp > 0 && cp < 128 && strchr((const char *)user, (int)cp) != NULL;
+}
+
+/* + in a text field: the Wii-style on-screen keyboard (libwiiosk) over the field, pointed at with
+ * the Wii Remote. It draws with GX into the back buffer and puts the picture back when it closes;
+ * the retrace flips are held off meanwhile so they do not copy its frames to the screen. No sound
+ * and no word prediction. Returns true and replaces buf when OK was pressed. */
+static bool osk_edit(const char *title, char *buf, int maxlen, const char *charset, bool allow_empty)
+{
+    char out[256];
+    if (maxlen > (int)sizeof out - 1) maxlen = sizeof out - 1;
+
+    osk_config c;
+    memset(&c, 0, sizeof c);
+    c.title = title;
+    c.initial = buf;
+    c.max_chars = maxlen;
+    c.layout = OSK_SystemLayout();
+    c.flags = OSK_FLAG_GX_READY | OSK_FLAG_NO_DICTIONARY | (allow_empty ? 0 : OSK_FLAG_REQUIRE_TEXT);
+    c.filter = osk_charset_filter;
+    c.user = (void *)charset;
+
+    ptr_hide();
+    model_gx_init();
+    flipping = 1;
+    osk_status st = OSK_Prompt(&c, rmode, xfb, out, sizeof out);
+    flipping = 0;
+    ptr_begin(); /* the keyboard set the Wii Remote's data format and pointer area for itself */
+    input_flush(); /* the A that pressed OK is not also the field's OK */
+    if (st != OSK_STATUS_DONE) return false;
+
+    int n = 0;
+    for (const char *q = out; *q && n < maxlen; q++)
+        if (osk_charset_filter((unsigned char)*q, (void *)charset)) buf[n++] = *q;
+    buf[n] = '\0';
+    return true;
+}
+
 static bool text_input(const char *title, char *buf, int maxlen, const char *charset,
                        bool allow_empty)
 {
@@ -843,7 +886,7 @@ static bool text_input(const char *title, char *buf, int maxlen, const char *cha
     int pos = len ? len - 1 : 0;
     int left, strip_row;
     int row = draw_window(title, C_CYAN, 4, w, "A  OK     B  Cancel", &left, &strip_row);
-    win_text(row + 2, left, w, C_CYAN, true, "U/D char  L/R move  +/- jump  1 del  2 space");
+    win_text(row + 2, left, w, C_CYAN, true, "U/D char  L/R move  - jump  1 del  2 space  + keyboard");
 
     for (;;) {
         int vis = w - 6;
@@ -871,8 +914,14 @@ static bool text_input(const char *title, char *buf, int maxlen, const char *cha
         int step = 0;
         if (p & WPAD_BUTTON_UP) step = 1;
         if (p & WPAD_BUTTON_DOWN) step = -1;
-        if (p & WPAD_BUTTON_PLUS) step = 10;
-        if (p & WPAD_BUTTON_MINUS) step = -10;
+        if (p & WPAD_BUTTON_MINUS) step = 10;
+        if (p & WPAD_BUTTON_PLUS) {
+            if (osk_edit(title, buf, maxlen, charset, allow_empty)) {
+                len = strlen(buf);
+                pos = len ? len - 1 : 0;
+            }
+            continue;
+        }
 
         if (step) {
             if (pos >= len) {

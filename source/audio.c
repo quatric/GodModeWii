@@ -1315,7 +1315,8 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
     if (cd)
         ui_field(rows - 2, 1, cols - 2, "-/+ Track  1 Repeat  2 Shuffle");
     else
-        ui_field(rows - 2, 1, cols - 2, "1 Loop%s", in->channels > 2 ? "  +/- Channels" : "");
+        ui_field(rows - 2, 1, cols - 2, "1 Loop%s%s", in->channels > 2 ? "  +/- Channels" : "",
+                 viz_mode == VIZ_MILKDROP ? "  2 Next preset" : "");
     ui_reset();
 }
 
@@ -1471,6 +1472,8 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
             cd->shuffle = !cd->shuffle;
             cd_order(cd);
         }
+        if ((p & WPAD_BUTTON_2) && !cd && viz_mode == VIZ_MILKDROP)
+            viz_next_preset();
         if ((p & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS)) && nch > 2 && !cd) {
             int pairs = (nch + 1) / 2;
             pair = (pair + (p & WPAD_BUTTON_PLUS ? 1 : pairs - 1)) % pairs;
@@ -1507,7 +1510,9 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
 
 static bool play_gen(const char *path)
 {
-    return play_gen_ex(path, NULL) != PG_NONE;
+    bool ok = play_gen_ex(path, NULL) != PG_NONE;
+    viz_free();                         /* (and MilkDrop's projectM) */
+    return ok;
 }
 
 /* The play order: the disc's, or shuffled with the playing track first. */
@@ -1580,6 +1585,7 @@ static bool play_cd(const char *path)
         }
         cd->cur = cd->order[cd->pos];
     }
+    viz_free();
     free(cd);
     return true;
 }

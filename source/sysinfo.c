@@ -27,6 +27,7 @@
 #include <ogc/isfs.h>
 #include <ogc/lwp_watchdog.h>
 #include "vfs.h"
+#include "titlemgr.h"
 
 static void show_info(void)
 {
@@ -282,11 +283,12 @@ void sysinfo_run(void)
             "Controller test (buttons, sticks, triggers)",
             "Disc drive info (firmware ID)",
             "NAND write test (Risky Mode)",
+            "Titles on the Wii (delete, move to the SD card)",
         };
         bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, true, true, true, true, !g_is_dolphin,
-                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true, !g_is_vwii, true };
+                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true, !g_is_vwii, true, !g_is_dolphin };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 18, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 19, sel, "A Select   B Back");
         if (r < 0) return;
         sel = r;
         if (r == 0) {
@@ -327,8 +329,10 @@ void sysinfo_run(void)
             padtest_run();
         } else if (r == 16) {
             drive_info();
-        } else {
+        } else if (r == 17) {
             nand_test_menu();
+        } else {
+            titlemgr_run();
         }
     }
 }

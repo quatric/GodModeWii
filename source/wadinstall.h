@@ -53,4 +53,9 @@ bool wad_console_keys(w2b_keys_t *k, char *why, size_t wn);
  * which). 1 when backed up, 0 when there is nothing to back up, -1 on failure. */
 int wad_backup_save(u64 tid, char *where, size_t wsz, u32 *files_before);
 
+/* A WAD made into an SD card package (content.bin) with this console's keys, nothing installed; and only the ticket
+ * and TMD of a WAD installed. Both for moving a channel to the SD card (titlemgr.c). */
+int wad_sd_convert(const char *wadpath, char *cbin, size_t cn, char *bogus, size_t bn, char *err, size_t en);
+int wad_install_ticket_tmd(const char *path, char *msg, size_t msz);
+
 #endif

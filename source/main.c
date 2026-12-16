@@ -566,8 +566,22 @@ int main(int argc, char **argv)
 
     ui_splash("Unmounting...");
     risk_lock();
-    WIIUPDATE_Cancel();                 /* a check still running is dropped, not waited for */
+    WIIUPDATE_Cancel();                 /* a check still running is dropped */
+    /* ...but its thread can be inside a call that doesn't look at the cancel (the network's DHCP set-up, a DNS
+     * lookup), and leaving while it waits on IOS can end in a DSI on exit (issue #9, seen in other apps that use
+     * libwiiupdate too). Wait for it to end, up to 15 s; B leaves at once. */
+    u64 t0 = gettime();
     WIIUPDATE_Wait(300);
+    if (ticks_to_millisecs(diff_ticks(t0, gettime())) >= 300) {
+        ui_splash("Waiting for the update check to stop...   B  Exit now");
+        for (int i = 0; i < 150; i++) {
+            u64 t1 = gettime();
+            WIIUPDATE_Wait(100);
+            if (ticks_to_millisecs(diff_ticks(t1, gettime())) < 100) break;     /* it returned early: the thread ended */
+            if (DetectInput(IN_DOWN) & WPAD_BUTTON_B) break;
+        }
+        ui_splash("Unmounting...");
+    }
     ftp_net_shutdown();
     vfs_shutdown();
     input_shutdown();

@@ -149,7 +149,10 @@ static u64 mounted_id;      /* disc ID (first 8 bytes) of the disc that is read 
  * that retries every step 16 times and keeps going after its caller gave up waiting: a second
  * DI_Mount then ran over the first, and the drive reset itself forever. */
 static bool last_reset_ok;           /* the last drive_up reset the drive and it answered */
-static bool drive_up(void)
+/* soft: one reset (one spin-up) and the disc ID asked for twice, for a disc that may be a DVD-Video, which has no
+ * Nintendo disc ID: a second reset only spun it up again for nothing (issue #24). hard: as before, a second reset
+ * when the ID doesn't come, for a Nintendo disc that was slow to answer. */
+static bool drive_up_ex(bool hard)
 {
     last_reset_ok = false;
     for (int t = 0; t < 2; t++) {
@@ -158,15 +161,18 @@ static bool drive_up(void)
         DI_DriveID drv;
         DI_Identify(&drv);
         u64 id;
-        if (DI_ReadDiscID(&id) == 0) {
-            mounted_id = id;
-            motor_on = true;
-            disc_used_at = disc_ms();
-            return true;
-        }
+        for (int r = 0; r < (hard ? 1 : 2); r++)
+            if (DI_ReadDiscID(&id) == 0) {
+                mounted_id = id;
+                motor_on = true;
+                disc_used_at = disc_ms();
+                return true;
+            }
+        if (!hard) break;               /* the drive answered the reset: it is up, with no Nintendo disc ID */
     }
     return false;
 }
+static bool drive_up(void) { return drive_up_ex(true); }
 
 static void motor_off(void)
 {
@@ -229,8 +235,8 @@ bool virt_disc_raw_begin(void)
     if (!di_buf) di_buf = memalign(32, DI_BLOCK);
     u32 cover = 0;
     if (!di_buf || DI_GetCoverRegister(&cover) != 0 || !(cover & DVD_COVER_DISC_INSERTED)) return false;
-    if (!drive_up()) {                  /* a DVD-Video has no Nintendo disc ID; the drive still reads it */
-        if (!last_reset_ok) DI_Reset();     /* drive_up just reset it twice: a third spin-up is for nothing */
+    if (!drive_up_ex(false)) {          /* a DVD-Video has no Nintendo disc ID; the drive still reads it */
+        if (!last_reset_ok) DI_Reset();     /* drive_up_ex already spun it up: another spin-up is for nothing */
         motor_on = true;
     }
     disc_used_at = disc_ms();
@@ -733,12 +739,15 @@ static void refresh_disc(void)
         set_note(DEV_DISC, "no disc");
         return;
     }
-    if (!drive_up()) {
-        /* A DVD-Video has no Nintendo disc ID, but the drive reads it with its DVD read command */
+    if (!drive_up_ex(false)) {
+        /* A DVD-Video has no Nintendo disc ID, but the drive reads it with its DVD read command: one spin-up */
         if (last_reset_ok && dvd_mount()) return;
-        motor_off();
-        set_note(DEV_DISC, "unreadable or blank disc");
-        return;
+        /* Not a DVD either: spin it up again, for a Nintendo disc that was slow to give its ID */
+        if (!drive_up()) {
+            motor_off();
+            set_note(DEV_DISC, "unreadable or blank disc");
+            return;
+        }
     }
 
     if (!di_buf)

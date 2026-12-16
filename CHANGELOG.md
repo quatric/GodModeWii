@@ -14,6 +14,15 @@
 - Minesweeper has three sizes (Easy 9x9, Medium 16x16, Hard 20x16); - changes the size.
 - Fixed the NAND backup and disc dump cancel prompt reopening right after you answered it with B: B is now released before the dump carries on.
 - The HBC Reborn forwarder is credited to cmyksoda.
+- Reading or browsing a DVD-Video spins the drive up once (it was three times): one reset, and the disc ID asked for twice without spinning up again. A Nintendo disc that is slow to give its ID still gets a second spin-up.
+- Exiting waits (up to 15 seconds, B skips) for the start-up update check to stop when it is still setting up the network, instead of leaving while it waits on IOS: a likely cause of the occasional DSI on exit.
+- Text fields: + opens an on-screen keyboard (libwiiosk) to point at with the Wii Remote; - now does the jump of 10 that + did. The keyboard only offers the characters the field accepts.
+- Settings: "Mark the internet connection as tested" sets the connection-test-passed flag of every connection set up in Wii Settings, like Offline Network Enabler, after copying the file to GodModeWii/net-backups/.
+- Audio player: a MilkDrop visualizer (Up / Down), projectM with WiiRadio's GX renderer as WiiJukebox builds it, and the 547 presets WiiJukebox ships built in. A random preset every 25 seconds with a 5-second blend, 2 for another one now, and any .milk files in GodModeWii/presets/ are added. Not yet tried on a real Wii.
+- Miis: plaza Miis can be moved to the Mii Parade (- in the plaza's list, for the Mii under the cursor or the marked ones). The database is backed up first; special Miis (gold pants) stay in the plaza. Importing a plaza Mii's file into the Parade now says how to move it.
+- Console has "Titles on the Wii": the channels, game channels, DLC and game saves on the NAND with their sizes. A title can be deleted, and before anything is deleted the title is saved as a WAD and its save copied, to the SD card or a USB drive; nothing is deleted unless both backups were made and there is room for them. IOS, the Wii Menu, system channels and the Homebrew Channel can't be deleted.
+- "Titles on the Wii" can move a channel to the SD card: it becomes the Wii Menu's own SD card package and runs from the SD Card Menu, and its save stays on the Wii. If the SD card is too full it says how much is needed and changes nothing. A moved channel can be moved back.
+- HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does, and the region inside it by number (Wii Settings can't set a region for a country from another region). Only those two numbers in SYSCONF change, with a backup on the SD card.
 
 ## 0.23.0
 
