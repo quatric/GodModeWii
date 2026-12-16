@@ -45,6 +45,18 @@ s32 __IOS_LoadStartupIOS(void)
     return 0;
 }
 
+#ifdef _LIBOGC2_REVISION_
+extern void *__myArena1Hi;
+
+/* libogc2 clears the top 1 MiB of MEM1 (its kernel heap) as it starts, which turned a forwarder's splash picture
+ * there green: the arena ends below it. */
+void __SYS_PreInit(void)
+{
+    if (*(u32 *)0x80003110 > 0x81700000)
+        __myArena1Hi = (void *)0x81700000;
+}
+#endif
+
 /* Reset and Power leave, unless they are working the menus (no controller there, or set to always) */
 static void on_reset(void) { if (!input_console_nav()) g_quit_request = true; }
 static void on_power(void)
