@@ -27,8 +27,6 @@
 #include "waddump.h"
 #include "wadinstall.h"
 #include "wad2bin.h"
-#include "aes.h"
-#include "archive.h"
 
 #define T "TITLES ON THE WII"
 #define TID(hi, lo) (((u64)(hi) << 32) | (u32)(lo))
@@ -37,8 +35,6 @@
 #define MB(x) ((unsigned)(((x) + 1048575) / 1048576))
 #define MARGIN (1024 * 1024)
 #define MAXT 400
-#define IMET_READ 0x600                  /* the IMET header can start up to 0x200 in */
-#define IMET_NAMES 0x1C                  /* from "IMET": ten names of 42 UTF-16 characters, Japanese first */
 
 typedef struct {
     u64 tid;
@@ -123,35 +119,6 @@ static void id_text(char *out, size_t n, u64 tid)
     snprintf(out, n, "%s", a);
 }
 
-/* The name from an IMET header found in h: English, then the other languages the font can show (a Japanese-only
- * name leaves the ID). */
-static void imet_name(title_t *t, const u8 *h, s32 len)
-{
-    static const u8 langs[] = { 1, 2, 3, 4, 5, 6 };
-    for (int at = 0; at + IMET_NAMES + 10 * 84 <= len; at += 4) {
-        if (memcmp(h + at, "IMET", 4)) continue;
-        for (size_t l = 0; l < sizeof(langs) && !t->name[0]; l++)
-            u16_text(t->name, sizeof(t->name), h + at + IMET_NAMES + langs[l] * 84, 42);
-        return;
-    }
-}
-
-/* A channel moved to the SD card keeps its banner's IMET header at 0x40 of content.bin's part A (SD-key encrypted). */
-static void sd_name(title_t *t, const char *path)
-{
-    vfs_file f;
-    if (!vfs_open_read(&f, path)) return;
-    u8 *a = memalign(32, 0x640);
-    if (a && vfs_read(&f, a, 0x640) == 0x640) {
-        aes128_t sd;
-        aes128_init_dec(&sd, ARC_SD_KEY);
-        aes128_cbc_decrypt(&sd, ARC_SD_IV, a, a, 0x640);
-        imet_name(t, a, 0x640);
-    }
-    free(a);
-    vfs_close(&f);
-}
-
 static void read_title(title_t *t, const char *dir)
 {
     char p[96];
@@ -176,26 +143,22 @@ static void read_title(title_t *t, const char *dir)
             else if (!(type & 0x4000)) t->contents = false;          /* a DLC piece may be absent */
             if (be16p(r + 4) == 0) { c0 = cid; have_c0 = true; }
         }
-        /* the name in content 0's IMET header: usually at 0x40, or 0x80 after a build tag, but homebrew tools vary */
+        /* the English name in content 0's IMET header: at 0x40, or at 0x80 when a build tag comes first (most channels) */
         if (have_c0 && TID_HI(t->tid) != 0x00010005) {
             snprintf(p, sizeof(p), "%s/content/%08x.app", dir, (unsigned)c0);
             vfs_file f;
             if (vfs_open_read(&f, p)) {
-                u8 *h = memalign(32, IMET_READ);
-                if (h) imet_name(t, h, vfs_read(&f, h, IMET_READ));
+                u8 *h = memalign(32, 0x200);
+                if (h && vfs_read(&f, h, 0x200) == 0x200) {
+                    int at = !memcmp(h + 0x40, "IMET", 4) ? 0x40 : !memcmp(h + 0x80, "IMET", 4) ? 0x80 : 0;
+                    if (at) u16_text(t->name, sizeof(t->name), h + at + 0x70, 42);
+                }
                 free(h);
                 vfs_close(&f);
             }
         }
     }
     free(tmd);
-    if (TID_HI(t->tid) == 0x00010001 && g_devs[DEV_SD].mounted) {
-        char a[5];
-        w2b_tid_ascii(t->tid, a);
-        snprintf(p, sizeof(p), "sd:/private/wii/title/%s/content.bin", a);
-        t->on_sd = vfs_exists(p);
-        if (t->on_sd && !t->name[0]) sd_name(t, p);
-    }
     /* a save's name: banner.bin in its data folder */
     if (!t->name[0]) {
         snprintf(p, sizeof(p), "%s/data/banner.bin", dir);
@@ -211,6 +174,12 @@ static void read_title(title_t *t, const char *dir)
     snprintf(p, sizeof(p), "%s/data", dir);
     u32 files = 0, dirs = 0;
     if (vfs_exists(p)) ops_tree_info(p, &t->ssize, &files, &dirs);
+    if (TID_HI(t->tid) == 0x00010001 && g_devs[DEV_SD].mounted) {
+        char a[5];
+        w2b_tid_ascii(t->tid, a);
+        snprintf(p, sizeof(p), "sd:/private/wii/title/%s/content.bin", a);
+        t->on_sd = vfs_exists(p);
+    }
 }
 
 static int scan(void)

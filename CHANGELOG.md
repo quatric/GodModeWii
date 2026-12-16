@@ -53,7 +53,6 @@
 - Image viewer and music player: holding the left stick pans a big picture or scrubs through a song, as holding the D-pad does.
 - 3D model viewer: the keys take two lines, so the sticks fit: D-Pad/R stick/Point+A drag Rotate, L stick Move, +/- Zoom; then A Shading, 1 Next, 2 Anim or Info, B Close.
 - Controller test: each controller shows its own buttons (a GameCube pad's A B X Y Z L R Start, a Classic Controller's, a Nunchuk's Z and C on their own row); controllers without a table still show the Wii Remote buttons they work as.
-- Titles on the Wii: channels moved to the SD card show their names (read from content.bin's banner header) instead of their IDs, and a name header anywhere near the start of a banner is found, with other languages tried when the English name is empty.
 
 ## 0.23.0
 
