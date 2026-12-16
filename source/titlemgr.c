@@ -42,6 +42,7 @@ typedef struct {
     bool tmd;               /* title.tmd on the NAND */
     bool contents;          /* every content of its own is on the NAND */
     bool on_sd;             /* sd:/private/wii/title/<ID>/content.bin is there */
+    bool leftover;          /* only its TMD and ticket: what the Wii Menu's own channel delete leaves */
     u64 csize;              /* its own contents, as the TMD lists them */
     u64 ssize;              /* its save folder */
     char name[44];
@@ -130,7 +131,7 @@ static void read_title(title_t *t, const char *dir)
         t->ver = be16p(tmd + 0x1DC);
         u16 n = be16p(tmd + 0x1DE);
         t->contents = n > 0;
-        u32 c0 = 0;
+        u32 c0 = 0, own = 0, here = 0;
         bool have_c0 = false;
         for (u16 i = 0; i < n && 0x1E4 + (u32)(i + 1) * 0x24 <= len; i++) {
             const u8 *r = tmd + 0x1E4 + i * 0x24;
@@ -139,10 +140,12 @@ static void read_title(title_t *t, const char *dir)
             u32 cid = be32p(r);
             u64 sz = (u64)be32p(r + 8) << 32 | be32p(r + 12);
             snprintf(p, sizeof(p), "%s/content/%08x.app", dir, (unsigned)cid);
-            if (vfs_exists(p)) t->csize += sz;
+            own++;
+            if (vfs_exists(p)) { t->csize += sz; here++; }
             else if (!(type & 0x4000)) t->contents = false;          /* a DLC piece may be absent */
             if (be16p(r + 4) == 0) { c0 = cid; have_c0 = true; }
         }
+        t->leftover = own && !here;
         /* the English name in content 0's IMET header: at 0x40, or at 0x80 when a build tag comes first (most channels) */
         if (have_c0 && TID_HI(t->tid) != 0x00010005) {
             snprintf(p, sizeof(p), "%s/content/%08x.app", dir, (unsigned)c0);
@@ -180,6 +183,7 @@ static void read_title(title_t *t, const char *dir)
         snprintf(p, sizeof(p), "sd:/private/wii/title/%s/content.bin", a);
         t->on_sd = vfs_exists(p);
     }
+    t->leftover = t->leftover && !t->ssize && !t->on_sd && TID_HI(t->tid) == 0x00010001;
 }
 
 static int scan(void)
@@ -368,6 +372,28 @@ static void do_delete(title_t *t)
     ui_message(T, C_GREEN, m);
 }
 
+/* Nothing to back up: no contents, no save. */
+static void do_remove_record(title_t *t)
+{
+    char m[400], nd[48];
+    snprintf(nd, sizeof(nd), "nand:/title/%08x/%08x", (unsigned)TID_HI(t->tid), (unsigned)TID_LO(t->tid));
+    if (!risk_authorize_brick_only(nd, "delete")) return;
+    snprintf(m, sizeof(m), "Remove the leftover record of %s?\n\nIts channel isn't on the Wii or the SD card, and it "
+             "has no save. Only its title record and ticket are removed.", t->name);
+    if (!ui_confirm(T, C_YELLOW, m) || !risk_ensure_unlocked()) return;
+    es_ready();
+    s32 r = ES_DeleteTitle(t->tid);
+    if (r >= 0) delete_tickets(t->tid);
+    vfs_update_space(DEV_NAND);
+    if (r < 0 || vfs_exists(nd)) {
+        snprintf(m, sizeof(m), "The record of %s couldn't be removed (ES %d).", t->name, (int)r);
+        ui_message(T, C_RED, m);
+        return;
+    }
+    snprintf(m, sizeof(m), "The leftover record of %s was removed.", t->name);
+    ui_message(T, C_GREEN, m);
+}
+
 /* ---------------------------------------------------------------- #69 move to the SD card and back */
 
 static void do_to_sd(title_t *t)
@@ -515,8 +541,11 @@ void titlemgr_run(void)
             u64 s = t->csize + t->ssize;
             if (s >= 1048576) snprintf(sz, sizeof(sz), "%u MB", MB(s));
             else snprintf(sz, sizeof(sz), "%u KB", (unsigned)((s + 1023) / 1024));
-            snprintf(rows[i], sizeof(rows[i]), "%-30.30s %s  %-12s %s%s", t->name, a, kind_of(t->tid), sz,
-                     t->on_sd ? "  (on SD card)" : "");
+            if (t->leftover)
+                snprintf(rows[i], sizeof(rows[i]), "%-4s  (not on the Wii or the SD card, only its record is left)", a);
+            else
+                snprintf(rows[i], sizeof(rows[i]), "%-30.30s %s  %-12s %s%s", t->name, a, kind_of(t->tid), sz,
+                         t->on_sd ? "  (on SD card)" : "");
             items[i] = rows[i];
         }
         if (sel >= g_n) sel = g_n - 1;
@@ -527,6 +556,11 @@ void titlemgr_run(void)
         title_t *t = &g_t[r];
         const char *acts[3];
         int code[3], na = 0;
+        if (t->leftover) {
+            const char *rm[] = { "Remove the leftover record" };
+            if (ui_menu(t->name, rm, NULL, 1, 0) == 0) do_remove_record(t);
+            continue;
+        }
         bool chan = TID_HI(t->tid) == 0x00010001;
         if (chan && t->on_sd && !t->contents) { acts[na] = "Move it back from the SD card"; code[na++] = 2; }
         else if (chan && t->tmd && t->contents) { acts[na] = "Move it to the SD card (save stays on the Wii)"; code[na++] = 1; }
