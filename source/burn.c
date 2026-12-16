@@ -1,14 +1,16 @@
 /*
  * GodModeWii - burn an ISO to a blank single-layer DVD-R (disc-at-once) or DVD+R in a USB burner, by plain MMC
  * commands over the drive's bulk-only transport. Only a drive with a blank disc is used (see vfs_usb_scsi). The
- * counterpart of discdump.c: dump from the Wii's drive, then burn here. Untested on real burners: a failed burn
- * can waste the disc.
+ * counterpart of discdump.c: dump from the Wii's drive, then burn here. A split ISO (.part0.iso, .part1.iso...) is
+ * burned one part per disc, in order: after each part the next blank is waited for and burned by itself. Untested on
+ * real burners: a failed burn can waste the disc.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <malloc.h>
 #include <dirent.h>
+#include <unistd.h>
 #include <sys/stat.h>
 #include <gccore.h>
 #include <ogc/lwp_watchdog.h>
@@ -16,6 +18,7 @@
 #include "burn.h"
 #include "vfs.h"
 #include "ui.h"
+#include "input.h"
 
 #define T      "BURN A DISC"
 #define SEC    2048u
@@ -38,7 +41,7 @@ static void sense_text(char *out, size_t n)
     snprintf(out, n, "sense %X/%02X/%02X", vfs_scsi_sense[0], vfs_scsi_sense[1], vfs_scsi_sense[2]);
 }
 
-/* The ISO as one stream: an .iso, or .part0.iso, .part1.iso... in order. */
+/* An ISO: an .iso, or a split one's .part0.iso, .part1.iso... Each file is burned on its own disc. */
 typedef struct {
     char base[VFS_PATH_MAX];
     bool parts;
@@ -58,7 +61,8 @@ static bool iso_open_part(iso_t *s)
     return s->f != NULL;
 }
 
-static bool iso_init(iso_t *s, const char *path, u64 *bytes)
+/* Finds the ISO set behind `path` and how many files it has (1 for a single .iso). */
+static bool iso_init(iso_t *s, const char *path, int *nfiles, u64 *bytes)
 {
     memset(s, 0, sizeof(*s));
     snprintf(s->base, sizeof(s->base), "%s", path);
@@ -71,6 +75,7 @@ static bool iso_init(iso_t *s, const char *path, u64 *bytes)
     else
         return false;
     *bytes = 0;
+    *nfiles = 0;
     for (int i = 0;; i++) {
         char p[VFS_PATH_MAX + 16];
         struct stat st;
@@ -80,28 +85,31 @@ static bool iso_init(iso_t *s, const char *path, u64 *bytes)
             snprintf(p, sizeof(p), "%s.iso", s->base);
         if (stat(p, &st) < 0) break;
         *bytes += (u64)st.st_size;
+        (*nfiles)++;
         if (!s->parts) break;
     }
-    return iso_open_part(s) && *bytes > 0;
+    return *nfiles > 0 && *bytes > 0;
 }
 
-/* n bytes into buf, zero-padded after the end; false on a read error. */
+/* Opens file `idx` of the set alone (the one disc's worth); its size in *bytes. */
+static bool iso_open_one(iso_t *s, int idx, u64 *bytes)
+{
+    s->idx = idx;
+    if (!iso_open_part(s)) return false;
+    fseek(s->f, 0, SEEK_END);
+    long n = ftell(s->f);
+    rewind(s->f);
+    if (n <= 0) return false;
+    *bytes = (u64)n;
+    return true;
+}
+
+/* n bytes into buf from the open file, zero-padded after its end; false on a read error. */
 static bool iso_read(iso_t *s, u8 *buf, u32 n)
 {
-    u32 got = 0;
-    while (got < n) {
-        size_t r = fread(buf + got, 1, n - got, s->f);
-        got += (u32)r;
-        if (got == n) break;
-        if (ferror(s->f)) return false;
-        if (!s->parts) break;
-        s->idx++;
-        if (!iso_open_part(s)) {
-            s->idx--;
-            break;
-        }
-    }
-    if (got < n) memset(buf + got, 0, n - got);
+    size_t r = fread(buf, 1, n, s->f);
+    if (r < n && ferror(s->f)) return false;
+    if (r < n) memset(buf + r, 0, n - r);
     return true;
 }
 
@@ -126,6 +134,29 @@ struct burn_stream {
     u8 *d; /* a zeroed 32-sector buffer: the padding */
 };
 
+/* Whether drive b holds a blank DVD-R or DVD+R, from GET CONFIGURATION and READ DISC INFORMATION only (nothing is
+ * written or reserved). `d` is a 32-byte aligned scratch buffer of at least 64 bytes. */
+static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
+{
+    memset(d, 0, 64);
+    u8 cap[9] = { 0, 0, 0, 0, 0, 0, 8, 0, 0 };            /* GET CONFIGURATION: the current profile */
+    if (!scsi(b, 0x46, cap, 10, d, 8, true)) {
+        snprintf(msg, mn, "The drive didn't answer.");
+        return false;
+    }
+    *profile = d[6] << 8 | d[7];
+    if (*profile != 0x11 && *profile != 0x1B) {
+        snprintf(msg, mn, "Only a blank DVD-R or DVD+R can be written (the drive reports media type %04X).", *profile);
+        return false;
+    }
+    u8 di[9] = { 0, 0, 0, 0, 0, 0, 0, 34, 0 };            /* READ DISC INFORMATION: must be empty */
+    if (!scsi(b, 0x51, di, 10, d, 34, true) || (d[2] & 3) != 0) {
+        snprintf(msg, mn, "The disc isn't blank.");
+        return false;
+    }
+    return true;
+}
+
 burn_stream_t *burn_stream_open(u32 secs, u32 kbps, char *msg, size_t mn)
 {
     int b = 0;
@@ -139,22 +170,8 @@ burn_stream_t *burn_stream_open(u32 secs, u32 kbps, char *msg, size_t mn)
         free(d);
         return NULL;
     }
-    memset(d, 0, 64);
-    u8 cap[9] = {0, 0, 0, 0, 0, 0, 8, 0, 0}; /* GET CONFIGURATION: the current profile */
-    if (!scsi(b, 0x46, cap, 10, d, 8, true)) {
-        snprintf(msg, mn, "The drive didn't answer.");
-        goto bad;
-    }
-    u32 profile = d[6] << 8 | d[7];
-    if (profile != 0x11 && profile != 0x1B) {
-        snprintf(msg, mn, "Only a blank DVD-R or DVD+R can be written (the drive reports media type %04X).", profile);
-        goto bad;
-    }
-    u8 di[9] = {0, 0, 0, 0, 0, 0, 0, 34, 0}; /* READ DISC INFORMATION: must be empty */
-    if (!scsi(b, 0x51, di, 10, d, 34, true) || (d[2] & 3) != 0) {
-        snprintf(msg, mn, "The disc isn't blank.");
-        goto bad;
-    }
+    u32 profile;
+    if (!probe_blank(b, d, &profile, msg, mn)) goto bad;
     if (total > DVD5) {
         snprintf(msg, mn, "This is too big for a single-layer DVD.");
         goto bad;
@@ -306,6 +323,43 @@ static bool burn(iso_t *iso, u64 bytes, char *msg, size_t mn)
     return burn_stream_close(s, true, msg, mn);
 }
 
+/* After part `done` (1-based count of the parts burned) of `parts`: waits for a blank in the burner, then returns true
+ * so the next part starts by itself. B or HOME cancels: false, with `msg` saying where it stopped. Polls with a
+ * remount, since the burner's blank is only seen when the drives are scanned. */
+static bool wait_for_blank(int done, int parts, char *msg, size_t mn)
+{
+    u8 *d = memalign(32, 64);
+    if (!d) {
+        snprintf(msg, mn, "Out of memory.");
+        return false;
+    }
+    for (;;) {
+        vfs_remount();
+        u32 profile;
+        char why[160];
+        why[0] = '\0';
+        if (vfs_usb_blank_count() >= 1 && probe_blank(0, d, &profile, why, sizeof(why))) {
+            free(d);
+            return true;
+        }
+        char l[320];
+        snprintf(l, sizeof(l),
+                 "Part %d of %d is burned. Put a blank DVD-R or DVD+R in the USB burner and close the tray: part %d "
+                 "starts by itself.\n\n%s\n\nB cancels.",
+                 done, parts, done + 1, why[0] ? why : "No blank disc yet.");
+        ui_splash(l);
+        for (int i = 0; i < 30; i++) {                  /* about 3 seconds, watching for a cancel */
+            usleep(100 * 1000);
+            u32 p = input_pressed();
+            if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) {
+                free(d);
+                snprintf(msg, mn, "Stopped. Parts 1 to %d are burned; parts %d to %d weren't.", done, done + 1, parts);
+                return false;
+            }
+        }
+    }
+}
+
 static bool start(const char *path)
 {
     if (vfs_usb_blank_count() < 1) {
@@ -314,21 +368,66 @@ static bool start(const char *path)
         return false;
     }
     iso_t iso;
-    u64 bytes;
-    if (!iso_init(&iso, path, &bytes)) {
+    int nfiles;
+    u64 total;
+    if (!iso_init(&iso, path, &nfiles, &total)) {
         ui_message(T, C_RED, "Couldn't open that ISO.");
         return false;
     }
-    char q[300], msg[400];
+    char q[400], msg[400];
+    if (!iso.parts) {
+        u64 bytes;
+        if (!iso_open_one(&iso, 0, &bytes)) {
+            ui_message(T, C_RED, "Couldn't open that ISO.");
+            return false;
+        }
+        snprintf(q, sizeof(q),
+                 "Write %u MB to the blank disc in the USB burner?\n\nThis can't be stopped once it starts, and a "
+                 "failed burn ruins the disc.",
+                 (unsigned)(bytes >> 20));
+        bool go = ui_confirm(T, C_YELLOW, q);
+        bool ok = go && burn(&iso, bytes, msg, sizeof(msg));
+        fclose(iso.f);
+        if (go) ui_message(ok ? "DISC BURNED" : T, ok ? C_GREEN : C_RED, msg);
+        return ok;
+    }
+
+    /* A split ISO: each part on its own disc, in order. The next part starts once its blank is in. */
     snprintf(q, sizeof(q),
-             "Write %u MB to the blank disc in the USB burner?\n\nThis can't be stopped once it starts, and a "
-             "failed burn ruins the disc.",
-             (unsigned)(bytes >> 20));
-    bool go = ui_confirm(T, C_YELLOW, q);
-    bool ok = go && burn(&iso, bytes, msg, sizeof(msg));
-    if (iso.f) fclose(iso.f);
-    if (go) ui_message(ok ? "DISC BURNED" : T, ok ? C_GREEN : C_RED, msg);
-    return ok;
+             "Write the %d parts of this ISO (%u MB in all) to blank discs, one part per disc?\n\nPart 1 starts now. "
+             "Each later part starts by itself once its blank is in the burner. A part can't be stopped once it "
+             "starts, and a failed burn ruins that disc.",
+             nfiles, (unsigned)(total >> 20));
+    if (!ui_confirm(T, C_YELLOW, q)) return false;
+
+    for (int i = 0; i < nfiles; i++) {
+        if (i && !wait_for_blank(i, nfiles, msg, sizeof(msg))) {
+            ui_message(T, C_YELLOW, msg);
+            return false;
+        }
+        u64 bytes = 0;
+        bool ok;
+        if (!iso_open_one(&iso, i, &bytes)) {
+            snprintf(msg, sizeof(msg), "Couldn't open part %d of the ISO.", i + 1);
+            ok = false;
+        } else ok = burn(&iso, bytes, msg, sizeof(msg));
+        if (iso.f) {
+            fclose(iso.f);
+            iso.f = NULL;
+        }
+        if (!ok) {
+            char note[600];
+            snprintf(note, sizeof(note), "Part %d of %d didn't burn: %s\n\n%s", i + 1, nfiles, msg,
+                     i ? "Earlier parts are on finished discs." : "No part finished.");
+            ui_message(T, C_RED, note);
+            return false;
+        }
+    }
+    snprintf(msg, sizeof(msg),
+             "All %d parts burned, one disc each. Label them part 1 to part %d, and keep them in that order.",
+             nfiles, nfiles);
+    ui_message("DISC BURNED", C_GREEN, msg);
+    return true;
 }
 
 void burn_offer(const char *iso_path)
