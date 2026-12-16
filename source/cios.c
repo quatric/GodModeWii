@@ -1430,7 +1430,7 @@ static const wl_t WL_DOMINOS[1] = {
 /* Extras: the Photo Channel 1.1 as Nintendo's server has it (version 0: whichever is newest there), and the Wii Speak
  * Channel with the patcher's Wiimmfi patch */
 static const wl_t WL_PHOTO[1] = {
-    T("Photo Channel 1.1", NULL, 0x0001000248415a41, 0, 0, 0, { 0 }),
+    T("Photo Channel 1.1", NULL, 0x0001000248415941, 0, 0, 0, { 0 }),
 };
 static const wl_t WL_SPEAK[3] = {
     T("Wii Speak Channel (USA)", "ws", 0x0001000148434645, 512, 0, 0, { "WiiSpeak_1_USA", 1 }),
