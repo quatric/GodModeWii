@@ -1030,6 +1030,15 @@ static void mount_usb_extras(void)
     }
 }
 
+/* Sleeps in slices so a press of 1 or 2 on the splash is seen within 20 ms (#31). */
+static void nap_ms(int ms)
+{
+    for (; ms > 0; ms -= 20) {
+        usleep(20000);
+        ui_tip_keys();
+    }
+}
+
 static void mount_usb(int tries)
 {
     int last = -1, stable = 0;
@@ -1040,14 +1049,14 @@ static void mount_usb(int tries)
         /* a drive is in and the count held; or none, three times running (not the full wait) */
         if (stable >= (n > 0 ? 1 : 2))
             break;
-        usleep(400000);
+        nap_ms(400);
     }
 
     if (last > 0)
         for (int attempt = 0; attempt < 3; attempt++) {
             if (usb_scan_once() > 0)
                 break;
-            usleep(500000);
+            nap_ms(500);
         }
 
     for (int i = 0; i < USB_SLOTS; i++) {

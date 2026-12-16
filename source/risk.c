@@ -303,6 +303,7 @@ static void *poll_main(void *arg)
 
 void risk_startup_poll_begin(void)
 {
+    input_reader_live(true);
     poll_run = true;
     poll_hit = false;
     poll_progress = 0;
@@ -323,12 +324,14 @@ bool risk_startup_poll_end(u32 min_ms, u64 began_ms)
         if (elapsed >= min_ms && !(poll_progress > 0 && now - poll_last_ms < 2000))
             break;
         usleep(20000);
+        ui_tip_keys();
     }
     poll_run = false;
     if (poll_thread != LWP_THREAD_NULL) {
         LWP_JoinThread(poll_thread, NULL);
         poll_thread = LWP_THREAD_NULL;
     }
+    input_reader_live(false);
     return poll_hit;
 }
 
