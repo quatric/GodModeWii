@@ -35,6 +35,7 @@
 - WiiLink installer: the WiiLink Patcher's server (patcher.wiilink24.com) is trusted, so its tickets, TMDs and patches download (libwiiupdate now trusts GTS Root R4).
 - Disc drive: swapping a DVD for another disc reads the new one; the DVD's disc.iso stayed and opening it retried a mount over and over.
 - Set the clock from the internet: when no time server answers, the time comes from the Date header of Nintendo's update server, which the Wii reaches over plain HTTP.
+- Loading screens: 1 and 2 page the tips during WiiLink and update downloads and while the drives are mounted at start-up; before, the press was only seen when the status line changed.
 
 ## 0.23.0
 

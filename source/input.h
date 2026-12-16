@@ -27,8 +27,10 @@ u32 input_poll_raw(void);
 /* Drops presses made while the program was busy (so they don't act on what comes next). */
 void input_flush(void);
 
-/* 1 or 2 just pressed alone, for the tips on a loading screen; reads the controllers itself. */
+/* 1 or 2 just pressed alone, for the tips on a loading screen; reads the controllers itself, or takes what the
+ * start-up reader thread saw while it is live. */
 u32 input_loading_keys(void);
+void input_reader_live(bool on);
 
 /* Non-blocking check used by long operations to allow cancelling. */
 bool input_cancel_held(void);
