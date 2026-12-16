@@ -703,6 +703,7 @@ bool ui_crawl_code(const char *title, int color, const char *text, const u32 *co
     int left, row = draw_window(title, color, ROWS, w, strip, &left, NULL);
     int top = -ROWS, tick = 0;                  /* the line in the first row: it starts below the window */
     bool paused = false, found = false;
+    ui_saver_inhibit(true);                     /* it moves by itself: watching it isn't idle */
     for (;;) {
         for (int r = 0; r < ROWS; r++) {
             int k = top + r;
@@ -737,6 +738,7 @@ bool ui_crawl_code(const char *title, int color, const char *text, const u32 *co
         }
     }
 done:
+    ui_saver_inhibit(false);
     free(lines);
     return found;
 }
