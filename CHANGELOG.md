@@ -52,6 +52,7 @@
 - Miis: B goes back to "Console and system" instead of closing the HOME menu, like the Console item.
 - Console menu and its groups, and Settings > Console buttons: drawn over the drive list like the other HOME menus, instead of on a black screen.
 - MilkDrop: going full screen and back resizes projectM in place instead of building it again, which ran the Wii out of memory ("std::bad_alloc") after a few switches.
+- Music player: leaving full screen clears the whole picture, so none of it stays on the screen's edges.
 
 ## 0.23.0
 
