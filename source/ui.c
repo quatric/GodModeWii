@@ -683,6 +683,64 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
     }
 }
 
+bool ui_crawl_code(const char *title, int color, const char *text, const u32 *code, int code_n)
+{
+    enum { ROWS = 16, MAXL = 400, SLOW = 30, FAST = 6 };     /* frames a line: 2 lines a second, 10 with A held */
+    u32 alt[16];
+    int got[2] = { 0, 0 };
+    if (code_n > 16) code_n = 16;
+    for (int k = 0; code && k < code_n; k++)    /* also with its first + and - swapped, as in the paged box */
+        alt[k] = k == code_n - 1 ? code[k] : code[k] == WPAD_BUTTON_PLUS ? WPAD_BUTTON_MINUS
+               : code[k] == WPAD_BUTTON_MINUS ? WPAD_BUTTON_PLUS : code[k];
+    const u32 *codes[2] = { code, alt };
+
+    int w = box_width(), tw = w - 4;
+    char (*lines)[BOX_W_MAX + 2] = malloc(MAXL * sizeof(*lines));
+    if (!lines) return false;
+    int n = wrap_lines(text, tw, lines, MAXL);
+    char strip[64];
+    snprintf(strip, sizeof(strip), "A (hold) Faster   %s Pause   B Close", input_btn_name(WPAD_BUTTON_2));
+    int left, row = draw_window(title, color, ROWS, w, strip, &left, NULL);
+    int top = -ROWS, tick = 0;                  /* the line in the first row: it starts below the window */
+    bool paused = false, found = false;
+    for (;;) {
+        for (int r = 0; r < ROWS; r++) {
+            int k = top + r;
+            const char *s = k >= 0 && k < n ? lines[k] : "";
+            int len = (int)strlen(s), pad = (tw - len) / 2;
+            char c[BOX_W_MAX + 2];
+            snprintf(c, sizeof(c), "%*s%s", pad > 0 ? pad : 0, "", s);
+            win_text(row + r, left, w, len && s[len - 1] == ':' ? C_YELLOW : C_WHITE, true, c);
+        }
+        ui_reset();
+        for (;;) {
+            u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
+            bool kept = false;
+            for (int c = 0; p && code && c < 2; c++) {
+                const u32 *q = codes[c];
+                if (p == q[got[c]] || (got[c] > 1 && p == q[0])) {
+                    got[c] = p == q[got[c]] ? got[c] + 1 : 1;
+                    if (got[c] == code_n) found = true;
+                    kept = true;
+                } else {
+                    got[c] = 0;
+                }
+            }
+            if (found || (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))) goto done;
+            if ((p & WPAD_BUTTON_2) && !kept) paused = !paused;
+            bool fast = (input_held() & WPAD_BUTTON_A) != 0;
+            if (!paused && ++tick >= (fast ? FAST : SLOW)) {
+                tick = 0;
+                if (++top >= n) top = -ROWS;    /* round again from the bottom */
+                break;
+            }
+        }
+    }
+done:
+    free(lines);
+    return found;
+}
+
 void ui_message_pages(const char *title, int color, const char *const *pages, int n)
 {
     ui_message_pages_code(title, color, pages, n, NULL, 0);

@@ -65,6 +65,7 @@
 - MilkDrop: projectM stays loaded between songs instead of being freed and started again each time, which leaked memory.
 - MilkDrop: each song, and each switch to MilkDrop, starts on a new random preset.
 - Boxes and menus reached from the HOME menu (Disc drive info, Console info, the installers and set-up wizard, Check for updates, Format, Eject, Dump a disc, Quick actions, IR remote, Voice memos and more) sit over the drive list instead of on a black screen or over a loading screen, with no tip line left behind them.
+- About / Credits: the credits crawl up through the box like the Homebrew Channel's, in one long scroll instead of pages; hold A for faster, 2 pauses, B closes. The easter egg works at any point of it, and no credit lines are cut off any more (three pages were longer than the box).
 
 ## 0.23.0
 
