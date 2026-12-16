@@ -26,6 +26,7 @@
 - B in the Console menu goes back to "Console and system" instead of closing the HOME menu (HOME still closes it).
 - WiiLink installer: Photo Channel 1.1 downloads again; it asked Nintendo's server for the wrong title (HAZA instead of HAYA, 00010002-48415941).
 - WiiLink installer: the WiiLink Patcher's server (patcher.wiilink24.com) is trusted, so its tickets, TMDs and patches download (libwiiupdate now trusts GTS Root R4).
+- Disc drive: swapping a DVD for another disc reads the new one; the DVD's disc.iso stayed and opening it retried a mount over and over.
 
 ## 0.23.0
 
