@@ -2586,10 +2586,10 @@ static bool system_menu(void)
             };
             int c = input_console_mode();
             for (;;) {
-                ui_clear();                 /* one box at a time: the guide's box would show around the list */
+                app_redraw();               /* one box at a time, over the drive list: no guide box left behind */
                 c = ui_menu("CONSOLE BUTTONS", m, NULL, 4, c);
                 if (c != 3) break;
-                ui_clear();
+                app_redraw();
                 ui_message("CONSOLE BUTTONS", C_CYAN,
                            "Without a controller, the console's own buttons work the menus:\n\n"
                            "POWER  next item (down)\nRESET  select (A)\nRESET held 1 s  the actions menu (2)\n"
