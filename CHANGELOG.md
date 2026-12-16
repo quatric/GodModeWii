@@ -59,6 +59,7 @@
 - WiiLink and system channel installs: a channel erased in the Wii's own Settings (which leaves its record and ticket) no longer counts as installed, so the menu stops saying "installed by GodModeWii" and it can be installed again.
 - Install patched IOS: the scan's tip no longer shows behind the list of IOS to install.
 - Console menu: its 22 items are grouped into Info, Tests, Homebrew and channels, and IOS and cIOS, with Set up this Wii on its own.
+- Screensaver: the idle time starts over when a long job ends, so the screensaver no longer comes on the moment an install or download finishes.
 
 ## 0.23.0
 
