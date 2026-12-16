@@ -260,7 +260,8 @@ u32 input_loading_keys(void)
     return held == both ? 0 : fresh;
 }
 
-const char *input_home_name(void)
+/* 0: no GameCube pad, 1: only GameCube pads, 2: GameCube pads and other controllers */
+static int gc_pads(void)
 {
     bool gc = false, other = false;
     input_device d;
@@ -269,7 +270,26 @@ const char *input_home_name(void)
             if (d.kind == INPUT_DEV_GAMECUBE || d.kind == INPUT_DEV_GCADAPTER) gc = true;
             else other = true;
         }
-    return gc ? (other ? "HOME/Start" : "Start") : "HOME";
+    return gc ? (other ? 2 : 1) : 0;
+}
+
+const char *input_btn_name(u32 bit)
+{
+    /* libwiiinput's GameCube mapping: Y is 1, X is 2, Z (and R's click) is +, L's click is - */
+    static const struct { u32 bit; const char *wii, *gc, *both; } N[] = {
+        { WPAD_BUTTON_1, "1", "Y", "1/Y" }, { WPAD_BUTTON_2, "2", "X", "2/X" },
+        { WPAD_BUTTON_PLUS, "+", "Z", "+/Z" }, { WPAD_BUTTON_MINUS, "-", "L", "-/L" },
+        { WPAD_BUTTON_HOME, "HOME", "Start", "HOME/Start" },
+    };
+    int g = gc_pads();
+    for (size_t i = 0; i < sizeof(N) / sizeof(N[0]); i++)
+        if (N[i].bit == bit) return g == 0 ? N[i].wii : g == 1 ? N[i].gc : N[i].both;
+    return "?";
+}
+
+const char *input_home_name(void)
+{
+    return input_btn_name(WPAD_BUTTON_HOME);
 }
 
 bool input_cancel_held(void)

@@ -53,6 +53,7 @@
 - Console menu and its groups, and Settings > Console buttons: drawn over the drive list like the other HOME menus, instead of on a black screen.
 - MilkDrop: going full screen and back resizes projectM in place instead of building it again, which ran the Wii out of memory ("std::bad_alloc") after a few switches.
 - Music player: leaving full screen clears the whole picture, so none of it stays on the screen's edges.
+- Music player: with only a GameCube controller plugged in, the keys are named as on it (Y Loop, Z Full screen, X Next preset, L Channels); with a Wii Remote too, both (1/Y).
 
 ## 0.23.0
 

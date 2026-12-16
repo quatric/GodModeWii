@@ -1312,11 +1312,20 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
 
     ui_color(C_CYAN, true);
     ui_field(rows - 3, 1, cols - 2, "A Pause  B Stop  Left/Right Rewind/Forward  Up/Down Visualizer");
-    if (cd)
-        ui_field(rows - 2, 1, cols - 2, "-/+ Track  1 Repeat  2 Shuffle");
-    else
-        ui_field(rows - 2, 1, cols - 2, "1 Loop%s%s%s", in->channels > 2 ? "  - Channels" : "",
-                 viz_mode ? "  + Full screen" : "", viz_mode == VIZ_MILKDROP ? "  2 Next preset" : "");
+    if (cd) {
+        ui_field(rows - 2, 1, cols - 2, "%s/%s Track  %s Repeat  %s Shuffle", input_btn_name(WPAD_BUTTON_MINUS),
+                 input_btn_name(WPAD_BUTTON_PLUS), input_btn_name(WPAD_BUTTON_1), input_btn_name(WPAD_BUTTON_2));
+    } else {
+        char keys[96];
+        int k = snprintf(keys, sizeof(keys), "%s Loop", input_btn_name(WPAD_BUTTON_1));
+        if (in->channels > 2)
+            k += snprintf(keys + k, sizeof(keys) - k, "  %s Channels", input_btn_name(WPAD_BUTTON_MINUS));
+        if (viz_mode)
+            k += snprintf(keys + k, sizeof(keys) - k, "  %s Full screen", input_btn_name(WPAD_BUTTON_PLUS));
+        if (viz_mode == VIZ_MILKDROP)
+            snprintf(keys + k, sizeof(keys) - k, "  %s Next preset", input_btn_name(WPAD_BUTTON_2));
+        ui_field(rows - 2, 1, cols - 2, "%s", keys);
+    }
     ui_reset();
     /* on its own line, so a MilkDrop preset's long name isn't cut off */
     ui_color(C_WHITE, false);
