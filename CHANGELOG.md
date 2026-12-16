@@ -44,7 +44,6 @@
 - Titles on the Wii: channels show their names; the name was looked for at 0x40 of content 0, but most channels have it at 0x80.
 - Titles on the Wii: accented letters in channel names show as plain letters (My Pokemon Ranch) instead of ?.
 - Miis: coming back from a Mii list, the Miis menu sits over the drive list again instead of on a black screen.
-- Homebrew Channel icon: GodModeWii's ASCII-art logo from the start-up screen, in cyan outline.
 - FTP server: Read/write is the first choice and the one already selected, with Read-only below it.
 - Menus and lists: the left analog stick (GameCube, Classic Controller, Nunchuk and other pads) moves like the D-pad, including the repeat when held.
 - 3D model viewer: the right stick turns the model and the left stick moves the view, as in GodModeU; + and − still zoom.
@@ -53,6 +52,7 @@
 - Image viewer and music player: holding the left stick pans a big picture or scrubs through a song, as holding the D-pad does.
 - 3D model viewer: the keys take two lines, so the sticks fit: D-Pad/R stick/Point+A drag Rotate, L stick Move, +/- Zoom; then A Shading, 1 Next, 2 Anim or Info, B Close.
 - Controller test: each controller shows its own buttons (a GameCube pad's A B X Y Z L R Start, a Classic Controller's, a Nunchuk's Z and C on their own row); controllers without a table still show the Wii Remote buttons they work as.
+- Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
 
 ## 0.23.0
 
