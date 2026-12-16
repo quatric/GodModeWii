@@ -333,6 +333,7 @@ static void draw_rect(int mode, int x, int y, int w, int h, u64 at, u32 rate)
     if (mode == VIZ_MILKDROP) {
         bool md_fresh = mode != last_mode;
         last_mode = mode;
+        if (md_fresh) milkdrop_next();      /* projectM stays loaded: a new song or a switch to it starts afresh */
         if (draw_milkdrop(x, y, w * SCALE, h * SCALE, at, md_fresh) || !md_fresh) return;
         /* it couldn't start: an empty panel under the reason, once */
         if (w != pw || h != ph || !pix) {
