@@ -1127,11 +1127,22 @@ static void show_credits(void)
         "Thanks for using GodModeWii!\n\n"
         "Psst... feeling nostalgic? Right here, or on the drive list, enter + A - 1 2 -.",
     };
-    /* the easter egg: + A - 1 2 - on the last page switches TiVo mode */
+    /* the easter egg: + A - 1 2 - while the credits crawl switches TiVo mode */
     static const u32 code[] = { WPAD_BUTTON_PLUS, WPAD_BUTTON_A, WPAD_BUTTON_MINUS, WPAD_BUTTON_1,
                                 WPAD_BUTTON_2, WPAD_BUTTON_MINUS };
     int n = sizeof(pages) / sizeof(pages[0]);
-    if (ui_message_pages_code("ABOUT / CREDITS", C_CYAN, pages, n, code, sizeof(code) / sizeof(code[0]))) {
+    size_t len = 1;
+    for (int i = 0; i < n; i++) len += strlen(pages[i]) + 2;
+    char *all = malloc(len);                    /* one crawl: the pages one after another, a blank line between */
+    if (!all) return;
+    all[0] = '\0';
+    for (int i = 0; i < n; i++) {
+        strcat(all, pages[i]);
+        if (i < n - 1) strcat(all, "\n\n");
+    }
+    bool egg = ui_crawl_code("ABOUT / CREDITS", C_CYAN, all, code, sizeof(code) / sizeof(code[0]));
+    free(all);
+    if (egg) {
         bool saved = sfx_tivo_toggle();
         ui_tivo_dialog(sfx_tivo(), saved, sfx_enabled());
     }
