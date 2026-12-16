@@ -23,6 +23,7 @@
 - Console has "Titles on the Wii": the channels, game channels, DLC and game saves on the NAND with their sizes. A title can be deleted, and before anything is deleted the title is saved as a WAD and its save copied, to the SD card or a USB drive; nothing is deleted unless both backups were made and there is room for them. IOS, the Wii Menu, system channels and the Homebrew Channel can't be deleted.
 - "Titles on the Wii" can move a channel to the SD card: it becomes the Wii Menu's own SD card package and runs from the SD Card Menu, and its save stays on the Wii. If the SD card is too full it says how much is needed and changes nothing. A moved channel can be moved back.
 - HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does, and the region inside it by number (Wii Settings can't set a region for a country from another region). Only those two numbers in SYSCONF change, with a backup on the SD card.
+- WiiLink installer: the WiiLink Patcher's server (patcher.wiilink24.com) is trusted, so its tickets, TMDs and patches download (libwiiupdate now trusts GTS Root R4).
 
 ## 0.23.0
 
