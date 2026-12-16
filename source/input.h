@@ -41,6 +41,8 @@ void input_wait_cancel_release(void);
 const char *input_home_name(void);
 /* A Wii Remote button's name for the hints, as input_home_name: Y for 1 while only GameCube pads are plugged in. */
 const char *input_btn_name(u32 bit);
+/* The buttons held, with the left stick as the D-pad (for screens that act while a direction is held). */
+u32 input_held(void);
 bool input_dpad_held(void);
 /* Whether the left stick moves like the D-pad (on by default); a screen that reads the sticks itself turns it off. */
 void input_stick_dpad(bool on);

@@ -292,6 +292,11 @@ const char *input_home_name(void)
     return input_btn_name(WPAD_BUTTON_HOME);
 }
 
+u32 input_held(void)
+{
+    return INPUT_ButtonsHeld() | stick_now;
+}
+
 bool input_cancel_held(void)
 {
     INPUT_Update();
