@@ -58,6 +58,8 @@
 - Drive list and file browser: the hint names Start for the system menu while a GameCube controller is plugged in (HOME/Start with a Wii Remote too).
 - Titles on the Wii: a channel whose files are gone but whose record and ticket stay (what the Wii Menu's own channel delete leaves) says so in the list, and can have that leftover record removed.
 - Tips: 60 reworded in plainer words, with menu names that match the screens (the clock is in HOME > Tools now) and Quick install's "three tries in all"; a duplicate clock tip is gone.
+- WiiLink and system channel installs: a channel erased in the Wii's own Settings (which leaves its record and ticket) no longer counts as installed, so the menu stops saying "installed by GodModeWii" and it can be installed again.
+- Install patched IOS: the scan's tip no longer shows behind the list of IOS to install.
 
 ## 0.23.0
 
