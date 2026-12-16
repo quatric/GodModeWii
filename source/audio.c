@@ -1318,9 +1318,9 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
         ui_field(rows - 2, 1, cols - 2, "1 Loop%s%s%s", in->channels > 2 ? "  - Channels" : "",
                  viz_mode ? "  + Full screen" : "", viz_mode == VIZ_MILKDROP ? "  2 Next preset" : "");
     ui_reset();
-    /* on its own line, so a MilkDrop preset's long name isn't cut off; col 2 so it doesn't read as a key */
+    /* on its own line, so a MilkDrop preset's long name isn't cut off */
     ui_color(C_WHITE, false);
-    ui_field(rows - 1, 2, cols - 3, "Visualizer: %s", viz_name(viz_mode));
+    ui_field(rows - 1, 1, cols - 2, "Visualizer: %s", viz_name(viz_mode));
     ui_reset();
 }
 
