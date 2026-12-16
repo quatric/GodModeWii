@@ -60,6 +60,7 @@
 - Install patched IOS: the scan's tip no longer shows behind the list of IOS to install.
 - Console menu: its 22 items are grouped into Info, Tests, Homebrew and channels, and IOS and cIOS, with Set up this Wii on its own.
 - Screensaver: the idle time starts over when a long job ends, so the screensaver no longer comes on the moment an install or download finishes.
+- Settings > Console buttons: the choice comes first, with "What the console's buttons do" at the bottom of it; B goes back one step at a time and no box is drawn over another.
 
 ## 0.23.0
 
