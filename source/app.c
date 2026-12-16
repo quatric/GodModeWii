@@ -2582,13 +2582,20 @@ static bool system_menu(void)
                 "With no controller connected (Auto)",
                 "Always (Power / Reset no longer leave)",
                 "Off (Power turns off, Reset leaves)",
+                "What the console's buttons do",
             };
-            ui_message("CONSOLE BUTTONS", C_CYAN,
-                       "Without a controller, the console's own buttons work the menus:\n\n"
-                       "POWER  next item (down)\nRESET  select (A)\nRESET held 1 s  the actions menu (2)\n"
-                       "RESET held 2.5 s  the HOME menu\nPOWER while holding RESET  back (B)\nEJECT  the HOME menu "
-                       "(when a disc comes out)\n\nHolding POWER 4 s still turns the Wii off.");
-            int c = ui_menu("CONSOLE BUTTONS", m, NULL, 3, input_console_mode());
+            int c = input_console_mode();
+            for (;;) {
+                ui_clear();                 /* one box at a time: the guide's box would show around the list */
+                c = ui_menu("CONSOLE BUTTONS", m, NULL, 4, c);
+                if (c != 3) break;
+                ui_clear();
+                ui_message("CONSOLE BUTTONS", C_CYAN,
+                           "Without a controller, the console's own buttons work the menus:\n\n"
+                           "POWER  next item (down)\nRESET  select (A)\nRESET held 1 s  the actions menu (2)\n"
+                           "RESET held 2.5 s  the HOME menu\nPOWER while holding RESET  back (B)\nEJECT  the HOME "
+                           "menu (when a disc comes out)\n\nHolding POWER 4 s still turns the Wii off.");
+            }
             if (c >= 0) input_console_set_mode(c);
             break;
         }
