@@ -2180,7 +2180,7 @@ static bool system_menu(void)
             ITEM("Back up the NAND / keys (nanddumper@IOS)", M_NAND);
             break;
         case G_CONSOLE:
-            ITEM("Console (info, boot1 / boot2, setting.txt, tests, HBC Reborn)", M_CONSOLE);
+            ITEM("Console (info, tests, installers)", M_CONSOLE);
             ITEM("Miis", M_MIIS);
             break;
         case G_TOOLS:
