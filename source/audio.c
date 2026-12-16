@@ -1411,6 +1411,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         }
         if (leave_full) {
             full = false;
+            ui_wipe();                      /* the picture filled the margins the text screen never redraws */
             ptr_overlay(true);
             p |= 1;                         /* redraw */
             draw_gen(in, name, 0, paused, repeat, pair, true, cd);
