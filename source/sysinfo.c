@@ -7,6 +7,7 @@
 #include <ogc/es.h>
 
 #include "sysinfo.h"
+#include "app.h"
 #include "setting.h"
 #include "seeprom.h"
 #include "nanddump.h"
@@ -213,6 +214,7 @@ static void bca_check(void)
                  "from this test (a chip that only fakes a BCA for Wii game discs would not show here).", book);
         col = C_GREEN;
     }
+    app_redraw();                       /* the result sits over the drive list, not the splash */
     ui_message("BCA CHECK", col, m);
 }
 
@@ -223,6 +225,7 @@ static void drive_info(void)
     bool disc;
     ui_splash("Asking the disc drive...");
     if (!virt_drive_info(&rev, &dev, &date, &disc)) {
+        app_redraw();
         ui_message("DISC DRIVE INFO", C_RED,
                    "The disc drive can't be asked here (not available in vWii, and it needs the drive "
                    "access GodModeWii gets on a Wii).");
@@ -238,7 +241,9 @@ static void drive_info(void)
              (unsigned)rev, (unsigned)dev,
              disc ? "inserted" : "none",
              date == 0x20081218 ? "no (firmware date 2008-12-18)" : "yes (firmware date isn't 2008-12-18)");
+    app_redraw();
     ui_message("DISC DRIVE INFO", C_CYAN, m);
+    app_redraw();                       /* one box at a time */
     if (disc && ui_confirm("BCA CHECK", C_CYAN,
                            "Run the BCA check on the disc in the drive?\n\nPut in a burned disc that is not a copy of a "
                            "Nintendo original (a data DVD-R will do). A recordable disc has no BCA, so a drive that returns one for "
@@ -262,87 +267,227 @@ static void battery_show(void)
     ui_message("CONTROLLER BATTERY", C_CYAN, m);
 }
 
+/* #67: an SD Gecko checked end to end: a test file written, read back and compared, then removed, with speeds. */
+static void gecko_test(void)
+{
+    const char *T = "SD GECKO TEST";
+    int devs[2], n = 0;
+    const char *names[2];
+    for (int d = DEV_GCA; d <= DEV_GCB; d++)
+        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) { devs[n] = d; names[n++] = g_devs[d].name; }
+    if (!n) {
+        char msg[640];
+        snprintf(msg, sizeof(msg), "No SD Gecko with a readable card was found.\n\nSlot A: %s\nSlot B: %s\n\n"
+                 "An SD Gecko goes in a GameCube memory card slot (only Wiis that have them). The card has to be FAT32. "
+                 "Insert it before starting GodModeWii, or use Remount drives in the HOME menu.",
+                 g_devs[DEV_GCA].note[0] ? g_devs[DEV_GCA].note : "nothing found",
+                 g_devs[DEV_GCB].note[0] ? g_devs[DEV_GCB].note : "nothing found");
+        ui_message(T, C_YELLOW, msg);
+        return;
+    }
+    int r = n == 1 ? 0 : ui_menu("WHICH SD GECKO?", names, NULL, n, 0);
+    if (r < 0) return;
+    int dev = devs[r];
+    char q[300], path[VFS_PATH_MAX];
+    snprintf(path, sizeof(path), "%sGodModeWii-gecko-test.bin", g_devs[dev].root);
+    snprintf(q, sizeof(q), "Write a 4 MB test file to %s, read it back and compare it, then delete it?\n\nNothing "
+             "else on the card is touched. It needs 4 MB free.", g_devs[dev].name);
+    if (!ui_confirm(T, C_CYAN, q)) return;
+
+    const u32 SZ = 4u * 1024 * 1024, CH = 64u * 1024;
+    u8 *buf = memalign(32, CH), *rd = memalign(32, CH);
+    if (!buf || !rd) {
+        free(buf);
+        free(rd);
+        ui_message(T, C_RED, "Out of memory.");
+        return;
+    }
+    const char *fail = NULL;
+    u64 t0 = gettime(), tw = 0, tr = 0;
+    vfs_file f;
+    ui_busy_begin("Writing the test file...");
+    if (!vfs_open_write(&f, path)) fail = "Couldn't create the test file (is the card write-protected?).";
+    else {
+        vfs_unbuffered(&f);
+        for (u32 done = 0; done < SZ && !fail; done += CH) {
+            for (u32 i = 0; i < CH; i++) buf[i] = (u8)((done + i) * 2654435761u >> 24);
+            if (vfs_write(&f, buf, CH) != (s32)CH) fail = "Writing failed part way (is the card full?).";
+            ui_busy_progress(done + CH, SZ * 2);
+        }
+        if (!vfs_close_checked(&f) && !fail) fail = "Closing the test file failed.";
+    }
+    tw = gettime() - t0;
+    u32 bad = 0;
+    if (!fail) {
+        t0 = gettime();
+        if (!vfs_open_read(&f, path)) fail = "Couldn't open the test file again to read it.";
+        else {
+            vfs_unbuffered(&f);
+            for (u32 done = 0; done < SZ && !fail; done += CH) {
+                if (vfs_read(&f, rd, CH) != (s32)CH) { fail = "Reading it back failed part way."; break; }
+                for (u32 i = 0; i < CH; i++)
+                    if (rd[i] != (u8)((done + i) * 2654435761u >> 24)) bad++;
+                ui_busy_progress(SZ + done + CH, SZ * 2);
+            }
+            vfs_close(&f);
+        }
+        tr = gettime() - t0;
+    }
+    ui_busy_end();
+    vfs_remove(path, false);
+    free(buf);
+    free(rd);
+
+    char msg[400];
+    u32 wms = ticks_to_millisecs(tw), rms = ticks_to_millisecs(tr);
+    if (fail)
+        snprintf(msg, sizeof(msg), "%s\n\n%s", g_devs[dev].name, fail);
+    else
+        snprintf(msg, sizeof(msg), "%s\n\nWrite: %u KB/s\nRead: %u KB/s\n\n%s", g_devs[dev].name,
+                 wms ? (unsigned)(4096u * 1000 / wms) : 0, rms ? (unsigned)(4096u * 1000 / rms) : 0,
+                 bad ? "The data read back was DIFFERENT from what was written." : "All 4 MB read back the same.");
+    if (bad) {
+        size_t l = strlen(msg);
+        snprintf(msg + l, sizeof(msg) - l, " (%u bytes differ)", (unsigned)bad);
+    }
+    ui_message(T, fail || bad ? C_RED : C_GREEN, msg);
+}
+
+enum {
+    C_INFO, C_BOOT, C_SETTING, C_BATTERY, C_DRIVE, C_PADTEST, C_SAFEZONE, C_GPU, C_RAM, C_GECKO, C_DISC_STRESS,
+    C_NAND_WRITE, C_HBC_REBORN, C_HBC_ORIGINAL, C_GMW_CHANNEL, C_QUICK, C_WIILINK, C_SYSCH, C_TITLES, C_CIOS,
+    C_PATCHED_IOS, C_COUNT
+};
+
+static const char *const ITEM_NAME[C_COUNT] = {
+    "Show console info (model, region, boot2)",
+    "Check boot1 / boot2 (reads the NAND chip)",
+    "Edit setting.txt (region, model, serial)",
+    "Controller battery levels",
+    "Disc drive info (firmware ID)",
+    "Controller test (buttons, sticks, triggers)",
+    "Safe zone test (TV overscan, corners)",
+    "GPU stress test (dots, fog, textures)",
+    "RAM test (bad memory, dots, crashes)",
+    "SD Gecko test (write, read back, speed)",
+    "Disc drive stress test (Risky Mode)",
+    "NAND write test (Risky Mode)",
+    "Install / update HBC Reborn (latest, from GitHub)",
+    "Install the original Homebrew Channel (1.1.4, FIX94)",
+    "Install the GodModeWii channel (forwarder, from GitHub)",
+    "Quick install apps (Priiloader, Homebrew Browser, ...)",
+    "Install WiiLink channels (not affiliated with WiiLink)",
+    "Restore system channels (EULA, Mii, Shop, ...)",
+    "Titles on the Wii (delete, move to the SD card)",
+    "Install the latest d2x cIOS (1 click, Wii or vWii)",
+    "Install patched IOS (scan, then the missing ones)",
+};
+
+static bool item_on(int id)
+{
+    switch (id) {
+    case C_BOOT: return !g_is_dolphin && !g_is_vwii;
+    case C_DRIVE: case C_GECKO: case C_DISC_STRESS: return !g_is_vwii;
+    case C_CIOS: case C_PATCHED_IOS: case C_WIILINK: case C_SYSCH: case C_TITLES: return !g_is_dolphin;
+    default: return true;
+    }
+}
+
+static void item_run(int id)
+{
+    switch (id) {
+    case C_INFO:
+        app_redraw();                           /* the menu would show through behind the info box */
+        show_info();
+        break;
+    case C_BOOT: {
+        char out[700];
+        int ok = nanddump_boot_report(out, sizeof(out));
+        app_redraw();
+        ui_message(ok == 0 ? "BOOT1 / BOOT2" : "BOOT1 / BOOT2: COULDN'T READ", ok == 0 ? C_CYAN : C_RED, out);
+        break;
+    }
+    case C_SETTING: setting_editor(); break;
+    case C_BATTERY:
+        app_redraw();                           /* as for the console info: no menu behind the box */
+        battery_show();
+        break;
+    case C_DRIVE: drive_info(); break;
+    case C_PADTEST: padtest_run(); break;
+    case C_SAFEZONE: safezone_run(); break;
+    case C_GPU: gputest_run(); break;
+    case C_RAM: memtest_run(); break;
+    case C_GECKO: gecko_test(); break;
+    case C_DISC_STRESS: discdump_stress_test(); break;
+    case C_NAND_WRITE: nand_test_menu(); break;
+    case C_HBC_REBORN: hbcreborn_install(); break;
+    case C_HBC_ORIGINAL: hbc_original_install(); break;
+    case C_GMW_CHANNEL: gmw_forwarder_install(); break;
+    case C_QUICK: quickinstall_run(); break;
+    case C_WIILINK: wiilink_install(); break;
+    case C_SYSCH: sysch_restore(); break;
+    case C_TITLES: titlemgr_run(); break;
+    case C_CIOS: cios_install(); break;
+    case C_PATCHED_IOS: ios_patched_install(); break;
+    }
+}
+
+typedef struct {
+    const char *entry, *title;
+    int n;
+    int ids[8];
+} group_t;
+
+static const group_t GROUPS[] = {
+    { "Info...", "INFO", 5, { C_INFO, C_BOOT, C_DRIVE, C_BATTERY, C_SETTING } },
+    { "Tests...", "TESTS", 7, { C_PADTEST, C_SAFEZONE, C_GPU, C_RAM, C_GECKO, C_DISC_STRESS, C_NAND_WRITE } },
+    { "Homebrew and channels...", "HOMEBREW AND CHANNELS", 7,
+      { C_HBC_REBORN, C_HBC_ORIGINAL, C_GMW_CHANNEL, C_QUICK, C_WIILINK, C_SYSCH, C_TITLES } },
+    { "IOS and cIOS...", "IOS AND cIOS", 2, { C_CIOS, C_PATCHED_IOS } },
+};
+#define NGROUPS ((int)(sizeof(GROUPS) / sizeof(GROUPS[0])))
+
+/* One group's items; true when HOME was pressed, to leave every menu. */
+static bool group_run(const group_t *g)
+{
+    int sel = 0;
+    for (;;) {
+        const char *items[8];
+        bool on[8];
+        for (int i = 0; i < g->n; i++) {
+            items[i] = ITEM_NAME[g->ids[i]];
+            on[i] = item_on(g->ids[i]);
+        }
+        app_redraw();                       /* over the drive list, as the HOME menu is */
+        int r = ui_menu_ex(g->title, items, on, g->n, sel, "A Select   B Back");
+        if (r < 0) return r == UI_MENU_HOME;
+        sel = r;
+        app_redraw();                       /* each item's own box or screen starts clean, not over this menu */
+        item_run(g->ids[r]);
+    }
+}
+
 bool sysinfo_run(void)
 {
     int sel = 0;
     for (;;) {
-        const char *items[] = {
-            "Show console info (model, region, boot2)",
-            "Check boot1 / boot2 (reads the NAND chip)",
-            "Edit setting.txt (region, model, serial)",
-            "Set up this Wii, step by step (cIOS, IOS, HBC, Priiloader...)",
-            "Install / update HBC Reborn (latest, from GitHub)",
-            "Install the original Homebrew Channel (1.1.4, FIX94)",
-            "Install the GodModeWii channel (forwarder, from GitHub)",
-            "Quick install apps (Priiloader, Homebrew Browser, ...)",
-            "Controller battery levels",
-            "Install the latest d2x cIOS (1 click, Wii or vWii)",
-            "Install patched IOS (scan, then the missing ones)",
-            "Install WiiLink channels (not affiliated with WiiLink)",
-            "Restore system channels (EULA, Mii, Shop, ...)",
-            "Disc drive stress test (Risky Mode)",
-            "GPU stress test (dots, fog, textures)",
-            "RAM test (bad memory, dots, crashes)",
-            "Safe zone test (TV overscan, corners)",
-            "Controller test (buttons, sticks, triggers)",
-            "Disc drive info (firmware ID)",
-            "NAND write test (Risky Mode)",
-            "Titles on the Wii (delete, move to the SD card)",
-        };
-        bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, !g_is_dolphin, true, true, true, true, true,
-                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true,
-                      !g_is_vwii, true, !g_is_dolphin };
-        ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 21, sel, "A Select   B Back");
+        const char *items[NGROUPS + 1];
+        bool on[NGROUPS + 1];
+        for (int i = 0; i < NGROUPS; i++) {
+            items[i] = GROUPS[i].entry;
+            on[i] = true;
+        }
+        items[NGROUPS] = "Set up this Wii, step by step (cIOS, IOS, HBC, Priiloader...)";
+        on[NGROUPS] = !g_is_dolphin;
+        app_redraw();
+        int r = ui_menu_ex("CONSOLE", items, on, NGROUPS + 1, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
-        if (r == 0) {
-            ui_clear();                         /* the Console menu would show through behind the info box */
-            show_info();
-        } else if (r == 1) {
-            char out[700];
-            int ok = nanddump_boot_report(out, sizeof(out));
-            ui_clear();
-            ui_message(ok == 0 ? "BOOT1 / BOOT2" : "BOOT1 / BOOT2: COULDN'T READ", ok == 0 ? C_CYAN : C_RED, out);
-        } else if (r == 2) {
-            setting_editor();
-        } else if (r == 3) {
+        if (r == NGROUPS) {
             setupwiz_run();
             if (launch_pending()) return true;  /* Priiloader's installer: leave the menus so it can start */
-        } else if (r == 4) {
-            hbcreborn_install();
-        } else if (r == 5) {
-            hbc_original_install();
-        } else if (r == 6) {
-            gmw_forwarder_install();
-        } else if (r == 7) {
-            quickinstall_run();
-        } else if (r == 8) {
-            battery_show();
-        } else if (r == 9) {
-            cios_install();
-        } else if (r == 10) {
-            ios_patched_install();
-        } else if (r == 11) {
-            wiilink_install();
-        } else if (r == 12) {
-            sysch_restore();
-        } else if (r == 13) {
-            discdump_stress_test();
-        } else if (r == 14) {
-            gputest_run();
-        } else if (r == 15) {
-            memtest_run();
-        } else if (r == 16) {
-            safezone_run();
-        } else if (r == 17) {
-            padtest_run();
-        } else if (r == 18) {
-            drive_info();
-        } else if (r == 19) {
-            nand_test_menu();
-        } else {
-            titlemgr_run();
+            continue;
         }
+        if (group_run(&GROUPS[r])) return true;
     }
 }

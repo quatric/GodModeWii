@@ -22,6 +22,7 @@
 #include "archive.h"
 #include "vfs.h"
 #include "ui.h"
+#include "app.h"
 #include "ftp.h"
 #include "cdmeta.h"
 #include "wiiupdate.h"
@@ -227,10 +228,12 @@ static void name_disc(cddapriv *p)
         } else {
             snprintf(tried, sizeof(tried), "%s", p->discid);
             memset(n, 0, sizeof(*n));
-            if (force)
+            if (force) {
+                app_redraw();           /* the box sits over the drive list, not the splash */
                 ui_message("MUSICBRAINZ", r == 0 ? C_YELLOW : C_RED, r == 0
                            ? "MusicBrainz doesn't know this disc. Its CD-TEXT, if it has any, names the tracks."
                            : "MusicBrainz didn't answer. Check the network and try again.");
+            }
         }
     }
     if (ct && !n->source[0]) cdm_merge(n, ct);

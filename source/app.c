@@ -431,7 +431,7 @@ static void draw_browser(void)
     else
         ui_field(rows - 2, 1, cols - 2, "A Open  B Back  1 Mark  2 Menu  + Copy  - Cut");
     ui_color(C_WHITE, false);
-    ui_field(rows - 1, 1, cols - 2, "HOME System menu    D-Pad L/R Page");
+    ui_field(rows - 1, 1, cols - 2, "%s System menu    D-Pad L/R Page", input_home_name());
     ui_reset();
 }
 
@@ -589,8 +589,8 @@ static void draw_home(void)
         ui_field(rows - 4, 1, cols - 2, "%d/%d", home_cursor + 1, n);
     }
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2, n > vis ? "A Open drive  D-Pad L/R Page  HOME System menu"
-                                            : "A Open drive  HOME System menu");
+    ui_field(rows - 2, 1, cols - 2, n > vis ? "A Open drive  D-Pad L/R Page  %s System menu" : "A Open drive  %s System menu",
+             input_home_name());
     ui_color(status_color, true);
     ui_field(rows - 3, 1, cols - 2, "%s", status_msg);
     ui_reset();
@@ -1032,6 +1032,7 @@ static void format_menu(void)
     emu_n = -1;
     free_dir();
     cwd[0] = '\0';
+    app_redraw();                       /* the result sits over the drive list, not the splash */
     ui_message(ok ? "FORMATTED" : T, ok ? C_GREEN : C_RED,
                ok ? "The drive is FAT32 now, empty and ready for apps/ and wbfs/." : err);
 }
@@ -2051,9 +2052,15 @@ static void reload_keep_safe(void)
         reload_keep();
 }
 
+static bool app_live;                   /* app_run has started: there is a drive list to draw */
+
 /* The drives or the folder listing, repainted whole: what a tool's own menu sits over each time it comes back. */
 void app_redraw(void)
 {
+    if (!app_live) {                    /* a tool opened at start-up (the IR remote shortcut) */
+        ui_clear();
+        return;
+    }
     cursor_only = false;
     if (cwd[0])
         draw_browser();
@@ -2284,14 +2291,15 @@ static bool system_menu(void)
 
         case M_FTP: {
             const char *modes[] = {
-                "Read-only (browse and download)",
                 "Read/write (upload, rename, delete, install apps)",
+                "Read-only (browse and download)",
             };
             int m = ui_menu("FTP SERVER", modes, NULL, 2, 0);
             if (m < 0)
                 break;                  /* back to this menu */
+            bool rw = m == 0;
             int inst = FTP_INSTALL_OFF;
-            if (m == 1) {
+            if (rw) {
                 const char *what[] = {
                     "Just upload (archives stay as they are)",
                     "Install apps: unpack uploaded archives onto the SD card",
@@ -2303,7 +2311,7 @@ static bool system_menu(void)
                 inst = w == 1 ? FTP_INSTALL_SD : w == 2 ? FTP_INSTALL_USB : FTP_INSTALL_OFF;
             }
             sfx_cancel();               /* the click comes once the network is up */
-            ftp_run(m == 1, inst);
+            ftp_run(rw, inst);
             reload_keep_safe();
             return false;
         }
@@ -2394,6 +2402,7 @@ static bool system_menu(void)
             }
             if (!found) {
                 cdda_force_lookup(false);
+                app_redraw();
                 ui_message("AUDIO CD", C_RED, "There is no audio CD in a USB drive.");
             }
             return false;
@@ -2408,8 +2417,12 @@ static bool system_menu(void)
             clip_clear();
             free_dir();
             cwd[0] = '\0';
-            if (n) status(C_GREEN, "Ejected.");
-            else ui_message("EJECT", C_RED, "No USB DVD drive took the eject command.");
+            if (n) {
+                status(C_GREEN, "Ejected.");
+            } else {
+                app_redraw();
+                ui_message("EJECT", C_RED, "No USB DVD drive took the eject command.");
+            }
             return false;
         }
 
@@ -2454,7 +2467,8 @@ static bool system_menu(void)
 
         case M_MIIS:
             mii_export();
-            return false;
+            app_redraw();                   /* B goes back to Console and system, over the drive list */
+            break;
 
         case M_DRAW:
             draw_run();
@@ -2581,13 +2595,20 @@ static bool system_menu(void)
                 "With no controller connected (Auto)",
                 "Always (Power / Reset no longer leave)",
                 "Off (Power turns off, Reset leaves)",
+                "What the console's buttons do",
             };
-            ui_message("CONSOLE BUTTONS", C_CYAN,
-                       "Without a controller, the console's own buttons work the menus:\n\n"
-                       "POWER  next item (down)\nRESET  select (A)\nRESET held 1 s  the actions menu (2)\n"
-                       "RESET held 2.5 s  the HOME menu\nPOWER while holding RESET  back (B)\nEJECT  the HOME menu "
-                       "(when a disc comes out)\n\nHolding POWER 4 s still turns the Wii off.");
-            int c = ui_menu("CONSOLE BUTTONS", m, NULL, 3, input_console_mode());
+            int c = input_console_mode();
+            for (;;) {
+                app_redraw();               /* one box at a time, over the drive list: no guide box left behind */
+                c = ui_menu("CONSOLE BUTTONS", m, NULL, 4, c);
+                if (c != 3) break;
+                app_redraw();
+                ui_message("CONSOLE BUTTONS", C_CYAN,
+                           "Without a controller, the console's own buttons work the menus:\n\n"
+                           "POWER  next item (down)\nRESET  select (A)\nRESET held 1 s  the actions menu (2)\n"
+                           "RESET held 2.5 s  the HOME menu\nPOWER while holding RESET  back (B)\nEJECT  the HOME "
+                           "menu (when a disc comes out)\n\nHolding POWER 4 s still turns the Wii off.");
+            }
             if (c >= 0) input_console_set_mode(c);
             break;
         }
@@ -2642,12 +2663,15 @@ static void open_drive(int dev)
     if (dev == DEV_KEYS) {
         ui_splash("Reading console keys...");
         virt_refresh(DEV_KEYS);
-        if (d->mounted)
+        if (d->mounted) {
+            app_redraw();                   /* the box sits over the drive list, not the splash */
             ui_message("PRIVATE KEYS", C_YELLOW,
                        "These keys are unique to your console. Copy them out for your own backups and keep them private - never share them.");
+        }
     }
 
     if (!d->mounted && d->maybe_wiiu) {
+        app_redraw();
         ui_message("NOT AVAILABLE", C_YELLOW,
                    "This drive isn't FAT32 or exFAT.\n\n"
                    "If a Wii U formatted it, GodModeWii can read it (read-only) with that console's keys: in GodModeU "
@@ -2663,6 +2687,7 @@ static void open_drive(int dev)
         if (!d->note[0])
             snprintf(why, sizeof(why),
                      "Nothing detected here. Insert a card or drive and use \"Remount drives\" in the HOME menu.");
+        app_redraw();
         ui_message("NOT AVAILABLE", C_YELLOW, why);
         return;
     }
@@ -2680,6 +2705,7 @@ static void open_drive(int dev)
 
 int app_run(void)
 {
+    app_live = true;
     bool dirty = true;
     int last_hover = -1, shown_minute = -2;
 

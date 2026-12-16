@@ -14,6 +14,7 @@
 #include <ogc/machine/processor.h>
 
 #include "launch.h"
+#include "app.h"
 #include "vfs.h"
 #include "ui.h"
 #include "archive.h"
@@ -139,6 +140,7 @@ bool launch_prepare(const char *path)
     if (!app || got != app_size || !looks_runnable(app, app_size)) {
         free(app);
         app = NULL;
+        app_redraw();                   /* the box sits over the drive list, not the splash */
         ui_message("LAUNCH", C_RED,
                    got != app_size ? "Could not read the whole file."
                                    : "This isn't a Wii DOL or ELF.");

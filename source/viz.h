@@ -13,6 +13,8 @@ void viz_feed(const s16 *stereo, u32 frames, u64 start);
 /* Draws over text cells [row0, row1) x [col0, col1); `at` is the frame being heard, in viz_feed's count. */
 void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate);
 const char *viz_name(int mode);
+/* The whole screen, with no margins and nothing else drawn: the player's full-screen mode. */
+void viz_draw_full(int mode, u64 at, u32 rate);
 void viz_next_preset(void);             /* MilkDrop: a random preset now */
 /* Frees the picture, and projectM: call it when the player closes. */
 void viz_free(void);

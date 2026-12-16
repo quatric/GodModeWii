@@ -37,7 +37,13 @@ bool input_cancel_held(void);
 /* Waits (up to about 3 s) for B to be let go. Call it after a prompt that B answered "No", or the same press still counts as
  * "hold B to stop" and the prompt opens again at once. */
 void input_wait_cancel_release(void);
+/* The system menu button for the hints: "Start" with only GameCube pads plugged in, "HOME/Start" with others too. */
+const char *input_home_name(void);
+/* A Wii Remote button's name for the hints, as input_home_name: Y for 1 while only GameCube pads are plugged in. */
+const char *input_btn_name(u32 bit);
 bool input_dpad_held(void);
+/* Whether the left stick moves like the D-pad (on by default); a screen that reads the sticks itself turns it off. */
+void input_stick_dpad(bool on);
 
 /* The console's Power / Reset / Eject buttons as a controller (see input.c): mode 0 auto (no controller
  * connected), 1 always, 2 off; saved on the SD card. */

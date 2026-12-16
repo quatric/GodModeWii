@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- WiiLink installer: the warning boxes clear the screen first, so the Console menu and the channel list don't show around them.
+- WiiLink installer: the warning boxes are drawn over the drive list, so the Console menu and the channel list don't show around them.
 - Hex and text viewers: 1 searches (text with any case, and hex bytes like DE AD BE EF in the hex viewer), with Find next; the match is shown in yellow and the search wraps round to the start. 2 jumps to the end of the file, and from there back to the start. The text viewer searches the part it has loaded (the first 1 MiB).
 - Hex editor: a warning before editing save data (a Wii save's folder on the NAND, a data.bin export, .gci / .sav and other save files), since many games check their saves and may call a changed one corrupted.
 - GPU test: the whole screen is wiped when it ends, so no band of the last pattern is left above and below the text.
@@ -45,6 +45,26 @@
 - Loading screens: 1 and 2 page the tips during WiiLink and update downloads and while the drives are mounted at start-up; before, the press was only seen when the status line changed.
 - Tips: 60 reworded in plainer words, with menu names that match the screens (the clock is in HOME > Tools now) and Quick install's "three tries in all"; a duplicate clock tip is gone.
 - Install patched IOS: the scan's tip no longer shows behind the list of IOS to install.
+- Console: an SD Gecko test writes a 4 MB file to the SD Gecko, reads it back and compares it, deletes it and shows the speeds; with no SD Gecko found it says what each slot holds.
+- FTP server: Read/write is the first choice and the one already selected, with Read-only below it.
+- Menus and lists: the left analog stick (GameCube, Classic Controller, Nunchuk and other pads) moves like the D-pad, including the repeat when held.
+- Music player: + shows the visualizer on the whole screen with no text, and + or B goes back (B doesn't stop the song); − alone switches the channel pairs, and both are labeled. The visualizer's name has the bottom line to itself, so a MilkDrop preset's name is no longer cut off, and MilkDrop keeps its preset when the picture changes size.
+- Drive list and file browser: the hint names Start for the system menu while a GameCube controller is plugged in (HOME/Start with a Wii Remote too).
+- Titles on the Wii: a channel whose files are gone but whose record and ticket stay (what the Wii Menu's own channel delete leaves) says so in the list, and can have that leftover record removed.
+- WiiLink and system channel installs: a channel erased in the Wii's own Settings (which leaves its record and ticket) no longer counts as installed, so the menu stops saying "installed by GodModeWii" and it can be installed again.
+- Console menu: its 22 items are grouped into Info, Tests, Homebrew and channels, and IOS and cIOS, with Set up this Wii on its own.
+- Screensaver: the idle time starts over when a long job ends, so the screensaver no longer comes on the moment an install or download finishes.
+- Settings > Console buttons: the choice comes first, with "What the console's buttons do" at the bottom of it; B goes back one step at a time and no box is drawn over another.
+- Starting from the GodModeWii channel no longer flashes the screen green: libogc2 clears the top of MEM1 as it starts, where the channel's splash picture still is, so the memory GodModeWii uses ends below it.
+- Miis: B goes back to "Console and system" instead of closing the HOME menu, like the Console item.
+- Console menu and its groups, and Settings > Console buttons: drawn over the drive list like the other HOME menus, instead of on a black screen.
+- MilkDrop: going full screen and back resizes projectM in place instead of building it again, which ran the Wii out of memory ("std::bad_alloc") after a few switches.
+- Music player: leaving full screen clears the whole picture, so none of it stays on the screen's edges.
+- Music player: with only a GameCube controller plugged in, the keys are named as on it (Y Loop, Z Full screen, X Next preset, L Channels); with a Wii Remote too, both (1/Y).
+- Titles on the Wii: leftover records sit at the bottom of the list as "(record only)" in the name column, so the columns stay straight; the hint bar says what it means.
+- MilkDrop: projectM stays loaded between songs instead of being freed and started again each time, which leaked memory.
+- MilkDrop: each song, and each switch to MilkDrop, starts on a new random preset.
+- Boxes and menus reached from the HOME menu (Disc drive info, Console info, the installers and set-up wizard, Check for updates, Format, Eject, Dump a disc, Quick actions, IR remote, Voice memos and more) sit over the drive list instead of on a black screen or over a loading screen, with no tip line left behind them.
 
 ## 0.23.0
 
