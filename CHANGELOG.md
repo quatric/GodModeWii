@@ -55,6 +55,7 @@
 - Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
 - Drive list and file browser: the hint names Start for the system menu while a GameCube controller is plugged in (HOME/Start with a Wii Remote too).
 - Titles on the Wii: a channel whose files are gone but whose record and ticket stay (what the Wii Menu's own channel delete leaves) says so in the list, and can have that leftover record removed.
+- Tips: 60 reworded in plainer words, with menu names that match the screens (the clock is in HOME > Tools now) and Quick install's "three tries in all"; a duplicate clock tip is gone.
 
 ## 0.23.0
 
