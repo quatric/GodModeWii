@@ -64,6 +64,7 @@
 - Starting from the GodModeWii channel no longer flashes the screen green: libogc2 clears the top of MEM1 as it starts, where the channel's splash picture still is, so the memory GodModeWii uses ends below it.
 - Miis: B goes back to "Console and system" instead of closing the HOME menu, like the Console item.
 - Console menu and its groups, and Settings > Console buttons: drawn over the drive list like the other HOME menus, instead of on a black screen.
+- MilkDrop: going full screen and back resizes projectM in place instead of building it again, which ran the Wii out of memory ("std::bad_alloc") after a few switches.
 
 ## 0.23.0
 
