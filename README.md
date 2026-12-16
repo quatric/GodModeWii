@@ -197,7 +197,7 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 
 **Network**
 
-* FTP server, read-only or read / write
+* FTP server, read / write or read-only
 * FTP install server for apps and WADs (archives go to the SD card or USB)
 * Wiiload: send apps, WADs and files and have them installed to the SD card or a USB drive
 * All of them only accept computers on your local network
