@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.24.0
 
 - WiiLink installer: the warning boxes are drawn over the drive list, so the Console menu and the channel list don't show around them.
 - Hex and text viewers: 1 searches (text with any case, and hex bytes like DE AD BE EF in the hex viewer), with Find next; the match is shown in yellow and the search wraps round to the start. 2 jumps to the end of the file, and from there back to the start. The text viewer searches the part it has loaded (the first 1 MiB).
