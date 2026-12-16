@@ -2051,6 +2051,16 @@ static void reload_keep_safe(void)
         reload_keep();
 }
 
+/* The drives or the folder listing, repainted whole: what a tool's own menu sits over each time it comes back. */
+void app_redraw(void)
+{
+    cursor_only = false;
+    if (cwd[0])
+        draw_browser();
+    else
+        draw_home();
+}
+
 /* HOME > Favorite apps: A starts one; the last item takes one off the list. True: leave to start it. */
 static bool favorites_menu(void)
 {

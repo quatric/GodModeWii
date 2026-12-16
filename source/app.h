@@ -13,4 +13,7 @@ extern volatile bool g_power_request;
 /* Runs the interface until the user leaves; returns an EXIT_* code. */
 int app_run(void);
 
+/* Repaints the drives or folder listing, for a tool's menu that clears the screen between its screens. */
+void app_redraw(void);
+
 #endif
