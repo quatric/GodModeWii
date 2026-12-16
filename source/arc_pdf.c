@@ -1591,7 +1591,7 @@ archive_t *arc_pdf_open(const src_t *f, const char *name)
         uint32_t nc = pc->t == V_ARR ? pc->n : 1;
         for (uint32_t k = 0; k < nc; k++) {
             pv *c = pc->t == V_ARR ? res(&d, pc->v[k]) : pc;
-            buf_t cs;
+            buf_t cs = { 0 };
             static const double id[6] = { 1, 0, 0, 1, 0, 0 };
             if (c->t == V_DICT && decode(&d, c, &cs, NULL)) run_content(&t, cs.p, cs.n, pg.resources[i], id, 0);
             free(cs.p);
@@ -1652,6 +1652,7 @@ archive_t *arc_pdf_open(const src_t *f, const char *name)
     if (!a->src.ctx) {
         memset(&a->base, 0, sizeof(a->base));
         archive_close(a);
+        free(o.blob.p);
         return NULL;
     }
     return a;

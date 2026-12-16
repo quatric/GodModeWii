@@ -394,6 +394,7 @@ void ui_field(int row, int col, int width, const char *fmt, ...)
 void ui_fill(int row, int col, int width, char c)
 {
     char buf[128];
+    if (width < 0) width = 0;
     if (width > 127) width = 127;
     memset(buf, c, width);
     buf[width] = '\0';
@@ -406,9 +407,10 @@ void ui_bar(int row, int col, int width, int pct, int color)
     if (pct < 0) pct = 0;
     if (pct > 100) pct = 100;
     int inner = width - 2;
+    if (inner < 0) inner = 0;
+    if (inner > 120) inner = 120;
     int fill = inner * pct / 100;
     char buf[128];
-    if (inner > 120) inner = 120;
     buf[0] = '[';
     for (int i = 0; i < inner; i++)
         buf[1 + i] = i < fill ? '#' : '-';

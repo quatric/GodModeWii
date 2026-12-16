@@ -117,7 +117,7 @@ static bool omap_lookup(apfs *f, uint64_t tree, uint64_t oid, uint64_t xid, uint
         for (uint32_t i = 0; i < n.nkeys; i++) {
             const uint8_t *k, *v;
             uint32_t kl, vl;
-            if (!btn_entry(&n, i, &k, &kl, &v, &vl, 16, 16)) continue;
+            if (!btn_entry(&n, i, &k, &kl, &v, &vl, 16, 16) || kl < 16) continue;
             uint64_t ko = le64(k), kx = le64(k + 8);
             if (n.flags & BT_LEAF) {
                 if (ko == oid && kx <= xid && (pick < 0 || kx >= best_xid)) {
@@ -138,6 +138,7 @@ static bool omap_lookup(apfs *f, uint64_t tree, uint64_t oid, uint64_t xid, uint
             }
             break;
         }
+        if (vl < 8) break;
         cur = le64(v);
     }
     free(node);

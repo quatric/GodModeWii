@@ -694,12 +694,16 @@ static void dump_inner(out_t *o, result_t *res, bool ask_cancel)
             retries = retries < 0 ? 0 : retries > 20 ? 20 : retries;
             last = 0;
         }
-        if (ask_cancel && input_cancel_held() &&
-            ui_confirm(T, C_YELLOW,
-                       o->burn
-                           ? "Stop copying? The disc being written is left unfinished and is ruined."
-                           : "Stop the dump? What was read so far is kept, with a .txt saying it is incomplete.")) {
-            res->stopped = res->cancelled = true;
+        if (ask_cancel && input_cancel_held()) {
+            if (ui_confirm(T, C_YELLOW,
+                           o->burn
+                               ? "Stop copying? The disc being written is left unfinished and is ruined."
+                               : "Stop the dump? What was read so far is kept, with a .txt saying it is incomplete.")) {
+                res->stopped = res->cancelled = true;
+            } else {
+                input_wait_cancel_release();   /* the B that said No must not count as holding B */
+                last = 0;
+            }
         }
     }
 

@@ -61,6 +61,7 @@ typedef struct {
     u8 *buf;
     u32 len;
     u8 *pal_buf;                /* PLT0 loaded from a sibling file */
+    u32 pal_len;
     u8 *extra;                  /* decompressed BRFNA sheets */
     img_t img[MAX_IMAGES];
     int n;
@@ -313,9 +314,9 @@ static void parse_tpl(set_t *s)
 {
     s->kind = "TPL";
     u32 n = be32(s->buf + 4), tab = be32(s->buf + 8);
-    for (u32 i = 0; i < n && tab + i * 8 + 8 <= s->len; i++) {
+    for (u32 i = 0; i < n && (u64)tab + (u64)i * 8 + 8 <= s->len; i++) {
         u32 ih = be32(s->buf + tab + i * 8), ph = be32(s->buf + tab + i * 8 + 4);
-        if (ih + 0x24 > s->len) continue;
+        if ((u64)ih + 0x24 > s->len) continue;
         const u8 *h = s->buf + ih;
         char lab[32];
         snprintf(lab, sizeof(lab), "image %u", (unsigned)i + 1);
@@ -341,12 +342,12 @@ static void parse_j3d(set_t *s)
     u32 nsec = be32(s->buf + 0x0C), pos = 0x20;
     for (u32 i = 0; i < nsec && pos + 8 <= s->len; i++) {
         u32 sz = be32(s->buf + pos + 4);
-        if (!memcmp(s->buf + pos, "TEX1", 4) && pos + 0x14 <= s->len) {
-            u32 cnt = be16(s->buf + pos + 8), hdr = pos + be32(s->buf + pos + 0x0C);
-            for (u32 k = 0; k < cnt; k++) {
+        if (!memcmp(s->buf + pos, "TEX1", 4) && (u64)pos + 0x14 <= s->len) {
+            u32 cnt = be16(s->buf + pos + 8), hdr_off = be32(s->buf + pos + 0x0C);
+            for (u32 k = 0; k < cnt && (u64)pos + hdr_off + (u64)k * 0x20 + 0x20 <= s->len; k++) {
                 char lab[32];
                 snprintf(lab, sizeof(lab), "texture %u", (unsigned)k + 1);
-                parse_bti_at(s, hdr + k * 0x20, lab);
+                parse_bti_at(s, pos + hdr_off + k * 0x20, lab);
             }
         }
         if (sz < 8) break;
@@ -359,13 +360,14 @@ static void parse_tex0(set_t *s, u32 at, const char *label)
     if (at + 0x40 > s->len) return;
     const u8 *t = s->buf + at;
     img_t *im = add(s, be32(t + 0x20), be16(t + 0x1C), be16(t + 0x1E), at + be32(t + 0x10), label);
-    if (im && (im->fmt == TF_C4 || im->fmt == TF_C8 || im->fmt == TF_C14X2) && s->pal_buf) {
+    if (im && (im->fmt == TF_C4 || im->fmt == TF_C8 || im->fmt == TF_C14X2) && s->pal_buf && s->pal_len >= 0x20) {
         /* a PLT0: data offset at +0x10, format +0x18, count +0x1C */
         const u8 *p = s->pal_buf;
         u32 plen = be32(p + 4);
+        if (plen > s->pal_len) plen = s->pal_len;
         u32 doff = be32(p + 0x10);
         int cnt = be16(p + 0x1C);
-        if (doff + cnt * 2u <= plen) {
+        if ((u64)doff + (u64)cnt * 2u <= plen) {
             im->pal = p + doff;
             im->palfmt = be32(p + 0x18);
             im->palcount = cnt;
@@ -536,17 +538,19 @@ static void parse_breft(set_t *s)
     /* file header 0x10, then the REFT block's 8-byte header */
     u32 root = 0x18;
     if (root + 0x10 > s->len) return;
-    u32 list = root + be32(s->buf + root);
-    if (list + 8 > s->len) return;
+    u32 list_off = be32(s->buf + root);
+    if ((u64)root + list_off + 8 > s->len) return;
+    u32 list = root + list_off;
     u32 n = be16(s->buf + list + 4), pos = list + 8;
-    for (u32 i = 0; i < n && pos + 2 <= s->len; i++) {
+    for (u32 i = 0; i < n && (u64)pos + 2 <= s->len; i++) {
         u32 nl = be16(s->buf + pos);
-        if (pos + 2 + nl + 8 > s->len) break;
+        if ((u64)pos + 2 + nl + 8 > s->len) break;
         char lab[64];
         snprintf(lab, sizeof(lab), "%.*s", (int)(nl ? nl - 1 : 0), (const char *)s->buf + pos + 2);
-        u32 off = list + be32(s->buf + pos + 2 + nl);
+        u32 off_rel = be32(s->buf + pos + 2 + nl);
         pos += 2 + nl + 8;
-        if (off + 0x20 > s->len) continue;
+        if ((u64)list + off_rel + 0x20 > s->len) continue;
+        u32 off = list + off_rel;
         const u8 *h = s->buf + off;
         img_t *im = add(s, h[0x0C], be16(h + 4), be16(h + 6), off + 0x20, lab);
         if (im && be16(h + 0x0E))
@@ -1010,7 +1014,7 @@ static u8 *load_file(const char *path, u32 *len)
 }
 
 /* For "x.brres|/Textures(NW4R)/name.tex0": the matching "Palettes(NW4R)/name.plt0". */
-static u8 *sibling_palette(const char *path)
+static u8 *sibling_palette(const char *path, u32 *out_len)
 {
     const char *tex = strstr(path, "/Textures(NW4R)/");
     char p[VFS_PATH_MAX];
@@ -1025,7 +1029,8 @@ static u8 *sibling_palette(const char *path)
         free(b);
         b = NULL;
     }
-    if (b || !tex) return b;
+    if (b) { *out_len = len; return b; }
+    if (!tex) return NULL;
     /* none called like the texture (Animal Crossing's share palettes such as "skin"): the one the
      * BRRES's materials use it with */
     char tn[256];
@@ -1041,7 +1046,7 @@ static u8 *sibling_palette(const char *path)
         u32 n = be32(r + at + 4);
         if (n < 0x20 || n > len - at) n = len - at;
         b = malloc(n);
-        if (b) memcpy(b, r + at, n);
+        if (b) { memcpy(b, r + at, n); *out_len = n; }
     }
     free(r);
     return b;
@@ -1122,7 +1127,7 @@ static bool load_set(set_t *s, const char *path)
     if (be32(b) == 0x0020AF30) parse_tpl(s);
     else if (!memcmp(b, "TEX0", 4)) {
         s->kind = "TEX0";
-        s->pal_buf = sibling_palette(path);
+        s->pal_buf = sibling_palette(path, &s->pal_len);
         parse_tex0(s, 0, vfs_basename(path));
     } else if (!memcmp(b, "RFNT", 4) || !memcmp(b, "RFNU", 4) || !memcmp(b, "RFNA", 4))
         parse_brfnt(s);

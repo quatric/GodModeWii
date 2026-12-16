@@ -663,7 +663,7 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
         }
         src_t s = { vsrc_read, vsrc_close, &f, f.size };
         w2b_io_t lio = { .ctx = (void *)name, .progress = scan_progress };
-        w2b_result_t lr;
+        w2b_result_t lr = { 0 };
         progress(name, "Looking for the contents...", 0, 1);
         if (w2b_layout(&s, lay, &lio, &lr) < 0 || lay->ncont != ncont) {
             if (!strcmp(lr.err, "Canceled")) {
@@ -771,7 +771,13 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
     for (int i = 0; i < ncont; i++) {
         const u8 *rec = tmd + W_TMD_CONTENTS + i * 0x24;
         u32 cid = be32(rec);
-        u32 len = round64((u32)be64(rec + 8));
+        u64 raw_sz = be64(rec + 8);
+        if (raw_sz > 0x7FFFFFC0ULL) {
+            snprintf(msg, msz, "Content %08x is too large.", (unsigned)cid);
+            ret = ES_EINVAL;
+            goto out;
+        }
+        u32 len = round64((u32)raw_sz);
         if (lay->off[i] == W2B_ABSENT)               /* left out of this WAD */
             continue;
         if (dlc_sd && be16(rec + 4) != 0)            /* on the SD card instead */
@@ -1486,7 +1492,7 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
     {
         src_t s = { vsrc_read, vsrc_close, &f, f.size };
         w2b_io_t lio = { .ctx = (void *)name, .progress = scan_progress };
-        w2b_result_t lr;
+        w2b_result_t lr = { 0 };
         progress(name, "Looking for the contents...", 0, 1);
         if (w2b_layout(&s, lay, &lio, &lr) < 0 || lay->ncont != ncont) {
             if (!strcmp(lr.err, "Canceled")) {
@@ -1545,7 +1551,9 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
 
     for (int i = 0; i < ncont; i++) {
         const u8 *rec = tmd + W_TMD_CONTENTS + i * 0x24;
-        u32 cid = be32(rec), size = (u32)be64(rec + 8), len = round64(size);
+        u64 raw_sz = be64(rec + 8);
+        if (raw_sz > 0x7FFFFFC0ULL) goto out;
+        u32 cid = be32(rec), size = (u32)raw_sz, len = round64(size);
         if (lay->off[i] == W2B_ABSENT) continue;
         bool shared = (be16(rec + 6) & 0x8000) != 0;
         if (shared) {

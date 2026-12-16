@@ -86,7 +86,7 @@ static bool overflow_find(hfs *h, uint32_t cnid, uint32_t startblock, hext out[8
     while (cur && guard++ < 1000000 && !found) {
         if (!node_read(h, &h->extents, cur, ns, node)) break;
         uint32_t nrec = be16(node + 10);
-        for (uint32_t r = 0; r < nrec; r++) {
+        for (uint32_t r = 0; r < nrec && 14 + 2 * (r + 1) <= ns; r++) {
             uint32_t ro = be16(node + ns - 2 * (r + 1));
             if (ro + 12 + 64 > ns) continue;
             const uint8_t *k = node + ro;
@@ -177,12 +177,14 @@ static bool list_dir(archive_t *a, int parent_node, uint32_t dir)
         if (kind == -1) break;                                  /* leaf */
         if (kind != 0) { ok = false; break; }
         uint32_t nrec = be16(node + 10), pick = 0;
-        for (uint32_t r = 0; r < nrec; r++) {
+        if (nrec == 0 || 14 + 2 > ns) { ok = false; break; }
+        for (uint32_t r = 0; r < nrec && 14 + 2 * (r + 1) <= ns; r++) {
             uint32_t ro = be16(node + ns - 2 * (r + 1));
             if (ro + 8 > ns) continue;
             if (be32(node + ro + 2) < dir) pick = r;
         }
         uint32_t ro = be16(node + ns - 2 * (pick + 1));
+        if (ro + 2 > ns) { ok = false; break; }
         uint32_t klen = be16(node + ro), po = (ro + 2 + klen + 1) & ~1u;
         if (po + 4 > ns) { ok = false; break; }
         cur = be32(node + po);
@@ -193,7 +195,7 @@ static bool list_dir(archive_t *a, int parent_node, uint32_t dir)
     while (ok && cur && !past && guard++ < 1000000) {
         if (!node_read(h, &h->catalog, cur, ns, node) || (int8_t)node[8] != -1) break;
         uint32_t nrec = be16(node + 10);
-        for (uint32_t r = 0; r < nrec; r++) {
+        for (uint32_t r = 0; r < nrec && 14 + 2 * (r + 1) <= ns; r++) {
             uint32_t ro = be16(node + ns - 2 * (r + 1));
             if (ro + 8 > ns) continue;
             uint32_t klen = be16(node + ro), parent = be32(node + ro + 2);

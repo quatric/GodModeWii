@@ -892,6 +892,7 @@ static int predict_motion(MobiDecoder *s, int width, int height, int index,
         int adjy = index == 8 ? height / 2 : 0;
         width  -= adjx;
         height -= adjy;
+        if (width <= 1 && height <= 1) return -1;
         tidx = get_index(height) * 4 + get_index(width);
 
         for (int i = 0; i < 2; i++) {
@@ -989,7 +990,7 @@ static int alloc_plane(MoFrame *f, void **owner, int p, int w, int h)
 {
     int ls = (w + 32 + 31) & ~31;
     int bh = h + 32;
-    uint8_t *buf = calloc(1, ls * bh);
+    uint8_t *buf = calloc(1, (size_t)ls * bh);
     if (!buf) return -1;
     *owner = buf;
     f->linesize[p] = ls;
@@ -999,7 +1000,7 @@ static int alloc_plane(MoFrame *f, void **owner, int p, int w, int h)
 
 MobiDecoder *mobi_open(int width, int height)
 {
-    if (width & 15 || height & 15) return NULL;
+    if (width <= 0 || height <= 0 || width > 2048 || height > 2048 || (width & 15) || (height & 15)) return NULL;
     MobiDecoder *s = calloc(1, sizeof(*s));
     if (!s) return NULL;
     s->width = width;

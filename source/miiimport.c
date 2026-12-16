@@ -254,30 +254,36 @@ static void run_import(const char *what, int total, int dest, const char *single
         r = mii_db_save(&db);
         if (r == MII_E_IO || r == MII_E_VERIFY)
             r = mii_db_save(&db);
+#define APPEND_MSG(...) do { \
+    if (p < sizeof(msg)) { \
+        int w_ = snprintf(msg + p, sizeof(msg) - p, __VA_ARGS__); \
+        if (w_ > 0) p += (size_t)w_ < sizeof(msg) - p ? (size_t)w_ : sizeof(msg) - p; \
+    } \
+} while (0)
         if (r < 0) {
             saved = false;
-            p += snprintf(msg + p, sizeof(msg) - p,
-                          "The Mii database couldn't be saved: %s. Nothing was added.\n\nThe backup is in %s", mii_strerror(r),
-                          where);
+            APPEND_MSG("The Mii database couldn't be saved: %s. Nothing was added.\n\nThe backup is in %s",
+                       mii_strerror(r), where);
         }
     }
     if (saved) {
-        p += snprintf(msg + p, sizeof(msg) - p, "Added %d of %d Mii(s) to the %s.", t.added, t.files,
-                      dest == DEST_PARADE ? "Mii Parade" : "Mii Channel plaza");
+        APPEND_MSG("Added %d of %d Mii(s) to the %s.", t.added, t.files,
+                   dest == DEST_PARADE ? "Mii Parade" : "Mii Channel plaza");
         if (t.duplicate)
-            p += snprintf(msg + p, sizeof(msg) - p, dest == DEST_PARADE
-                          ? "\n%d already in the plaza. To move one to the Parade, open the plaza's list, pick it "
-                            "and choose Move to the Mii Parade (-)."
-                          : "\n%d already in the plaza.", t.duplicate);
+            APPEND_MSG(dest == DEST_PARADE
+                       ? "\n%d already in the plaza. To move one to the Parade, open the plaza's list, pick it "
+                         "and choose Move to the Mii Parade (-)."
+                       : "\n%d already in the plaza.", t.duplicate);
         if (t.invalid + t.bad)
-            p += snprintf(msg + p, sizeof(msg) - p, "\n%d the Wii would refuse or couldn't be read.", t.invalid + t.bad);
+            APPEND_MSG("\n%d the Wii would refuse or couldn't be read.", t.invalid + t.bad);
         if (t.full)
-            p += snprintf(msg + p, sizeof(msg) - p, "\nThe plaza is full (100 Miis).");
+            APPEND_MSG("\nThe plaza is full (100 Miis).");
         if (t.first_bad[0])
-            p += snprintf(msg + p, sizeof(msg) - p, "\n\nFirst problem: %s (%s)", vfs_basename(t.first_bad),
-                          t.first_why ? t.first_why : "?");
-        snprintf(msg + p, sizeof(msg) - p, "\n\nBackup: %s", where);
+            APPEND_MSG("\n\nFirst problem: %s (%s)", vfs_basename(t.first_bad),
+                       t.first_why ? t.first_why : "?");
+        APPEND_MSG("\n\nBackup: %s", where);
     }
+#undef APPEND_MSG
     mii_db_free(&db);
     ui_message(saved && t.added ? "MIIS IMPORTED" : "IMPORT MIIS", saved && t.added ? C_GREEN : C_YELLOW, msg);
 }

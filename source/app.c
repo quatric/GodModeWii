@@ -185,6 +185,12 @@ static bool load_dir(const char *path, const char *select_name)
     ents = list;
     nents = n;
     marks = calloc(n ? n : 1, sizeof(bool));
+    if (!marks) {
+        ents = NULL;
+        nents = 0;
+        free(list);
+        return false;
+    }
     snprintf(cwd, sizeof(cwd), "%s", path);
     cursor = scroll = 0;
     int off = clip_n ? 1 : 0;
@@ -2456,10 +2462,14 @@ static bool system_menu(void)
             return false;
 
         case M_SAVER: {
-            static const int MIN[] = { 5, 10, 30, 0, 1, 2 };
+            static const int MIN[] = { 0, 1, 2, 5, 10, 30 };
+            static const char *LABEL[] = { "Off", "After 1 minute", "After 2 minutes", "After 5 minutes", "After 10 minutes",
+                                           "After 30 minutes" };
             int k = 0;
             while (k < 6 && MIN[k] != ui_saver_minutes()) k++;
-            ui_saver_set_minutes(MIN[(k + 1) % 6]);
+            int r = ui_menu("SCREENSAVER", LABEL, NULL, 6, k < 6 ? k : 0);   /* a list, opened on the current setting */
+            if (r < 0) return false;                                          /* B or HOME: nothing changes */
+            ui_saver_set_minutes(MIN[r]);
             status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved on the card)."
                                                : "Screensaver off (saved on the card).");
             return false;

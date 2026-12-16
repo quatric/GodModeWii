@@ -679,7 +679,7 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
         be32(c0 + 0x1E0) != ios)
         FAIL("Couldn't get IOS%u's ticket from Nintendo's update server.", (unsigned)ios);
 
-    tmd = calloc(1, RECS + REC * (u32)(n + 8) + 32);
+    tmd = calloc(1, RECS + REC * MAXC + 32);
     tik = calloc(1, 0x2A4 + 32);
     if (!tmd || !tik) FAIL("Out of memory.");
     memcpy(tmd, t0, tl0);
@@ -978,10 +978,14 @@ static u8 *get_release_zip(const char *repo, bool vwii, size_t *len, char *tag, 
         }
         free(json);
         char *zip = NULL;
-        char l[120];
+        static char l[120];
         snprintf(l, sizeof(l), "Downloading %s", name);
         g_l1 = l;
-        if (net_get_retry(burl, NULL, &zip, len, 4u << 20, gh_pg, NULL) < 0) return NULL;
+        if (net_get_retry(burl, NULL, &zip, len, 4u << 20, gh_pg, NULL) < 0) {
+            g_l1 = NULL;
+            return NULL;
+        }
+        g_l1 = NULL;
         return (u8 *)zip;
     }
     free(json);
@@ -1041,6 +1045,7 @@ void cios_install(void)
 
     archive_t *za = archive_open_memory(zip, zl, "d2x.zip");
     if (!za) {
+        free(zip);
         fail("The downloaded d2x release isn't a zip file this can read.");
         return;
     }
@@ -1551,7 +1556,7 @@ static u8 *bspatch(const u8 *old, u32 oldlen, const u8 *pt, u32 ptl, u32 *newlen
 {
     if (ptl < 32 || memcmp(pt, "BSDIFF40", 8)) return NULL;
     s64 cl = offtin(pt + 8), dl = offtin(pt + 16), nl = offtin(pt + 24);
-    if (cl < 0 || dl < 0 || nl < 0 || nl > (s64)WL_CAP || 32 + cl + dl > (s64)ptl) return NULL;
+    if (cl < 0 || dl < 0 || nl < 0 || nl > (s64)WL_CAP || cl > (s64)ptl - 32 || dl > (s64)ptl - 32 - cl) return NULL;
     u8 *nw = memalign(32, (u32)nl + 32);
     if (!nw) return NULL;
     memset(nw, 0, (u32)nl + 32);
@@ -1566,13 +1571,13 @@ static u8 *bspatch(const u8 *old, u32 oldlen, const u8 *pt, u32 ptl, u32 *newlen
         ok = bzr_read(&c, b, 24);
         if (!ok) break;
         for (int i = 0; i < 3; i++) ct[i] = offtin(b + i * 8);
-        if (ct[0] < 0 || ct[1] < 0 || np + ct[0] > nl) { ok = false; break; }
+        if (ct[0] < 0 || ct[1] < 0 || ct[0] > nl - np) { ok = false; break; }
         if (!bzr_read(&d, nw + np, (u32)ct[0])) { ok = false; break; }
         for (s64 i = 0; i < ct[0]; i++)
             if (op + i >= 0 && op + i < (s64)oldlen) nw[np + i] = (u8)(nw[np + i] + old[op + i]);
         np += ct[0];
         op += ct[0];
-        if (np + ct[1] > nl) { ok = false; break; }
+        if (ct[1] > nl - np) { ok = false; break; }
         if (!bzr_read(&e, nw + np, (u32)ct[1])) { ok = false; break; }
         np += ct[1];
         op += ct[2];
@@ -1693,7 +1698,7 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
     free(raw);
     raw = NULL;
 
-    bool fake = t->np || t->tmd || t->tik;
+    bool fake = t->p[0].file != NULL || t->tmd || t->tik;
     if (t->tmd) {                           /* the patcher's TMD: the same title and contents, the patched ones' hashes */
         g_l1 = "Getting the patched TMD";
         snprintf(url, sizeof(url), WL_URL "/%s/%s.tmd", lf, t->folder);
@@ -1760,7 +1765,7 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
             FAIL("Part %d of %s doesn't match its TMD, so nothing was installed.", i + 1, t->name);
 
         u32 csize = (u32)size;
-        for (int j = 0; j < t->np; j++) {
+        for (int j = 0; j < (int)(sizeof(t->p) / sizeof(t->p[0])) && t->p[j].file; j++) {
             if (t->p[j].idx != idx) continue;
             snprintf(url, sizeof(url), WL_URL "/bsdiff/%s/%s.bsdiff", lf, t->p[j].file);
             u32 pl = 0;

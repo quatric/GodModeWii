@@ -19,6 +19,8 @@
 #include <wiiuse/wpad.h>
 #include "cios.h"
 #include "gputest.h"
+#include "safezone.h"
+#include "padtest.h"
 #include "virt.h"
 #include "ui.h"
 #include "risk.h"
@@ -390,15 +392,18 @@ bool sysinfo_run(void)
             "Disc drive stress test (Risky Mode)",
             "GPU stress test (dots, fog, textures)",
             "RAM test (bad memory, dots, crashes)",
+            "Safe zone test (TV overscan, corners)",
+            "Controller test (buttons, sticks, triggers)",
             "Disc drive info (firmware ID)",
             "NAND write test (Risky Mode)",
             "SD Gecko test (write, read back, speed)",
             "Titles on the Wii (delete, move to the SD card)",
         };
         bool on[] = { true, !g_is_dolphin && !g_is_vwii, true, !g_is_dolphin, true, true, true, true, true, !g_is_dolphin,
-                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, !g_is_vwii, true, !g_is_vwii, !g_is_dolphin };
+                      !g_is_dolphin, !g_is_dolphin, !g_is_dolphin, !g_is_vwii, true, true, true, true, !g_is_vwii, true,
+                      !g_is_vwii, !g_is_dolphin };
         ui_clear();
-        int r = ui_menu_ex("CONSOLE", items, on, 20, sel, "A Select   B Back");
+        int r = ui_menu_ex("CONSOLE", items, on, 22, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
         if (r == 3) {
@@ -442,10 +447,14 @@ bool sysinfo_run(void)
         } else if (r == 14) {
             memtest_run();
         } else if (r == 15) {
-            drive_info();
+            safezone_run();
         } else if (r == 16) {
-            nand_test_menu();
+            padtest_run();
         } else if (r == 17) {
+            drive_info();
+        } else if (r == 18) {
+            nand_test_menu();
+        } else if (r == 19) {
             gecko_test();
         } else {
             titlemgr_run();

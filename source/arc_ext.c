@@ -86,6 +86,8 @@ static bool ext_map(extfs *x, const uint8_t *in, uint64_t lblk, uint64_t *phys, 
         for (;;) {
             if (le16(p) != 0xF30A || depth_left-- == 0) return false;
             uint32_t entries = le16(p + 2), depth = le16(p + 6);
+            size_t avail = (p == iblock) ? 60 : x->bs;
+            if (12 + (uint64_t)entries * 12 > avail) return false;
             if (depth == 0) {
                 for (uint32_t i = 0; i < entries; i++) {
                     const uint8_t *e = p + 12 + i * 12;
@@ -259,6 +261,7 @@ archive_t *arc_ext_open(const src_t *file, const char *name)
     if (x->dsz < 32 || x->dsz > 128) x->dsz = 32;
     x->blocks = le32(sb + 4);
     if (incompat & INC_64BIT) x->blocks |= (uint64_t)le32(sb + 0x150) << 32;
+    if (x->blocks <= x->first_data) { free(x); g_archive_err = "Bad ext superblock"; return NULL; }
     x->groups = (x->blocks - x->first_data + x->bpg - 1) / x->bpg;
     if (!x->groups || x->groups > 1u << 22) { free(x); g_archive_err = "Bad ext superblock"; return NULL; }
     if (!fsc_init(&x->c, file)) { free(x); return NULL; }

@@ -91,7 +91,9 @@ static bool load_extents(xfs *x, uint64_t ino, const uint8_t *in)
     uint8_t fmt = in[5];
     uint32_t nextents = be32(in + 0x4C);
     const uint8_t *fork = in + x->corelen;
-    uint32_t forksize = in[0x52] ? (uint32_t)in[0x52] * 8 : x->isz - x->corelen;
+    uint32_t max_fork = x->isz > x->corelen ? x->isz - x->corelen : 0;
+    uint32_t forksize = in[0x52] ? (uint32_t)in[0x52] * 8 : max_fork;
+    if (forksize > max_fork) forksize = max_fork;
 
     if (fmt == 2) {
         if (nextents > BTREE_MAX_EXT || (uint64_t)nextents * 16 > forksize) return false;
@@ -102,9 +104,8 @@ static bool load_extents(xfs *x, uint64_t ino, const uint8_t *in)
     } else if (fmt == 3) {
         uint32_t level = be16(fork), nrecs = be16(fork + 2);
         uint32_t maxrecs = (forksize - 4) / 16;
-        if (!level || nrecs > maxrecs || !nrecs) return false;
+        if (!level || nrecs > maxrecs || !nrecs || nextents > BTREE_MAX_EXT - 16) return false;
         uint32_t cap = nextents + 16;
-        if (cap > BTREE_MAX_EXT) return false;
         x->ext = malloc(cap * sizeof(xext));
         if (!x->ext) return false;
         uint64_t ptr = be64(fork + 4 + maxrecs * 8);                    /* first child */
@@ -173,7 +174,9 @@ static int32_t xfs_data(xfs *x, uint64_t ino, const uint8_t *in, uint64_t size, 
     if (len > size - off) len = (uint32_t)(size - off);
     uint8_t fmt = in[5];
     if (fmt == 1) {                                                   /* inline (short symlinks, tiny directories) */
-        uint32_t avail = in[0x52] ? (uint32_t)in[0x52] * 8 : x->isz - x->corelen;
+        uint32_t max_fork = x->isz > x->corelen ? x->isz - x->corelen : 0;
+        uint32_t avail = in[0x52] ? (uint32_t)in[0x52] * 8 : max_fork;
+        if (avail > max_fork) avail = max_fork;
         if (off + len > avail) return -1;
         memcpy(buf, in + x->corelen + off, len);
         return (int32_t)len;
@@ -267,6 +270,7 @@ static void parse_dir_block(archive_t *a, int node, const uint8_t *blk, uint32_t
             o += l;
             continue;
         }
+        if (o + 12 > end) break;
         uint64_t ino = be64(blk + o);
         uint32_t nl = blk[o + 8];
         uint32_t sz = (8 + 1 + nl + (x->ftype ? 1 : 0) + 2 + 7) & ~7u;
@@ -385,7 +389,8 @@ archive_t *arc_xfs_open(const src_t *file, const char *name)
     uint32_t incompat = x->v5 ? be32(sb + 0xD8) : 0;
     if (incompat & 0x10)
         g_archive_err = "XFS volumes with large extent counts are not supported";
-    else if (x->bs != (1u << x->blocklog) || x->dirblklog > 8 || x->inopblock != (1u << x->inopblog))
+    else if (x->blocklog > 16 || x->inopblog > 8 || x->agblklog >= 64 || x->inopblog + x->agblklog >= 64
+             || x->bs != (1u << x->blocklog) || x->dirblklog > 8 || x->inopblock != (1u << x->inopblog))
         g_archive_err = "Bad XFS superblock";
     else if (!fsc_init(&x->c, file))
         g_archive_err = "Out of memory";

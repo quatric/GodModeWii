@@ -242,7 +242,7 @@ int thp_open(RgbSource *out, const char *path)
     first_frame   = rb32(c->buf + 40);
 
     if (fps < 0.1f || fps > 1000.f || framecnt == 0 || framecnt > 1000000) goto fail;
-    if (compoff + 4 + 16 > (uint32_t)sz) goto fail;
+    if ((uint64_t)compoff + 20 > (uint64_t)sz) goto fail;
 
     /* component structure */
     compcount = (int)rb32(c->buf + compoff);
@@ -296,7 +296,9 @@ int thp_open(RgbSource *out, const char *path)
             audio_sz[i]  = asize;
             if (audio_off[i] + asize > sz) goto fail;
         }
-        off += (framesz ? framesz : 1);
+        uint64_t next_off = (uint64_t)off + (framesz ? framesz : 1);
+        if (i + 1 < c->framecnt && next_off > (uint64_t)sz) goto fail;
+        off = (long)next_off;
         framesz = rb32(c->buf + h);   /* size of the next frame */
     }
 

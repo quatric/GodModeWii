@@ -109,6 +109,8 @@ static archive_t *mb_done(mb_t *m, const src_t *f)
     if (!m->a->src.ctx) {
         memset(&m->a->base, 0, sizeof(m->a->base));
         archive_close(m->a);
+        free(m->blob);
+        m->blob = NULL;
         return NULL;
     }
     return m->a;
@@ -155,7 +157,7 @@ static archive_t *vcra_open(const src_t *f, const char *name)
     uint32_t tab = crc ? 12 : 64, es = crc ? 44 : 64, nl = crc ? 32 : 56, no = crc ? 12 : 8;
     mb_t m;
     archive_t *a = NULL;
-    if (cnt && cnt <= (len - tab) / es && mb_init(&m, "VCRA")) {
+    if (len >= tab && cnt && cnt <= (len - tab) / es && mb_init(&m, "VCRA")) {
         for (uint32_t i = 0; i < cnt; i++) {
             const uint8_t *e = d + tab + i * es;
             uint32_t off = le32(e), sz = le32(e + 4);

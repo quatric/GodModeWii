@@ -157,8 +157,9 @@ static bool open_stm(snd_t *s, u8 *h, u32 hlen, bool nw4c)
     u8 *b = grab(s, pos, size);
     if (!b) return false;
     bool ok = false;
-    u32 h1 = rd32(s, b + 0x0C), toff = rd32(s, b + 0x1C) + 16;
-    if (h1 + 8 + 0x38 > size || toff > size) goto out;
+    u32 h1 = rd32(s, b + 0x0C);
+    u64 toff = (u64)rd32(s, b + 0x1C) + 16;
+    if ((u64)h1 + 8 + 0x38 > size || toff > size) goto out;
 
     const u8 *c = b + h1 + 8;
     int codec = c[0];
@@ -204,9 +205,9 @@ static bool open_stm(snd_t *s, u8 *h, u32 hlen, bool nw4c)
         u32 count = nw4c ? rd32(s, t) : t[0];
         if (count != (u32)s->nch) goto out;
         for (int ch = 0; ch < s->nch; ch++) {
-            u32 o = (nw4c ? table : 8) + rd32(s, t + 4 + ch * 8 + 4);
+            u64 o = (u64)(nw4c ? table : 8) + rd32(s, t + 4 + ch * 8 + 4);
             if (o + 8 > size) goto out;
-            u32 o2 = (nw4c ? o : 8) + rd32(s, b + o + 4);
+            u64 o2 = (u64)(nw4c ? o : 8) + rd32(s, b + o + 4);
             if (o2 + 32 > size) goto out;
             load_coefs(s, ch, b + o2);
         }
@@ -259,13 +260,13 @@ static bool open_wav(snd_t *s, u8 *h, u32 hlen)
         s->loop_start = enc == 2 ? nibbles_to_samples(ls) : ls;
         if (!s->nch || s->nch > MAXCH) goto out;
         for (int ch = 0; ch < s->nch; ch++) {
-            if (8 + tab + 4 * ch + 4 > size) goto out;
+            if (8 + (u64)tab + (u64)ch * 4 + 4 > size) goto out;
             u32 ci = rd32(s, w + tab + 4 * ch);
-            if (8 + ci + 8 > size) goto out;
+            if (8 + (u64)ci + 8 > size) goto out;
             s->choff[ch] = data + 8 + rd32(s, w + ci);
             if (enc == 2) {
                 u32 ai = rd32(s, w + ci + 4);
-                if (8 + ai + 32 > size) goto out;
+                if (8 + (u64)ai + 32 > size) goto out;
                 load_coefs(s, ch, w + ai);
             }
         }
@@ -278,10 +279,10 @@ static bool open_wav(snd_t *s, u8 *h, u32 hlen)
         u32 anchor = 0x14;                      /* relative to w */
         for (int ch = 0; ch < s->nch; ch++) {
             if (8 + anchor + 4 + 8 * ch + 8 > size) goto out;
-            u32 ci = anchor + rd32(s, w + anchor + 4 + 8 * ch + 4);
+            u64 ci = (u64)anchor + rd32(s, w + anchor + 4 + 8 * ch + 4);
             if (8 + ci + 16 > size) goto out;
             s->choff[ch] = data + 8 + rd32(s, w + ci + 4);
-            u32 ai = rd32(s, w + ci + 12);
+            u64 ai = rd32(s, w + ci + 12);
             if (enc == 2 && ai != 0xFFFFFFFF) {
                 if (8 + ci + ai + 32 > size) goto out;
                 load_coefs(s, ch, w + ci + ai);
