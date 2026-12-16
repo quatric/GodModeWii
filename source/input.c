@@ -1,5 +1,6 @@
 #include <ogcsys.h>
 #include <stdio.h>
+#include <math.h>
 #include <ogc/lwp_watchdog.h>
 #include <unistd.h>
 #include <wiiuse/wpad.h>
@@ -120,6 +121,30 @@ static u32 shot_combo(u32 down)
     return down;
 }
 
+static bool stick_menus = true;
+static u32 stick_now, stick_new;            /* the left stick as D-pad bits: held, and just pressed */
+
+void input_stick_dpad(bool on)
+{
+    stick_menus = on;
+    stick_now = stick_new = 0;
+}
+
+/* The stronger axis only, and it lets go lower than it engages, so a stick near the edge doesn't chatter. */
+static void stick_update(void)
+{
+    u32 was = stick_now;
+    float x, y;
+    stick_now = 0;
+    if (stick_menus && INPUT_Stick(INPUT_STICK_LEFT, &x, &y, NULL) >= (was ? 0.4f : 0.6f)) {
+        if (fabsf(x) > fabsf(y))
+            stick_now = x > 0 ? WPAD_BUTTON_RIGHT : WPAD_BUTTON_LEFT;
+        else
+            stick_now = y > 0 ? WPAD_BUTTON_UP : WPAD_BUTTON_DOWN;
+    }
+    stick_new = stick_now & ~was;
+}
+
 static u32 detect(u8 DownOrHeld, bool wait)
 {
     ptr_overlay_update();                           /* an arrow taken away by a redraw is back before the next frame */
@@ -129,16 +154,18 @@ static u32 detect(u8 DownOrHeld, bool wait)
     ui_flip();
 
     INPUT_Update();
+    stick_update();
     virt_disc_idle();
     ui_hint_update();
     ptr_overlay_update();
     alarm_poll();
-    u32 down = INPUT_ButtonsDown();
+    u32 down = INPUT_ButtonsDown() | stick_new;
     if (DownOrHeld == IN_DOWN && conbtn_mode != 2) down |= console_buttons();
-    if (ui_saver_input(down || INPUT_ButtonsHeld() || (INPUT_MouseButtonsPressed() & INPUT_MOUSE_LEFT)))
+    u32 held = INPUT_ButtonsHeld() | stick_now;
+    if (ui_saver_input(down || held || (INPUT_MouseButtonsPressed() & INPUT_MOUSE_LEFT)))
         return 0;                                   /* shortcut: pointing alone doesn't count as activity */
     if (DownOrHeld != IN_DOWN)
-        return INPUT_ButtonsHeld();
+        return held;
     down = shot_combo(down);
     /* a click on a footer hint ("B Stop") is that button */
     u32 hint = ui_hint_under();
@@ -185,7 +212,7 @@ u32 input_pressed(void)
     static int hold_frames;
 
     u32 down = DetectInput(IN_DOWN);
-    u32 held = INPUT_ButtonsHeld() & DPAD;
+    u32 held = (INPUT_ButtonsHeld() | stick_now) & DPAD;
     if (down & WPAD_BUTTON_A) sfx_play(SFX_CLICK);
     else if (down & WPAD_BUTTON_B) sfx_play(SFX_LONGTAP);
     else if (down & WPAD_BUTTON_LEFT) sfx_play(SFX_PAGEUP);
@@ -230,7 +257,7 @@ u32 input_loading_keys(void)
 
 bool input_dpad_held(void)
 {
-    return (INPUT_ButtonsHeld() & DPAD) != 0;
+    return ((INPUT_ButtonsHeld() | stick_now) & DPAD) != 0;
 }
 
 bool input_cancel_held(void)
