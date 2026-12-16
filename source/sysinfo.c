@@ -7,6 +7,7 @@
 #include <ogc/es.h>
 
 #include "sysinfo.h"
+#include "app.h"
 #include "setting.h"
 #include "seeprom.h"
 #include "nanddump.h"
@@ -473,7 +474,7 @@ static bool group_run(const group_t *g)
             items[i] = ITEM_NAME[g->ids[i]];
             on[i] = item_on(g->ids[i]);
         }
-        ui_clear();
+        app_redraw();                       /* over the drive list, as the HOME menu is */
         int r = ui_menu_ex(g->title, items, on, g->n, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
@@ -493,7 +494,7 @@ bool sysinfo_run(void)
         }
         items[NGROUPS] = "Set up this Wii, step by step (cIOS, IOS, HBC, Priiloader...)";
         on[NGROUPS] = !g_is_dolphin;
-        ui_clear();
+        app_redraw();
         int r = ui_menu_ex("CONSOLE", items, on, NGROUPS + 1, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
