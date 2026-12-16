@@ -121,14 +121,16 @@ static void read_title(title_t *t, const char *dir)
             else if (!(type & 0x4000)) t->contents = false;          /* a DLC piece may be absent */
             if (be16p(r + 4) == 0) { c0 = cid; have_c0 = true; }
         }
-        /* a channel's name: the English one in the IMET header of content 0 */
+        /* the English name in content 0's IMET header: at 0x40, or at 0x80 when a build tag comes first (most channels) */
         if (have_c0 && TID_HI(t->tid) != 0x00010005) {
             snprintf(p, sizeof(p), "%s/content/%08x.app", dir, (unsigned)c0);
             vfs_file f;
             if (vfs_open_read(&f, p)) {
-                u8 *h = memalign(32, 0x100);
-                if (h && vfs_read(&f, h, 0x100) == 0x100 && !memcmp(h + 0x40, "IMET", 4))
-                    u16_text(t->name, sizeof(t->name), h + 0xB0, 42);
+                u8 *h = memalign(32, 0x200);
+                if (h && vfs_read(&f, h, 0x200) == 0x200) {
+                    int at = !memcmp(h + 0x40, "IMET", 4) ? 0x40 : !memcmp(h + 0x80, "IMET", 4) ? 0x80 : 0;
+                    if (at) u16_text(t->name, sizeof(t->name), h + at + 0x70, 42);
+                }
                 free(h);
                 vfs_close(&f);
             }
