@@ -260,6 +260,18 @@ u32 input_loading_keys(void)
     return held == both ? 0 : fresh;
 }
 
+const char *input_home_name(void)
+{
+    bool gc = false, other = false;
+    input_device d;
+    for (int i = 0; i < INPUT_DeviceCount(); i++)
+        if (INPUT_DeviceGet(i, &d)) {
+            if (d.kind == INPUT_DEV_GAMECUBE || d.kind == INPUT_DEV_GCADAPTER) gc = true;
+            else other = true;
+        }
+    return gc ? (other ? "HOME/Start" : "Start") : "HOME";
+}
+
 bool input_cancel_held(void)
 {
     INPUT_Update();
