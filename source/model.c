@@ -3889,7 +3889,7 @@ static void draw_range(const model_t *m, u32 done, u32 stop, int shade);
 /* the text rows kept clear of the picture: three at the top, the hint line at the bottom (the
  * console starts 16 pixels in, and a row is 16 pixels tall) */
 #define VIEW_TOP ui_cell_y(3)
-#define VIEW_BOTTOM (rm->efbHeight - ui_cell_y(ui_rows() - 1))
+#define VIEW_BOTTOM (rm->efbHeight - ui_cell_y(ui_rows() - 2))
 
 static void render(const model_t *m, float yaw, float pitch, float dist, float pan_x, float pan_y, int shade)
 {
@@ -4259,9 +4259,9 @@ bool model_view(const char *path)
             } else
                 ui_field(2, 0, ui_cols() - 1, "");
             ui_color(C_CYAN, true);
+            ui_field(ui_rows() - 2, 0, ui_cols() - 1, " D-Pad/R stick/Point+A drag Rotate  L stick Move  +/- Zoom");
             ui_field(ui_rows() - 1, 0, ui_cols() - 1,
-                     m.nanim ? " D-Pad/Point+A drag Rotate  +/- Zoom  A Shading  1 Next  2 Anim  B Close"
-                             : " D-Pad/Point+A drag Rotate  +/- Zoom  A Shading  1 Next  2 Info  B Close");
+                     m.nanim ? " A Shading  1 Next  2 Anim  B Close" : " A Shading  1 Next  2 Info  B Close");
             ui_reset();
             redraw = false;
             UI_TEST_SHOT();

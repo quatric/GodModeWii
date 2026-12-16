@@ -51,6 +51,7 @@
 - Controller test: the bar for holding HOME to leave is drawn on the hint line, no longer over the raw buttons on 4:3 TVs.
 - Music player: + shows the visualizer on the whole screen with no text, and + or B goes back (B doesn't stop the song); − alone switches the channel pairs, and both are labeled. The visualizer's name has the bottom line to itself, so a MilkDrop preset's name is no longer cut off, and MilkDrop keeps its preset when the picture changes size.
 - Image viewer and music player: holding the left stick pans a big picture or scrubs through a song, as holding the D-pad does.
+- 3D model viewer: the keys take two lines, so the sticks fit: D-Pad/R stick/Point+A drag Rotate, L stick Move, +/- Zoom; then A Shading, 1 Next, 2 Anim or Info, B Close.
 
 ## 0.23.0
 
