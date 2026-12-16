@@ -28,6 +28,7 @@
 #endif
 
 #include "discdump.h"
+#include "app.h"
 #include "burn.h"
 #include "sfx.h"
 #include "redump.h"
@@ -1019,6 +1020,7 @@ static bool raw_fallback(const char *err)
 {
     char q[600];
     snprintf(q, sizeof(q), "%s\n\nDump it raw anyway, whatever is on it?", err);
+    app_redraw();
     if (S.usb >= 0 || !ui_confirm(T, C_YELLOW, q)) return false;
     const char *sz[] = { "DVD, one layer (4.7 GB)", "DVD, two layers (8.5 GB)", "CD (700 MB)" };
     static const u32 secs[] = { 2295104, 4173824, 358400 };
@@ -1078,16 +1080,19 @@ void discdump_run_preset(const dump_preset_t *p)
     if (S.usb == -2) return;
     ui_splash("Reading the disc...");
     if (S.usb < 0 && !virt_disc_raw_begin()) {
+        app_redraw();                   /* the boxes and menus sit over the drive list, not the splash */
         ui_message(T, C_RED, "There is no disc in the drive, or the drive can't be used.");
         return;
     }
     if (!bb) bb = memalign(32, CHUNK * SEC);
     if (!bb2) bb2 = memalign(32, CHUNK * SEC);
     if (!bb || !bb2) {
+        app_redraw();
         ui_message(T, C_RED, "Out of memory.");
         return;
     }
     if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
+    app_redraw();
 
     int dev = p && p->target ? quick_target(p->target) : pick_target();
     if (dev < 0) return;
@@ -1162,6 +1167,7 @@ void discdump_copy_run(void)
     if (S.usb == -2) return;
     ui_splash("Reading the disc...");
     if (S.usb < 0 && !virt_disc_raw_begin()) {
+        app_redraw();
         ui_message(C, C_RED, "There is no disc in the drive, or the drive can't be used.");
         return;
     }
@@ -1169,10 +1175,12 @@ void discdump_copy_run(void)
     if (!bb) bb = memalign(32, CHUNK * SEC);
     if (!bb2) bb2 = memalign(32, CHUNK * SEC);
     if (!bb || !bb2) {
+        app_redraw();
         ui_message(C, C_RED, "Out of memory.");
         return;
     }
     if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
+    app_redraw();
     if (S.sectors > 2295104u) {
         ui_message(C, C_RED,
             "This disc is bigger than a single-layer DVD-R holds (a two-layer disc), so it can't be copied to one.");
@@ -1348,6 +1356,7 @@ void discdump_stress_test(void)
     char err[400] = "";
     ui_splash("Reading the disc...");
     if (!bb || !bb2 || !virt_disc_raw_begin() || !identify(err, sizeof(err))) {
+        app_redraw();
         ui_message(T2, C_RED, err[0] ? err : "There is no disc in the drive.");
         return;
     }

@@ -130,16 +130,19 @@ bool update_manual(void)
     WIIUPDATE_Wait(30000);                                 /* the start-up check, if it is still running */
     ui_splash("Checking for updates...");
     if (WIIUPDATE_Start("quatric", "GodModeWii", GMW_VERSION) < 0) {
+        app_redraw();                                      /* the boxes sit over the drive list, not the splash */
         ui_message("UPDATE", C_RED, "Couldn't start the check.");
         return false;
     }
     while (WIIUPDATE_State() == WIIUPDATE_CHECKING)
         if (DetectInput(IN_DOWN) & WPAD_BUTTON_B) {
             WIIUPDATE_Cancel();
+            app_redraw();
             ui_message("UPDATE", C_YELLOW, "Cancelled.");
             return false;
         }
     update_asked = true;                                   /* this answer replaces the start-up one */
+    app_redraw();
     wiiupdate_state st = WIIUPDATE_State();
     char text[300];
     if (st == WIIUPDATE_UP_TO_DATE) {
@@ -207,6 +210,7 @@ bool install_update(void)
 
     snprintf(text, sizeof text, "The update could not be installed (%s). This copy is unchanged.",
              WIIUPDATE_InstallError());
+    app_redraw();
     ui_message("UPDATE FAILED", C_RED, text);
     return false;
 }

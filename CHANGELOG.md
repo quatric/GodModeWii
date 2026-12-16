@@ -57,6 +57,7 @@
 - Titles on the Wii: leftover records sit at the bottom of the list as "(record only)" in the name column, so the columns stay straight; the hint bar says what it means.
 - MilkDrop: projectM stays loaded between songs instead of being freed and started again each time, which leaked memory.
 - MilkDrop: each song, and each switch to MilkDrop, starts on a new random preset.
+- Boxes and menus reached from the HOME menu (Disc drive info, Console info, the installers and set-up wizard, Check for updates, Format, Eject, Dump a disc, Quick actions, IR remote, Voice memos and more) sit over the drive list instead of on a black screen or over a loading screen, with no tip line left behind them.
 
 ## 0.23.0
 

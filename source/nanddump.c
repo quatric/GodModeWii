@@ -33,6 +33,7 @@
 #include <ogc/lwp_watchdog.h>
 
 #include "nanddump.h"
+#include "app.h"
 #include "vfs.h"
 #include "ui.h"
 #include "input.h"
@@ -483,6 +484,7 @@ static void run_inner(bool full)
         }
         char msg[VFS_PATH_MAX + 120];
         snprintf(msg, sizeof(msg), "Saved %s\n\nKeep it private: it holds this console's unique keys.", kpath);
+        app_redraw();
         ui_message("KEYS SAVED", C_GREEN, msg);
         return;
     }

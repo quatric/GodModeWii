@@ -214,6 +214,7 @@ static void bca_check(void)
                  "from this test (a chip that only fakes a BCA for Wii game discs would not show here).", book);
         col = C_GREEN;
     }
+    app_redraw();                       /* the result sits over the drive list, not the splash */
     ui_message("BCA CHECK", col, m);
 }
 
@@ -224,6 +225,7 @@ static void drive_info(void)
     bool disc;
     ui_splash("Asking the disc drive...");
     if (!virt_drive_info(&rev, &dev, &date, &disc)) {
+        app_redraw();
         ui_message("DISC DRIVE INFO", C_RED,
                    "The disc drive can't be asked here (not available in vWii, and it needs the drive "
                    "access GodModeWii gets on a Wii).");
@@ -239,7 +241,9 @@ static void drive_info(void)
              (unsigned)rev, (unsigned)dev,
              disc ? "inserted" : "none",
              date == 0x20081218 ? "no (firmware date 2008-12-18)" : "yes (firmware date isn't 2008-12-18)");
+    app_redraw();
     ui_message("DISC DRIVE INFO", C_CYAN, m);
+    app_redraw();                       /* one box at a time */
     if (disc && ui_confirm("BCA CHECK", C_CYAN,
                            "Run the BCA check on the disc in the drive?\n\nPut in a burned disc that is not a copy of a "
                            "Nintendo original (a data DVD-R will do). A recordable disc has no BCA, so a drive that returns one for "
@@ -393,18 +397,21 @@ static void item_run(int id)
 {
     switch (id) {
     case C_INFO:
-        ui_clear();                             /* the menu would show through behind the info box */
+        app_redraw();                           /* the menu would show through behind the info box */
         show_info();
         break;
     case C_BOOT: {
         char out[700];
         int ok = nanddump_boot_report(out, sizeof(out));
-        ui_clear();
+        app_redraw();
         ui_message(ok == 0 ? "BOOT1 / BOOT2" : "BOOT1 / BOOT2: COULDN'T READ", ok == 0 ? C_CYAN : C_RED, out);
         break;
     }
     case C_SETTING: setting_editor(); break;
-    case C_BATTERY: battery_show(); break;
+    case C_BATTERY:
+        app_redraw();                           /* as for the console info: no menu behind the box */
+        battery_show();
+        break;
     case C_DRIVE: drive_info(); break;
     case C_PADTEST: padtest_run(); break;
     case C_SAFEZONE: safezone_run(); break;

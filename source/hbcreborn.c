@@ -16,6 +16,7 @@
 #include <ogc/lwp_watchdog.h>
 
 #include "hbcreborn.h"
+#include "app.h"
 #include "wiiupdate.h"
 #include "netget.h"
 #include "wadinstall.h"
@@ -218,6 +219,7 @@ static void fail(const char *msg)
         tlog("FAIL", msg);
         return;
     }
+    app_redraw();                       /* the box sits over the drive list, not a splash */
     ui_alert_window(true);
     ui_message("HBC REBORN", C_RED, msg);
     ui_alert_window(false);
@@ -282,7 +284,7 @@ void hbcreborn_install(void)
             items[n] = labels[n];
             map[n++] = i;
         }
-        ui_clear();
+        app_redraw();
         int r = ui_menu(ninst ? "WHICH HOMEBREW CHANNEL?" : "INSTALL HBC REBORN", items, NULL, n, 0);
         if (r < 0) return;
         target = map[r];
@@ -305,6 +307,7 @@ void hbcreborn_install(void)
             : target > 1
                 ? "in place, given this channel's title ID (its saved settings stay)"
                 : "in place (its saved settings stay)");
+    app_redraw();
     if (g_test) tlog("ask", q);
     else if (!ui_confirm("HBC REBORN", C_YELLOW, q)) return;
 
@@ -386,10 +389,12 @@ void hbcreborn_install(void)
     char text[VFS_PATH_MAX + 700];
     snprintf(text, sizeof(text), "%s\n\n%s%s", file, msg,
              r == 0 ? "\n\nThe WAD stays in GodModeWii/hbc-reborn/." : "");
-    if (r == 0)
+    if (r == 0) {
+        app_redraw();
         ui_message("HBC REBORN INSTALLED", C_GREEN, text);
-    else
+    } else {
         fail(text);
+    }
 }
 
 /* ------------------------------------------------------------------ the original Homebrew Channel */
@@ -409,6 +414,7 @@ static const u8 ORIG_SHA256[32] = {
 
 static void orig_fail(const char *msg)
 {
+    app_redraw();
     ui_alert_window(true);
     ui_message(ORIG_T, C_RED, msg);
     ui_alert_window(false);
@@ -451,7 +457,7 @@ void hbc_original_install(void)
             items[n] = labels[n];
             map[n++] = i;
         }
-        ui_clear();
+        app_redraw();
         int r = ui_menu(ninst ? "WHICH HOMEBREW CHANNEL?" : "INSTALL THE HOMEBREW CHANNEL", items, NULL, n, 0);
         if (r < 0) return;
         target = map[r];
@@ -523,10 +529,12 @@ void hbc_original_install(void)
     char text[VFS_PATH_MAX + 700];
     snprintf(text, sizeof(text), "%s\n\n%s%s", file, msg,
              r == 0 ? "\n\nThe WAD stays in GodModeWii/hbc-original/." : "");
-    if (r == 0)
+    if (r == 0) {
+        app_redraw();
         ui_message("HOMEBREW CHANNEL INSTALLED", C_GREEN, text);
-    else
+    } else {
         orig_fail(text);
+    }
 }
 
 /* ------------------------------------------------------------------ GodModeWii's forwarder channel */
@@ -544,6 +552,7 @@ void gmw_forwarder_install(void)
     int have = installed_version(FWD_TID);
     int dev = hbc_pick_drive();
     if (dev < 0) {
+        app_redraw();
         ui_alert_window(true);
         ui_message(T, C_RED,
                    "The WAD is downloaded to the SD card or a USB drive first, and there is no writable one.");
@@ -557,6 +566,7 @@ void gmw_forwarder_install(void)
     ui_splash("Asking GitHub for the channel's latest release...");
     char *json = NULL;
     if (net_get_retry(FWD_API, "application/vnd.github+json", &json, NULL, 512 * 1024, NULL, NULL) < 0) {
+        app_redraw();
         ui_alert_window(true);
         ui_message(T, C_RED, "Couldn't get the channel's latest release from GitHub. Is the network up?");
         ui_alert_window(false);
@@ -594,6 +604,7 @@ void gmw_forwarder_install(void)
 
     free(json);
     if (!found) {
+        app_redraw();
         ui_alert_window(true);
         ui_message(T, C_RED, g_is_vwii ? "The release has no vWii-ONLY zip." : "The release has no Wii-ONLY zip.");
         ui_alert_window(false);
@@ -607,6 +618,7 @@ void gmw_forwarder_install(void)
              "apps/GodModeWii/boot.dol from the SD card or a USB drive. It needs IOS58, and is downloaded from GitHub, "
              "checked and installed with the usual WAD installer.",
              tag, g_is_vwii ? "vWii" : "Wii", nowv);
+    app_redraw();
     if (!ui_confirm(T, C_YELLOW, q)) return;
 
     char *zip = NULL;
@@ -615,6 +627,7 @@ void gmw_forwarder_install(void)
     snprintf(what, sizeof(what), "Downloading %s", name);
     prog_t pr = { what, 0, T };
     if (net_get_retry(url, NULL, &zip, &zl, 4u << 20, progress, &pr) < 0) {
+        app_redraw();
         ui_alert_window(true);
         ui_message(T, input_cancel_held() ? C_YELLOW : C_RED,
                    input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the channel's zip.");
@@ -662,6 +675,7 @@ void gmw_forwarder_install(void)
 
     if (bad) {
         free(wad);
+        app_redraw();
         ui_alert_window(true);
         ui_message(T, C_RED, bad);
         ui_alert_window(false);
@@ -688,8 +702,10 @@ void gmw_forwarder_install(void)
     char text[VFS_PATH_MAX + 700];
     snprintf(text, sizeof(text), "%s\n\n%s%s", file, msg, r == 0 ? "\n\nThe WAD stays in GodModeWii/forwarder/." : "");
     if (r == 0) {
+        app_redraw();
         ui_message("CHANNEL INSTALLED", C_GREEN, text);
     } else {
+        app_redraw();
         ui_alert_window(true);
         ui_message(T, C_RED, text);
         ui_alert_window(false);

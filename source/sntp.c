@@ -19,6 +19,7 @@
 #include <ogc/lwp_watchdog.h>
 
 #include "sntp.h"
+#include "app.h"
 #include "ftp.h"
 #include "ui.h"
 #include "vfs.h"
@@ -169,6 +170,7 @@ void sntp_run(void)
     u32 utc;
     if (!ask(&utc) && !ask_http(&utc)) {
         free(b);
+        app_redraw();                   /* the box sits over the drive list, not the splash */
         ui_message(T, C_RED, "No time server answered (pool.ntp.org, time.google.com, time.cloudflare.com, nor "
                    "Nintendo's update server).");
         return;
@@ -185,6 +187,7 @@ void sntp_run(void)
         snprintf(msg, sizeof(msg), "The Wii's clock:   %s\nThe internet time: %s   (UTC%+d:%02d)\n\nSet the clock? "
                  "Only the clock setting in SYSCONF changes, as Wii Settings does it.",
                  now, want, zone / 3600, abs(zone) % 3600 / 60);
+        app_redraw();
         ui_message(T, C_CYAN, msg);
         const char *opts[] = { "Set the clock", "A different time zone...", "Cancel" };
         int c = ui_menu(T, opts, NULL, 3, 0);

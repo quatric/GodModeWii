@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "setupwiz.h"
+#include "app.h"
 #include "setting.h"
 #include "nanddump.h"
 #include "cios.h"
@@ -59,10 +60,10 @@ static int ask_step(int i, int shown, int total)
     snprintf(title, sizeof(title), "STEP %d OF %d: %s", shown, total, STEPS[i].name);
     for (char *c = title; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
     snprintf(text, sizeof(text), "%s", STEPS[i].about);
-    ui_clear();
+    app_redraw();
     ui_message(title, C_CYAN, text);
     const char *opts[] = { "Do this step", "Skip it", "Stop the wizard" };
-    ui_clear();
+    app_redraw();
     int r = ui_menu(title, opts, NULL, 3, 0);
     return r == 0 ? 0 : r == 1 ? 1 : -1;
 }
@@ -92,7 +93,7 @@ void setupwiz_run(void)
              "change anything. Keep the Wii plugged in and don't turn it off while one runs.%s",
              use[ST_NAND] ? "- A NAND backup (suggested first)\n" : "",
              g_is_vwii ? "\n\nInside the Wii U's vWii, the NAND backup is left out (BootMii doesn't run there)." : "");
-    ui_clear();
+    app_redraw();
     if (!ui_confirm(T, C_YELLOW, intro)) return;
 
     int shown = 0, done = 0, skipped = 0;
@@ -109,7 +110,7 @@ void setupwiz_run(void)
             ll += snprintf(log + ll, sizeof(log) - ll, "Skipped: %s\n", STEPS[i].name);
             continue;
         }
-        ui_clear();
+        app_redraw();
         switch (i) {
         case ST_NAND: nanddump_menu(); break;
         case ST_CIOS: cios_install(); break;
@@ -118,7 +119,7 @@ void setupwiz_run(void)
         case ST_HBC: {
             const char *h[] = { "HBC Reborn (latest, from GitHub)", "The original Homebrew Channel (1.1.4, FIX94)",
                                 "Leave the Homebrew Channel as it is" };
-            ui_clear();
+            app_redraw();
             int c = ui_menu("WHICH HOMEBREW CHANNEL?", h, NULL, 3, 0);
             if (c == 0) hbcreborn_install();
             else if (c == 1) hbc_original_install();
@@ -126,7 +127,7 @@ void setupwiz_run(void)
         }
         case ST_WIILINK: {
             wiilink_install();
-            ui_clear();
+            app_redraw();
             if (ui_confirm("WIILINK'S HOMEBREW", C_CYAN,
                            "Also install WiiLink's own homebrew (the Mail Patcher and its other tools)? They come from "
                            "the Open Shop Channel, and you tick which ones."))
@@ -151,10 +152,10 @@ void setupwiz_run(void)
              "in the Console menu.%s", log,
              prii_put && !prii[0] ? "\n\nPriiloader's installer is in apps/priiloader on the drive. Start it from the "
                                     "Homebrew Channel to install Priiloader." : "");
-    ui_clear();
+    app_redraw();
     ui_message("SET-UP FINISHED", C_GREEN, end);
     if (prii[0]) {
-        ui_clear();
+        app_redraw();
         if (ui_confirm("START PRIILOADER'S INSTALLER?", C_YELLOW,
                        "GodModeWii closes and starts Priiloader's installer, which asks before it installs. Follow "
                        "its own prompts.\n\nIf you'd rather do it later, it is in the Homebrew Channel."))

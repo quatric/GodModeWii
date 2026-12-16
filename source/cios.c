@@ -22,6 +22,7 @@
 #include <poll.h>
 
 #include "cios.h"
+#include "app.h"
 #include "netget.h"
 #include "wiiupdate.h"
 #include "wadinstall.h"
@@ -96,6 +97,7 @@ static int gh_pg(void *ctx, long long done, long long total)
 
 static void fail(const char *msg)
 {
+    app_redraw();                       /* the box sits over the drive list, not a progress splash */
     ui_alert_window(true);
     ui_message(g_title, C_RED, msg);
     ui_alert_window(false);
@@ -1127,6 +1129,7 @@ void cios_install(void)
         /* a slot left alone isn't "or newer is installed" (#10) */
         snprintf(q, sizeof(q), "Nothing was installed. The other slots already hold the d2x cIOS %s (revision %d) "
                  "or newer, and these were left alone:\n\n%s", tag, grp->rev, list);
+        app_redraw();
         ui_message(g_title, C_YELLOW, q);
         goto done;
     }
@@ -1134,6 +1137,7 @@ void cios_install(void)
         snprintf(q, sizeof(q),
                  "Nothing to install: the d2x cIOS %s (revision %d) or newer is in slots 248 to 251.\n\n%s", tag,
                  grp->rev, list);
+        app_redraw();
         ui_message(g_title, C_GREEN, q);
         goto done;
     }
@@ -1143,6 +1147,7 @@ void cios_install(void)
         "checked, patched and given the d2x modules as the d2x cIOS installer does, then installed to slots 248 to "
         "251, as wii.hacks.guide/cios does. Slots 248 to 251 hold no official IOS.%s",
         tag, grp->rev, g_is_vwii ? "vWii (the Wii U's)" : "Wii", list, BACKUP_TIP);
+    app_redraw();
     if (!ui_confirm(g_title, C_YELLOW, q) || !risk_ensure_unlocked()) goto done;
 
     char summary[700] = "";
@@ -1186,6 +1191,7 @@ void cios_install(void)
         strncat(summary, line, sizeof(summary) - strlen(summary) - 1);
     }
     snprintf(q, sizeof(q), "Installed the d2x cIOS %s:\n\n%s\nThe WADs stay in GodModeWii/cios/.", tag, summary);
+    app_redraw();
     ui_message("D2X CIOS INSTALLED", C_GREEN, q);
 done:
     xmaps_free(&maps);
@@ -1268,7 +1274,7 @@ void ios_patched_install(void)
         strncat(list, one, sizeof(list) - strlen(list) - 1);
     }
 
-    ui_clear();                         /* the scan's splash and its tip would show around the box */
+    app_redraw();                       /* the scan's splash and its tip would show around the box */
     char q[1100];
     if (!todo && n_unread) {
         snprintf(q, sizeof(q),
@@ -1349,6 +1355,7 @@ void ios_patched_install(void)
     snprintf(q, sizeof(q), "Installed %d patched IOS: %s%s%s%s%s\n\nThe WADs stay in GodModeWii/patched-ios/.", ok, done,
              unread[0] ? "\n\nInstalled, but couldn't be read back to check the patches: " : "", unread,
              skipped[0] ? "\n\nSkipped:\n" : "", skipped);
+    app_redraw();
     ui_message("PATCHED IOS INSTALLED", C_GREEN, q);
 }
 
@@ -1967,7 +1974,7 @@ void wiilink_install(void)
     }
     ISFS_Initialize();
     if (!nand_guards(sm_ios())) return;
-    ui_clear();                         /* the Console menu would show through around the warning box */
+    app_redraw();                       /* the Console menu would show through around the warning box */
     ui_alert_window(true);
     bool agreed = ui_confirm("NOT AFFILIATED WITH WIILINK", C_RED, WL_DISCLAIMER);
     ui_alert_window(false);
@@ -2001,7 +2008,7 @@ void wiilink_install(void)
         }
         snprintf(label[ROW_GO], sizeof(label[ROW_GO]), "Install the %d selected", nsel);
         on[ROW_GO] = nsel > 0;
-        ui_clear();
+        app_redraw();
         sel = ui_menu_ex("WIILINK CHANNELS", items, on, NROWS, sel, "A Tick   B Back");
         if (sel < 0) return;
         if (sel < NWLG) {
@@ -2014,7 +2021,7 @@ void wiilink_install(void)
             if (g->nv > 1) {
                 bool von[9];
                 for (int i = 0; i < 9; i++) von[i] = true;
-                ui_clear();
+                app_redraw();
                 vi = ui_menu_ex(g->name, (const char **)g->vname, von, g->nv, g->by_region ? wl_region() : 0, "A Select   B Back");
                 if (vi < 0) continue;
                 if (g->by_region && vi != wl_region()) {
@@ -2029,7 +2036,7 @@ void wiilink_install(void)
             if ((g->v[vi].tid >> 32) != 0x00010002) {
                 static const char *const WHERE[2] = { "The Wii (NAND)", "The SD card (runs only from this card)" };
                 bool won[2] = { true, true };
-                ui_clear();
+                app_redraw();
                 int w = ui_menu_ex(g->name, WHERE, won, 2, 0, "A Select   B Back");
                 if (w < 0) continue;
                 sd = w == 1;
@@ -2088,7 +2095,7 @@ void wiilink_install(void)
                  "homebrew the WiiLink Patcher also fetches (AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), "
                  "if a channel needs them.%s",
                  list, BACKUP_TIP);
-        ui_clear();                     /* the channel list would show through around the box */
+        app_redraw();                   /* the channel list would show through around the box */
         ui_alert_window(true);
         bool go = ui_confirm("INSTALL WIILINK", C_RED, q);
         ui_alert_window(false);
@@ -2191,6 +2198,7 @@ void wiilink_install(void)
         }
         if (bad) continue;
         snprintf(q, sizeof(q), "Installed:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.", done);
+        app_redraw();
         ui_message("WIILINK INSTALLED", C_GREEN, q);
         wl_refresh_marks(inst);
     }
@@ -2338,12 +2346,12 @@ void sysch_restore(void)
         }
         snprintf(go_label, sizeof(go_label), "Restore the %d selected", np);
         on[n] = np > 0;
-        ui_clear();
+        app_redraw();
         sel = ui_menu_ex("RESTORE SYSTEM CHANNELS", items, on, n + 1, sel, "A Tick   B Back");
         if (sel < 0) return;
         if (sel < n) {
             pick[sel] = !pick[sel];
-            ui_clear();
+            app_redraw();
             ui_message(list[sel]->name, C_CYAN, list[sel]->desc);
             continue;
         }
@@ -2400,6 +2408,7 @@ void sysch_restore(void)
         }
         if (bad) continue;
         snprintf(q, sizeof(q), "Done:\n\n%s\nThe WADs stay in GodModeWii/restore/.", done);
+        app_redraw();
         ui_message("SYSTEM CHANNELS RESTORED", C_GREEN, q);
     }
 }

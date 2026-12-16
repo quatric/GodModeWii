@@ -9,6 +9,7 @@
 #include <ogc/lwp_watchdog.h>
 
 #include "quickinstall.h"
+#include "app.h"
 #include "netget.h"
 #include "wiiupdate.h"
 #include "ftp.h"
@@ -104,6 +105,7 @@ static void make_dirs(const char *root, const char *rel)
 
 static void say(const char *title, int color, const char *text)
 {
+    app_redraw();                       /* the box sits over the drive list, not a splash */
     ui_alert_window(true);
     ui_message(title, color, text);
     ui_alert_window(false);
@@ -233,12 +235,14 @@ void quickinstall_run(void)
     snprintf(q, sizeof(q), "Install %s %s?\n\n%s It is downloaded from the Open Shop Channel, checked against the "
              "MD5 it lists, and unpacked onto the %s. Files of an older copy are overwritten.",
              app->name, ver, app->about, dev == DEV_SD ? "SD card" : "USB drive");
+    app_redraw();
     if (!ui_confirm(T, C_YELLOW, q)) return;
 
     int files = qi_unpack(T, app->name, url, sum, dev);
     if (files > 0) {
         char msg[200];
         snprintf(msg, sizeof(msg), "%s %s is installed: %d files.", app->name, ver, files);
+        app_redraw();
         ui_message("INSTALLED", C_GREEN, msg);
     }
 }
@@ -358,7 +362,7 @@ void quickinstall_wiilink_apps(void)
         }
         snprintf(label[n], sizeof(label[n]), "Install the %d ticked", c);
         items[n] = label[n];
-        ui_clear();
+        app_redraw();
         sel = ui_menu_ex(T, items, NULL, n + 1, sel, "A Tick   B Back");
         if (sel < 0) { free(json); return; }
         if (sel < n) { tick[sel] = !tick[sel]; continue; }
@@ -397,6 +401,7 @@ void quickinstall_wiilink_apps(void)
         char msg[520];
         snprintf(msg, sizeof(msg), "%d of %d installed onto the %s, from the Open Shop Channel:\n%s", ok, tried,
                  dev == DEV_SD ? "SD card" : "USB drive", done);
+        app_redraw();
         ui_message("INSTALLED", C_GREEN, msg);
     }
 }

@@ -18,6 +18,7 @@
 #include <string.h>
 #include <ctype.h>
 #include "titlemgr.h"
+#include "app.h"
 #include "vfs.h"
 #include "ui.h"
 #include "ops.h"
@@ -273,6 +274,7 @@ static void es_ready(void)
     if (!patched && AHBPROT_DISABLED && !g_is_dolphin) {
         ui_splash("Patching IOS...");
         iospatch_wad_install(g_is_vwii);
+        app_redraw();                   /* what comes next sits over the drive list, not this splash */
         patched = true;
     }
 }
@@ -340,12 +342,14 @@ static void do_delete(title_t *t)
         }
         if (waddump_build(nd, wad, err, sizeof(err), dump_progress, (void *)"Backing up the title...") != 0) {
             snprintf(m, sizeof(m), "Nothing was deleted: the title couldn't be backed up.\n\n%s", err);
+            app_redraw();
             ui_message(T, C_RED, m);
             return;
         }
         u64 sz = 0;
         bool d;
         if (!vfs_stat(wad, &d, &sz) || sz < t->csize) {
+            app_redraw();
             ui_message(T, C_RED, "Nothing was deleted: the WAD backup came out smaller than the title.");
             return;
         }
@@ -355,6 +359,7 @@ static void do_delete(title_t *t)
     if (b < 0) {
         snprintf(m, sizeof(m), "Nothing was deleted: the save couldn't be backed up.%s%s",
                  wad[0] ? "\n\nThe title's WAD backup was made: " : "", wad);
+        app_redraw();
         ui_message(T, C_RED, m);
         return;
     }
@@ -371,11 +376,13 @@ static void do_delete(title_t *t)
         snprintf(m, sizeof(m), "%s couldn't be deleted (ES %d)%s.\n\nThe backups are kept:\n%s%s%s",
                  t->name, (int)r, r >= 0 ? ": its folder is still on the NAND" : "", wad[0] ? wad : "",
                  wad[0] && save[0] ? "\n" : "", save[0] ? save : "");
+        app_redraw();
         ui_message(T, C_RED, m);
         return;
     }
     snprintf(m, sizeof(m), "%s was deleted from the Wii.\n\nThe backups:\n%s%s%s", t->name,
              wad[0] ? wad : "(no WAD)", "\n", save[0] ? save : "(it had no save)");
+    app_redraw();
     ui_message(T, C_GREEN, m);
 }
 
@@ -435,6 +442,7 @@ static void do_to_sd(title_t *t)
     mkdirs("sd:/GodModeWii");
     if (waddump_build(nd, tmp, err, sizeof(err), dump_progress, (void *)"Copying the channel...") != 0) {
         snprintf(m, sizeof(m), "Nothing was changed: the channel couldn't be read.\n\n%s", err);
+        app_redraw();
         ui_message(T, C_RED, m);
         return;
     }
@@ -446,6 +454,7 @@ static void do_to_sd(title_t *t)
     if (rc || !vfs_stat(cbin, &d, &csz) || csz < t->csize) {
         snprintf(m, sizeof(m), "Nothing was changed on the Wii: the SD card package couldn't be made%s%s.",
                  err[0] ? ".\n\n" : "", err);
+        app_redraw();
         ui_message(T, C_RED, m);
         return;
     }
@@ -455,6 +464,7 @@ static void do_to_sd(title_t *t)
     if (r < 0) {
         snprintf(m, sizeof(m), "The SD card copy is at %s, but the NAND copy couldn't be removed (ES %d), so the "
                  "channel is still on the Wii as well. Delete content.bin to undo.", cbin, (int)r);
+        app_redraw();
         ui_message(T, C_YELLOW, m);
         return;
     }
@@ -465,6 +475,7 @@ static void do_to_sd(title_t *t)
     vfs_update_space(DEV_SD);
     snprintf(m, sizeof(m), "%s is on the SD card now (%s). Start it from the SD Card Menu in the Wii Menu. Its save "
              "stayed on the Wii.%s%s", t->name, cbin, msg[0] ? "\n\n" : "", msg);
+    app_redraw();
     ui_message(T, C_GREEN, m);
 }
 
@@ -497,6 +508,7 @@ static void do_from_sd(title_t *t)
     mkdirs("sd:/GodModeWii");
     if (waddump_build(cbin, tmp, err, sizeof(err), dump_progress, (void *)"Reading content.bin...") != 0) {
         snprintf(m, sizeof(m), "Nothing was changed: content.bin couldn't be read.\n\n%s", err);
+        app_redraw();
         ui_message(T, C_RED, m);
         return;
     }
@@ -511,6 +523,7 @@ static void do_from_sd(title_t *t)
     read_title(&again, nd);
     if (r != 0 || !again.tmd || !again.contents) {
         snprintf(m, sizeof(m), "%s wasn't installed back, so content.bin stays on the SD card.\n\n%s", t->name, msg);
+        app_redraw();
         ui_message(T, C_RED, m);
         return;
     }
@@ -521,6 +534,7 @@ static void do_from_sd(title_t *t)
     vfs_update_space(DEV_NAND);
     vfs_update_space(DEV_SD);
     snprintf(m, sizeof(m), "%s is back on the Wii, and its content.bin was removed from the SD card.", t->name);
+    app_redraw();
     ui_message(T, C_GREEN, m);
 }
 
@@ -535,6 +549,7 @@ void titlemgr_run(void)
     int sel = 0;
     for (;;) {
         if (!scan()) {
+            app_redraw();
             ui_message(T, C_YELLOW, "No channels, DLC or game saves were found on the NAND.");
             return;
         }
@@ -555,7 +570,7 @@ void titlemgr_run(void)
             items[i] = rows[i];
         }
         if (sel >= g_n) sel = g_n - 1;
-        ui_clear();
+        app_redraw();
         int r = ui_menu_ex(T, items, NULL, g_n, sel,
                            any_left ? "A Choose   B Back   (record only): only its record is left"
                                     : "A Choose   B Back");
