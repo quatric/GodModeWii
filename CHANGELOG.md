@@ -26,6 +26,7 @@
 - WiiLink installer: the WiiLink Patcher's server (patcher.wiilink24.com) is trusted, so its tickets, TMDs and patches download (libwiiupdate now trusts GTS Root R4).
 - FTP server: the screensaver stays off while the server runs, since drawing it slowed transfers down.
 - HOME menu: the Console item is "Console (info, tests, installers)".
+- HOME menu: "Set the clock from the internet", "Change the country (AnyGlobe Changer)" and "Mark the connection as tested" moved from Settings to Tools.
 
 ## 0.23.0
 

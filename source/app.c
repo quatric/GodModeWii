@@ -2190,6 +2190,9 @@ static bool system_menu(void)
             ITEM("Alarm clock", M_ALARM);
             ITEM("Calculator", M_CALC);
             ITEM("Clock and calendar", M_CLOCK);
+            ITEM("Set the clock from the internet (SNTP)", M_SNTP);
+            ITEM("Change the country (AnyGlobe Changer)", M_COUNTRY);
+            ITEM("Mark the connection as tested (Offline Network Enabler)", M_NETOK);
             ITEM("Format a drive as FAT32 (only one HBC can't read)", M_FORMAT);
             break;
         case G_SETTINGS:
@@ -2211,9 +2214,6 @@ static bool system_menu(void)
                  : "Console buttons work the menus: with no controller", M_CONBTN);
             ITEM(ptr_ir_enabled() ? "Wii Remote pointer: ON (select to turn off)"
                                   : "Wii Remote pointer: OFF (select to turn on)", M_POINTER);
-            ITEM("Set the clock from the internet (SNTP)", M_SNTP);
-            ITEM("Change the country (any country, as AnyGlobe Changer does)", M_COUNTRY);
-            ITEM("Mark the connection as tested (Offline Network Enabler)", M_NETOK);
             ITEM("Check for updates now", M_UPDATE);
             ITEM("About / credits", M_ABOUT);
             break;
