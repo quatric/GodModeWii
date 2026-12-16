@@ -54,6 +54,7 @@
 - Controller test: each controller shows its own buttons (a GameCube pad's A B X Y Z L R Start, a Classic Controller's, a Nunchuk's Z and C on their own row); controllers without a table still show the Wii Remote buttons they work as.
 - Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
 - Drive list and file browser: the hint names Start for the system menu while a GameCube controller is plugged in (HOME/Start with a Wii Remote too).
+- Titles on the Wii: a channel whose files are gone but whose record and ticket stay (what the Wii Menu's own channel delete leaves) says so in the list, and can have that leftover record removed.
 
 ## 0.23.0
 
