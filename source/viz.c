@@ -305,11 +305,28 @@ static bool draw_milkdrop(int x, int y, int w, int h, u64 at, bool fresh)
 void viz_next_preset(void) { milkdrop_next(); }
 #endif
 
+static void draw_rect(int mode, int x, int y, int w, int h, u64 at, u32 rate);
+
 void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate)
 {
     if (mode <= 0 || mode >= VIZ_MODES || row1 <= row0 || col1 <= col0) return;
+    int x = cell_x(col0), y = cell_y(row0);
+    draw_rect(mode, x, y, (cell_x(col1) - x) / SCALE, (cell_y(row1) - y) / SCALE, at, rate);
+}
+
+#ifndef GMU
+void viz_draw_full(int mode, u64 at, u32 rate)
+{
+    int fw, fh;
+    ui_framebuffer(&fw, &fh);
+    if (mode > 0 && mode < VIZ_MODES) draw_rect(mode, 0, 0, fw / SCALE, fh / SCALE, at, rate);
+}
+#endif
+
+/* w and h are in SCALE-sized pixels */
+static void draw_rect(int mode, int x, int y, int w, int h, u64 at, u32 rate)
+{
     if (rate < 60) rate = 44100;
-    int x = cell_x(col0), y = cell_y(row0), w = (cell_x(col1) - x) / SCALE, h = (cell_y(row1) - y) / SCALE;
     if (w < 16 || h < 8) return;
     bool fresh = mode != last_mode || w != pw || h != ph;
 #ifndef GMU
