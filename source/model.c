@@ -3891,7 +3891,7 @@ static void draw_range(const model_t *m, u32 done, u32 stop, int shade);
 #define VIEW_TOP ui_cell_y(3)
 #define VIEW_BOTTOM (rm->efbHeight - ui_cell_y(ui_rows() - 1))
 
-static void render(const model_t *m, float yaw, float pitch, float dist, int shade)
+static void render(const model_t *m, float yaw, float pitch, float dist, float pan_x, float pan_y, int shade)
 {
     GXRModeObj *rm = VIDEO_GetPreferredMode(NULL);
     void *xfb = ui_framebuffer(NULL, NULL);
@@ -3918,7 +3918,7 @@ static void render(const model_t *m, float yaw, float pitch, float dist, int sha
     GX_LoadProjectionMtx(proj, GX_PERSPECTIVE);
 
     Mtx view, model, rx, ry, mv, tr;
-    guVector cam = { 0, 0, dist * r }, up = { 0, 1, 0 }, look = { 0, 0, 0 };
+    guVector cam = { pan_x * r, pan_y * r, dist * r }, up = { 0, 1, 0 }, look = { pan_x * r, pan_y * r, 0 };
     guLookAt(view, &cam, &up, &look);
     guMtxTrans(tr, -c[0], -c[1], -c[2]);
     guVector ax = { 1, 0, 0 }, ay = { 0, 1, 0 };
@@ -4196,7 +4196,7 @@ bool model_view(const char *path)
 
     model_gx_setup();
 
-    float yaw = 30, pitch = 15, dist = 2.6f;
+    float yaw = 30, pitch = 15, dist = 2.6f, pan_x = 0, pan_y = 0;
     bool first = true;
     /* animation: ai = -1 shows the bind pose; played at 30 frames a second, looping */
     int ai = m.nanim ? 0 : -1;
@@ -4217,6 +4217,7 @@ bool model_view(const char *path)
     ptr_drag drag = { 0 };
     ptr_begin();
     ui_clear();                                 /* the text rows are no longer wiped by each frame */
+    input_stick_dpad(false);
 
     for (;;) {
 #ifndef GMW_AUTOTEST
@@ -4233,9 +4234,9 @@ bool model_view(const char *path)
         if (redraw) {
             ptr_hide();
             /* the first copy after GX starts up doesn't reach the screen */
-            if (first) render(&m, yaw, pitch, dist, shade);
+            if (first) render(&m, yaw, pitch, dist, pan_x, pan_y, shade);
             first = false;
-            render(&m, yaw, pitch, dist, shade);
+            render(&m, yaw, pitch, dist, pan_x, pan_y, shade);
             ui_color(C_WHITE, true);
             ui_field(0, 0, ui_cols() - 1, " MODEL  %s  [%d/%d] %s", vfs_basename(path), cur + 1,
                      count, m.name);
@@ -4304,6 +4305,17 @@ bool model_view(const char *path)
             if (dist > 40) dist = 40;
             redraw = true;
         }
+        float sx, sy;
+        if (input_stick(INPUT_STICK_RIGHT, &sx, &sy)) {
+            yaw += sx * 4;
+            pitch -= sy * 4;
+            redraw = true;
+        }
+        if (input_stick(INPUT_STICK_LEFT, &sx, &sy)) {      /* moves the view as GodModeU does, further when zoomed out */
+            pan_x += sx * 0.03f * dist;
+            pan_y += sy * 0.03f * dist;
+            redraw = true;
+        }
 
         if ((p & WPAD_BUTTON_A) && !ptr_drag_owns_a(&drag)) {
             shade = (shade + 1) % SH_COUNT;
@@ -4330,6 +4342,7 @@ bool model_view(const char *path)
             yaw = 30;
             pitch = 15;
             dist = 2.6f;
+            pan_x = pan_y = 0;
             ai = m.nanim ? 0 : -1;
             anim_t0 = gettime();
             anim_frame = 0;
@@ -4338,6 +4351,7 @@ bool model_view(const char *path)
         }
     }
 
+    input_stick_dpad(true);
     if (gx_fifo) GX_DrawDone();
     ptr_hide();
     free_model(&m);

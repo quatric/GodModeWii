@@ -40,6 +40,8 @@ void input_wait_cancel_release(void);
 bool input_dpad_held(void);
 /* Whether the left stick moves like the D-pad (on by default); a screen that reads the sticks itself turns it off. */
 void input_stick_dpad(bool on);
+/* A stick (INPUT_STICK_LEFT / RIGHT) outside its dead zone, -1..1 with y up; false while it rests. */
+bool input_stick(int which, float *x, float *y);
 
 /* The console's Power / Reset / Eject buttons as a controller (see input.c): mode 0 auto (no controller
  * connected), 1 always, 2 off; saved on the SD card. */
