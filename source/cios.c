@@ -1508,10 +1508,14 @@ static bool wl_has_content(u64 tid, const u8 *tmd, u32 size)
         const u8 *r = tmd + 0x1E4 + i * 0x24;
         if (be16(r + 4) != 0) continue;
         if (be16(r + 6) & 0x8000) return true;          /* shared: kept in /shared1 */
-        char p[96];
-        snprintf(p, sizeof(p), "nand:/title/%08x/%08x/content/%08x.app", (unsigned)(tid >> 32), (unsigned)tid,
+        char p[64] ATTRIBUTE_ALIGN(32);     /* straight through ISFS: the nand: drive may still be locked */
+        snprintf(p, sizeof(p), "/title/%08x/%08x/content/%08x.app", (unsigned)(tid >> 32), (unsigned)tid,
                  (unsigned)be32(r));
-        if (vfs_exists(p)) return true;
+        s32 fd = ISFS_Open(p, ISFS_OPEN_READ);
+        if (fd >= 0) {
+            ISFS_Close(fd);
+            return true;
+        }
         break;
     }
     char a[5], p[64];
