@@ -288,26 +288,6 @@ bool input_dpad_held(void)
     return ((INPUT_ButtonsHeld() | stick_now) & DPAD) != 0;
 }
 
-/* For a loading screen that pages through tips (#31): 1 or 2 just pressed, from the buttons held, so it works
- * whoever else calls INPUT_Update during the load. Both at once give nothing (that's the screenshot shortcut). */
-u32 input_loading_keys(void)
-{
-    static u32 was;
-    const u32 both = WPAD_BUTTON_1 | WPAD_BUTTON_2;
-    if (reader_on) {                    /* that thread calls INPUT_Update; a second caller would race it */
-        u32 level = IRQ_Disable();
-        u32 k = reader_keys;
-        reader_keys = 0;
-        IRQ_Restore(level);
-        return k == both ? 0 : k;
-    }
-    INPUT_Update();
-    u32 held = INPUT_ButtonsHeld() & both;
-    u32 fresh = held & ~was;
-    was = held;
-    return held == both ? 0 : fresh;
-}
-
 bool input_cancel_held(void)
 {
     INPUT_Update();
