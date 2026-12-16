@@ -2455,7 +2455,8 @@ static bool system_menu(void)
 
         case M_MIIS:
             mii_export();
-            return false;
+            app_redraw();                   /* B goes back to Console and system, over the drive list */
+            break;
 
         case M_DRAW:
             draw_run();
