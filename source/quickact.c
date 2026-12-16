@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "quickact.h"
+#include "app.h"
 #include "discdump.h"
 #include "ui.h"
 #include "vfs.h"
@@ -113,7 +114,7 @@ void quick_actions_run(void)
         for (int i = 0; i < n; i++) on[i] = true;
         on[add] = nqa < MAXQ;
         on[manage] = nqa > 0;
-        ui_clear();
+        app_redraw();
         int r = ui_menu(T, items, on, n, sel);
         if (r < 0) return;
         sel = r;

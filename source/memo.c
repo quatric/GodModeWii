@@ -10,6 +10,7 @@
 #include <input_wiispeak.h>
 #include <input_usbmic.h>
 
+#include "app.h"
 #include "pda.h"
 #include "input.h"
 #include "media.h"
@@ -132,6 +133,7 @@ static void record(void)
     u32 rate = 16000;
     mic_src src = mic_open(&rate, why, sizeof(why));
     if (src == SRC_NONE) {
+        app_redraw();                   /* the box sits over the drive list, not the splash */
         ui_message("VOICE MEMO", C_YELLOW, why);
         return;
     }
@@ -231,6 +233,7 @@ void memo_run(void)
         const char *items[MAX_MEMOS + 1];
         items[0] = "* Record a new voice memo";
         for (int i = 0; i < n; i++) items[i + 1] = names[i];
+        app_redraw();                   /* not over the recording or player screen it came back from */
         int r = ui_menu_ex("VOICE MEMOS", items, NULL, n + 1, sel,
                            "A Select   B Back");
         if (r < 0) return;

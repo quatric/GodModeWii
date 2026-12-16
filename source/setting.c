@@ -14,6 +14,7 @@
 #include <ogc/es.h>
 
 #include "setting.h"
+#include "app.h"
 #include "ui.h"
 #include "vfs.h"
 #include "risk.h"
@@ -287,7 +288,7 @@ void setting_editor(void)
         bool on[MAX_FIELDS + 1];
         for (int i = 0; i < n; i++) on[i] = true;
         on[n] = dirty;
-        ui_clear();
+        app_redraw();                   /* over the drive list, as the Console menu is */
         int r = ui_menu_ex("SETTING.TXT", items, on, n + 1, sel, "A Change   B Leave");
         if (r < 0) {
             if (dirty && !ui_confirm("SETTING.TXT", C_YELLOW, "Leave without saving? The changes are dropped."))
@@ -310,7 +311,7 @@ void setting_editor(void)
                 ci[nc] = "Type another value";
                 char title[80];
                 snprintf(title, sizeof(title), "%s: %s", f[r].key, info);
-                ui_clear();
+                app_redraw();
                 int c = ui_menu(title, ci, NULL, nc + 1, at);
                 if (c < 0) continue;
                 if (c < nc) snprintf(v, sizeof(v), "%s", choices[c]);

@@ -1506,6 +1506,7 @@ static bool net_bring_up(void)
         if (DetectInput(IN_DOWN) & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
             return false;
         if (now_ms() - began > 45000) {           /* a connection that never settles (weak Wi-Fi) must not hang the screen */
+            app_redraw();               /* the box sits over the drive list, not the connecting splash */
             ui_message("NETWORK", C_RED, "Still no connection after 45 seconds.\n\nCheck the Wi-Fi signal and the connection "
                        "in Wii Settings > Internet, then try again.");
             return false;
@@ -1517,6 +1518,7 @@ static bool net_bring_up(void)
             sfx_play(SFX_CLICK);                /* the click, now that the network is up */
             return true;
         } else if (started) {
+            app_redraw();
             ui_message("NETWORK", C_RED, setting_is_mini()
                        ? "Couldn't connect to the network: the Wii mini has no Wi-Fi. A USB LAN adapter may work."
                        : "Couldn't connect to the network.\n\nCheck the connection in Wii Settings > Internet and try again.");
@@ -1544,6 +1546,7 @@ bool ftp_run(bool read_write, int install_mode)
     net_ready = true;
     u32 ip = net_gethostip();
     if (!ip) {
+        app_redraw();
         ui_message("NETWORK", C_RED, "The console has no IP address.");
         return false;
     }
@@ -1555,6 +1558,7 @@ bool ftp_run(bool read_write, int install_mode)
         listener = make_listener(g_port);
     }
     if (listener < 0) {
+        app_redraw();
         ui_message("FTP", C_RED, "Couldn't open the FTP port.");
         return false;
     }

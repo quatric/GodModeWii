@@ -1032,6 +1032,7 @@ static void format_menu(void)
     emu_n = -1;
     free_dir();
     cwd[0] = '\0';
+    app_redraw();                       /* the result sits over the drive list, not the splash */
     ui_message(ok ? "FORMATTED" : T, ok ? C_GREEN : C_RED,
                ok ? "The drive is FAT32 now, empty and ready for apps/ and wbfs/." : err);
 }
@@ -2395,6 +2396,7 @@ static bool system_menu(void)
             }
             if (!found) {
                 cdda_force_lookup(false);
+                app_redraw();
                 ui_message("AUDIO CD", C_RED, "There is no audio CD in a USB drive.");
             }
             return false;
@@ -2409,8 +2411,12 @@ static bool system_menu(void)
             clip_clear();
             free_dir();
             cwd[0] = '\0';
-            if (n) status(C_GREEN, "Ejected.");
-            else ui_message("EJECT", C_RED, "No USB DVD drive took the eject command.");
+            if (n) {
+                status(C_GREEN, "Ejected.");
+            } else {
+                app_redraw();
+                ui_message("EJECT", C_RED, "No USB DVD drive took the eject command.");
+            }
             return false;
         }
 
@@ -2651,12 +2657,15 @@ static void open_drive(int dev)
     if (dev == DEV_KEYS) {
         ui_splash("Reading console keys...");
         virt_refresh(DEV_KEYS);
-        if (d->mounted)
+        if (d->mounted) {
+            app_redraw();                   /* the box sits over the drive list, not the splash */
             ui_message("PRIVATE KEYS", C_YELLOW,
                        "These keys are unique to your console. Copy them out for your own backups and keep them private - never share them.");
+        }
     }
 
     if (!d->mounted && d->maybe_wiiu) {
+        app_redraw();
         ui_message("NOT AVAILABLE", C_YELLOW,
                    "This drive isn't FAT32 or exFAT.\n\n"
                    "If a Wii U formatted it, GodModeWii can read it (read-only) with that console's keys: in GodModeU "
@@ -2672,6 +2681,7 @@ static void open_drive(int dev)
         if (!d->note[0])
             snprintf(why, sizeof(why),
                      "Nothing detected here. Insert a card or drive and use \"Remount drives\" in the HOME menu.");
+        app_redraw();
         ui_message("NOT AVAILABLE", C_YELLOW, why);
         return;
     }

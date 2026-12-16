@@ -41,6 +41,7 @@
 
 #include "input.h"
 #include "irremote.h"
+#include "app.h"
 #include "sfx.h"
 #include "ui.h"
 #include "vfs.h"
@@ -364,6 +365,7 @@ static bool db_open(void)
     input_flush();
     if (db.count)
         return true;
+    app_redraw();                       /* the box sits over the drive list, not the splash */
     ui_message("NO REMOTE LIST", C_YELLOW,
                "irdb.dat was not found in " APP_DIR "/. It comes in the release zip next to the app: copy it "
                "there.");
@@ -427,7 +429,7 @@ static int search_device(void)
     } else {
         char title[80];
         snprintf(title, sizeof title, nd >= FOUND_MAX ? "FOUND %d+ (be more exact): %s" : "FOUND %d: %s", nd, text);
-        ui_clear();
+        app_redraw();
         int d = ui_menu(title, di, NULL, nd, 0);
         if (d >= 0) pick = idx[d];
     }
@@ -462,7 +464,7 @@ static int pick_device(void)
             pretty(labels[k], sizeof labels[k], cats[k]);
             items[k + 1] = labels[k];
         }
-        ui_clear();
+        app_redraw();
         int c = ui_menu("WHAT IS IT?", items, NULL, nc + 1, 0);
         const char *cat = c >= 1 && c <= nc ? cats[c - 1] : NULL;
         free(cats), free(labels), free(items);
@@ -494,7 +496,7 @@ static int pick_device(void)
                 break;
             }
             qsort(makers, nm, sizeof *makers, by_name);
-            ui_clear();
+            app_redraw();
             int m = ui_menu("MANUFACTURER", makers, NULL, nm, 0);
             const char *maker = m >= 0 ? makers[m] : NULL;
             free(makers);
@@ -518,7 +520,7 @@ static int pick_device(void)
                 idx[nd++] = (int)i;
             }
             if (nd)
-                ui_clear();
+                app_redraw();
             int d = nd ? ui_menu(maker, di, NULL, nd, 0) : -1;
             int pick = d >= 0 ? idx[d] : -1;
             free(idx), free(dl), free(di);
@@ -957,7 +959,7 @@ static void edit_buttons(preset *p)
             snprintf(labels[k], sizeof labels[k], "%-24.24s %s", name, n ? mapped : "-");
             items[k + 1] = labels[k];
         }
-        ui_clear(); /* nothing left behind from a bigger window before */
+        app_redraw(); /* nothing left behind from a bigger window before */
         int c = ui_menu_ex(p->name, items, NULL, r.count + 1, sel, "A Choose   B Done");
         if (c <= 0)
             break;
@@ -1036,7 +1038,7 @@ static void preset_menu(int i)
 {
     const char *acts[] = {"Use it", "Edit its buttons", "Rename", "Move up (earlier when cycling)", "Delete"};
     bool on[] = {true, true, true, i > 0, true};
-    ui_clear();
+    app_redraw();
     int a = ui_menu(presets[i].name, acts, on, 5, 0);
     switch (a) {
     case 0:
@@ -1097,7 +1099,7 @@ static void delete_many(void)
             snprintf(labels[i], sizeof labels[i], "[%c] %.31s", mark[i] ? 'x' : ' ', presets[i].name);
             items[i + 2] = labels[i];
         }
-        ui_clear();
+        app_redraw();
         int r = ui_menu_ex("DELETE PRESETS", items, NULL, npresets + 2, sel, "A Mark / unmark   B Back");
         if (r < 0) return;
         sel = r;
@@ -1179,7 +1181,7 @@ void irremote_run(bool quick)
         items[n++] = "New preset (pick a device)";
         if (npresets > 1) items[n++] = "Delete several presets...";
         items[n++] = "Help";
-        ui_clear();
+        app_redraw();
         int r = ui_menu_ex("IR REMOTE", items, NULL, n, sel, "A Select   B Back");
         if (r < 0)
             break;
