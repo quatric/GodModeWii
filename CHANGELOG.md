@@ -34,31 +34,16 @@
 - B in the Console menu goes back to "Console and system" instead of closing the HOME menu (HOME still closes it).
 - Patched IOS: an IOS whose ES module can't be read is listed as not checked (in yellow) instead of being counted as already patched, which made "Every IOS ... already patched" show on a Wii without them. d2x cIOS: when the only slots left are ones it won't overwrite, it says so instead of "or newer is in slots 248 to 251".
 - Console: "Install the original Homebrew Channel" installs FIX94's open-source build 1.1.4-1 from GitHub (checked against its SHA-256) in place of the installed Homebrew Channel, to go back from HBC Reborn.
-- Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel. Not available on a Wii mini or under Dolphin. Not yet tried on a real Wii.
-- Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel, and last Priiloader: its installer is downloaded from the Open Shop Channel and can be started as the wizard ends (skipped if Priiloader is already installed). Not available on a Wii mini or under Dolphin. Not yet tried on a real Wii.
+- Console: "Set up this Wii, step by step" runs the installers in order, each asked first and skippable: a NAND backup (not in vWii), the d2x cIOS, patched IOS, missing system channels, HBC Reborn or the original Homebrew Channel, then WiiLink's channels and WiiLink's own homebrew (Mail Patcher and its other tools) from the Open Shop Channel, and last Priiloader: its installer is downloaded from the Open Shop Channel and can be started as the wizard ends (skipped if Priiloader is already installed). Not available on a Wii mini or under Dolphin.
 - Loading screens: 1 and 2 go back and forth through the tips, and the one you pick stays for 8 seconds. It works on the splash screens that show progress (start-up, drive scans, disc reads, updates); a load that doesn't update its screen picks up the press at its next update.
 - Console: the WiiLink installer also offers the Wii Speak Channel with the WiiLink Patcher's Wiimmfi patch (your region's first), and the Photo Channel 1.1, unpatched, in whatever version Nintendo's server has.
-- HOME menu: change the country to any country, also ones this Wii's region doesn't offer, as AnyGlobe Changer does. Only the country in SYSCONF changes, with a backup on the SD card.
-- Console: an SD Gecko test writes a 4 MB file to the SD Gecko, reads it back and compares it, deletes it and shows the speeds; with no SD Gecko found it says what each slot holds.
 - Setting the clock from the internet (SNTP): the time request goes out on a connected socket, which hands IOS the server's address as the 8 bytes it takes. It was sent with a 16-byte address, the likely reason no time server answered.
 - WiiLink installer: when a channel's ticket can't be had, the message says whether the download failed, what came back wasn't a ticket, or the ticket was for another title, and which server it came from.
 - WiiLink installer: Photo Channel 1.1 downloads again; it asked Nintendo's server for the wrong title (HAZA instead of HAYA, 00010002-48415941).
 - Disc drive: swapping a DVD for another disc reads the new one; the DVD's disc.iso stayed and opening it retried a mount over and over.
 - Set the clock from the internet: when no time server answers, the time comes from the Date header of Nintendo's update server, which the Wii reaches over plain HTTP.
 - Loading screens: 1 and 2 page the tips during WiiLink and update downloads and while the drives are mounted at start-up; before, the press was only seen when the status line changed.
-- FTP server: Read/write is the first choice and the one already selected, with Read-only below it.
-- Menus and lists: the left analog stick (GameCube, Classic Controller, Nunchuk and other pads) moves like the D-pad, including the repeat when held.
-- 3D model viewer: the right stick turns the model and the left stick moves the view, as in GodModeU; + and − still zoom.
-- Controller test: the bar for holding HOME to leave is drawn on the hint line, no longer over the raw buttons on 4:3 TVs.
-- Music player: + shows the visualizer on the whole screen with no text, and + or B goes back (B doesn't stop the song); − alone switches the channel pairs, and both are labeled. The visualizer's name has the bottom line to itself, so a MilkDrop preset's name is no longer cut off, and MilkDrop keeps its preset when the picture changes size.
-- Image viewer and music player: holding the left stick pans a big picture or scrubs through a song, as holding the D-pad does.
-- 3D model viewer: the keys take two lines, so the sticks fit: D-Pad/R stick/Point+A drag Rotate, L stick Move, +/- Zoom; then A Shading, 1 Next, 2 Anim or Info, B Close.
-- Controller test: each controller shows its own buttons (a GameCube pad's A B X Y Z L R Start, a Classic Controller's, a Nunchuk's Z and C on their own row); controllers without a table still show the Wii Remote buttons they work as.
-- Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
-- Drive list and file browser: the hint names Start for the system menu while a GameCube controller is plugged in (HOME/Start with a Wii Remote too).
-- Titles on the Wii: a channel whose files are gone but whose record and ticket stay (what the Wii Menu's own channel delete leaves) says so in the list, and can have that leftover record removed.
 - Tips: 60 reworded in plainer words, with menu names that match the screens (the clock is in HOME > Tools now) and Quick install's "three tries in all"; a duplicate clock tip is gone.
-- WiiLink and system channel installs: a channel erased in the Wii's own Settings (which leaves its record and ticket) no longer counts as installed, so the menu stops saying "installed by GodModeWii" and it can be installed again.
 - Install patched IOS: the scan's tip no longer shows behind the list of IOS to install.
 
 ## 0.23.0
