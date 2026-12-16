@@ -24,6 +24,7 @@
 - Exiting waits (up to 15 seconds, B skips) for the start-up update check to stop when it is still setting up the network, instead of leaving while it waits on IOS: a likely cause of the occasional DSI on exit.
 - Updating: the screen is drawn once per stage and then only the percentage line and the bar change, so the tip no longer flashes at every 1%.
 - B in the Console menu goes back to "Console and system" instead of closing the HOME menu (HOME still closes it).
+- WiiLink installer: Photo Channel 1.1 downloads again; it asked Nintendo's server for the wrong title (HAZA instead of HAYA, 00010002-48415941).
 
 ## 0.23.0
 
