@@ -10,15 +10,15 @@
 
 #include "archive.h"
 
-#define VFF_MAGIC 0x56464620u           /* "VFF " */
+#define VFF_MAGIC     0x56464620u /* "VFF " */
 #define VFF_ROOT_SIZE 0x1000u
-#define MAX_ENTRIES 20000
+#define MAX_ENTRIES   20000
 #define MAX_DIR_BYTES (4u * 1024 * 1024)
 
 typedef struct {
     uint32_t cluster_size;
     uint32_t cluster_count;
-    int fat_bits;                       /* 12 or 16 */
+    int fat_bits; /* 12 or 16 */
     uint8_t *fat;
     uint32_t fat_bytes;
     uint64_t data_off;
@@ -74,34 +74,40 @@ static void entry_name(const uint8_t *d, char *out)
     base[8] = '\0';
     memcpy(ext, d + 8, 3);
     ext[3] = '\0';
-    for (int i = 7; i >= 0 && base[i] == ' '; i--) base[i] = '\0';
-    for (int i = 2; i >= 0 && ext[i] == ' '; i--) ext[i] = '\0';
-    if (d[12] & 0x08) for (char *p = base; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 32;
-    if (d[12] & 0x10) for (char *p = ext; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 32;
+    for (int i = 7; i >= 0 && base[i] == ' '; i--)
+        base[i] = '\0';
+    for (int i = 2; i >= 0 && ext[i] == ' '; i--)
+        ext[i] = '\0';
+    if (d[12] & 0x08)
+        for (char *p = base; *p; p++)
+            if (*p >= 'A' && *p <= 'Z') *p += 32;
+    if (d[12] & 0x10)
+        for (char *p = ext; *p; p++)
+            if (*p >= 'A' && *p <= 'Z') *p += 32;
     if (base[0] == 0x05) base[0] = (char)0xE5;
-    if (ext[0]) snprintf(out, 20, "%s.%s", base, ext);
-    else snprintf(out, 20, "%s", base);
+    if (ext[0])
+        snprintf(out, 20, "%s.%s", base, ext);
+    else
+        snprintf(out, 20, "%s", base);
 }
 
-static bool walk_dir(archive_t *a, vffpriv *v, const uint8_t *dir, uint32_t len, int parent,
-                     int depth)
+static bool walk_dir(archive_t *a, vffpriv *v, const uint8_t *dir, uint32_t len, int parent, int depth)
 {
     if (depth > 12) return true;
 
     for (uint32_t off = 0; off + 32 <= len; off += 32) {
         const uint8_t *d = dir + off;
-        if (d[0] == 0x00) continue;                 /* vffdump keeps going past empty slots */
+        if (d[0] == 0x00) continue; /* vffdump keeps going past empty slots */
         if (d[0] == 0xE5) continue;
         uint8_t attr = d[11];
-        if ((attr & 0x0F) == 0x0F) continue;        /* long name piece */
-        if (attr & 0x08) continue;                  /* volume label */
+        if ((attr & 0x0F) == 0x0F) continue; /* long name piece */
+        if (attr & 0x08) continue;           /* volume label */
 
         char name[24];
         entry_name(d, name);
         if (!strcmp(name, ".") || !strcmp(name, "..") || !name[0]) continue;
         uint32_t start = d[26] | (d[27] << 8);
-        uint32_t size = (uint32_t)d[28] | ((uint32_t)d[29] << 8) | ((uint32_t)d[30] << 16) |
-                        ((uint32_t)d[31] << 24);
+        uint32_t size = (uint32_t)d[28] | ((uint32_t)d[29] << 8) | ((uint32_t)d[30] << 16) | ((uint32_t)d[31] << 24);
 
         if (++v->entries > MAX_ENTRIES) return false;
         if (attr & 0x10) {
@@ -130,7 +136,7 @@ static int32_t vff_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
 
     uint32_t cs = v->cluster_size;
     uint32_t c = (uint32_t)n->a;
-    for (uint64_t skip = off / cs; skip; skip--) {          /* walk to the cluster holding off */
+    for (uint64_t skip = off / cs; skip; skip--) { /* walk to the cluster holding off */
         if (!fat_used(v, c)) return -1;
         c = fat_get(v, c);
     }
@@ -151,8 +157,7 @@ static int32_t vff_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
         }
         uint32_t want = run * cs - in_cluster;
         if (want > len - done) want = len - done;
-        if (!src_read_full(&a->src, v->data_off + (uint64_t)(c - 2) * cs + in_cluster, dst + done,
-                           want))
+        if (!src_read_full(&a->src, v->data_off + (uint64_t)(c - 2) * cs + in_cluster, dst + done, want))
             return done ? (int32_t)done : -1;
         done += want;
         in_cluster = 0;
@@ -188,7 +193,7 @@ archive_t *arc_vff_open(const src_t *file, const char *name)
     uint32_t cs = (uint32_t)be16(h + 12) * 16;
     if (cs < 512 || cs > 64 * 1024 || (cs & (cs - 1)) || !volsize) return NULL;
     uint32_t count = volsize / cs;
-    if (count < 2 || count > 0xFFF5) return NULL;           /* FAT32 isn't used */
+    if (count < 2 || count > 0xFFF5) return NULL; /* FAT32 isn't used */
 
     vffpriv *v = calloc(1, sizeof(*v));
     archive_t *a = archive_alloc("VFF");

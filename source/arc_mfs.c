@@ -17,22 +17,28 @@
 #include "archive.h"
 #include "mfsdbschema.h"
 
-#define MAX_PARTS 256
-#define MAX_VOLS 16
-#define MAX_ZONES 64
-#define VOL_ROUND 1024u
+#define MAX_PARTS     256
+#define MAX_VOLS      16
+#define MAX_ZONES     64
+#define VOL_ROUND     1024u
 #define INODE_CHAINED 0x80000000u
-#define INODE_DATA 0x40000000u
-#define INODE_DATA2 0x2u
-#define SIG32 0x91231EBCu
-#define SIG64 0xD1231EBCu
-#define MAX_DIR (4u * 1024 * 1024)
-#define MAX_KIDS 50000
+#define INODE_DATA    0x40000000u
+#define INODE_DATA2   0x2u
+#define SIG32         0x91231EBCu
+#define SIG64         0xD1231EBCu
+#define MAX_DIR       (4u * 1024 * 1024)
+#define MAX_KIDS      50000
 
 enum { tyFile = 1, tyStream = 2, tyDir = 4, tyDb = 8 };
 
-typedef struct { uint64_t start, sectors; char type[33]; } part_t;
-typedef struct { uint64_t start, sectors; int part; } vol_t;
+typedef struct {
+    uint64_t start, sectors;
+    char type[33];
+} part_t;
+typedef struct {
+    uint64_t start, sectors;
+    int part;
+} vol_t;
 
 typedef struct {
     bool swab, mlsb, plsb, is64;
@@ -43,10 +49,10 @@ typedef struct {
     uint64_t zfirst[MAX_ZONES], zsize[MAX_ZONES];
     int nz;
     uint64_t icount;
-    uint8_t cache[512];                 /* the last inode read, by fsid */
+    uint8_t cache[512]; /* the last inode read, by fsid */
     uint32_t cache_fsid;
     bool cache_ok;
-    char *dump;                         /* the last object dumped, by fsid */
+    char *dump; /* the last object dumped, by fsid */
     size_t dump_n;
     uint32_t dump_fsid;
 } mfs_t;
@@ -58,18 +64,37 @@ static void crc_init(void)
     if (crc_tab[1]) return;
     for (uint32_t i = 0; i < 256; i++) {
         uint32_t c = i;
-        for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+        for (int k = 0; k < 8; k++)
+            c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
         crc_tab[i] = c;
     }
 }
 
-static uint32_t le32x(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
-static uint64_t le64x(const uint8_t *p) { return le32x(p) | (uint64_t)le32x(p + 4) << 32; }
-static uint64_t be64x(const uint8_t *p) { return (uint64_t)be32(p) << 32 | be32(p + 4); }
+static uint32_t le32x(const uint8_t *p)
+{
+    return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
+}
+static uint64_t le64x(const uint8_t *p)
+{
+    return le32x(p) | (uint64_t)le32x(p + 4) << 32;
+}
+static uint64_t be64x(const uint8_t *p)
+{
+    return (uint64_t)be32(p) << 32 | be32(p + 4);
+}
 
-static uint16_t m16(const mfs_t *m, const uint8_t *p) { return m->mlsb ? (uint16_t)(p[0] | p[1] << 8) : be16(p); }
-static uint32_t m32(const mfs_t *m, const uint8_t *p) { return m->mlsb ? le32x(p) : be32(p); }
-static uint64_t m64(const mfs_t *m, const uint8_t *p) { return m->mlsb ? le64x(p) : be64x(p); }
+static uint16_t m16(const mfs_t *m, const uint8_t *p)
+{
+    return m->mlsb ? (uint16_t)(p[0] | p[1] << 8) : be16(p);
+}
+static uint32_t m32(const mfs_t *m, const uint8_t *p)
+{
+    return m->mlsb ? le32x(p) : be32(p);
+}
+static uint64_t m64(const mfs_t *m, const uint8_t *p)
+{
+    return m->mlsb ? le64x(p) : be64x(p);
+}
 /* the sector numbers of a 64-bit inode's data runs: a little-endian drive has the two halves the other way round */
 static uint64_t m64s(const mfs_t *m, const uint8_t *p)
 {
@@ -119,18 +144,24 @@ static bool read_map(const archive_t *a, mfs_t *m)
     uint8_t b[512], c[512];
     if (!src_read_full(&a->src, 0, b, 512)) return false;
     uint32_t mg = be16(b);
-    if (mg == 0x9214) {                                  /* swapped: Series 1, or a little endian drive */
+    if (mg == 0x9214) { /* swapped: Series 1, or a little endian drive */
         memcpy(c, b, 512);
         swab16(c, 512);
-        bool hda = false;                                /* a Series 1 boot block names its /dev/hda */
-        for (int i = 4; i + 4 <= 512; i++) hda |= !memcmp(c + i, "/hda", 4);
-        if (hda) m->swab = true;
-        else m->mlsb = true;
-    } else if (mg != 0x1492) return false;
+        bool hda = false; /* a Series 1 boot block names its /dev/hda */
+        for (int i = 4; i + 4 <= 512; i++)
+            hda |= !memcmp(c + i, "/hda", 4);
+        if (hda)
+            m->swab = true;
+        else
+            m->mlsb = true;
+    } else if (mg != 0x1492)
+        return false;
     if (!dread(a, m, 1, 1, c)) return false;
     if (m->mlsb) {
-        if ((c[0] == 'M' || c[0] == 'N') && c[1] == 'P') m->plsb = true;
-        else if (!(c[0] == 'P' && (c[1] == 'M' || c[1] == 'N'))) return false;
+        if ((c[0] == 'M' || c[0] == 'N') && c[1] == 'P')
+            m->plsb = true;
+        else if (!(c[0] == 'P' && (c[1] == 'M' || c[1] == 'N')))
+            return false;
     }
 
     uint32_t maxsec = 1;
@@ -138,9 +169,12 @@ static bool read_map(const archive_t *a, mfs_t *m)
         if (!dread(a, m, s, 1, c)) return false;
         bool big, lsb = m->plsb;
         uint16_t sig = lsb ? (uint16_t)(c[0] | c[1] << 8) : be16(c);
-        if (sig == 0x504d) big = false;
-        else if (sig == 0x504e) big = true;
-        else break;
+        if (sig == 0x504d)
+            big = false;
+        else if (sig == 0x504e)
+            big = true;
+        else
+            break;
         uint32_t (*r32)(const uint8_t *) = lsb ? le32x : be32;
         uint64_t (*r64)(const uint8_t *) = lsb ? le64x : be64x;
         if (s == 1) maxsec = r32(c + 4);
@@ -194,21 +228,22 @@ static bool load_volumes(const archive_t *a, mfs_t *m)
 
     if (first < 0) return false;
     m->nvols = 1;
-    m->vols[0] = (vol_t){ 0, m->parts[first].sectors & ~(uint64_t)(VOL_ROUND - 1), first };
+    m->vols[0] = (vol_t){0, m->parts[first].sectors & ~(uint64_t)(VOL_ROUND - 1), first};
     const char *l = (const char *)h + 36;
     size_t ll = m->is64 ? 132 : 128;
     char list[140];
     memcpy(list, l, ll);
     list[ll] = 0;
 
-    char *t = list + strcspn(list, " \t\r\n");                     /* the first one is the volume read already */
+    char *t = list + strcspn(list, " \t\r\n"); /* the first one is the volume read already */
     for (;;) {
         t += strspn(t, " \t\r\n");
         if (!*t || m->nvols >= MAX_VOLS) break;
         size_t tl = strcspn(t, " \t\r\n");
         int num = 0;
         char drv = tl > 7 && !strncmp(t, "/dev/", 5) ? t[7] : 0;
-        for (size_t i = 8; i < tl && t[i] >= '0' && t[i] <= '9'; i++) num = num * 10 + t[i] - '0';
+        for (size_t i = 8; i < tl && t[i] >= '0' && t[i] <= '9'; i++)
+            num = num * 10 + t[i] - '0';
         vol_t *v = &m->vols[m->nvols];
         v->start = m->vols[m->nvols - 1].start + m->vols[m->nvols - 1].sectors;
         /* hdb and on: another drive, not here */
@@ -264,7 +299,7 @@ static bool load_volumes(const archive_t *a, mfs_t *m)
 
 static uint32_t inode_crc(const mfs_t *m, const uint8_t *d)
 {
-    static const uint8_t be_w[4] = { 0xde, 0xad, 0xf0, 0x0d }, le_w[4] = { 0x0d, 0xf0, 0xad, 0xde };
+    static const uint8_t be_w[4] = {0xde, 0xad, 0xf0, 0x0d}, le_w[4] = {0x0d, 0xf0, 0xad, 0xde};
     uint32_t c = 0;
     for (int i = 0; i < 512; i++) {
         uint8_t b = i >= 48 && i < 52 ? (m->mlsb ? le_w : be_w)[i - 48] : d[i];
@@ -273,7 +308,10 @@ static uint32_t inode_crc(const mfs_t *m, const uint8_t *d)
     return c;
 }
 
-static bool inode_good(const mfs_t *m, const uint8_t *d) { return m32(m, d + 48) == inode_crc(m, d); }
+static bool inode_good(const mfs_t *m, const uint8_t *d)
+{
+    return m32(m, d + 48) == inode_crc(m, d);
+}
 static bool inode_sig(const mfs_t *m, const uint8_t *d)
 {
     uint32_t s = m32(m, d + 44);
@@ -320,7 +358,7 @@ static bool find_inode(const archive_t *a, mfs_t *m, uint32_t fsid, uint8_t *out
     for (uint32_t guard = 0; guard < 65536; guard++) {
         if (!read_inode(a, m, ino, out)) return false;
         if (m32(m, out) == fsid) {
-            if (!m32(m, out + 4)) return false;         /* refcount 0: deleted */
+            if (!m32(m, out + 4)) return false; /* refcount 0: deleted */
             memcpy(m->cache, out, 512);
             m->cache_fsid = fsid;
             m->cache_ok = true;
@@ -400,7 +438,10 @@ static int32_t inode_read(const archive_t *a, const mfs_t *m, const uint8_t *in,
  * pointers into the database; this is what the object says. */
 #define DUMP_MAX (48 * 1024)
 
-typedef struct { char *p; size_t n, cap; } sb_t;
+typedef struct {
+    char *p;
+    size_t n, cap;
+} sb_t;
 
 static void sb_add(sb_t *s, const char *f, ...) __attribute__((format(printf, 2, 3)));
 static void sb_add(sb_t *s, const char *f, ...)
@@ -439,21 +480,25 @@ static void dump_object(const mfs_t *m, uint32_t fsid, const uint8_t *buf, uint3
             if (al < 4 || a + al > ofs + sl) break;
             const uint8_t *d = buf + a + 4;
             uint32_t dl = al - 4;
-            if (os && aid < os->nattributes && os->attributes[aid].name) sb_add(o, "  %s = ", os->attributes[aid].name);
-            else sb_add(o, "  attr %u = ", (unsigned)aid);
-            if (ty == 1) {                                   /* strings, one after another */
+            if (os && aid < os->nattributes && os->attributes[aid].name)
+                sb_add(o, "  %s = ", os->attributes[aid].name);
+            else
+                sb_add(o, "  attr %u = ", (unsigned)aid);
+            if (ty == 1) { /* strings, one after another */
                 for (uint32_t i = 0, first = 1; i < dl && d[i];) {
                     sb_add(o, first ? "\"" : ", \"");
                     first = 0;
-                    for (; i < dl && d[i]; i++) sb_add(o, "%c", d[i] >= 32 && d[i] < 127 ? d[i] : '?');
+                    for (; i < dl && d[i]; i++)
+                        sb_add(o, "%c", d[i] >= 32 && d[i] < 127 ? d[i] : '?');
                     sb_add(o, "\"");
                     i++;
                 }
-            } else if (ty == 2) {                            /* object references: fsid / sub-object */
+            } else if (ty == 2) { /* object references: fsid / sub-object */
                 for (uint32_t i = 0; i + 8 <= dl; i += 8)
                     sb_add(o, "%s%u/%d", i ? ", " : "", (unsigned)m32(m, d + i), (int)m32(m, d + i + 4));
-            } else {                                         /* integers, and file fsids */
-                for (uint32_t i = 0; i + 4 <= dl; i += 4) sb_add(o, "%s%d", i ? ", " : "", (int)m32(m, d + i));
+            } else { /* integers, and file fsids */
+                for (uint32_t i = 0; i + 4 <= dl; i += 4)
+                    sb_add(o, "%s%d", i ? ", " : "", (int)m32(m, d + i));
                 if (ty == 3) sb_add(o, "   (file fsid)");
             }
             sb_add(o, "\n");
@@ -486,7 +531,7 @@ static char *dump_text(archive_t *a, mfs_t *m, uint32_t fsid, size_t *len)
         free(d);
         return NULL;
     }
-    sb_t o = { m->dump, 0, DUMP_MAX + 4096 };
+    sb_t o = {m->dump, 0, DUMP_MAX + 4096};
     dump_object(m, fsid, d, (uint32_t)size, &o);
     free(d);
     m->dump_n = o.n;
@@ -501,7 +546,7 @@ static int32_t mfs_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
 {
     mfs_t *m = a->priv;
     uint8_t in[512];
-    if (n->c == tyDb) {                                  /* a database object reads as its dump */
+    if (n->c == tyDb) { /* a database object reads as its dump */
         size_t tl;
         char *t = dump_text(a, m, (uint32_t)n->a, &tl);
         if (!t) return -1;
@@ -535,7 +580,7 @@ static bool add_kids(archive_t *a, mfs_t *m, uint32_t fsid, int parent, int dept
         uint32_t el = s[0], kid = m32(m, e), ty = s[1];
         if (el < 8 || o + el > dsize) break;
         o += el;
-        if (flags == 0x200) {                            /* a directory of directories: show what is in them */
+        if (flags == 0x200) { /* a directory of directories: show what is in them */
             if (ty == tyDir) ok = add_kids(a, m, kid, parent, depth + 1, count);
             continue;
         }
@@ -549,7 +594,7 @@ static bool add_kids(archive_t *a, mfs_t *m, uint32_t fsid, int parent, int dept
         tree_clean_name(name);
         if (!name[0] || ++*count > MAX_KIDS) continue;
         uint64_t fsz = 0;
-        if (ty == tyDb) {                                /* shown as the object's dump: its size is the text's */
+        if (ty == tyDb) { /* shown as the object's dump: its size is the text's */
             size_t tl;
             if (dump_text(a, m, kid, &tl)) fsz = tl;
             size_t ln = strlen(name);
@@ -605,7 +650,7 @@ archive_t *arc_mfs_open(const src_t *file, const char *name)
     a->destroy = mfs_destroy;
     a->base = *file;
     a->src = a->base;
-    a->tree.n[0].a = 1;                                  /* the root directory is fsid 1 */
+    a->tree.n[0].a = 1; /* the root directory is fsid 1 */
     if (!read_map(a, m) || !load_volumes(a, m)) {
         memset(&a->base, 0, sizeof(a->base));
         memset(&a->src, 0, sizeof(a->src));

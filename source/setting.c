@@ -27,8 +27,8 @@ static bool loaded, ok;
 
 static void crypt(u8 *buf)
 {
-    static const u32 key[8] = { 0xfaf4e9d3, 0xa74e9c39, 0x73e7ce9d, 0x3b76edda,
-                                0xb56bd7ae, 0x5dbb76ed, 0xdbb76fdf, 0xbf7ffefd };
+    static const u32 key[8] = {0xfaf4e9d3, 0xa74e9c39, 0x73e7ce9d, 0x3b76edda,
+                               0xb56bd7ae, 0x5dbb76ed, 0xdbb76fdf, 0xbf7ffefd};
     for (int i = 0; i < SETTING_SIZE / 4; i++) {
         u32 w = ((u32)buf[i * 4] << 24 | (u32)buf[i * 4 + 1] << 16 | (u32)buf[i * 4 + 2] << 8 | buf[i * 4 + 3]) ^
                 key[i % 8];
@@ -56,14 +56,14 @@ void setting_reload(void)
     ok = read_raw(raw);
     memset(text, 0, sizeof(text));
     if (!ok) return;
-    size_t n = strnlen((const char *)raw, SETTING_SIZE);     /* the padding is zeros as stored */
+    size_t n = strnlen((const char *)raw, SETTING_SIZE); /* the padding is zeros as stored */
     crypt(raw);
     memcpy(text, raw, n);
 }
 
 bool setting_text(const char **t)
 {
-    if (!loaded || !ok) setting_reload();      /* again after a failure: ISFS may not have been up yet */
+    if (!loaded || !ok) setting_reload(); /* again after a failure: ISFS may not have been up yet */
     if (t) *t = text;
     return ok;
 }
@@ -102,22 +102,31 @@ int setting_model(void)
 const char *setting_model_name(int model)
 {
     switch (model) {
-    case MODEL_WII:    return "Wii";
-    case MODEL_FAMILY: return "Wii Family Edition";
-    case MODEL_MINI:   return "Wii mini";
-    case MODEL_NDEV:   return "development unit (NDEV)";
-    case MODEL_VWII:   return "vWii (Wii U)";
-    default:           return "unknown";
+    case MODEL_WII:
+        return "Wii";
+    case MODEL_FAMILY:
+        return "Wii Family Edition";
+    case MODEL_MINI:
+        return "Wii mini";
+    case MODEL_NDEV:
+        return "development unit (NDEV)";
+    case MODEL_VWII:
+        return "vWii (Wii U)";
+    default:
+        return "unknown";
     }
 }
 
-bool setting_is_mini(void) { return setting_model() == MODEL_MINI; }
+bool setting_is_mini(void)
+{
+    return setting_model() == MODEL_MINI;
+}
 
 /* ---------------------------------------------------------------- editing */
 
 typedef struct {
     char key[16], val[48];
-    int at, len;            /* where the value is in the text as read */
+    int at, len; /* where the value is in the text as read */
 } field_t;
 
 static int parse(field_t *f)
@@ -160,11 +169,11 @@ static int build(const field_t *f, int n, char *out)
     return len;
 }
 
-static const char *const AREAS[] = { "JPN", "USA", "EUR", "KOR", "AUS", "BRA", "TWN", "ROC", "CHN", "HKG",
-                                     "ASI", "LTN", "SAF", NULL };
-static const char *const VIDEOS[] = { "NTSC", "PAL", "MPAL", NULL };
-static const char *const GAMES[] = { "JP", "US", "EU", "KR", "CN", NULL };
-static const char *const DVDS[] = { "0", "1", NULL };
+static const char *const AREAS[] = {"JPN", "USA", "EUR", "KOR", "AUS", "BRA", "TWN",
+                                    "ROC", "CHN", "HKG", "ASI", "LTN", "SAF", NULL};
+static const char *const VIDEOS[] = {"NTSC", "PAL", "MPAL", NULL};
+static const char *const GAMES[] = {"JP", "US", "EU", "KR", "CN", NULL};
+static const char *const DVDS[] = {"0", "1", NULL};
 
 static const char *about(const char *key, const char *const **choices)
 {
@@ -187,12 +196,9 @@ static const char *about(const char *key, const char *const **choices)
     }
     if (!strcmp(key, "MODEL"))
         return "The model shown in Wii Settings. RVL-201 is a Wii mini, RVL-101 a Family Edition.";
-    if (!strcmp(key, "SERNO"))
-        return "The serial number (without its letters, which are CODE). The Wii Shop uses it.";
-    if (!strcmp(key, "CODE"))
-        return "The serial number's letters (LU, LE, LJ...).";
-    if (!strcmp(key, "MPCH"))
-        return "Which Wi-Fi channels may be used, as a bit mask (0x7FFE: 1 to 14).";
+    if (!strcmp(key, "SERNO")) return "The serial number (without its letters, which are CODE). The Wii Shop uses it.";
+    if (!strcmp(key, "CODE")) return "The serial number's letters (LU, LE, LJ...).";
+    if (!strcmp(key, "MPCH")) return "Which Wi-Fi channels may be used, as a bit mask (0x7FFE: 1 to 14).";
     return "";
 }
 
@@ -224,8 +230,8 @@ static bool backup(const u8 *raw, char *where, size_t wsz)
     if (dev < 0) return false;
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
-    snprintf(where, wsz, "%sGodModeWii/setting-backups/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root,
-             tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    snprintf(where, wsz, "%sGodModeWii/setting-backups/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root, tm->tm_year + 1900,
+             tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
     if (!mkdirs(where)) return false;
     char path[VFS_PATH_MAX];
     vfs_file f;
@@ -249,8 +255,8 @@ static const char *save(const char *plain)
     memset(raw, 0, sizeof(raw));
     memcpy(raw, plain, len);
     crypt(raw);
-    memset(raw + len, 0, SETTING_SIZE - len);                /* stored as zeros, not encrypted ones */
-    if (memchr(raw, 0, len))                                 /* the Wii Menu would stop reading there */
+    memset(raw + len, 0, SETTING_SIZE - len); /* stored as zeros, not encrypted ones */
+    if (memchr(raw, 0, len))                  /* the Wii Menu would stop reading there */
         return "a byte of it encrypts to 0, which ends the file for the Wii Menu; change a value slightly";
     s32 fd = ISFS_Open(SETTING_PATH, ISFS_OPEN_WRITE);
     if (fd < 0) return "couldn't open it for writing";
@@ -286,9 +292,10 @@ void setting_editor(void)
         snprintf(labels[n], sizeof(labels[n]), dirty ? "Save the changes to the NAND" : "(nothing changed yet)");
         items[n] = labels[n];
         bool on[MAX_FIELDS + 1];
-        for (int i = 0; i < n; i++) on[i] = true;
+        for (int i = 0; i < n; i++)
+            on[i] = true;
         on[n] = dirty;
-        app_redraw();                   /* over the drive list, as the Console menu is */
+        app_redraw(); /* over the drive list, as the Console menu is */
         int r = ui_menu_ex("SETTING.TXT", items, on, n + 1, sel, "A Change   B Leave");
         if (r < 0) {
             if (dirty && !ui_confirm("SETTING.TXT", C_YELLOW, "Leave without saving? The changes are dropped."))
@@ -314,8 +321,10 @@ void setting_editor(void)
                 app_redraw();
                 int c = ui_menu(title, ci, NULL, nc + 1, at);
                 if (c < 0) continue;
-                if (c < nc) snprintf(v, sizeof(v), "%s", choices[c]);
-                else if (!ui_text_edit(f[r].key, v, (int)sizeof(v) - 1)) continue;
+                if (c < nc)
+                    snprintf(v, sizeof(v), "%s", choices[c]);
+                else if (!ui_text_edit(f[r].key, v, (int)sizeof(v) - 1))
+                    continue;
             } else {
                 if (*info) ui_message(f[r].key, C_CYAN, info);
                 if (!ui_text_edit(f[r].key, v, (int)sizeof(v) - 1)) continue;
@@ -409,7 +418,8 @@ void setting_autotest(void)
         static u8 back[SETTING_SIZE] __attribute__((aligned(32)));
         size_t tl = strlen(text), z = 0;
         if (read_raw(back))
-            for (size_t i = tl; i < SETTING_SIZE; i++) z += back[i] == 0;
+            for (size_t i = tl; i < SETTING_SIZE; i++)
+                z += back[i] == 0;
         fprintf(lg, "setting padding zeros %u of %u\n", (unsigned)z, (unsigned)(SETTING_SIZE - tl));
         s32 fd = ISFS_Open(SETTING_PATH, ISFS_OPEN_WRITE);
         if (fd >= 0) {

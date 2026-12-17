@@ -91,8 +91,10 @@ static void mb_file(mb_t *m, const char *path, const void *d, uint32_t n)
     char p[256];
     snprintf(p, sizeof(p), "%s", path);
     for (char *q = p; *q; q++)
-        if (*q == '\\') *q = '/';
-        else if (*q == '|' || (unsigned char)*q < 0x20) *q = '_';
+        if (*q == '\\')
+            *q = '/';
+        else if (*q == '|' || (unsigned char)*q < 0x20)
+            *q = '_';
     tree_add_path(&m->a->tree, p, false, n, m->n, 0, 0);
     m->n += n;
 }
@@ -195,7 +197,7 @@ static archive_t *sszl_open(const src_t *f, const char *name)
         return NULL;
     }
 
-    uint8_t ring[4096] = { 0 };
+    uint8_t ring[4096] = {0};
     uint32_t r = 4096 - 18, ip = 0, op = 0, flags = 0;
     const uint8_t *in = d + 16;
     bool ok = true;
@@ -247,18 +249,18 @@ static archive_t *sszl_open(const src_t *f, const char *name)
     const char *base = strrchr(name ? name : "", '/');
     snprintf(inner, sizeof(inner), "%s", base ? base + 1 : (name ? name : "data.bin"));
     char *dot = strrchr(inner, '.');
-    if (dot && (!strcasecmp(dot, ".sszl") || !strcasecmp(dot, ".szl"))) *dot = 0;
-    else if (!dot) snprintf(inner + strlen(inner), sizeof(inner) - strlen(inner), ".bin");
+    if (dot && (!strcasecmp(dot, ".sszl") || !strcasecmp(dot, ".szl")))
+        *dot = 0;
+    else if (!dot)
+        snprintf(inner + strlen(inner), sizeof(inner) - strlen(inner), ".bin");
     return archive_open_memory(out, us, inner);
 }
 
 /* ---------------------------------------------------------------- RFL_Res (Mii parts) */
 
-static const char *const rfl_names[18] = { "beard",    "eye",       "eyebrow", "faceline",
-                                           "face_tex", "fore_head", "glass",   "glass_tex",
-                                           "hair",     "mask",      "mole",    "mouth",
-                                           "mustache", "nose",      "nline",   "nline_tex",
-                                           "cap",      "cap_tex" };
+static const char *const rfl_names[18] = {"beard",    "eye",       "eyebrow", "faceline",  "face_tex", "fore_head",
+                                          "glass",    "glass_tex", "hair",    "mask",      "mole",     "mouth",
+                                          "mustache", "nose",      "nline",   "nline_tex", "cap",      "cap_tex"};
 
 static bool rfl_scan(const uint8_t *d, uint32_t len, mb_t *m)
 {
@@ -283,10 +285,12 @@ static bool rfl_scan(const uint8_t *d, uint32_t len, mb_t *m)
         uint32_t off = be32(d + 4 + i * 4), num = be16(d + off);
         uint64_t base = (uint64_t)off + 4 + (num + 1ull) * 4;
         char cat[16];
-        if (i < 18) snprintf(cat, sizeof(cat), "%s", rfl_names[i]);
-        else snprintf(cat, sizeof(cat), "arc_%02u", (unsigned)i);
-        bool tex = strstr(cat, "tex") || !strcmp(cat, "eye") || !strcmp(cat, "eyebrow") ||
-                   !strcmp(cat, "mole") || !strcmp(cat, "mouth") || !strcmp(cat, "mustache");
+        if (i < 18)
+            snprintf(cat, sizeof(cat), "%s", rfl_names[i]);
+        else
+            snprintf(cat, sizeof(cat), "arc_%02u", (unsigned)i);
+        bool tex = strstr(cat, "tex") || !strcmp(cat, "eye") || !strcmp(cat, "eyebrow") || !strcmp(cat, "mole") ||
+                   !strcmp(cat, "mouth") || !strcmp(cat, "mustache");
 
         for (uint32_t j = 0; j < num; j++) {
             uint32_t a = be32(d + off + 4 + j * 4), b = be32(d + off + 8 + j * 4);
@@ -302,8 +306,7 @@ static bool rfl_scan(const uint8_t *d, uint32_t len, mb_t *m)
 static bool rfl_probe(const src_t *f, const char *name)
 {
     /* no magic: only by name, then the whole table has to make sense */
-    if (!arc_name_has_ext(name, ".dat") && !arc_name_has_ext(name, ".rfl") &&
-        !arc_name_has_ext(name, ".rflres"))
+    if (!arc_name_has_ext(name, ".dat") && !arc_name_has_ext(name, ".rfl") && !arc_name_has_ext(name, ".rflres"))
         return false;
     uint32_t len;
     if (f->size > MAX_OUT) return false;
@@ -322,8 +325,10 @@ static archive_t *rfl_open(const src_t *f, const char *name)
     mb_t m;
     archive_t *a = NULL;
     if (mb_init(&m, "Mii parts")) {
-        if (rfl_scan(d, len, &m)) a = mb_done(&m, f);
-        else mb_drop(&m);
+        if (rfl_scan(d, len, &m))
+            a = mb_done(&m, f);
+        else
+            mb_drop(&m);
     }
     free(d);
     return a;
@@ -430,8 +435,8 @@ static archive_t *gpkg_open(const src_t *f, const char *name)
     archive_t *a = NULL;
     mb_t m;
     uint32_t doff = dn >= 0x14 ? be32(p + 4) : 0, n = dn >= 0x14 ? be32(p + 16) : 0;
-    if (dn >= 0x14 && !be32(p + 8) && n && n <= 0x100000 && doff <= dn &&
-        0x14 + (uint64_t)n * 0x28 <= dn && mb_init(&m, "PKG")) {
+    if (dn >= 0x14 && !be32(p + 8) && n && n <= 0x100000 && doff <= dn && 0x14 + (uint64_t)n * 0x28 <= dn &&
+        mb_init(&m, "PKG")) {
         uint32_t base = dn - doff;
         for (uint32_t i = 0; i < n; i++) {
             const uint8_t *e = p + 0x14 + i * 0x28;
@@ -473,8 +478,7 @@ static archive_t *blpkg_open(const src_t *f, const char *name)
         uint64_t pos = 48;
         for (uint32_t i = 0; i < n && pos + 52 <= len; i++, pos += 52) {
             const uint8_t *e = d + pos;
-            uint32_t type = be32(e + 32) & 0xFFFF, ds = be32(e + 36), cs = be32(e + 40),
-                     off = be32(e + 44);
+            uint32_t type = be32(e + 32) & 0xFFFF, ds = be32(e + 36), cs = be32(e + 40), off = be32(e + 44);
             if (type > 1 || (uint64_t)off + cs > len || ds > MAX_OUT) continue;
 
             char nm[40];
@@ -501,11 +505,10 @@ static archive_t *blpkg_open(const src_t *f, const char *name)
 /* "LZSS", u32 size, u32 packed size (with this header), u32 0; then LZSS in a 4 KiB ring. */
 static bool fsys_lzss(uint8_t *out, uint32_t n, const uint8_t *in, uint32_t in_n)
 {
-    if (in_n < 16 || memcmp(in, "LZSS", 4) || be32(in + 4) != n || be32(in + 8) < 16 ||
-        be32(in + 8) > in_n)
+    if (in_n < 16 || memcmp(in, "LZSS", 4) || be32(in + 4) != n || be32(in + 8) < 16 || be32(in + 8) > in_n)
         return false;
     const uint8_t *ip = in + 16, *end = in + be32(in + 8);
-    uint8_t ring[4096] = { 0 };
+    uint8_t ring[4096] = {0};
     uint32_t op = 0, rp = 4096 - 18, flags = 0;
 
     while (op < n) {
@@ -537,8 +540,7 @@ static bool fsys_probe(const src_t *f, const char *name)
 {
     (void)name;
     uint8_t h[0x40];
-    return head(f, h, 0x40) && !memcmp(h, "FSYS", 4) && be32(h + 12) <= 65536 &&
-           be32(h + 24) < f->size;
+    return head(f, h, 0x40) && !memcmp(h, "FSYS", 4) && be32(h + 12) <= 65536 && be32(h + 24) < f->size;
 }
 
 static archive_t *fsys_open(const src_t *f, const char *name)
@@ -557,8 +559,7 @@ static archive_t *fsys_open(const src_t *f, const char *name)
         for (uint32_t i = 0; list <= len && i < n && i < (len - list) / 4; i++) {
             uint32_t e = be32(d + list + i * 4);
             if (e > len || len - e < 40) continue;
-            uint32_t off = be32(d + e + 4), sz = be32(d + e + 8), fl = be32(d + e + 12),
-                     cs = be32(d + e + 20);
+            uint32_t off = be32(d + e + 4), sz = be32(d + e + 8), fl = be32(d + e + 12), cs = be32(d + e + 20);
             uint32_t stored = fl & 0x80000000u ? cs : sz;
             if (off > len || stored > len - off || sz > MAX_OUT) continue;
 
@@ -585,16 +586,15 @@ static bool ptd_ok(const uint8_t *d, uint32_t n)
     if (n < 32) return false;
     uint32_t ver = be16(d), files = be16(d + 2), rate = be32(d + 8), ch = be32(d + 12);
     uint32_t eo = be32(d + 16), co = be32(d + 20), ho = be32(d + 24), so = be32(d + 28);
-    return (ver == 1 || ver == 2) && files >= 1 && files <= 2000 && rate >= 4000 && rate <= 96000 &&
-           ch >= 1 && ch <= 8 && eo >= 32 && eo + files * 4ull <= n && co < n && ho < n && so <= n;
+    return (ver == 1 || ver == 2) && files >= 1 && files <= 2000 && rate >= 4000 && rate <= 96000 && ch >= 1 &&
+           ch <= 8 && eo >= 32 && eo + files * 4ull <= n && co < n && ho < n && so <= n;
 }
 
 static bool ptd_probe(const src_t *f, const char *name)
 {
     if (!arc_name_has_ext(name, ".ptd") && !arc_name_has_ext(name, ".pdt")) return false;
     uint8_t h[32];
-    return head(f, h, 32) && f->size >= 32 &&
-           ptd_ok(h, (uint32_t)(f->size > 0xFFFFFFFFu ? 0xFFFFFFFFu : f->size));
+    return head(f, h, 32) && f->size >= 32 && ptd_ok(h, (uint32_t)(f->size > 0xFFFFFFFFu ? 0xFFFFFFFFu : f->size));
 }
 
 static uint32_t ptd_samples(uint32_t nib)
@@ -603,19 +603,18 @@ static uint32_t ptd_samples(uint32_t nib)
 }
 
 /* One channel as a standard .dsp (0x60-byte header, then the ADPCM bytes). */
-static void ptd_dsp(mb_t *m, const char *nm, const uint8_t *d, uint32_t n, uint32_t fl,
-                    uint32_t rate, uint32_t nib, uint32_t loop, uint32_t so, uint32_t ci,
-                    uint32_t co)
+static void ptd_dsp(mb_t *m, const char *nm, const uint8_t *d, uint32_t n, uint32_t fl, uint32_t rate, uint32_t nib,
+                    uint32_t loop, uint32_t so, uint32_t ci, uint32_t co)
 {
     uint32_t bytes = (nib + 1) / 2;
     if ((uint64_t)so + bytes > n) return;
     uint8_t *x = calloc(1, 0x60 + bytes);
     if (!x) return;
     uint32_t smp = ptd_samples(nib), le = nib ? nib - 1 : 0;
-    uint8_t hd[28] = { smp >> 24, smp >> 16, smp >> 8, smp, nib >> 24, nib >> 16, nib >> 8, nib,
-                       rate >> 24, rate >> 16, rate >> 8, rate, 0, (fl & 0x02000000u) ? 1 : 0, 0, 0,
-                       loop >> 24, loop >> 16, loop >> 8, loop, le >> 24, le >> 16, le >> 8, le,
-                       0, 0, 0, 0 };
+    uint8_t hd[28] = {smp >> 24, smp >> 16,  smp >> 8,   smp,        nib >> 24, nib >> 16, nib >> 8,
+                      nib,       rate >> 24, rate >> 16, rate >> 8,  rate,      0,         (fl & 0x02000000u) ? 1 : 0,
+                      0,         0,          loop >> 24, loop >> 16, loop >> 8, loop,      le >> 24,
+                      le >> 16,  le >> 8,    le,         0,          0,         0,         0};
     memcpy(x, hd, 28);
     if ((uint64_t)co + ci * 32ull + 32 <= n) memcpy(x + 28, d + co + ci * 32, 32);
     if (bytes) {
@@ -640,17 +639,15 @@ static archive_t *ptd_open(const src_t *f, const char *name)
 
         for (uint32_t i = 0; i < files; i++) {
             uint32_t fo = be32(d + eo + i * 4);
-            if (!fo || (uint64_t)fo + 24 > len) continue;  /* no 32-bit wrap */
-            uint32_t fl = be32(d + fo), rate = be32(d + fo + 4), nib = be32(d + fo + 8),
-                     loop = be32(d + fo + 12);
+            if (!fo || (uint64_t)fo + 24 > len) continue; /* no 32-bit wrap */
+            uint32_t fl = be32(d + fo), rate = be32(d + fo + 4), nib = be32(d + fo + 8), loop = be32(d + fo + 12);
             bool st = fl & 0x01000000u;
             char nm[32];
             snprintf(nm, sizeof(nm), st ? "stream%03u_L.dsp" : "stream%03u.dsp", (unsigned)i);
             ptd_dsp(&m, nm, d, len, fl, rate, nib, loop, be32(d + fo + 16), be16(d + fo + 20), co);
             if (st && (uint64_t)fo + 32 <= len) {
                 snprintf(nm, sizeof(nm), "stream%03u_R.dsp", (unsigned)i);
-                ptd_dsp(&m, nm, d, len, fl, rate, nib, loop, be32(d + fo + 24), be16(d + fo + 28),
-                        co);
+                ptd_dsp(&m, nm, d, len, fl, rate, nib, loop, be32(d + fo + 24), be16(d + fo + 28), co);
             }
         }
         a = mb_done(&m, f);
@@ -683,7 +680,8 @@ static bool pres_scan(const uint8_t *b, uint32_t len, mb_t *m)
         end = 0x80;
         while (end + 0x20 <= len) {
             bool z = true;
-            for (int j = 0x10; j < 0x20; j++) if (b[end + j]) z = false;
+            for (int j = 0x10; j < 0x20; j++)
+                if (b[end + j]) z = false;
             if (!z) break;
             end += 0x20;
         }
@@ -697,7 +695,8 @@ static bool pres_scan(const uint8_t *b, uint32_t len, mb_t *m)
     for (uint32_t i = 0; i < n; i++) {
         const uint8_t *r = b + 0x80 + i * 0x20;
         bool z = true;
-        for (int j = 0x10; j < 0x20; j++) if (r[j]) z = false;
+        for (int j = 0x10; j < 0x20; j++)
+            if (r[j]) z = false;
         if (!z) break;
 
         uint32_t off = le32(r), sz = le32(r + 4), no = le32(r + 8), ne = le32(r + 12);
@@ -706,10 +705,14 @@ static bool pres_scan(const uint8_t *b, uint32_t len, mb_t *m)
         if (ne >= 1) cstr_at(nm, sizeof(nm), b, len, le32(b + no));
         if (ne >= 2) cstr_at(ex, sizeof(ex), b, len, le32(b + no + 4));
         if (ne >= 3) cstr_at(fd, sizeof(fd), b, len, le32(b + no + 8));
-        if (*fd && *ex) snprintf(rel, sizeof(rel), "%s/%s.%s", fd, nm, ex);
-        else if (*ex) snprintf(rel, sizeof(rel), "%s.%s", nm, ex);
-        else if (*nm) snprintf(rel, sizeof(rel), "%s", nm);
-        else snprintf(rel, sizeof(rel), "file_%04u.bin", (unsigned)i);
+        if (*fd && *ex)
+            snprintf(rel, sizeof(rel), "%s/%s.%s", fd, nm, ex);
+        else if (*ex)
+            snprintf(rel, sizeof(rel), "%s.%s", nm, ex);
+        else if (*nm)
+            snprintf(rel, sizeof(rel), "%s", nm);
+        else
+            snprintf(rel, sizeof(rel), "file_%04u.bin", (unsigned)i);
 
         char uniq[256];
         snprintf(uniq, sizeof(uniq), "%s", rel);
@@ -740,7 +743,7 @@ static archive_t *pres_open(const src_t *f, const char *name)
     uint32_t len;
     uint8_t *d = read_all(f, &len);
     if (!d) return NULL;
-    if (memcmp(d, "Pres", 4)) {                 /* .rz: the Pres archive inside LZ10 / LZ11 */
+    if (memcmp(d, "Pres", 4)) { /* .rz: the Pres archive inside LZ10 / LZ11 */
         uint32_t un;
         uint8_t *u = arc_lz_unwrap(NULL, d, len, &un);
         free(d);
@@ -751,8 +754,10 @@ static archive_t *pres_open(const src_t *f, const char *name)
     mb_t m;
     archive_t *a = NULL;
     if (mb_init(&m, "Pres")) {
-        if (pres_scan(d, len, &m)) a = mb_done(&m, f);
-        else mb_drop(&m);
+        if (pres_scan(d, len, &m))
+            a = mb_done(&m, f);
+        else
+            mb_drop(&m);
     }
     free(d);
     return a;
@@ -781,20 +786,20 @@ static void arika_destroy(archive_t *a)
 /* Decodes until dn bytes are out, or (with grow) until the input runs out, enlarging *dst as it goes. */
 static bool alz1_run(uint8_t **dst, uint32_t *dn, bool grow, const uint8_t *src, uint32_t sn)
 {
-    uint8_t ring[0x1000] = { 0 };
+    uint8_t ring[0x1000] = {0};
     uint32_t p = 0xFEE, sp = 0, dp = 0, flags = 0, bits = 0, cap = *dn;
     uint8_t *o = *dst;
-#define ALZ_PUT(v)                                                                       \
-    do {                                                                                 \
-        if (dp == cap) {                                                                 \
-            if (!grow || cap >= MAX_OUT) return false;                                   \
-            uint32_t nc = cap < 0x10000 ? 0x10000 : cap > MAX_OUT / 2 ? MAX_OUT : cap * 2; \
-            uint8_t *no = realloc(o, nc);                                                \
-            if (!no) return false;                                                       \
-            *dst = o = no;                                                               \
-            cap = nc;                                                                    \
-        }                                                                                \
-        o[dp++] = (v);                                                                   \
+#define ALZ_PUT(v)                                                                                                     \
+    do {                                                                                                               \
+        if (dp == cap) {                                                                                               \
+            if (!grow || cap >= MAX_OUT) return false;                                                                 \
+            uint32_t nc = cap < 0x10000 ? 0x10000 : cap > MAX_OUT / 2 ? MAX_OUT : cap * 2;                             \
+            uint8_t *no = realloc(o, nc);                                                                              \
+            if (!no) return false;                                                                                     \
+            *dst = o = no;                                                                                             \
+            cap = nc;                                                                                                  \
+        }                                                                                                              \
+        o[dp++] = (v);                                                                                                 \
     } while (0)
     while (grow || dp < *dn) {
         if (!bits) {
@@ -860,8 +865,7 @@ static int32_t arika_read(archive_t *a, const tnode *nd, uint64_t off, void *buf
         uint32_t zs = (uint32_t)nd->b;
         uint8_t *z = malloc(zs);
         uint8_t *u = malloc(nd->size ? nd->size : 1);
-        bool ok = z && u && src_read_full(&p->game, nd->a, z, zs) &&
-                  alz1(u, (uint32_t)nd->size, z + nd->c, zs - nd->c);
+        bool ok = z && u && src_read_full(&p->game, nd->a, z, zs) && alz1(u, (uint32_t)nd->size, z + nd->c, zs - nd->c);
         free(z);
         if (!ok) {
             free(u);
@@ -889,7 +893,7 @@ static archive_t *arika_open(const src_t *f, const char *name)
     uint8_t *d = read_all(f, &len);
     if (!d) return NULL;
 
-    if (d[0])                                   /* decrypt: nibble swap, invert, minus the key */
+    if (d[0]) /* decrypt: nibble swap, invert, minus the key */
         for (uint32_t i = 0x10; i < len; i++) {
             uint8_t b = (uint8_t)(d[i] >> 4 | d[i] << 4) ^ 0xFF;
             d[i] = (uint8_t)(b - d[i & 15]);
@@ -899,8 +903,7 @@ static archive_t *arika_open(const src_t *f, const char *name)
     archive_t *a = NULL;
     arika_t *p = calloc(1, sizeof(*p));
     if (!p || n > 0x40000 || 0x30 + (uint64_t)n * 0x30 > len ||
-        (!archive_open_sibling("GAME.DAT", &p->game) &&
-         !archive_open_sibling("game.dat", &p->game))) {
+        (!archive_open_sibling("GAME.DAT", &p->game) && !archive_open_sibling("game.dat", &p->game))) {
         g_archive_err = "INFO.DAT needs its GAME.DAT next to it";
         free(p);
         free(d);
@@ -910,7 +913,7 @@ static archive_t *arika_open(const src_t *f, const char *name)
     p->cached = -1;
     a = archive_alloc("Arika");
     if (!a) {
-        arika_destroy(&(archive_t){ .priv = p });
+        arika_destroy(&(archive_t){.priv = p});
         free(d);
         return NULL;
     }
@@ -930,12 +933,14 @@ static archive_t *arika_open(const src_t *f, const char *name)
         uint32_t hdr = 0;
         if (zs != ds) {
             uint8_t m[4];
-            if (!ds || ds > MAX_OUT || zs > p->game.size - off || zs < 8 ||
-                !src_read_full(&p->game, off, m, 4))
+            if (!ds || ds > MAX_OUT || zs > p->game.size - off || zs < 8 || !src_read_full(&p->game, off, m, 4))
                 continue;
-            if (!memcmp(m, "ALZ1", 4)) hdr = 4;
-            else if (!memcmp(m, "ZALZ", 4)) hdr = 8;
-            else continue;
+            if (!memcmp(m, "ALZ1", 4))
+                hdr = 4;
+            else if (!memcmp(m, "ZALZ", 4))
+                hdr = 8;
+            else
+                continue;
         } else if (zs > p->game.size - off)
             continue;
         tree_add_path(&a->tree, nm, false, ds, off, zs, hdr);
@@ -1025,8 +1030,10 @@ static archive_t *sbn_open(const src_t *f, const char *name)
             mb_file(&m, nm, t, tl);
             free(t);
         }
-        if (banks) a = mb_done(&m, f);
-        else mb_drop(&m);
+        if (banks)
+            a = mb_done(&m, f);
+        else
+            mb_drop(&m);
     }
     free(d);
     if (!a && !banks) g_archive_err = "No Camelot texture bank in this module";
@@ -1063,7 +1070,7 @@ static void mpb_destroy(archive_t *a)
 
 static uint32_t mpb_lzss(uint8_t *dst, uint32_t dn, const uint8_t *src, uint32_t sn)
 {
-    uint8_t win[1024] = { 0 };
+    uint8_t win[1024] = {0};
     uint32_t w = 958, sp = 0, dp = 0, code = 0;
     while (dp < dn) {
         if (!(code & 0x100)) {
@@ -1092,7 +1099,7 @@ static uint32_t mpb_lzss(uint8_t *dst, uint32_t dn, const uint8_t *src, uint32_t
 
 static uint32_t mpb_slide(uint8_t *dst, uint32_t dn, const uint8_t *src, uint32_t sn)
 {
-    uint32_t sp = 4, dp = 0, code = 0;             /* skips a copy of the size */
+    uint32_t sp = 4, dp = 0, code = 0; /* skips a copy of the size */
     int bits = 0;
     while (dp < dn) {
         if (!bits) {
@@ -1112,7 +1119,8 @@ static uint32_t mpb_slide(uint8_t *dst, uint32_t dn, const uint8_t *src, uint32_
                 if (sp >= sn) break;
                 l = src[sp++] + 18u;
             }
-            for (uint32_t i = 0; i < l && dp < dn; i++, dp++) dst[dp] = back > dp ? 0 : dst[dp - back];
+            for (uint32_t i = 0; i < l && dp < dn; i++, dp++)
+                dst[dp] = back > dp ? 0 : dst[dp - back];
         }
         code <<= 1;
         bits--;
@@ -1127,11 +1135,13 @@ static uint32_t mpb_rle(uint8_t *dst, uint32_t dn, const uint8_t *src, uint32_t 
         uint8_t c = src[sp++];
         uint32_t l = c & 0x7F;
         if (c & 0x80)
-            for (uint32_t i = 0; i < l && dp < dn && sp < sn; i++) dst[dp++] = src[sp++];
+            for (uint32_t i = 0; i < l && dp < dn && sp < sn; i++)
+                dst[dp++] = src[sp++];
         else {
             if (sp >= sn) break;
             uint8_t v = src[sp++];
-            for (uint32_t i = 0; i < l && dp < dn; i++) dst[dp++] = v;
+            for (uint32_t i = 0; i < l && dp < dn; i++)
+                dst[dp++] = v;
         }
     }
     return dp;
@@ -1163,13 +1173,18 @@ static uint32_t mpb_unpack(uint32_t type, uint8_t *dst, uint32_t dn, const uint8
         memcpy(dst, src, n);
         return n;
     }
-    case 1: return mpb_lzss(dst, dn, src, sn);
+    case 1:
+        return mpb_lzss(dst, dn, src, sn);
     case 2:
     case 3:
-    case 4: return mpb_slide(dst, dn, src, sn);
-    case 5: return mpb_rle(dst, dn, src, sn);
-    case 7: return mpb_inflate(dst, dn, src, sn);
-    default: return 0;
+    case 4:
+        return mpb_slide(dst, dn, src, sn);
+    case 5:
+        return mpb_rle(dst, dn, src, sn);
+    case 7:
+        return mpb_inflate(dst, dn, src, sn);
+    default:
+        return 0;
     }
 }
 
@@ -1208,9 +1223,9 @@ static int32_t mpb_read(archive_t *a, const tnode *nd, uint64_t off, void *buf, 
     mpb_t *p = a->priv;
     if (off >= nd->size) return 0;
     if (len > nd->size - off) len = (uint32_t)(nd->size - off);
-    if (!nd->c) return a->base.read(a->base.ctx, nd->a + off, buf, len);       /* stored */
+    if (!nd->c) return a->base.read(a->base.ctx, nd->a + off, buf, len); /* stored */
     int idx = (int)(nd - a->tree.n);
-    if (p->cached != idx) {                         /* the whole member, kept until another is read */
+    if (p->cached != idx) { /* the whole member, kept until another is read */
         free(p->cache);
         p->cache = NULL;
         p->cached = -1;
@@ -1258,16 +1273,22 @@ static archive_t *mpb_open(const src_t *f, const char *name)
         uint32_t size = be32(m), type = be32(m + 4), zs = end - off - 8;
         /* name it after what it holds: unpack its first bytes */
         const char *ext = "dat";
-        uint8_t peek[16] = { 0 }, zp[64];
+        uint8_t peek[16] = {0}, zp[64];
         uint32_t pn = zs < sizeof(zp) ? zs : (uint32_t)sizeof(zp);
         if (size >= 4 && src_read_full(f, off + 8, zp, pn) &&
             mpb_unpack(type, peek, size < 16 ? size : 16, zp, pn) >= 4) {
-            if (!memcmp(peek, "HSFV", 4)) ext = "hsf";
-            else if (be32(peek) == 0x0020AF30u) ext = "tpl";
-            else if (!memcmp(peek, "HBDF", 4) || !memcmp(peek, "HSDF", 4)) ext = "hbdf";
-            else if (!memcmp(peek, "RIFF", 4)) ext = "wav";
-            else if (!memcmp(peek, "Yaz0", 4)) ext = "szs";
-            else if (!memcmp(peek, "\x55\xAA\x38\x2D", 4)) ext = "arc";
+            if (!memcmp(peek, "HSFV", 4))
+                ext = "hsf";
+            else if (be32(peek) == 0x0020AF30u)
+                ext = "tpl";
+            else if (!memcmp(peek, "HBDF", 4) || !memcmp(peek, "HSDF", 4))
+                ext = "hbdf";
+            else if (!memcmp(peek, "RIFF", 4))
+                ext = "wav";
+            else if (!memcmp(peek, "Yaz0", 4))
+                ext = "szs";
+            else if (!memcmp(peek, "\x55\xAA\x38\x2D", 4))
+                ext = "arc";
         }
         char nm[32];
         snprintf(nm, sizeof(nm), "file%03u.%s", (unsigned)i, ext);
@@ -1285,11 +1306,10 @@ static archive_t *mpb_open(const src_t *f, const char *name)
 }
 
 static const more_t more[] = {
-    { vcra_probe, vcra_open }, { sszl_probe, sszl_open }, { blpkg_probe, blpkg_open },
-    { gpak_probe, gpak_open }, { gpkg_probe, gpkg_open }, { rfl_probe, rfl_open },
-    { fsys_probe, fsys_open }, { ptd_probe, ptd_open }, { pres_probe, pres_open },
-    { arika_probe, arika_open }, { rf2_probe, rf2_open }, { sbn_probe, sbn_open },
-    { mpb_probe, mpb_open },
+    {vcra_probe, vcra_open}, {sszl_probe, sszl_open},   {blpkg_probe, blpkg_open}, {gpak_probe, gpak_open},
+    {gpkg_probe, gpkg_open}, {rfl_probe, rfl_open},     {fsys_probe, fsys_open},   {ptd_probe, ptd_open},
+    {pres_probe, pres_open}, {arika_probe, arika_open}, {rf2_probe, rf2_open},     {sbn_probe, sbn_open},
+    {mpb_probe, mpb_open},
 };
 
 bool arc_more_probe(const src_t *f, const char *name)

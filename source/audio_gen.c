@@ -44,8 +44,8 @@
 
 typedef struct {
     vfs_file f;
-    u8 *buf;                    /* 32-byte aligned */
-    u64 buf_at;                 /* file offset of buf[0] */
+    u8 *buf;    /* 32-byte aligned */
+    u64 buf_at; /* file offset of buf[0] */
     u32 buf_len;
     u64 pos;
 } bio_t;
@@ -101,8 +101,7 @@ static size_t bio_read(bio_t *b, void *out, size_t n)
 
 static bool bio_seek(bio_t *b, s64 off, int whence)
 {
-    s64 t = whence == SEEK_SET ? off :
-            whence == SEEK_CUR ? (s64)b->pos + off : (s64)b->f.size + off;
+    s64 t = whence == SEEK_SET ? off : whence == SEEK_CUR ? (s64)b->pos + off : (s64)b->f.size + off;
     if (t < 0 || (u64)t > b->f.size) return false;
     b->pos = (u64)t;
     return true;
@@ -112,18 +111,18 @@ static bool bio_seek(bio_t *b, s64 off, int whence)
 
 enum { K_WAV, K_MP3, K_FLAC, K_OGG, K_TRK, K_M4A };
 
-#define TRK_RATE 32000
+#define TRK_RATE     32000
 #define TRK_MAX_FILE (32u << 20)
 
 #ifdef HAVE_AAC
 typedef struct {
     NeAACDecHandle dec;
-    spans pk;                               /* the AAC packets, in order */
-    int next;                               /* the packet to decode next */
-    u32 per;                                /* frames a packet decodes to */
-    u64 skip;                               /* frames to drop (the lead-in after a seek) */
+    spans pk; /* the AAC packets, in order */
+    int next; /* the packet to decode next */
+    u32 per;  /* frames a packet decodes to */
+    u64 skip; /* frames to drop (the lead-in after a seek) */
     s16 *pcm;
-    u32 n, pos, ch;                         /* decoded frames, the next one to hand out */
+    u32 n, pos, ch; /* decoded frames, the next one to hand out */
     u8 *buf;
     u32 cap;
 } aac_t;
@@ -132,7 +131,8 @@ typedef struct {
 struct gen {
     bio_t io;
     int kind;
-    union {
+    union
+    {
         drwav wav;
         drmp3 mp3;
         drflac *flac;
@@ -143,11 +143,14 @@ struct gen {
 #endif
     } d;
     gen_info info;
-    drmp3_seek_point *mp3_pts;              /* the MP3 seek table, made at the first seek */
+    drmp3_seek_point *mp3_pts; /* the MP3 seek table, made at the first seek */
     bool mp3_tried;
 };
 
-static size_t dr_read(void *u, void *out, size_t n) { return bio_read(u, out, n); }
+static size_t dr_read(void *u, void *out, size_t n)
+{
+    return bio_read(u, out, n);
+}
 static int whence_of(int origin)
 {
     return origin == 0 ? SEEK_SET : origin == 1 ? SEEK_CUR : SEEK_END;
@@ -183,13 +186,19 @@ static size_t ogg_read(void *p, size_t sz, size_t nm, void *u)
 {
     return sz ? bio_read(u, p, sz * nm) / sz : 0;
 }
-static int ogg_seek(void *u, ogg_int64_t off, int wh) { return bio_seek(u, off, wh) ? 0 : -1; }
+static int ogg_seek(void *u, ogg_int64_t off, int wh)
+{
+    return bio_seek(u, off, wh) ? 0 : -1;
+}
 static int ogg_close(void *u)
 {
     (void)u;
     return 0;
 }
-static long ogg_tell(void *u) { return (long)((bio_t *)u)->pos; }
+static long ogg_tell(void *u)
+{
+    return (long)((bio_t *)u)->pos;
+}
 
 #ifdef HAVE_AAC
 /* The AudioSpecificConfig inside an 'mp4a' sample entry's esds: ES_Descriptor (3) > DecoderConfig (4) >
@@ -197,8 +206,9 @@ static long ogg_tell(void *u) { return (long)((bio_t *)u)->pos; }
 static const u8 *esds_asc(const u8 *e, u32 n, u32 *len)
 {
     u32 p = 0;
-    while (p + 4 <= n && memcmp(e + p, "esds", 4)) p++;
-    p += 8;                                 /* "esds", then version and flags */
+    while (p + 4 <= n && memcmp(e + p, "esds", 4))
+        p++;
+    p += 8; /* "esds", then version and flags */
     for (int depth = 0; p + 2 <= n && depth < 3; depth++) {
         u8 tag = e[p++];
         u32 l = 0;
@@ -212,13 +222,15 @@ static const u8 *esds_asc(const u8 *e, u32 n, u32 *len)
             *len = l;
             return e + p;
         }
-        if (tag == 3) {                     /* ES_ID, flags, then optional dependency / URL / OCR fields */
+        if (tag == 3) { /* ES_ID, flags, then optional dependency / URL / OCR fields */
             if (p + 3 > n) return NULL;
             u8 fl = e[p + 2];
             p += 3 + (fl & 0x80 ? 2 : 0) + (fl & 0x20 ? 2 : 0);
             if (fl & 0x40) p += 1 + e[p];
-        } else if (tag == 4) p += 13;
-        else return NULL;
+        } else if (tag == 4)
+            p += 13;
+        else
+            return NULL;
     }
     return NULL;
 }
@@ -248,7 +260,7 @@ static bool aac_fill(gen_t *g)
         if (!bio_seek(&g->io, sp.off, SEEK_SET) || bio_read(&g->io, a->buf, sp.sz) != sp.sz) return false;
         NeAACDecFrameInfo fi;
         s16 *o = NeAACDecDecode(a->dec, &fi, a->buf, sp.sz);
-        if (fi.error || !o || fi.channels != a->ch || fi.samples > 2048 * a->ch) continue;   /* a bad packet: skip it */
+        if (fi.error || !o || fi.channels != a->ch || fi.samples > 2048 * a->ch) continue; /* a bad packet: skip it */
         a->n = fi.samples / a->ch;
         memcpy(a->pcm, o, fi.samples * sizeof(s16));
         a->pos = a->skip < a->n ? (u32)a->skip : a->n;
@@ -274,7 +286,8 @@ static aac_t *aac_open(gen_t *g)
         if (sz == 1) {
             if (bio_read(io, h + 8, 8) != 8) break;
             sz = (u64)be32(h + 8) << 32 | be32(h + 12);
-        } else if (!sz) sz = io->f.size - pos;
+        } else if (!sz)
+            sz = io->f.size - pos;
         if (sz < 8 || pos + sz > io->f.size) break;
         if (!memcmp(h + 4, "moov", 4)) {
             u32 hdr = be32(h) == 1 ? 16 : 8;
@@ -334,7 +347,7 @@ static aac_t *aac_open(gen_t *g)
         a->ch = g->info.channels;
         a->pcm = malloc(2048 * a->ch * sizeof(s16));
         g->d.aac = a;
-        ok = a->pcm && aac_fill(g);         /* the first packet says how long a packet is */
+        ok = a->pcm && aac_fill(g); /* the first packet says how long a packet is */
         if (ok) {
             a->per = a->n;
             a->next = 0;
@@ -355,9 +368,7 @@ static int kind_of(const u8 *h, u32 n, const char *name)
 {
     if (n >= 12 && !memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WAVE", 4)) return K_WAV;
     if (n >= 12 && (!memcmp(h, "RF64", 4) || !memcmp(h, "riff", 4))) return K_WAV;
-    if (n >= 12 && !memcmp(h, "FORM", 4) &&
-        (!memcmp(h + 8, "AIFF", 4) || !memcmp(h + 8, "AIFC", 4)))
-        return K_WAV;
+    if (n >= 12 && !memcmp(h, "FORM", 4) && (!memcmp(h + 8, "AIFF", 4) || !memcmp(h + 8, "AIFC", 4))) return K_WAV;
     if (n >= 4 && !memcmp(h, "fLaC", 4)) return K_FLAC;
     if (n >= 4 && !memcmp(h, "OggS", 4)) {
         /* Ogg holds Vorbis, FLAC or Opus: the first packet says which */
@@ -365,8 +376,7 @@ static int kind_of(const u8 *h, u32 n, const char *name)
         if (n >= 0x23 && !memcmp(h + 0x1C, "OpusHead", 8)) return -1;
         return K_OGG;
     }
-    if (n >= 12 && !memcmp(h + 4, "ftyp", 4) && (!memcmp(h + 8, "M4A ", 4) || !memcmp(h + 8, "M4B ", 4)))
-        return K_M4A;
+    if (n >= 12 && !memcmp(h + 4, "ftyp", 4) && (!memcmp(h + 8, "M4A ", 4) || !memcmp(h + 8, "M4B ", 4))) return K_M4A;
     if (arc_name_has_ext(name, ".m4a") || arc_name_has_ext(name, ".m4b")) return K_M4A;
     if (trk_probe(h, n, name)) return K_TRK;
     if (n >= 3 && !memcmp(h, "ID3", 3)) return K_MP3;
@@ -399,13 +409,27 @@ gen_t *gen_open(const char *path)
         i->total = g->d.wav.totalPCMFrameCount;
         i->format = g->d.wav.container == drwav_container_aiff ? "AIFF" : "WAV";
         switch (g->d.wav.translatedFormatTag) {
-        case DR_WAVE_FORMAT_PCM: i->codec = "PCM"; break;
-        case DR_WAVE_FORMAT_IEEE_FLOAT: i->codec = "float"; break;
-        case DR_WAVE_FORMAT_ALAW: i->codec = "A-law"; break;
-        case DR_WAVE_FORMAT_MULAW: i->codec = "mu-law"; break;
-        case DR_WAVE_FORMAT_ADPCM: i->codec = "MS ADPCM"; break;
-        case DR_WAVE_FORMAT_DVI_ADPCM: i->codec = "IMA ADPCM"; break;
-        default: i->codec = "?"; break;
+        case DR_WAVE_FORMAT_PCM:
+            i->codec = "PCM";
+            break;
+        case DR_WAVE_FORMAT_IEEE_FLOAT:
+            i->codec = "float";
+            break;
+        case DR_WAVE_FORMAT_ALAW:
+            i->codec = "A-law";
+            break;
+        case DR_WAVE_FORMAT_MULAW:
+            i->codec = "mu-law";
+            break;
+        case DR_WAVE_FORMAT_ADPCM:
+            i->codec = "MS ADPCM";
+            break;
+        case DR_WAVE_FORMAT_DVI_ADPCM:
+            i->codec = "IMA ADPCM";
+            break;
+        default:
+            i->codec = "?";
+            break;
         }
         snprintf(i->detail, sizeof(i->detail), "%u-bit", (unsigned)g->d.wav.bitsPerSample);
         break;
@@ -436,7 +460,7 @@ gen_t *gen_open(const char *path)
         snprintf(i->detail, sizeof(i->detail), "%u-bit", (unsigned)g->d.flac->bitsPerSample);
         break;
     case K_OGG: {
-        ov_callbacks cb = { ogg_read, ogg_seek, ogg_close, ogg_tell };
+        ov_callbacks cb = {ogg_read, ogg_seek, ogg_close, ogg_tell};
         ok = ov_open_callbacks(&g->io, &g->d.ogg, NULL, 0, cb) == 0;
         if (!ok) break;
         vorbis_info *vi = ov_info(&g->d.ogg, -1);
@@ -500,15 +524,22 @@ gen_t *gen_open(const char *path)
     return g;
 }
 
-const gen_info *gen_get_info(const gen_t *g) { return &g->info; }
+const gen_info *gen_get_info(const gen_t *g)
+{
+    return &g->info;
+}
 
 u32 gen_read(gen_t *g, s16 *out, u32 frames)
 {
     switch (g->kind) {
-    case K_WAV:  return (u32)drwav_read_pcm_frames_s16(&g->d.wav, frames, out);
-    case K_MP3:  return (u32)drmp3_read_pcm_frames_s16(&g->d.mp3, frames, out);
-    case K_FLAC: return (u32)drflac_read_pcm_frames_s16(g->d.flac, frames, out);
-    case K_TRK:  return trk_read(g->d.trk, out, frames);
+    case K_WAV:
+        return (u32)drwav_read_pcm_frames_s16(&g->d.wav, frames, out);
+    case K_MP3:
+        return (u32)drmp3_read_pcm_frames_s16(&g->d.mp3, frames, out);
+    case K_FLAC:
+        return (u32)drflac_read_pcm_frames_s16(g->d.flac, frames, out);
+    case K_TRK:
+        return trk_read(g->d.trk, out, frames);
 #ifdef HAVE_AAC
     case K_M4A: {
         aac_t *a = g->d.aac;
@@ -527,9 +558,8 @@ u32 gen_read(gen_t *g, s16 *out, u32 frames)
         u32 got = 0, fb = (u32)g->info.channels * 2;
         while (got < frames) {
             int bs;
-            long r = ov_read(&g->d.ogg, (char *)(out + got * g->info.channels),
-                             (int)((frames - got) * fb), &bs);
-            if (r == OV_HOLE) continue;         /* a gap in the stream: carry on */
+            long r = ov_read(&g->d.ogg, (char *)(out + got * g->info.channels), (int)((frames - got) * fb), &bs);
+            if (r == OV_HOLE) continue; /* a gap in the stream: carry on */
             if (r <= 0) break;
             /* a chained stream may change its channel count: stop rather than play it wrong */
             vorbis_info *vi = ov_info(&g->d.ogg, -1);
@@ -545,13 +575,20 @@ u32 gen_read(gen_t *g, s16 *out, u32 frames)
 bool gen_rewind(gen_t *g)
 {
     switch (g->kind) {
-    case K_WAV:  return drwav_seek_to_pcm_frame(&g->d.wav, 0);
-    case K_MP3:  return drmp3_seek_to_pcm_frame(&g->d.mp3, 0);
-    case K_FLAC: return drflac_seek_to_pcm_frame(g->d.flac, 0);
-    case K_OGG:  return ov_pcm_seek(&g->d.ogg, 0) == 0;
-    case K_TRK:  trk_rewind(g->d.trk); return true;
+    case K_WAV:
+        return drwav_seek_to_pcm_frame(&g->d.wav, 0);
+    case K_MP3:
+        return drmp3_seek_to_pcm_frame(&g->d.mp3, 0);
+    case K_FLAC:
+        return drflac_seek_to_pcm_frame(g->d.flac, 0);
+    case K_OGG:
+        return ov_pcm_seek(&g->d.ogg, 0) == 0;
+    case K_TRK:
+        trk_rewind(g->d.trk);
+        return true;
 #ifdef HAVE_AAC
-    case K_M4A:  return gen_seek(g, 0);
+    case K_M4A:
+        return gen_seek(g, 0);
 #endif
     }
     return false;
@@ -560,28 +597,31 @@ bool gen_rewind(gen_t *g)
 bool gen_seek(gen_t *g, u64 frame)
 {
     switch (g->kind) {
-    case K_WAV:  return drwav_seek_to_pcm_frame(&g->d.wav, frame);
+    case K_WAV:
+        return drwav_seek_to_pcm_frame(&g->d.wav, frame);
     case K_MP3:
-        if (!g->mp3_tried) {                /* without a table, seeking decodes from the start */
+        if (!g->mp3_tried) { /* without a table, seeking decodes from the start */
             g->mp3_tried = true;
             drmp3_uint32 n = 600;
             drmp3_seek_point *pts = malloc(n * sizeof(*pts));
-            if (pts && drmp3_calculate_seek_points(&g->d.mp3, &n, pts) &&
-                drmp3_bind_seek_table(&g->d.mp3, n, pts))
+            if (pts && drmp3_calculate_seek_points(&g->d.mp3, &n, pts) && drmp3_bind_seek_table(&g->d.mp3, n, pts))
                 g->mp3_pts = pts;
             else
                 free(pts);
         }
         return drmp3_seek_to_pcm_frame(&g->d.mp3, frame);
-    case K_FLAC: return drflac_seek_to_pcm_frame(g->d.flac, frame);
-    case K_OGG:  return ov_pcm_seek(&g->d.ogg, (ogg_int64_t)frame) == 0;
-    case K_TRK:  return false;              /* modules are generated: no seeking */
+    case K_FLAC:
+        return drflac_seek_to_pcm_frame(g->d.flac, frame);
+    case K_OGG:
+        return ov_pcm_seek(&g->d.ogg, (ogg_int64_t)frame) == 0;
+    case K_TRK:
+        return false; /* modules are generated: no seeking */
 #ifdef HAVE_AAC
     case K_M4A: {
         aac_t *a = g->d.aac;
         u64 pk = frame / a->per;
         if (pk >= (u64)a->pk.n) return false;
-        int start = pk ? (int)pk - 1 : 0;   /* one packet earlier: the transform overlaps the last one */
+        int start = pk ? (int)pk - 1 : 0; /* one packet earlier: the transform overlaps the last one */
         a->next = start;
         a->n = a->pos = 0;
         a->skip = frame - (u64)start * a->per;
@@ -598,13 +638,25 @@ void gen_close(gen_t *g)
     if (!g) return;
     free(g->mp3_pts);
     switch (g->kind) {
-    case K_WAV:  drwav_uninit(&g->d.wav); break;
-    case K_MP3:  drmp3_uninit(&g->d.mp3); break;
-    case K_FLAC: drflac_close(g->d.flac); break;
-    case K_OGG:  ov_clear(&g->d.ogg); break;
-    case K_TRK:  trk_close(g->d.trk); break;
+    case K_WAV:
+        drwav_uninit(&g->d.wav);
+        break;
+    case K_MP3:
+        drmp3_uninit(&g->d.mp3);
+        break;
+    case K_FLAC:
+        drflac_close(g->d.flac);
+        break;
+    case K_OGG:
+        ov_clear(&g->d.ogg);
+        break;
+    case K_TRK:
+        trk_close(g->d.trk);
+        break;
 #ifdef HAVE_AAC
-    case K_M4A:  aac_close(g->d.aac); break;
+    case K_M4A:
+        aac_close(g->d.aac);
+        break;
 #endif
     }
     bio_close(&g->io);

@@ -27,10 +27,10 @@
 #include "cdmeta.h"
 #include "wiiupdate.h"
 
-#define FRAME 2352u
-#define CHUNK 16u                                    /* frames per READ CD */
-#define HDR_MAX 1024u                                /* RIFF, fmt, LIST INFO and data headers */
-#define GIVE_UP 25                                   /* chunks in a row with nothing readable (about 5 s) */
+#define FRAME   2352u
+#define CHUNK   16u   /* frames per READ CD */
+#define HDR_MAX 1024u /* RIFF, fmt, LIST INFO and data headers */
+#define GIVE_UP 25    /* chunks in a row with nothing readable (about 5 s) */
 
 typedef struct {
     int slot;
@@ -40,16 +40,16 @@ typedef struct {
     char label[160];
 } cddapriv;
 
-static u8 *cbuf;                                     /* the last chunk read, so small sequential reads share it */
+static u8 *cbuf; /* the last chunk read, so small sequential reads share it */
 static int cslot = -1;
 static uint32_t clba, cn;
 static int bad_chunks;
 static bool force_lookup;
-static char tried[CDM_ID_LEN];                       /* the last disc the network didn't name: not asked again */
+static char tried[CDM_ID_LEN]; /* the last disc the network didn't name: not asked again */
 
 static bool read_cd(int slot, uint32_t lba, uint32_t n, u8 *dst)
 {
-    u8 cdb[12] = { 0xBE, 0x04, lba >> 24, lba >> 16, lba >> 8, lba, 0, 0, (u8)n, 0x10, 0, 0 };
+    u8 cdb[12] = {0xBE, 0x04, lba >> 24, lba >> 16, lba >> 8, lba, 0, 0, (u8)n, 0x10, 0, 0};
     for (int t = 0; t < 3; t++)
         if (vfs_usb_slot_scsi(slot, cdb, 12, dst, n * FRAME, true)) return true;
     return false;
@@ -66,21 +66,35 @@ static bool read_frames(int slot, uint32_t lba, uint32_t n)
         uint32_t good = 0;
         for (uint32_t i = 0; i < n; i++) {
             bool ok = false;
-            if (!(vfs_scsi_sense[0] == 2 && vfs_scsi_sense[1] == 0x3A))    /* no disc: nothing to retry */
+            if (!(vfs_scsi_sense[0] == 2 && vfs_scsi_sense[1] == 0x3A)) /* no disc: nothing to retry */
                 ok = read_cd(slot, lba + i, 1, one);
-            if (ok) { memcpy(cbuf + i * FRAME, one, FRAME); good++; }
-            else memset(cbuf + i * FRAME, 0, FRAME);
+            if (ok) {
+                memcpy(cbuf + i * FRAME, one, FRAME);
+                good++;
+            } else
+                memset(cbuf + i * FRAME, 0, FRAME);
         }
-        if (!good && ++bad_chunks >= GIVE_UP) { bad_chunks = 0; return false; }
+        if (!good && ++bad_chunks >= GIVE_UP) {
+            bad_chunks = 0;
+            return false;
+        }
         if (good) bad_chunks = 0;
     } else {
         bad_chunks = 0;
     }
-    cslot = slot; clba = lba; cn = n;
+    cslot = slot;
+    clba = lba;
+    cn = n;
     return true;
 }
 
-static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+static void put32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16);
+    p[3] = (uint8_t)(v >> 24);
+}
 
 static uint32_t info(uint8_t *h, uint32_t o, const char *id, const char *s)
 {
@@ -103,10 +117,12 @@ static uint32_t wav_header(const cddapriv *p, int track, uint32_t data, uint8_t 
     memcpy(h, "RIFF", 4);
     memcpy(h + 8, "WAVEfmt ", 8);
     put32(h + 16, 16);
-    h[20] = 1; h[22] = 2;                            /* PCM, stereo */
+    h[20] = 1;
+    h[22] = 2; /* PCM, stereo */
     put32(h + 24, 44100);
     put32(h + 28, 44100 * 4);
-    h[32] = 4; h[34] = 16;                           /* block align, bits */
+    h[32] = 4;
+    h[34] = 16; /* block align, bits */
     uint32_t o = 36;
     const cdm_names *n = p->names;
     if (n && track >= 1 && track <= CDM_TRACKS && (n->title[track - 1][0] || n->album[0] || n->artist[0])) {
@@ -200,7 +216,7 @@ static void read_cdtext(int slot, cdm_names *n)
     u8 *r = memalign(32, 0x4000);
     if (!r) return;
     memset(r, 0, 0x4000);
-    u8 cdb[10] = { 0x43, 0, 0x05, 0, 0, 0, 0, 0x40, 0x00, 0 };
+    u8 cdb[10] = {0x43, 0, 0x05, 0, 0, 0, 0, 0x40, 0x00, 0};
     if (vfs_usb_slot_scsi(slot, cdb, 10, r, 0x4000, true)) cdm_cdtext(r, 0x4000, n);
     free(r);
 }
@@ -229,10 +245,10 @@ static void name_disc(cddapriv *p)
             snprintf(tried, sizeof(tried), "%s", p->discid);
             memset(n, 0, sizeof(*n));
             if (force) {
-                app_redraw();           /* the box sits over the drive list, not the splash */
-                ui_message("MUSICBRAINZ", r == 0 ? C_YELLOW : C_RED, r == 0
-                           ? "MusicBrainz doesn't know this disc. Its CD-TEXT, if it has any, names the tracks."
-                           : "MusicBrainz didn't answer. Check the network and try again.");
+                app_redraw(); /* the box sits over the drive list, not the splash */
+                ui_message("MUSICBRAINZ", r == 0 ? C_YELLOW : C_RED,
+                           r == 0 ? "MusicBrainz doesn't know this disc. Its CD-TEXT, if it has any, names the tracks."
+                                  : "MusicBrainz didn't answer. Check the network and try again.");
             }
         }
     }
@@ -266,7 +282,7 @@ archive_t *arc_cdda_open_slot(int slot)
     u8 *r = memalign(32, 804);
     if (!r) return NULL;
     memset(r, 0, 804);
-    u8 cdb[10] = { 0x43, 0, 0, 0, 0, 0, 0, 804 >> 8, 804 & 0xFF, 0 };
+    u8 cdb[10] = {0x43, 0, 0, 0, 0, 0, 0, 804 >> 8, 804 & 0xFF, 0};
     cddapriv *p = calloc(1, sizeof(*p));
     if (!p || !vfs_usb_slot_scsi(slot, cdb, 10, r, 804, true) || !cdm_toc_parse(r, 804, &p->toc) ||
         !(p->names = calloc(1, sizeof(*p->names)))) {
@@ -277,7 +293,11 @@ archive_t *arc_cdda_open_slot(int slot)
     }
     free(r);
     archive_t *a = archive_alloc("Audio CD");
-    if (!a) { free(p->names); free(p); return NULL; }
+    if (!a) {
+        free(p->names);
+        free(p);
+        return NULL;
+    }
     p->slot = slot;
     cdm_discid(&p->toc, p->discid);
     a->priv = p;
@@ -285,14 +305,17 @@ archive_t *arc_cdda_open_slot(int slot)
     a->destroy = cdda_destroy;
     a->expand = cdda_expand;
     a->tree.n[0].loaded = false;
-    cslot = -1;                                      /* a new disc: forget the chunk */
+    cslot = -1; /* a new disc: forget the chunk */
     bad_chunks = 0;
     return a;
 }
 
 /* ---------------------------------------------------------------- for the player and the menu */
 
-void cdda_force_lookup(bool on) { force_lookup = on; }
+void cdda_force_lookup(bool on)
+{
+    force_lookup = on;
+}
 
 int cdda_disc(archive_t *a, const cdm_names **names, const char **label)
 {

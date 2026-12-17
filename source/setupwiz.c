@@ -28,29 +28,35 @@ static const struct {
     const char *name, *about;
     bool on_vwii;
 } STEPS[ST_N] = {
-    [ST_NAND] = { "Back up the NAND",
-                  "A copy of the Wii's whole NAND and its keys, so it can be put back with BootMii if anything goes "
-                  "wrong. Strongly suggested before the installs that follow. It takes a few minutes and about "
-                  "529 MB on the SD card or USB drive.", false },
-    [ST_CIOS] = { "Install the latest d2x cIOS",
-                  "The cIOS that USB loaders, Nintendont's helpers and many homebrew apps need, built on the console "
-                  "into slots 248 to 251 the way the d2x installer does it.", true },
-    [ST_IOS] = { "Install patched IOS",
-                 "Scans the IOS this console needs and installs the missing, stubbed or unpatched ones as patched IOS.",
-                 true },
-    [ST_SYSCH] = { "Restore system channels",
-                   "Puts back system channels that are missing (EULA, Region Select, Mii Channel, Wii Shop, Internet "
-                   "Channel and others) from Nintendo's update server. You pick which.", true },
-    [ST_HBC] = { "Install a Homebrew Channel",
-                 "HBC Reborn (the latest, from GitHub) or the original open-source Homebrew Channel (FIX94's 1.1.4-1), "
-                 "in place of the one installed now.", true },
-    [ST_WIILINK] = { "Install WiiLink",
-                     "WiiLink's channels, made like the WiiLink Patcher makes them (not affiliated with WiiLink), then "
-                     "WiiLink's own homebrew from the Open Shop Channel, like the Mail Patcher.", true },
-    [ST_PRII] = { "Install Priiloader",
-                  "Priiloader starts before the Wii Menu, so holding RESET at power-on opens a menu that can start "
-                  "the Homebrew Channel even if the Wii Menu breaks. Its installer comes from the Open Shop Channel; "
-                  "at the end you can start it, and it installs Priiloader itself.", true },
+    [ST_NAND] = {"Back up the NAND",
+                 "A copy of the Wii's whole NAND and its keys, so it can be put back with BootMii if anything goes "
+                 "wrong. Strongly suggested before the installs that follow. It takes a few minutes and about "
+                 "529 MB on the SD card or USB drive.",
+                 false},
+    [ST_CIOS] = {"Install the latest d2x cIOS",
+                 "The cIOS that USB loaders, Nintendont's helpers and many homebrew apps need, built on the console "
+                 "into slots 248 to 251 the way the d2x installer does it.",
+                 true},
+    [ST_IOS] = {"Install patched IOS",
+                "Scans the IOS this console needs and installs the missing, stubbed or unpatched ones as patched IOS.",
+                true},
+    [ST_SYSCH] = {"Restore system channels",
+                  "Puts back system channels that are missing (EULA, Region Select, Mii Channel, Wii Shop, Internet "
+                  "Channel and others) from Nintendo's update server. You pick which.",
+                  true},
+    [ST_HBC] = {"Install a Homebrew Channel",
+                "HBC Reborn (the latest, from GitHub) or the original open-source Homebrew Channel (FIX94's 1.1.4-1), "
+                "in place of the one installed now.",
+                true},
+    [ST_WIILINK] = {"Install WiiLink",
+                    "WiiLink's channels, made like the WiiLink Patcher makes them (not affiliated with WiiLink), then "
+                    "WiiLink's own homebrew from the Open Shop Channel, like the Mail Patcher.",
+                    true},
+    [ST_PRII] = {"Install Priiloader",
+                 "Priiloader starts before the Wii Menu, so holding RESET at power-on opens a menu that can start "
+                 "the Homebrew Channel even if the Wii Menu breaks. Its installer comes from the Open Shop Channel; "
+                 "at the end you can start it, and it installs Priiloader itself.",
+                 true},
 };
 
 /* 0 do it, 1 skip, -1 stop */
@@ -58,11 +64,12 @@ static int ask_step(int i, int shown, int total)
 {
     char title[64], text[600];
     snprintf(title, sizeof(title), "STEP %d OF %d: %s", shown, total, STEPS[i].name);
-    for (char *c = title; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
+    for (char *c = title; *c; c++)
+        if (*c >= 'a' && *c <= 'z') *c -= 32;
     snprintf(text, sizeof(text), "%s", STEPS[i].about);
     app_redraw();
     ui_message(title, C_CYAN, text);
-    const char *opts[] = { "Do this step", "Skip it", "Stop the wizard" };
+    const char *opts[] = {"Do this step", "Skip it", "Stop the wizard"};
     app_redraw();
     int r = ui_menu(title, opts, NULL, 3, 0);
     return r == 0 ? 0 : r == 1 ? 1 : -1;
@@ -75,7 +82,8 @@ void setupwiz_run(void)
         return;
     }
     if (setting_is_mini()) {
-        ui_message(T, C_RED, "This is a Wii mini; the installers aren't known to be safe there, so the wizard doesn't run.");
+        ui_message(T, C_RED,
+                   "This is a Wii mini; the installers aren't known to be safe there, so the wizard doesn't run.");
         return;
     }
 
@@ -112,17 +120,27 @@ void setupwiz_run(void)
         }
         app_redraw();
         switch (i) {
-        case ST_NAND: nanddump_menu(); break;
-        case ST_CIOS: cios_install(); break;
-        case ST_IOS: ios_patched_install(); break;
-        case ST_SYSCH: sysch_restore(); break;
+        case ST_NAND:
+            nanddump_menu();
+            break;
+        case ST_CIOS:
+            cios_install();
+            break;
+        case ST_IOS:
+            ios_patched_install();
+            break;
+        case ST_SYSCH:
+            sysch_restore();
+            break;
         case ST_HBC: {
-            const char *h[] = { "HBC Reborn (latest, from GitHub)", "The original Homebrew Channel (1.1.4, FIX94)",
-                                "Leave the Homebrew Channel as it is" };
+            const char *h[] = {"HBC Reborn (latest, from GitHub)", "The original Homebrew Channel (1.1.4, FIX94)",
+                               "Leave the Homebrew Channel as it is"};
             app_redraw();
             int c = ui_menu("WHICH HOMEBREW CHANNEL?", h, NULL, 3, 0);
-            if (c == 0) hbcreborn_install();
-            else if (c == 1) hbc_original_install();
+            if (c == 0)
+                hbcreborn_install();
+            else if (c == 1)
+                hbc_original_install();
             break;
         }
         case ST_WIILINK: {
@@ -136,7 +154,8 @@ void setupwiz_run(void)
         }
         case ST_PRII:
             if (priiloader_present()) {
-                ui_message("PRIILOADER", C_GREEN, "Priiloader is already installed in front of the Wii Menu, so "
+                ui_message("PRIILOADER", C_GREEN,
+                           "Priiloader is already installed in front of the Wii Menu, so "
                            "there is nothing to do here. To update it, start its installer from the Homebrew Channel.");
                 break;
             }
@@ -148,10 +167,13 @@ void setupwiz_run(void)
     }
     if (!done && !skipped) return;
     char end[900];
-    snprintf(end, sizeof(end), "%s\nEach installer showed what it did as it went. To run one again on its own, it is "
-             "in the Console menu.%s", log,
+    snprintf(end, sizeof(end),
+             "%s\nEach installer showed what it did as it went. To run one again on its own, it is "
+             "in the Console menu.%s",
+             log,
              prii_put && !prii[0] ? "\n\nPriiloader's installer is in apps/priiloader on the drive. Start it from the "
-                                    "Homebrew Channel to install Priiloader." : "");
+                                    "Homebrew Channel to install Priiloader."
+                                  : "");
     app_redraw();
     ui_message("SET-UP FINISHED", C_GREEN, end);
     if (prii[0]) {

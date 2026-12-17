@@ -12,16 +12,22 @@
 
 #include "psd.h"
 
-static inline uint16_t b16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
-static inline uint32_t b32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+static inline uint16_t b16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] << 8 | p[1]);
+}
+static inline uint32_t b32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
+}
 
 typedef struct {
     int version, channels, depth, mode;
     uint32_t w, h;
-    uint32_t pal_at, pal_len;           /* indexed: the 768-byte palette */
-    uint64_t layer_at;                  /* layer and mask info section (its length field) */
-    uint64_t data_at;                   /* the compression field of the composite */
-    bool alpha;                         /* the first extra channel is the composite's transparency */
+    uint32_t pal_at, pal_len; /* indexed: the 768-byte palette */
+    uint64_t layer_at;        /* layer and mask info section (its length field) */
+    uint64_t data_at;         /* the compression field of the composite */
+    bool alpha;               /* the first extra channel is the composite's transparency */
 } psd_t;
 
 bool psd_header_ok(const uint8_t *h, uint32_t n)
@@ -49,10 +55,13 @@ static bool parse(const uint8_t *d, uint32_t n, psd_t *p)
     if (pos + 4 > n) return false;
     uint32_t cm = b32(d + pos);
     pos += 4;
-    if (p->mode == 2 && cm == 768 && pos + 768 <= n) { p->pal_at = (uint32_t)pos; p->pal_len = 768; }
+    if (p->mode == 2 && cm == 768 && pos + 768 <= n) {
+        p->pal_at = (uint32_t)pos;
+        p->pal_len = 768;
+    }
     pos += cm;
     if (pos + 4 > n) return false;
-    pos += 4 + (uint64_t)b32(d + pos);                      /* image resources */
+    pos += 4 + (uint64_t)b32(d + pos); /* image resources */
     if (pos + (p->version == 2 ? 8 : 4) > n) return false;
     uint64_t li = p->version == 2 ? ((uint64_t)b32(d + pos) << 32 | b32(d + pos + 4)) : b32(d + pos);
     pos += p->version == 2 ? 8 : 4;
@@ -98,7 +107,10 @@ static bool unpack(const uint8_t *src, uint32_t len, uint8_t *dst, uint32_t want
     return o == want;
 }
 
-static uint8_t clamp8(float v) { return v <= 0 ? 0 : v >= 255 ? 255 : (uint8_t)(v + 0.5f); }
+static uint8_t clamp8(float v)
+{
+    return v <= 0 ? 0 : v >= 255 ? 255 : (uint8_t)(v + 0.5f);
+}
 
 static void lab_to_rgb(int L8, int a8, int b8, uint8_t *o)
 {
@@ -107,11 +119,11 @@ static void lab_to_rgb(int L8, int a8, int b8, uint8_t *o)
     float x3 = fx * fx * fx, y3 = fy * fy * fy, z3 = fz * fz * fz;
     float X = (x3 > 0.008856f ? x3 : (fx - 16.0f / 116.0f) / 7.787f) * 0.9642f;
     float Y = y3 > 0.008856f ? y3 : (fy - 16.0f / 116.0f) / 7.787f;
-    float Z = (z3 > 0.008856f ? z3 : (fz - 16.0f / 116.0f) / 7.787f) * 0.8249f;   /* D50 */
+    float Z = (z3 > 0.008856f ? z3 : (fz - 16.0f / 116.0f) / 7.787f) * 0.8249f; /* D50 */
     float r = 3.1339f * X - 1.6169f * Y - 0.4906f * Z;
     float g = -0.9788f * X + 1.9161f * Y + 0.0335f * Z;
     float bl = 0.0719f * X - 0.2290f * Y + 1.4052f * Z;
-    float c[3] = { r, g, bl };
+    float c[3] = {r, g, bl};
     for (int i = 0; i < 3; i++) {
         float v = c[i] < 0 ? 0 : c[i] > 1 ? 1 : c[i];
         v = v <= 0.0031308f ? 12.92f * v : 1.055f * powf(v, 1.0f / 2.4f) - 0.055f;
@@ -127,10 +139,21 @@ uint8_t *psd_decode(const uint8_t *d, uint32_t n, int max_dim, int *ow, int *oh)
     /* the channels each mode needs for its picture */
     int need;
     switch (mode) {
-    case 0: case 1: case 2: case 8: need = 1; break;
-    case 3: case 9: need = 3; break;
-    case 4: need = 4; break;
-    default: return NULL;                                   /* multichannel and the rest */
+    case 0:
+    case 1:
+    case 2:
+    case 8:
+        need = 1;
+        break;
+    case 3:
+    case 9:
+        need = 3;
+        break;
+    case 4:
+        need = 4;
+        break;
+    default:
+        return NULL; /* multichannel and the rest */
     }
     if (p.channels < need) return NULL;
     if (mode == 2 && !p.pal_len) return NULL;
@@ -139,23 +162,33 @@ uint8_t *psd_decode(const uint8_t *d, uint32_t n, int max_dim, int *ow, int *oh)
     int use = need + (has_alpha ? 1 : 0);
 
     uint32_t step = 1;
-    while ((p.w + step - 1) / step > (uint32_t)max_dim || (p.h + step - 1) / step > (uint32_t)max_dim) step++;
+    while ((p.w + step - 1) / step > (uint32_t)max_dim || (p.h + step - 1) / step > (uint32_t)max_dim)
+        step++;
     uint32_t w = (p.w + step - 1) / step, h = (p.h + step - 1) / step;
     uint8_t *rgba = malloc((size_t)w * h * 4);
     if (!rgba) return NULL;
     memset(rgba, 255, (size_t)w * h * 4);
 
     uint32_t comp = b16(d + p.data_at);
-    if (comp > 1) { free(rgba); return NULL; }              /* ZIP: not read */
+    if (comp > 1) {
+        free(rgba);
+        return NULL;
+    } /* ZIP: not read */
     uint64_t pos = p.data_at + 2;
     size_t bpc = p.depth == 16 ? 2 : 1;
     uint32_t rowbytes = p.depth == 1 ? (p.w + 7) / 8 : (uint32_t)(p.w * bpc);
     size_t cnt_sz = p.version == 2 ? 4 : 2;
     uint64_t counts_at = pos;
     uint64_t data = pos + (comp == 1 ? (uint64_t)p.channels * p.h * cnt_sz : 0);
-    if (data > n) { free(rgba); return NULL; }
+    if (data > n) {
+        free(rgba);
+        return NULL;
+    }
     uint8_t *row = malloc(rowbytes + 16);
-    if (!row) { free(rgba); return NULL; }
+    if (!row) {
+        free(rgba);
+        return NULL;
+    }
 
     /* where each channel starts: raw channels are rowbytes * h apart, RLE ones follow the previous row sums */
     uint64_t chan_at = data;
@@ -166,15 +199,23 @@ uint8_t *psd_decode(const uint8_t *d, uint32_t n, int max_dim, int *ow, int *oh)
             const uint8_t *rp = NULL;
             uint32_t rl = 0;
             if (comp == 0) {
-                if (at + rowbytes > n) { memset(row, 0, rowbytes); }
-                else { rp = d + at; }
+                if (at + rowbytes > n) {
+                    memset(row, 0, rowbytes);
+                } else {
+                    rp = d + at;
+                }
                 at += rowbytes;
             } else {
                 uint64_t ci = counts_at + ((uint64_t)c * p.h + y) * cnt_sz;
-                if (ci + cnt_sz > n) { free(row); free(rgba); return NULL; }
+                if (ci + cnt_sz > n) {
+                    free(row);
+                    free(rgba);
+                    return NULL;
+                }
                 rl = cnt_sz == 4 ? b32(d + ci) : b16(d + ci);
                 if (at + rl <= n && wanted && y % step == 0) {
-                    if (!unpack(d + at, rl, row, rowbytes)) { /* keep what came out */ }
+                    if (!unpack(d + at, rl, row, rowbytes)) { /* keep what came out */
+                    }
                     rp = row;
                 } else if (wanted && y % step == 0) {
                     memset(row, 0, rowbytes);
@@ -188,9 +229,12 @@ uint8_t *psd_decode(const uint8_t *d, uint32_t n, int max_dim, int *ow, int *oh)
             for (uint32_t x = 0; x < w; x++) {
                 uint32_t sx = x * step;
                 int v;
-                if (p.depth == 1) v = (rp[sx >> 3] >> (7 - (sx & 7))) & 1 ? 0 : 255;    /* 1 is black */
-                else if (p.depth == 16) v = rp[sx * 2];
-                else v = rp[sx];
+                if (p.depth == 1)
+                    v = (rp[sx >> 3] >> (7 - (sx & 7))) & 1 ? 0 : 255; /* 1 is black */
+                else if (p.depth == 16)
+                    v = rp[sx * 2];
+                else
+                    v = rp[sx];
                 out[x * 4 + c] = (uint8_t)v;
             }
         }
@@ -205,17 +249,22 @@ uint8_t *psd_decode(const uint8_t *d, uint32_t n, int max_dim, int *ow, int *oh)
         uint8_t *o = rgba + i * 4;
         uint8_t a = has_alpha ? o[need] : 255;
         switch (mode) {
-        case 0: case 1: case 8: {
+        case 0:
+        case 1:
+        case 8: {
             uint8_t g = o[0];
             o[0] = o[1] = o[2] = g;
             break;
         }
         case 2: {
             uint8_t k = o[0];
-            o[0] = pal[k]; o[1] = pal[256 + k]; o[2] = pal[512 + k];
+            o[0] = pal[k];
+            o[1] = pal[256 + k];
+            o[2] = pal[512 + k];
             break;
         }
-        case 3: break;
+        case 3:
+            break;
         case 4: {
             /* Photoshop stores CMYK inverted: 255 is no ink */
             int k = o[3];
@@ -227,7 +276,9 @@ uint8_t *psd_decode(const uint8_t *d, uint32_t n, int max_dim, int *ow, int *oh)
         case 9: {
             uint8_t t[3];
             lab_to_rgb(o[0], o[1], o[2], t);
-            o[0] = t[0]; o[1] = t[1]; o[2] = t[2];
+            o[0] = t[0];
+            o[1] = t[1];
+            o[2] = t[2];
             break;
         }
         }

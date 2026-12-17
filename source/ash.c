@@ -6,7 +6,10 @@
 
 #include "ash.h"
 
-static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+static uint32_t be32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
+}
 
 typedef struct {
     const uint8_t *src;
@@ -36,8 +39,7 @@ static bool ash_read(ashbits *b, uint32_t n, uint32_t *v)
 }
 
 /* Huffman tree, stored as left / right child tables above the leaf range. */
-static bool ash_tree(ashbits *b, uint32_t width, uint32_t *left, uint32_t *right, uint32_t *root,
-                     uint32_t *work)
+static bool ash_tree(ashbits *b, uint32_t width, uint32_t *left, uint32_t *right, uint32_t *root, uint32_t *work)
 {
     const uint32_t max = 1u << width, cap = 2 * max - 1, wcap = 2 * max;
     uint32_t used = 0, nodes = 0, next = max;
@@ -70,8 +72,7 @@ static bool ash_tree(ashbits *b, uint32_t width, uint32_t *left, uint32_t *right
     }
 }
 
-static bool ash_sym(ashbits *b, uint32_t root, uint32_t max, const uint32_t *l, const uint32_t *r,
-                    uint32_t *v)
+static bool ash_sym(ashbits *b, uint32_t root, uint32_t max, const uint32_t *l, const uint32_t *r, uint32_t *v)
 {
     uint32_t s = root;
     while (s >= max) {
@@ -93,7 +94,7 @@ static bool ash_try(const uint8_t *in, uint32_t len, uint8_t *out, uint32_t osz,
     uint32_t *sl = mem, *sr = sl + 2 * smax - 1, *dl = sr + 2 * smax - 1, *dr = dl + 2 * dmax - 1,
              *work = dr + 2 * dmax - 1;
 
-    ashbits sb = { in, len, 0x0C, 0, 0 }, db = { in, len, be32(in + 8), 0, 0 };
+    ashbits sb = {in, len, 0x0C, 0, 0}, db = {in, len, be32(in + 8), 0, 0};
     uint32_t sroot = 0, droot = 0;
     bool ok = ash_feed(&sb) && ash_feed(&db) && ash_tree(&sb, 9, sl, sr, &sroot, work) &&
               ash_tree(&db, dbits, dl, dr, &droot, work);
@@ -113,7 +114,8 @@ static bool ash_try(const uint8_t *in, uint32_t len, uint8_t *out, uint32_t osz,
             ok = false;
             break;
         }
-        for (uint32_t k = 0; k < n; k++, pos++) out[pos] = out[pos - dist - 1];
+        for (uint32_t k = 0; k < n; k++, pos++)
+            out[pos] = out[pos - dist - 1];
     }
 
     free(mem);

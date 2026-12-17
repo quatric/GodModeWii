@@ -14,11 +14,11 @@
 
 #include "archive.h"
 
-#define WII_SEC_S       15                  /* 32 KiB */
-#define WII_SECS_DISC   (143432u * 2)       /* a dual-layer disc in Wii sectors */
-#define SL_SIZE         4699979776ull
-#define DL_SIZE         8511160320ull
-#define README          0xFFFFu
+#define WII_SEC_S     15            /* 32 KiB */
+#define WII_SECS_DISC (143432u * 2) /* a dual-layer disc in Wii sectors */
+#define SL_SIZE       4699979776ull
+#define DL_SIZE       8511160320ull
+#define README        0xFFFFu
 
 static const char readme[] =
     "This drive is in WBFS, the format old USB loaders used before they could read games from FAT32 or NTFS.\n"
@@ -28,7 +28,7 @@ static const char readme[] =
 typedef struct {
     uint32_t wbfs_s, per_disc;
     int n;
-    uint8_t **table;                        /* each disc's sector table, big-endian 16-bit entries */
+    uint8_t **table; /* each disc's sector table, big-endian 16-bit entries */
 } wbfs;
 
 bool arc_wbfs_probe(const src_t *file, const char *name)
@@ -60,8 +60,10 @@ static int32_t wbfs_read(archive_t *a, const tnode *n, uint64_t off, void *buf, 
         if (k > len - done) k = len - done;
         if (k > n->size - o) k = n->size - o;
         uint16_t wl = blk < w->per_disc ? (uint16_t)(t[blk * 2] << 8 | t[blk * 2 + 1]) : 0;
-        if (!wl) memset((uint8_t *)buf + done, 0, (size_t)k);
-        else if (!src_read_full(&a->src, (uint64_t)wl * ss + in, (uint8_t *)buf + done, (uint32_t)k)) return -1;
+        if (!wl)
+            memset((uint8_t *)buf + done, 0, (size_t)k);
+        else if (!src_read_full(&a->src, (uint64_t)wl * ss + in, (uint8_t *)buf + done, (uint32_t)k))
+            return -1;
         done += (uint32_t)k;
     }
     return (int32_t)done;
@@ -71,7 +73,8 @@ static void wbfs_destroy(archive_t *a)
 {
     wbfs *w = a->priv;
     if (!w) return;
-    for (int i = 0; i < w->n; i++) free(w->table[i]);
+    for (int i = 0; i < w->n; i++)
+        free(w->table[i]);
     free(w->table);
     free(w);
 }
@@ -106,7 +109,8 @@ archive_t *arc_wbfs_open(const src_t *file, const char *name)
         if (!t) break;
         memcpy(t, info + 0x100, w->per_disc * 2);
         uint32_t last = 0;
-        for (uint32_t k = 0; k < w->per_disc; k++) if (t[k * 2] | t[k * 2 + 1]) last = k + 1;
+        for (uint32_t k = 0; k < w->per_disc; k++)
+            if (t[k * 2] | t[k * 2 + 1]) last = k + 1;
         uint64_t used = (uint64_t)last << wbfs_s;
         char nm[96], title[65];
         memcpy(title, info + 0x20, 64);
@@ -126,7 +130,10 @@ archive_t *arc_wbfs_open(const src_t *file, const char *name)
     a->src = a->base;
     return a;
 fail:
-    if (w) { free(w->table); free(w); }
+    if (w) {
+        free(w->table);
+        free(w);
+    }
     free(head);
     g_archive_err = "Can't read the WBFS partition";
     return NULL;

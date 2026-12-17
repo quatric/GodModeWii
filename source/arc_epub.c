@@ -35,7 +35,10 @@ typedef struct {
     zent_t *e;
 } zip_t;
 
-static uint16_t l16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+static uint16_t l16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | p[1] << 8);
+}
 
 static bool zip_open(zip_t *z, const uint8_t *b, uint32_t len)
 {
@@ -77,7 +80,8 @@ static bool zip_open(zip_t *z, const uint8_t *b, uint32_t len)
 
 static void zip_close(zip_t *z)
 {
-    for (uint32_t i = 0; i < z->n; i++) free(z->e[i].name);
+    for (uint32_t i = 0; i < z->n; i++)
+        free(z->e[i].name);
     free(z->e);
 }
 
@@ -85,7 +89,7 @@ static zent_t *zip_find(zip_t *z, const char *name)
 {
     for (uint32_t i = 0; i < z->n; i++)
         if (!strcmp(z->e[i].name, name)) return &z->e[i];
-    for (uint32_t i = 0; i < z->n; i++)                  /* some books get the case wrong */
+    for (uint32_t i = 0; i < z->n; i++) /* some books get the case wrong */
         if (!strcasecmp(z->e[i].name, name)) return &z->e[i];
     return NULL;
 }
@@ -143,7 +147,8 @@ static void sb_put(sb_t *b, const void *s, uint32_t n)
     }
     if (b->n + n > b->cap) {
         uint64_t nc = b->cap ? b->cap : 4096;
-        while (nc < (uint64_t)b->n + n) nc *= 2;
+        while (nc < (uint64_t)b->n + n)
+            nc *= 2;
         if (nc > EPUB_MAX_OUT) nc = EPUB_MAX_OUT;
         uint8_t *np = realloc(b->p, (size_t)nc);
         if (!np) {
@@ -156,16 +161,25 @@ static void sb_put(sb_t *b, const void *s, uint32_t n)
     memcpy(b->p + b->n, s, n);
     b->n += n;
 }
-static void sb_c(sb_t *b, char c) { sb_put(b, &c, 1); }
-static void sb_s(sb_t *b, const char *s) { sb_put(b, s, (uint32_t)strlen(s)); }
+static void sb_c(sb_t *b, char c)
+{
+    sb_put(b, &c, 1);
+}
+static void sb_s(sb_t *b, const char *s)
+{
+    sb_put(b, s, (uint32_t)strlen(s));
+}
 
 static void sb_utf8(sb_t *b, uint32_t u)
 {
     char t[4];
-    if (u < 0x80) t[0] = (char)u, sb_put(b, t, 1);
-    else if (u < 0x800) t[0] = (char)(0xC0 | u >> 6), t[1] = (char)(0x80 | (u & 63)), sb_put(b, t, 2);
+    if (u < 0x80)
+        t[0] = (char)u, sb_put(b, t, 1);
+    else if (u < 0x800)
+        t[0] = (char)(0xC0 | u >> 6), t[1] = (char)(0x80 | (u & 63)), sb_put(b, t, 2);
     else if (u < 0x10000)
-        t[0] = (char)(0xE0 | u >> 12), t[1] = (char)(0x80 | ((u >> 6) & 63)), t[2] = (char)(0x80 | (u & 63)), sb_put(b, t, 3);
+        t[0] = (char)(0xE0 | u >> 12), t[1] = (char)(0x80 | ((u >> 6) & 63)), t[2] = (char)(0x80 | (u & 63)),
+        sb_put(b, t, 3);
     else if (u < 0x110000)
         t[0] = (char)(0xF0 | u >> 18), t[1] = (char)(0x80 | ((u >> 12) & 63)), t[2] = (char)(0x80 | ((u >> 6) & 63)),
         t[3] = (char)(0x80 | (u & 63)), sb_put(b, t, 4);
@@ -173,15 +187,18 @@ static void sb_utf8(sb_t *b, uint32_t u)
 
 /* ---------------------------------------------------------------- XML / XHTML */
 
-static const struct { const char *n; uint16_t u; } ents[] = {
-    { "amp", '&' }, { "lt", '<' }, { "gt", '>' }, { "quot", '"' }, { "apos", '\'' }, { "nbsp", 0xA0 },
-    { "mdash", 0x2014 }, { "ndash", 0x2013 }, { "hellip", 0x2026 }, { "lsquo", 0x2018 }, { "rsquo", 0x2019 },
-    { "ldquo", 0x201C }, { "rdquo", 0x201D }, { "laquo", 0xAB }, { "raquo", 0xBB }, { "copy", 0xA9 },
-    { "reg", 0xAE }, { "trade", 0x2122 }, { "bull", 0x2022 }, { "middot", 0xB7 }, { "deg", 0xB0 },
-    { "eacute", 0xE9 }, { "egrave", 0xE8 }, { "ecirc", 0xEA }, { "agrave", 0xE0 }, { "aacute", 0xE1 },
-    { "acirc", 0xE2 }, { "auml", 0xE4 }, { "ouml", 0xF6 }, { "uuml", 0xFC }, { "szlig", 0xDF },
-    { "ccedil", 0xE7 }, { "ntilde", 0xF1 }, { "iacute", 0xED }, { "oacute", 0xF3 }, { "uacute", 0xFA },
-    { "times", 0xD7 }, { "shy", 0 }, { "zwnj", 0 }, { "zwj", 0 }, { "thinsp", ' ' }, { "ensp", ' ' }, { "emsp", ' ' },
+static const struct {
+    const char *n;
+    uint16_t u;
+} ents[] = {
+    {"amp", '&'},      {"lt", '<'},       {"gt", '>'},        {"quot", '"'},     {"apos", '\''},    {"nbsp", 0xA0},
+    {"mdash", 0x2014}, {"ndash", 0x2013}, {"hellip", 0x2026}, {"lsquo", 0x2018}, {"rsquo", 0x2019}, {"ldquo", 0x201C},
+    {"rdquo", 0x201D}, {"laquo", 0xAB},   {"raquo", 0xBB},    {"copy", 0xA9},    {"reg", 0xAE},     {"trade", 0x2122},
+    {"bull", 0x2022},  {"middot", 0xB7},  {"deg", 0xB0},      {"eacute", 0xE9},  {"egrave", 0xE8},  {"ecirc", 0xEA},
+    {"agrave", 0xE0},  {"aacute", 0xE1},  {"acirc", 0xE2},    {"auml", 0xE4},    {"ouml", 0xF6},    {"uuml", 0xFC},
+    {"szlig", 0xDF},   {"ccedil", 0xE7},  {"ntilde", 0xF1},   {"iacute", 0xED},  {"oacute", 0xF3},  {"uacute", 0xFA},
+    {"times", 0xD7},   {"shy", 0},        {"zwnj", 0},        {"zwj", 0},        {"thinsp", ' '},   {"ensp", ' '},
+    {"emsp", ' '},
 };
 
 /* An entity at s ("&...;"): its code point and length; 0 length when it isn't one. */
@@ -212,7 +229,8 @@ static void tag_name(const char *t, char *out, size_t n)
         if (*t == ':') start = t + 1;
         t++;
     }
-    for (const char *p = start; p < t && k + 1 < n; p++) out[k++] = (char)((*p >= 'A' && *p <= 'Z') ? *p + 32 : *p);
+    for (const char *p = start; p < t && k + 1 < n; p++)
+        out[k++] = (char)((*p >= 'A' && *p <= 'Z') ? *p + 32 : *p);
     out[k] = 0;
 }
 
@@ -221,22 +239,26 @@ static bool attr(const char *t, const char *end, const char *name, char *out, si
 {
     size_t nl = strlen(name);
     for (const char *p = t; p + nl + 1 < end; p++) {
-        if (strncasecmp(p, name, nl) || (p > t && p[-1] != ' ' && p[-1] != '\t' && p[-1] != '\n' && p[-1] != '\r' && p[-1] != ':'))
+        if (strncasecmp(p, name, nl) ||
+            (p > t && p[-1] != ' ' && p[-1] != '\t' && p[-1] != '\n' && p[-1] != '\r' && p[-1] != ':'))
             continue;
         const char *q = p + nl;
-        while (q < end && (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r')) q++;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r'))
+            q++;
         if (q >= end || *q != '=') continue;
         q++;
-        while (q < end && (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r')) q++;
+        while (q < end && (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r'))
+            q++;
         if (q >= end || (*q != '"' && *q != '\'')) continue;
         char quote = *q++;
-        sb_t v = { 0 };
+        sb_t v = {0};
         while (q < end && *q != quote) {
             uint32_t cp, l;
             if (*q == '&' && (l = entity(q, &cp))) {
                 sb_utf8(&v, cp);
                 q += l;
-            } else sb_c(&v, *q++);
+            } else
+                sb_c(&v, *q++);
         }
         uint32_t k = v.n < n - 1 ? v.n : (uint32_t)n - 1;
         if (k) memcpy(out, v.p, k);
@@ -259,13 +281,16 @@ static void ws_space(sb_t *o)
 {
     if (o->n && o->p[o->n - 1] != ' ' && o->p[o->n - 1] != '\n') sb_c(o, ' ');
 }
-static void ws_lines(sb_t *o, int want)       /* end the line, with want - 1 blank lines after it */
+static void ws_lines(sb_t *o, int want) /* end the line, with want - 1 blank lines after it */
 {
     if (!o->n) return;
-    while (o->n && o->p[o->n - 1] == ' ') o->n--;
+    while (o->n && o->p[o->n - 1] == ' ')
+        o->n--;
     int have = 0;
-    for (uint32_t i = o->n; i > 0 && o->p[i - 1] == '\n'; i--) have++;
-    for (; have < want; have++) sb_c(o, '\n');
+    for (uint32_t i = o->n; i > 0 && o->p[i - 1] == '\n'; i--)
+        have++;
+    for (; have < want; have++)
+        sb_c(o, '\n');
 }
 
 /* "%20" and friends in an href */
@@ -274,7 +299,7 @@ static void url_decode(char *s)
     char *w = s;
     for (char *r = s; *r; r++) {
         if (*r == '%' && r[1] && r[2]) {
-            char h[3] = { r[1], r[2], 0 };
+            char h[3] = {r[1], r[2], 0};
             char *e;
             long v = strtol(h, &e, 16);
             if (!*e) {
@@ -292,10 +317,10 @@ static void url_decode(char *s)
  * whitespace collapsed (kept in <pre>), entities decoded; an image becomes [image: alt]. */
 static void xhtml_text(const char *s, sb_t *o, char *title, size_t tn)
 {
-    static const char *const para[] = { "p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "table",
-                                        "ul", "ol", "dl", "figure", "hr", "section", "article", "header", "footer",
-                                        "aside", "nav", NULL };
-    static const char *const line[] = { "br", "div", "li", "tr", "dt", "dd", "figcaption", "caption", "td", "th", NULL };
+    static const char *const para[] = {"p",       "h1",     "h2",     "h3",    "h4",  "h5",     "h6", "blockquote",
+                                       "pre",     "table",  "ul",     "ol",    "dl",  "figure", "hr", "section",
+                                       "article", "header", "footer", "aside", "nav", NULL};
+    static const char *const line[] = {"br", "div", "li", "tr", "dt", "dd", "figcaption", "caption", "td", "th", NULL};
     int skip = 0, pre = 0;
     for (const char *p = s; *p;) {
         if (*p == '<') {
@@ -316,13 +341,14 @@ static void xhtml_text(const char *s, sb_t *o, char *title, size_t tn)
             char n[24];
             tag_name(p + 1, n, sizeof(n));
             if (!strcmp(n, "head") || !strcmp(n, "script") || !strcmp(n, "style")) {
-                if (!strcmp(n, "head") && !close) {           /* the chapter title is in <head> */
+                if (!strcmp(n, "head") && !close) { /* the chapter title is in <head> */
                     const char *ts = strstr(p, "<title"), *he = strstr(p, "</head");
                     if (ts && (!he || ts < he) && title && !title[0]) {
                         const char *tb = strchr(ts, '>'), *te = tb ? strstr(tb, "</title") : NULL;
                         if (tb && te) {
-                            sb_t tt = { 0 };
-                            for (const char *q = tb + 1; q < te; q++) sb_c(&tt, (*q == '\n' || *q == '\t') ? ' ' : *q);
+                            sb_t tt = {0};
+                            for (const char *q = tb + 1; q < te; q++)
+                                sb_c(&tt, (*q == '\n' || *q == '\t') ? ' ' : *q);
                             uint32_t k = tt.n < tn - 1 ? tt.n : (uint32_t)tn - 1;
                             if (k) memcpy(title, tt.p, k);
                             title[k] = 0;
@@ -333,9 +359,11 @@ static void xhtml_text(const char *s, sb_t *o, char *title, size_t tn)
                 if (!selfc) skip += close ? (skip > 0 ? -1 : 0) : 1;
             } else if (!skip) {
                 if (!strcmp(n, "pre")) pre += close ? (pre > 0 ? -1 : 0) : 1;
-                if (in_list(n, para)) ws_lines(o, 2);
+                if (in_list(n, para))
+                    ws_lines(o, 2);
                 else if (in_list(n, line)) {
-                    if (!strcmp(n, "td") || !strcmp(n, "th")) ws_space(o);
+                    if (!strcmp(n, "td") || !strcmp(n, "th"))
+                        ws_space(o);
                     else {
                         ws_lines(o, 1);
                         if (!close && !strcmp(n, "li")) sb_s(o, "\xE2\x80\xA2 ");
@@ -343,13 +371,15 @@ static void xhtml_text(const char *s, sb_t *o, char *title, size_t tn)
                 } else if (!strcmp(n, "img") || !strcmp(n, "image")) {
                     char alt[128], src[256];
                     ws_space(o);
-                    if (attr(p, end, "alt", alt, sizeof(alt)) && alt[0]) sb_s(o, "[image: "), sb_s(o, alt), sb_s(o, "]");
+                    if (attr(p, end, "alt", alt, sizeof(alt)) && alt[0])
+                        sb_s(o, "[image: "), sb_s(o, alt), sb_s(o, "]");
                     else if (attr(p, end, "src", src, sizeof(src)) || attr(p, end, "href", src, sizeof(src))) {
                         char *h = strchr(src, '#'), *bn = strrchr(src, '/');
                         if (h) *h = 0;
                         url_decode(src);
                         sb_s(o, "[image: "), sb_s(o, bn ? bn + 1 : src), sb_s(o, "]");
-                    } else sb_s(o, "[image]");
+                    } else
+                        sb_s(o, "[image]");
                     ws_space(o);
                 }
             }
@@ -363,15 +393,20 @@ static void xhtml_text(const char *s, sb_t *o, char *title, size_t tn)
         uint32_t cp, l;
         if (*p == '&' && (l = entity(p, &cp))) {
             if (cp == 0xA0) cp = ' ';
-            if (cp == ' ' && !pre) ws_space(o);
-            else sb_utf8(o, cp);
+            if (cp == ' ' && !pre)
+                ws_space(o);
+            else
+                sb_utf8(o, cp);
             p += l;
             continue;
         }
         char c = *p++;
-        if (!pre && (c == ' ' || c == '\t' || c == '\n' || c == '\r')) ws_space(o);
-        else if (pre && c == '\r') continue;
-        else sb_c(o, c);
+        if (!pre && (c == ' ' || c == '\t' || c == '\n' || c == '\r'))
+            ws_space(o);
+        else if (pre && c == '\r')
+            continue;
+        else
+            sb_c(o, c);
     }
     ws_lines(o, 1);
 }
@@ -447,15 +482,18 @@ static void elem_text(const char *s, const char *tag, char *out, size_t n)
                 }
             }
             if (!c) return;
-            sb_t t = { 0 };
+            sb_t t = {0};
             for (const char *r = q; r < c;) {
                 uint32_t cp, l;
                 if (*r == '<') {
                     const char *e = strchr(r, '>');
                     r = e && e < c ? e + 1 : c;
-                } else if (*r == '&' && (l = entity(r, &cp))) sb_utf8(&t, cp), r += l;
-                else if (*r == '\n' || *r == '\t' || *r == '\r') sb_c(&t, ' '), r++;
-                else sb_c(&t, *r++);
+                } else if (*r == '&' && (l = entity(r, &cp)))
+                    sb_utf8(&t, cp), r += l;
+                else if (*r == '\n' || *r == '\t' || *r == '\r')
+                    sb_c(&t, ' '), r++;
+                else
+                    sb_c(&t, *r++);
             }
             uint32_t k = t.n < n - 1 ? t.n : (uint32_t)n - 1;
             if (k) memcpy(out, t.p, k);
@@ -514,7 +552,7 @@ archive_t *arc_epub_open(const src_t *f, const char *name)
             r = strstr(e, "rootfile");
         }
     }
-    if (!opf_path[0])                                   /* no container: the first .opf */
+    if (!opf_path[0]) /* no container: the first .opf */
         for (uint32_t i = 0; i < z.n; i++)
             if (arc_name_has_ext(z.e[i].name, ".opf")) {
                 snprintf(opf_path, sizeof(opf_path), "%s", z.e[i].name);
@@ -523,13 +561,15 @@ archive_t *arc_epub_open(const src_t *f, const char *name)
     opf = zip_read(&z, zip_find(&z, opf_path), &nl);
     if (!opf) {
         g_archive_err = zip_find(&z, "META-INF/encryption.xml") ? "This EPUB is encrypted (DRM)"
-                                                               : "No package document (.opf) in this EPUB";
+                                                                : "No package document (.opf) in this EPUB";
         goto out;
     }
     snprintf(opf_dir, sizeof(opf_dir), "%s", opf_path);
     char *sl = strrchr(opf_dir, '/');
-    if (sl) sl[1] = 0;
-    else opf_dir[0] = 0;
+    if (sl)
+        sl[1] = 0;
+    else
+        opf_dir[0] = 0;
 
     /* manifest */
     uint32_t ni = 0, capi = 0;
@@ -560,12 +600,12 @@ archive_t *arc_epub_open(const src_t *f, const char *name)
     a = archive_alloc("EPUB");
     if (!a) goto out;
     a->read = mem_read;
-    out_t o = { a, { 0 } };
+    out_t o = {a, {0}};
 
     char btitle[256], author[256];
     elem_text((char *)opf, "title", btitle, sizeof(btitle));
     elem_text((char *)opf, "creator", author, sizeof(author));
-    sb_t all = { 0 };
+    sb_t all = {0};
     if (btitle[0]) sb_s(&all, btitle), sb_c(&all, '\n');
     if (author[0]) sb_s(&all, "by "), sb_s(&all, author), sb_c(&all, '\n');
     if (all.n) sb_c(&all, '\n');
@@ -587,12 +627,13 @@ archive_t *arc_epub_open(const src_t *f, const char *name)
         uint32_t dl;
         uint8_t *d = zip_read(&z, zip_find(&z, it->href), &dl);
         if (!d) continue;
-        sb_t text = { 0 };
+        sb_t text = {0};
         char ctitle[160] = "";
         xhtml_text((char *)d, &text, ctitle, sizeof(ctitle));
         free(d);
-        while (text.n && (text.p[0] == '\n' || text.p[0] == ' ')) memmove(text.p, text.p + 1, --text.n);
-        if (!text.n) {                                  /* a cover page or an empty divider */
+        while (text.n && (text.p[0] == '\n' || text.p[0] == ' '))
+            memmove(text.p, text.p + 1, --text.n);
+        if (!text.n) { /* a cover page or an empty divider */
             free(text.p);
             continue;
         }
@@ -623,7 +664,8 @@ archive_t *arc_epub_open(const src_t *f, const char *name)
     }
 
     if (!ch) {
-        g_archive_err = zip_find(&z, "META-INF/encryption.xml") ? "This EPUB is encrypted (DRM)" : "No chapters found in this EPUB";
+        g_archive_err =
+            zip_find(&z, "META-INF/encryption.xml") ? "This EPUB is encrypted (DRM)" : "No chapters found in this EPUB";
         archive_close(a);
         free(o.blob.p);
         a = NULL;

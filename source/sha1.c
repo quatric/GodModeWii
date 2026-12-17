@@ -2,14 +2,17 @@
 
 #include "sha1.h"
 
-static uint32_t rol(uint32_t x, int n) { return (x << n) | (x >> (32 - n)); }
+static uint32_t rol(uint32_t x, int n)
+{
+    return (x << n) | (x >> (32 - n));
+}
 
 static void block(sha1_t *c, const uint8_t *p)
 {
     uint32_t w[80];
     for (int i = 0; i < 16; i++)
-        w[i] = ((uint32_t)p[i * 4] << 24) | ((uint32_t)p[i * 4 + 1] << 16) |
-               ((uint32_t)p[i * 4 + 2] << 8) | p[i * 4 + 3];
+        w[i] =
+            ((uint32_t)p[i * 4] << 24) | ((uint32_t)p[i * 4 + 1] << 16) | ((uint32_t)p[i * 4 + 2] << 8) | p[i * 4 + 3];
     for (int i = 16; i < 80; i++)
         w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
 
@@ -79,9 +82,11 @@ void sha1_final(sha1_t *c, uint8_t out[20])
     uint8_t pad = 0x80;
     sha1_update(c, &pad, 1);
     pad = 0;
-    while (c->used != 56) sha1_update(c, &pad, 1);
+    while (c->used != 56)
+        sha1_update(c, &pad, 1);
     uint8_t l[8];
-    for (int i = 0; i < 8; i++) l[i] = (uint8_t)(bits >> (56 - 8 * i));
+    for (int i = 0; i < 8; i++)
+        l[i] = (uint8_t)(bits >> (56 - 8 * i));
     sha1_update(c, l, 8);
     for (int i = 0; i < 5; i++) {
         out[i * 4] = (uint8_t)(c->h[i] >> 24);

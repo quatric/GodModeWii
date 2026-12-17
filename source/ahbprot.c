@@ -61,16 +61,15 @@ static const u32 stage1[] __attribute__((aligned(32))) = {
 
 bool ahbprot_disable(void)
 {
-    if (AHBPROT_DISABLED)
-        return true;
+    if (AHBPROT_DISABLED) return true;
 
     u32 *const mem1 = (u32 *)0x80000000;
     u32 saved[sizeof(stage0) / 4];
     memcpy(saved, mem1, sizeof(saved));
 
     __attribute__((__aligned__(32))) ioctlv vectors[3] = {
-        [1] = { .data = (void *)0xFFFE0028, .len = 0 },
-        [2] = { .data = mem1, .len = 0x20 },
+        [1] = {.data = (void *)0xFFFE0028, .len = 0},
+        [2] = {.data = mem1, .len = 0x20},
     };
 
     memcpy(mem1, stage0, sizeof(stage0));

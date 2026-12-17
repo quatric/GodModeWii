@@ -15,7 +15,7 @@
 
 static char favs[FAV_MAX][VFS_PATH_MAX];
 static char names[FAV_MAX][64];
-static int nfav = -1;                   /* -1: not read yet */
+static int nfav = -1; /* -1: not read yet */
 
 static bool ends(const char *s, const char *ext)
 {
@@ -64,7 +64,8 @@ static bool save(void)
     if (!nfav) return remove(SETTING) == 0 || !vfs_exists(SETTING);
     FILE *f = fopen(SETTING, "w");
     if (!f) return false;
-    for (int i = 0; i < nfav; i++) fprintf(f, "%s\n", favs[i]);
+    for (int i = 0; i < nfav; i++)
+        fprintf(f, "%s\n", favs[i]);
     return fclose(f) == 0;
 }
 
@@ -77,7 +78,7 @@ bool fav_program(const char *path, char *prog, size_t n)
         snprintf(prog, n, "%s", path);
         return true;
     }
-    static const char *const boots[] = { "boot.dol", "boot.elf" };
+    static const char *const boots[] = {"boot.dol", "boot.elf"};
     for (int i = 0; i < 2; i++)
         if (vfs_join(prog, n, path, boots[i]) && vfs_stat(prog, &is_dir, NULL) && !is_dir) return true;
     return false;
@@ -94,8 +95,14 @@ int fav_count(void)
     return nfav;
 }
 
-const char *fav_path(int i) { return i >= 0 && i < fav_count() ? favs[i] : ""; }
-const char *fav_name(int i) { return i >= 0 && i < fav_count() ? names[i] : ""; }
+const char *fav_path(int i)
+{
+    return i >= 0 && i < fav_count() ? favs[i] : "";
+}
+const char *fav_name(int i)
+{
+    return i >= 0 && i < fav_count() ? names[i] : "";
+}
 
 int fav_find(const char *prog)
 {

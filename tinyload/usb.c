@@ -1,12 +1,12 @@
 /*---------------------------------------------------------------------------------------------
  * USB Gecko Development Kit - http://www.usbgecko.com
  * --------------------------------------------------------------------------------------------
- * 
+ *
  *
  * usb.c - V1.2 functions for the USB Gecko adapter (www.usbgecko.com).
  * Now works for Wii Mode - use WIIMODE define in usb.h to set
  * Copyright (c) 2008 - Nuke - <wiinuke@gmail.com>
- * 
+ *
  *---------------------------------------------------------------------------------------------*/
 
 
@@ -20,20 +20,21 @@
     Description:	Send byte to Gamecube/Wii over EXI memory card port
 *----------------------------------------------------------------------------------------------*/
 
-static int __usb_sendbyte (char sendbyte)
+static int __usb_sendbyte(char sendbyte)
 {
-	s32 i;
-	
-	exi_chan1sr = 0x000000D0;						
-	exi_chan1data = 0xB0000000 | (sendbyte<<20);	
-	exi_chan1cr = 0x19;								
-	while((exi_chan1cr)&1);							
-	i = exi_chan1data;								
-	exi_chan1sr = 0;  
-	if (i&0x04000000){
-		return 1;									
-	}   
-    return 0;										
+    s32 i;
+
+    exi_chan1sr = 0x000000D0;
+    exi_chan1data = 0xB0000000 | (sendbyte << 20);
+    exi_chan1cr = 0x19;
+    while ((exi_chan1cr) & 1)
+        ;
+    i = exi_chan1data;
+    exi_chan1sr = 0;
+    if (i & 0x04000000) {
+        return 1;
+    }
+    return 0;
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -41,21 +42,22 @@ static int __usb_sendbyte (char sendbyte)
     Description:	Receive byte from Gamecube/Wii over EXI memory card port
 *----------------------------------------------------------------------------------------------*/
 
-static int __usb_receivebyte (char *receivebyte)
+static int __usb_receivebyte(char *receivebyte)
 {
-	s32 i = 0;
+    s32 i = 0;
 
-	exi_chan1sr = 0x000000D0;			
-	exi_chan1data = 0xA0000000;		
-	exi_chan1cr = 0x19;					
-	while((exi_chan1cr)&1);				
-	i = exi_chan1data;					
-	exi_chan1sr = 0;  
-	if (i&0x08000000){
-	    *receivebyte=(i>>16)&0xff;		
-	    return 1;						
-	} 
-	return 0;							
+    exi_chan1sr = 0x000000D0;
+    exi_chan1data = 0xA0000000;
+    exi_chan1cr = 0x19;
+    while ((exi_chan1cr) & 1)
+        ;
+    i = exi_chan1data;
+    exi_chan1sr = 0;
+    if (i & 0x08000000) {
+        *receivebyte = (i >> 16) & 0xff;
+        return 1;
+    }
+    return 0;
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -65,18 +67,19 @@ static int __usb_receivebyte (char *receivebyte)
 
 static int __usb_checksendstatus()
 {
-	s32 i = 0;
+    s32 i = 0;
 
-	exi_chan1sr = 0x000000D0;					
-	exi_chan1data = 0xC0000000;						
-	exi_chan1cr = 0x19;								
-	while((exi_chan1cr)&1);							
-	i = exi_chan1data;									
-	exi_chan1sr = 0x0;  
-	if (i&0x04000000){
-		return 1;									
-	}   
-    return 0;										
+    exi_chan1sr = 0x000000D0;
+    exi_chan1data = 0xC0000000;
+    exi_chan1cr = 0x19;
+    while ((exi_chan1cr) & 1)
+        ;
+    i = exi_chan1data;
+    exi_chan1sr = 0x0;
+    if (i & 0x04000000) {
+        return 1;
+    }
+    return 0;
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -86,17 +89,18 @@ static int __usb_checksendstatus()
 
 static int __usb_checkreceivestatus()
 {
-	s32 i = 0;
-	exi_chan1sr = 0x000000D0;						
-	exi_chan1data = 0xD0000000;						
-	exi_chan1cr = 0x19;								
-	while((exi_chan1cr)&1);							   	
-	i = exi_chan1data;								
-	exi_chan1sr = 0x0;  
-	if (i&0x04000000){
-		return 1;								
-	}   
-    return 0;										
+    s32 i = 0;
+    exi_chan1sr = 0x000000D0;
+    exi_chan1data = 0xD0000000;
+    exi_chan1cr = 0x19;
+    while ((exi_chan1cr) & 1)
+        ;
+    i = exi_chan1data;
+    exi_chan1sr = 0x0;
+    if (i & 0x04000000) {
+        return 1;
+    }
+    return 0;
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -104,20 +108,19 @@ static int __usb_checkreceivestatus()
     Description:	Simple buffer send routine
 *----------------------------------------------------------------------------------------------*/
 
-void usb_sendbuffer (const void *buffer, int size)
+void usb_sendbuffer(const void *buffer, int size)
 {
-	char *sendbyte = (char*) buffer;
-	s32 bytesleft = size;					
-	s32 returnvalue;
+    char *sendbyte = (char *)buffer;
+    s32 bytesleft = size;
+    s32 returnvalue;
 
-	while (bytesleft  > 0)
-	{
-		returnvalue = __usb_sendbyte(*sendbyte);
-		if(returnvalue) {							
-			sendbyte++;							
-			bytesleft--;
-		}
-	}
+    while (bytesleft > 0) {
+        returnvalue = __usb_sendbyte(*sendbyte);
+        if (returnvalue) {
+            sendbyte++;
+            bytesleft--;
+        }
+    }
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -125,20 +128,19 @@ void usb_sendbuffer (const void *buffer, int size)
     Description:	Simple buffer receive routine
 *----------------------------------------------------------------------------------------------*/
 
-void usb_receivebuffer (void *buffer, int size)
+void usb_receivebuffer(void *buffer, int size)
 {
-	char *receivebyte = (char*)buffer;
-	s32 bytesleft = size;						
-	s32 returnvalue;
+    char *receivebyte = (char *)buffer;
+    s32 bytesleft = size;
+    s32 returnvalue;
 
-	while (bytesleft > 0)
-	{
-		returnvalue = __usb_receivebyte(receivebyte);	
-		if(returnvalue) {							
-			receivebyte++;							
-			bytesleft--;							
-		}
-	}
+    while (bytesleft > 0) {
+        returnvalue = __usb_receivebyte(receivebyte);
+        if (returnvalue) {
+            receivebyte++;
+            bytesleft--;
+        }
+    }
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -146,22 +148,21 @@ void usb_receivebuffer (void *buffer, int size)
     Description:	Simple buffer send routine with fifo check (use for large transfers)
 *----------------------------------------------------------------------------------------------*/
 
-void usb_sendbuffersafe (const void *buffer, int size)
+void usb_sendbuffersafe(const void *buffer, int size)
 {
-	char *sendbyte = (char*) buffer;
-	s32 bytesleft = size;					
-	s32 returnvalue;
+    char *sendbyte = (char *)buffer;
+    s32 bytesleft = size;
+    s32 returnvalue;
 
-	while (bytesleft  > 0)
-	{
-		if(__usb_checksendstatus()){
-			returnvalue = __usb_sendbyte(*sendbyte);		
-			if(returnvalue) {							
-				sendbyte++;							
-				bytesleft--;						
-			}
-		}
-	}
+    while (bytesleft > 0) {
+        if (__usb_checksendstatus()) {
+            returnvalue = __usb_sendbyte(*sendbyte);
+            if (returnvalue) {
+                sendbyte++;
+                bytesleft--;
+            }
+        }
+    }
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -169,22 +170,21 @@ void usb_sendbuffersafe (const void *buffer, int size)
     Description:	Simple buffer receive routine with fifo check (use for large transfers)
 *----------------------------------------------------------------------------------------------*/
 
-void usb_receivebuffersafe (void *buffer, int size)
+void usb_receivebuffersafe(void *buffer, int size)
 {
-	char *receivebyte = (char*)buffer;
-	s32 bytesleft = size;						
-	s32 returnvalue;
+    char *receivebyte = (char *)buffer;
+    s32 bytesleft = size;
+    s32 returnvalue;
 
-	while (bytesleft > 0)
-	{
-		if(__usb_checkreceivestatus()){
-			returnvalue = __usb_receivebyte(receivebyte);	
-			if(returnvalue) {							
-				receivebyte++;							
-				bytesleft--;						
-			}
-		}
-	}
+    while (bytesleft > 0) {
+        if (__usb_checkreceivestatus()) {
+            returnvalue = __usb_receivebyte(receivebyte);
+            if (returnvalue) {
+                receivebyte++;
+                bytesleft--;
+            }
+        }
+    }
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -193,18 +193,19 @@ void usb_receivebuffersafe (void *buffer, int size)
 *----------------------------------------------------------------------------------------------*/
 int usb_checkgecko()
 {
-	s32 i = 0;
+    s32 i = 0;
 
-	exi_chan1sr = 0x000000D0;						
-	exi_chan1data = 0x90000000;						
-	exi_chan1cr = 0x19;								
-	while((exi_chan1cr)&1);							
-	i = exi_chan1data;									
-	exi_chan1sr = 0x0; 
-	if (i==0x04700000){
-		return 1;									
-	}   
-    return 0;									
+    exi_chan1sr = 0x000000D0;
+    exi_chan1data = 0x90000000;
+    exi_chan1cr = 0x19;
+    while ((exi_chan1cr) & 1)
+        ;
+    i = exi_chan1data;
+    exi_chan1sr = 0x0;
+    if (i == 0x04700000) {
+        return 1;
+    }
+    return 0;
 }
 
 /*---------------------------------------------------------------------------------------------*
@@ -214,8 +215,9 @@ int usb_checkgecko()
 
 void usb_flush()
 {
- char tempbyte;
+    char tempbyte;
 
- while (__usb_receivebyte(&tempbyte));
+    while (__usb_receivebyte(&tempbyte))
+        ;
 }
 #endif

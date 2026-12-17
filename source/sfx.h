@@ -12,33 +12,33 @@
 #include <stdbool.h>
 
 enum {
-    SFX_CLICK,      /* A: choose                        TiVo: select */
+    SFX_CLICK, /* A: choose                        TiVo: select */
     SFX_OPEN,
-    SFX_NOTIFY,     /* the alarm                        TiVo: alert */
-    SFX_POWEROFF,   /* power off, restart, leave        TiVo: SC_Return */
-    SFX_MOVEPAGE,   /* a page turn (no direction)       TiVo: pagedown */
-    SFX_LONGTAP,    /* B: back                          TiVo: deselect */
-    SFX_MEMOERASE,  /* sketchpad cleared                TiVo: thumbsdown */
-    SFX_PENDOWN,    /* sketchpad / memo pen             TiVo: updown */
-    SFX_UNDO,       /* sketchpad undo                   TiVo: slowdown1 */
+    SFX_NOTIFY,    /* the alarm                        TiVo: alert */
+    SFX_POWEROFF,  /* power off, restart, leave        TiVo: SC_Return */
+    SFX_MOVEPAGE,  /* a page turn (no direction)       TiVo: pagedown */
+    SFX_LONGTAP,   /* B: back                          TiVo: deselect */
+    SFX_MEMOERASE, /* sketchpad cleared                TiVo: thumbsdown */
+    SFX_PENDOWN,   /* sketchpad / memo pen             TiVo: updown */
+    SFX_UNDO,      /* sketchpad undo                   TiVo: slowdown1 */
     SFX_OPENING,
-    SFX_STARTUP,    /* the program has started          TiVo: the TiVo Central chime */
-    SFX_PAGEUP,     /* D-Pad Left: page up              TiVo: pageup */
-    SFX_PAGEDOWN,   /* D-Pad Right: page down           TiVo: pagedown */
-    SFX_UPDOWN,     /* D-Pad Up / Down: cursor moved    TiVo only */
-    SFX_MENU,       /* the HOME menu opens              TiVo only: select */
-    SFX_BONK,       /* that can't be done here, a list's end  TiVo only */
-    SFX_ERROR,      /* an error message                 TiVo: bonk */
-    SFX_DONE,       /* a success message                TiVo: tagup */
-    SFX_YES,        /* A on a yes / no question         TiVo only: thumbsup */
-    SFX_NO,         /* B on a yes / no question         TiVo only: thumbsdown */
-    SFX_SPEED1,     /* the audio player scrubbing, faster and faster: TiVo only, speedup1 - 4 */
+    SFX_STARTUP,  /* the program has started          TiVo: the TiVo Central chime */
+    SFX_PAGEUP,   /* D-Pad Left: page up              TiVo: pageup */
+    SFX_PAGEDOWN, /* D-Pad Right: page down           TiVo: pagedown */
+    SFX_UPDOWN,   /* D-Pad Up / Down: cursor moved    TiVo only */
+    SFX_MENU,     /* the HOME menu opens              TiVo only: select */
+    SFX_BONK,     /* that can't be done here, a list's end  TiVo only */
+    SFX_ERROR,    /* an error message                 TiVo: bonk */
+    SFX_DONE,     /* a success message                TiVo: tagup */
+    SFX_YES,      /* A on a yes / no question         TiVo only: thumbsup */
+    SFX_NO,       /* B on a yes / no question         TiVo only: thumbsdown */
+    SFX_SPEED1,   /* the audio player scrubbing, faster and faster: TiVo only, speedup1 - 4 */
     SFX_SPEED2,
     SFX_SPEED3,
     SFX_SPEED4,
-    SFX_SLOWDOWN,   /* back to playing after a scrub    TiVo only: slowdown1 */
-    SFX_DIALOG,     /* a dialog pops up (a plain message)  TiVo: alert */
-    SFX_ASK,        /* a yes / no question pops up      TiVo only: alert */
+    SFX_SLOWDOWN, /* back to playing after a scrub    TiVo only: slowdown1 */
+    SFX_DIALOG,   /* a dialog pops up (a plain message)  TiVo: alert */
+    SFX_ASK,      /* a yes / no question pops up      TiVo only: alert */
     SFX_COUNT
 };
 

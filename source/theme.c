@@ -45,14 +45,14 @@ static u8 bounce[CHUNK] ATTRIBUTE_ALIGN(32);
 /* ---------------------------------------------------------------- the Wii Menu */
 
 typedef struct {
-    u16 rev;                    /* title version: 513 = 4.3U */
-    char region;                /* J U E K */
-    char major;                 /* '1' .. '4' */
-    char platform;              /* 'W' Wii, 'V' vWii, 'M' Wii mini */
+    u16 rev;       /* title version: 513 = 4.3U */
+    char region;   /* J U E K */
+    char major;    /* '1' .. '4' */
+    char platform; /* 'W' Wii, 'V' vWii, 'M' Wii mini */
     bool priiloader;
-    bool missing;               /* the archive's file isn't on the NAND (a failed install) */
-    u32 cid;                    /* the layout archive */
-    u16 index;                  /* its content index (the IV when it is downloaded) */
+    bool missing; /* the archive's file isn't on the NAND (a failed install) */
+    u32 cid;      /* the layout archive */
+    u16 index;    /* its content index (the IV when it is downloaded) */
     u32 size;
     u8 hash[20];
 } sysmenu_t;
@@ -60,10 +60,14 @@ typedef struct {
 static char sm_region(u16 rev)
 {
     switch (rev & 0x1F) {
-    case 0: return 'J';
-    case 1: return 'U';
-    case 2: return 'E';
-    case 6: return 'K';
+    case 0:
+        return 'J';
+    case 1:
+        return 'U';
+    case 2:
+        return 'E';
+    case 6:
+        return 'K';
     }
     return 0;
 }
@@ -71,12 +75,28 @@ static char sm_region(u16 rev)
 static char sm_major(u16 rev)
 {
     switch (rev >> 5) {
-    case 0x01: case 0x02: return '1';
-    case 0x03: case 0x04: case 0x05: case 0x06: return '2';
-    case 0x07: case 0x08: case 0x09: case 0x0A: case 0x0B: case 0x0C: return '3';
-    case 0x0D: case 0x0E: case 0x0F: case 0x10:
-    case 0x11: case 0x13:       /* vWii */
-    case 0x90:                  /* Wii mini */
+    case 0x01:
+    case 0x02:
+        return '1';
+    case 0x03:
+    case 0x04:
+    case 0x05:
+    case 0x06:
+        return '2';
+    case 0x07:
+    case 0x08:
+    case 0x09:
+    case 0x0A:
+    case 0x0B:
+    case 0x0C:
+        return '3';
+    case 0x0D:
+    case 0x0E:
+    case 0x0F:
+    case 0x10:
+    case 0x11:
+    case 0x13: /* vWii */
+    case 0x90: /* Wii mini */
         return '4';
     }
     return 0;
@@ -86,13 +106,27 @@ static void sm_name(const sysmenu_t *sm, char *out, size_t n)
 {
     const char *minor = "x";
     switch (sm->rev >> 5) {
-    case 0x0D: minor = "0"; break;
-    case 0x0E: minor = "1"; break;
-    case 0x0F: minor = "2"; break;
-    case 0x10: case 0x11: case 0x13: case 0x90: minor = "3"; break;
+    case 0x0D:
+        minor = "0";
+        break;
+    case 0x0E:
+        minor = "1";
+        break;
+    case 0x0F:
+        minor = "2";
+        break;
+    case 0x10:
+    case 0x11:
+    case 0x13:
+    case 0x90:
+        minor = "3";
+        break;
     }
     snprintf(out, n, "%c.%s%c%s (v%u)", sm->major, minor, sm->region,
-             sm->platform == 'V' ? " vWii" : sm->platform == 'M' ? " Wii mini" : "", sm->rev);
+             sm->platform == 'V'   ? " vWii"
+             : sm->platform == 'M' ? " Wii mini"
+                                   : "",
+             sm->rev);
 }
 
 static bool nand_exists(const char *path)
@@ -139,8 +173,7 @@ static bool sysmenu_probe(sysmenu_t *sm, char *why, size_t wn)
     int ngone = 0;
     for (int i = 0; i < t->num_contents; i++) {
         const tmd_content *c = &t->contents[i];
-        if (c->type & 0x8000)
-            continue;
+        if (c->type & 0x8000) continue;
         char path[64];
         snprintf(path, sizeof(path), CONTENT_FMT, c->cid);
         if (c->index == t->boot_index) {
@@ -203,8 +236,10 @@ static void tlog(const char *title, const char *text)
 }
 static void msg(const char *title, int color, const char *text)
 {
-    if (g_auto) tlog(title, text);
-    else ui_message(title, color, text);
+    if (g_auto)
+        tlog(title, text);
+    else
+        ui_message(title, color, text);
 }
 static bool ask(const char *title, int color, const char *text)
 {
@@ -212,10 +247,13 @@ static bool ask(const char *title, int color, const char *text)
     tlog(title, "(answered yes)");
     return true;
 }
-static bool unlocked(void) { return g_auto || risk_ensure_unlocked(); }
+static bool unlocked(void)
+{
+    return g_auto || risk_ensure_unlocked();
+}
 #else
-#define msg ui_message
-#define ask ui_confirm
+#define msg      ui_message
+#define ask      ui_confirm
 #define unlocked risk_ensure_unlocked
 #endif
 
@@ -307,8 +345,7 @@ static u8 *nand_read_all(const char *path, u32 max, u32 *len)
 
 /* Creates `path` with the given permissions and writes `buf` to it, then reads it back: true only
  * when the file on the NAND has exactly these bytes. */
-static bool nand_write_checked(const char *path, const u8 *buf, u32 len, const u8 sha[20], u8 attr, u8 op,
-                               u8 gp, u8 ot)
+static bool nand_write_checked(const char *path, const u8 *buf, u32 len, const u8 sha[20], u8 attr, u8 op, u8 gp, u8 ot)
 {
     ISFS_Delete(path);
     if (ISFS_CreateFile(path, attr, op, gp, ot) < 0) return false;
@@ -333,11 +370,9 @@ static bool nand_write_checked(const char *path, const u8 *buf, u32 len, const u
 
 static int backup_device(void)
 {
-    if (g_devs[DEV_SD].mounted && !vfs_is_readonly("sd:/"))
-        return DEV_SD;
+    if (g_devs[DEV_SD].mounted && !vfs_is_readonly("sd:/")) return DEV_SD;
     for (int d = DEV_USB0; d <= DEV_USB7; d++)
-        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root))
-            return d;
+        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) return d;
     return -1;
 }
 
@@ -433,7 +468,7 @@ static bool nand_copy_checked(const char *nand, const char *path, u32 len, const
 
 /* ---------------------------------------------------------------- NUS download (csm-installer's) */
 
-#define NUS_HOST "nus.cdn.shop.wii.com"
+#define NUS_HOST    "nus.cdn.shop.wii.com"
 #define NET_WAIT_MS 15000
 
 /* Plain HTTP GET (NUS has no HTTPS) of up to `cap` bytes into `buf`; the body must be exactly
@@ -461,9 +496,9 @@ static bool http_get(const char *host, const char *path, u8 *buf, u32 want, char
         goto out;
     }
     char req[256];
-    int rl = snprintf(req, sizeof(req),
-                      "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\nConnection: close\r\n\r\n",
-                      path, host);
+    int rl =
+        snprintf(req, sizeof(req),
+                 "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\nConnection: close\r\n\r\n", path, host);
     for (int sent = 0; sent < rl;) {
         s32 r = net_send(s, req + sent, rl - sent, 0);
         if (r <= 0) {
@@ -478,7 +513,7 @@ static bool http_get(const char *host, const char *path, u8 *buf, u32 want, char
     bool in_body = false;
     long long length = -1;
     for (;;) {
-        struct pollsd sd = { s, POLLIN, 0 };
+        struct pollsd sd = {s, POLLIN, 0};
         if (net_poll(&sd, 1, NET_WAIT_MS) <= 0) {
             snprintf(why, wn, "%s stopped answering.", host);
             goto out;
@@ -565,7 +600,8 @@ static u8 *nus_download(const sysmenu_t *sm, u32 *len, char *why, size_t wn)
     snprintf(q, sizeof(q),
              "The original Wii Menu archive is needed to build the theme, and there is no copy on the "
              "console or the SD card.\n\nDownload it (%u KiB, Wii Menu %s) from Nintendo's update "
-             "server?", sm->size / 1024, name);
+             "server?",
+             sm->size / 1024, name);
     if (!ask(g_title, C_CYAN, q) || !ftp_net_start()) {
         snprintf(why, wn, "The original Wii Menu archive wasn't downloaded.");
         return NULL;
@@ -577,8 +613,8 @@ static u8 *nus_download(const sysmenu_t *sm, u32 *len, char *why, size_t wn)
         return NULL;
     }
     char path[96];
-    snprintf(path, sizeof(path), "/ccs/download/%016llx/%08x",
-             sm->platform == 'V' ? 0x0000000700000002ULL : SM_TID, sm->cid);
+    snprintf(path, sizeof(path), "/ccs/download/%016llx/%08x", sm->platform == 'V' ? 0x0000000700000002ULL : SM_TID,
+             sm->cid);
     if (!http_get(NUS_HOST, path, buf, enc, why, wn)) {
         free(buf);
         return NULL;
@@ -625,8 +661,10 @@ static u8 *load_stock(const sysmenu_t *sm, u32 *len, char *why, size_t wn)
     for (int d = DEV_SD; d <= DEV_USB7; d++) {
         if (!g_devs[d].mounted) continue;
         for (int k = 0; k < 2; k++) {
-            if (k == 0) original_path(sm, d, path, sizeof(path));
-            else snprintf(path, sizeof(path), "%sthemes/original_backup/%08x-v%u.app", g_devs[d].root, sm->cid, sm->rev);
+            if (k == 0)
+                original_path(sm, d, path, sizeof(path));
+            else
+                snprintf(path, sizeof(path), "%sthemes/original_backup/%08x-v%u.app", g_devs[d].root, sm->cid, sm->rev);
             b = file_read_all(path, THEME_MAX, len);
             if (!b) continue;
             sha_buf(b, *len, sha);
@@ -688,7 +726,8 @@ static void idx_walk(mymidx *ix, const char *dir, const char *rel, int depth)
         char **nf = realloc(ix->full, sizeof(char *) * (ix->n + 1));
         if (!nf) break;
         ix->full = nf;
-        for (char *c = r; *c; c++) *c = *c == '\\' ? '/' : tolower((unsigned char)*c);
+        for (char *c = r; *c; c++)
+            *c = *c == '\\' ? '/' : tolower((unsigned char)*c);
         ix->norm[ix->n] = strdup(r);
         ix->full[ix->n] = strdup(full);
         if (ix->norm[ix->n] && ix->full[ix->n]) {
@@ -706,7 +745,8 @@ static bool mym_fetch(void *ctx, const char *member, uint8_t **data, uint32_t *l
     mymidx *ix = ctx;
     for (int i = 0; i < ix->n; i++) {
         const char *m = ix->norm[i];
-        while (*m == '/') m++;
+        while (*m == '/')
+            m++;
         if (!strcmp(m, member)) {
             u8 *b = file_read_all(ix->full[i], MYM_FILE_MAX, len);
             if (!b) return false;
@@ -724,7 +764,8 @@ static bool mym_ok_for(const sysmenu_t *sm, char *why, size_t wn)
     sm_name(sm, name, sizeof(name));
     snprintf(why, wn,
              "mym themes are built here for Wii Menu 4.3 on a Wii only; this console runs %s.\n\n"
-             "Use a csm made for this exact menu instead.", name);
+             "Use a csm made for this exact menu instead.",
+             name);
     return false;
 }
 
@@ -735,7 +776,7 @@ static u8 *build_mym(const char *path, const sysmenu_t *sm, u32 *len, mym_result
     if (!stock) return NULL;
     char root[VFS_PATH_MAX + 4];
     snprintf(root, sizeof(root), "%s|/", path);
-    mymidx ix = { 0 };
+    mymidx ix = {0};
     idx_walk(&ix, root, "", 0);
     u8 *out = NULL;
     if (!ix.n) {
@@ -773,10 +814,14 @@ typedef struct {
 static const char *ipl_setting_path(char region)
 {
     switch (region) {
-    case 'U': return "html/US2/iplsetting.ash";
-    case 'E': return "html/EU2/iplsetting.ash";
-    case 'J': return "html/JP2/iplsetting.ash";
-    case 'K': return "html/KR2/iplsetting.ash";
+    case 'U':
+        return "html/US2/iplsetting.ash";
+    case 'E':
+        return "html/EU2/iplsetting.ash";
+    case 'J':
+        return "html/JP2/iplsetting.ash";
+    case 'K':
+        return "html/KR2/iplsetting.ash";
     }
     return "html/XXX/iplsetting.ash";
 }
@@ -784,10 +829,14 @@ static const char *ipl_setting_path(char region)
 static const char *main_sel_path(char region)
 {
     switch (region) {
-    case 'U': return "FINAL/US2/main.sel";
-    case 'E': return "FINAL/EU2/main.sel";
-    case 'J': return "FINAL/JP2/main.sel";
-    case 'K': return "FINAL/KR2/main.sel";
+    case 'U':
+        return "FINAL/US2/main.sel";
+    case 'E':
+        return "FINAL/EU2/main.sel";
+    case 'J':
+        return "FINAL/JP2/main.sel";
+    case 'K':
+        return "FINAL/KR2/main.sel";
     }
     return "FINAL/XXX/main.sel";
 }
@@ -831,15 +880,15 @@ static bool csm_check(const u8 *buf, u32 len, const sysmenu_t *sm, csminfo *ci, 
         return false;
     }
     bool ok = false;
-    static const char *const need[] = { "www.arc", "layout/common/health.ash", "sound/IplSound.brsar" };
+    static const char *const need[] = {"www.arc", "layout/common/health.ash", "sound/IplSound.brsar"};
     for (int i = 0; i < 3; i++)
         if (u8_find(&u, need[i], true) < 0) {
             snprintf(why, wn, "/%s is missing: this is a U8 archive, but not a Wii Menu theme.", need[i]);
             goto out;
         }
     if (u8_find(&u, ipl_setting_path(sm->region), true) < 0) {
-        snprintf(why, wn, "/%s is missing: this theme isn't for a %c region Wii Menu.",
-                 ipl_setting_path(sm->region), sm->region);
+        snprintf(why, wn, "/%s is missing: this theme isn't for a %c region Wii Menu.", ipl_setting_path(sm->region),
+                 sm->region);
         goto out;
     }
     int si = u8_find(&u, main_sel_path(sm->region), true);
@@ -863,7 +912,10 @@ static bool csm_check(const u8 *buf, u32 len, const sysmenu_t *sm, csminfo *ci, 
     char base, major, minor, region;
     elf_version(elf, &base, &major, &minor, &region);
     snprintf(ci->version, sizeof(ci->version), "%c.%c%c%s", major, minor, region,
-             base == 'V' ? " vWii" : base == 'M' ? " Wii mini" : base == 'W' ? "" : " ?");
+             base == 'V'   ? " vWii"
+             : base == 'M' ? " Wii mini"
+             : base == 'W' ? ""
+                           : " ?");
     if (major != sm->major || base != sm->platform) {
         char name[48];
         sm_name(sm, name, sizeof(name));
@@ -937,8 +989,8 @@ static bool preflight(sysmenu_t *sm, bool mym)
     char why[400];
     if (!g_is_dolphin && !g_nand_full) {
         msg(g_title, C_RED,
-                   "The Wii Menu's files can't be written without full NAND access.\n\n"
-                   "Start GodModeWii from the Homebrew Channel (HW_AHBPROT off).");
+            "The Wii Menu's files can't be written without full NAND access.\n\n"
+            "Start GodModeWii from the Homebrew Channel (HW_AHBPROT off).");
         return false;
     }
     if (!sysmenu_probe(sm, why, sizeof(why))) {
@@ -947,9 +999,9 @@ static bool preflight(sysmenu_t *sm, bool mym)
     }
     if (!sm->priiloader && !g_is_dolphin) {
         msg(g_title, C_RED,
-                   "Priiloader isn't installed.\n\nA broken theme stops the Wii Menu from starting, and "
-                   "Priiloader is what lets you start homebrew and put the old theme back. Install "
-                   "Priiloader first.");
+            "Priiloader isn't installed.\n\nA broken theme stops the Wii Menu from starting, and "
+            "Priiloader is what lets you start homebrew and put the old theme back. Install "
+            "Priiloader first.");
         return false;
     }
     if (mym && !mym_ok_for(sm, why, sizeof(why))) {
@@ -958,15 +1010,21 @@ static bool preflight(sysmenu_t *sm, bool mym)
     }
     if (backup_device() < 0) {
         msg(g_title, C_RED,
-                   "Insert a writable SD card or USB drive: the current theme is saved there before "
-                   "anything is installed.");
+            "Insert a writable SD card or USB drive: the current theme is saved there before "
+            "anything is installed.");
         return false;
     }
     return true;
 }
 
-bool theme_is_mym_name(const char *name) { return arc_name_has_ext(name, ".mym"); }
-bool theme_is_name(const char *name) { return arc_name_has_ext(name, ".csm") || theme_is_mym_name(name); }
+bool theme_is_mym_name(const char *name)
+{
+    return arc_name_has_ext(name, ".mym");
+}
+bool theme_is_name(const char *name)
+{
+    return arc_name_has_ext(name, ".csm") || theme_is_mym_name(name);
+}
 
 static void show_skipped(const mym_result *res)
 {
@@ -1025,8 +1083,7 @@ void theme_install(const char *path)
     bool mym = theme_is_mym_name(path);
     g_title = "INSTALL WII MENU THEME";
     sysmenu_t sm;
-    if (!preflight(&sm, mym))
-        return;
+    if (!preflight(&sm, mym)) return;
 
     char smname[48], q[900], why[600];
     sm_name(&sm, smname, sizeof(smname));
@@ -1038,10 +1095,8 @@ void theme_install(const char *path)
              "and you are asked once more before anything is written. Keep Priiloader handy (hold RESET "
              "while turning the console on). Don't turn the console off while installing.\n\nContinue?",
              vfs_basename(path), smname);
-    if (!ask(g_title, C_RED, q))
-        return;
-    if (!unlocked())
-        return;
+    if (!ask(g_title, C_RED, q)) return;
+    if (!unlocked()) return;
 
     /* the theme, in memory */
     u32 len = 0;
@@ -1069,8 +1124,7 @@ void theme_install(const char *path)
     }
     if (mym) {
         /* kept on the card only once it passed the checks, like "Build a .csm" */
-        if (built_path(path, &sm, built, sizeof(built)) && !file_write_checked(built, csm, len))
-            built[0] = '\0';
+        if (built_path(path, &sm, built, sizeof(built)) && !file_write_checked(built, csm, len)) built[0] = '\0';
         show_skipped(&res);
     }
 
@@ -1103,7 +1157,8 @@ void theme_install(const char *path)
         ui_fmt_size(sz, sizeof(sz), g_devs[DEV_NAND].free);
         snprintf(why, sizeof(why),
                  "Not enough free NAND space: the theme is written next to the old one first, and only %s "
-                 "is free. Nothing was changed.", sz);
+                 "is free. Nothing was changed.",
+                 sz);
         msg(g_title, C_RED, why);
         return;
     }
@@ -1137,8 +1192,10 @@ void theme_install(const char *path)
         }
     }
     char shown_backup[VFS_PATH_MAX];
-    if (sm.missing) snprintf(shown_backup, sizeof(shown_backup), "%s", backup);
-    else vfs_shown_path(backup, shown_backup, sizeof(shown_backup));
+    if (sm.missing)
+        snprintf(shown_backup, sizeof(shown_backup), "%s", backup);
+    else
+        vfs_shown_path(backup, shown_backup, sizeof(shown_backup));
 
     /* last word */
     char sz[32];
@@ -1171,8 +1228,8 @@ void theme_install(const char *path)
         ISFS_Delete(tmp);
         free(csm);
         msg(g_title, C_RED,
-                   "Writing the theme to the NAND's /tmp failed (or it read back wrong). The installed theme "
-                   "wasn't touched.");
+            "Writing the theme to the NAND's /tmp failed (or it read back wrong). The installed theme "
+            "wasn't touched.");
         return;
     }
     bool ok = false;
@@ -1191,8 +1248,7 @@ void theme_install(const char *path)
         ISFS_Delete(tmp);
         if (!ok) how = "Moving the theme into place failed, and so did writing it there directly.";
     }
-    if (have_attr && ok)
-        ISFS_SetAttr(cur, uid, gid, attr, op, gp, ot);
+    if (have_attr && ok) ISFS_SetAttr(cur, uid, gid, attr, op, gp, ot);
     free(csm);
     arcfs_flush();
     vfs_update_space(DEV_NAND);
@@ -1226,8 +1282,10 @@ void theme_install(const char *path)
 void theme_autotest(const char *cmd, const char *path)
 {
     g_auto = true;
-    if (!strcmp(cmd, "install")) theme_install(path);
-    else theme_convert(path);
+    if (!strcmp(cmd, "install"))
+        theme_install(path);
+    else
+        theme_convert(path);
     g_auto = false;
 }
 #endif

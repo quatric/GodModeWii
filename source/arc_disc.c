@@ -21,19 +21,19 @@
 
 bool arc_common_key(int index, uint8_t key[16]);
 
-#define WII_MAGIC   0x5D1C9EA3u
-#define GC_MAGIC    0xC2339F3Du
-#define CLUSTER     0x8000u
-#define CL_DATA     0x7C00u
-#define MAX_PARTS   8
-#define FST_MAX     (16u * 1024 * 1024)
+#define WII_MAGIC 0x5D1C9EA3u
+#define GC_MAGIC  0xC2339F3Du
+#define CLUSTER   0x8000u
+#define CL_DATA   0x7C00u
+#define MAX_PARTS 8
+#define FST_MAX   (16u * 1024 * 1024)
 
 enum { C_RAW, C_WBFS, C_CISO, C_RVZ };
 
 typedef struct {
-    uint64_t data_off, data_size;   /* raw disc offset / size of the cluster area */
-    uint64_t raw_off;               /* partition start (ticket) */
-    bool clustered;                 /* Wii: 0x8000 byte clusters with a 0x400 byte hash block */
+    uint64_t data_off, data_size; /* raw disc offset / size of the cluster area */
+    uint64_t raw_off;             /* partition start (ticket) */
+    bool clustered;               /* Wii: 0x8000 byte clusters with a 0x400 byte hash block */
     bool encrypted;
     /* RVZ / WIA partition whose stored (decrypted) data this is, or -1 */
     int rvz;
@@ -42,17 +42,17 @@ typedef struct {
 
 typedef struct {
     int kind;
-    uint32_t shift;                 /* WBFS sector size (log2) */
+    uint32_t shift; /* WBFS sector size (log2) */
     uint16_t *wlba;
     uint32_t nwlba;
-    uint32_t bs;                    /* CISO block size */
-    uint32_t *cmap;                 /* CISO: block -> stored index, or ~0 */
+    uint32_t bs;    /* CISO block size */
+    uint32_t *cmap; /* CISO: block -> stored index, or ~0 */
     uint32_t ncmap;
     rvz_t *rvz;
     uint64_t disc_size;
     part_t part[MAX_PARTS];
     int nparts;
-    uint8_t *enc, *dec;             /* one cluster, read / decrypted */
+    uint8_t *enc, *dec; /* one cluster, read / decrypted */
     int cache_part;
     uint64_t cache_cl;
 } disc_t;
@@ -87,8 +87,10 @@ static bool disc_read(const src_t *s, disc_t *d, uint64_t off, uint8_t *buf, uin
         }
 
         uint32_t n = unit < len ? (uint32_t)unit : len;
-        if (hole) memset(buf, 0, n);
-        else if (!src_read_full(s, phys, buf, n)) return false;
+        if (hole)
+            memset(buf, 0, n);
+        else if (!src_read_full(s, phys, buf, n))
+            return false;
         buf += n;
         off += n;
         len -= n;
@@ -131,8 +133,8 @@ static int32_t disc_node_read(archive_t *a, const tnode *n, uint64_t off, void *
     disc_t *d = a->priv;
     if (off >= n->size) return 0;
     if (len > n->size - off) len = (uint32_t)(n->size - off);
-    bool ok = n->c ? disc_read(&a->src, d, n->a + off, buf, len)
-                   : part_read(&a->src, d, (int)n->b, n->a + off, buf, len);
+    bool ok =
+        n->c ? disc_read(&a->src, d, n->a + off, buf, len) : part_read(&a->src, d, (int)n->b, n->a + off, buf, len);
     return ok ? (int32_t)len : -1;
 }
 
@@ -201,13 +203,14 @@ static bool setup_container(const src_t *f, disc_t *d)
         d->shift = wb_shift;
         d->wlba = malloc(d->nwlba * 2ull);
         if (!d->wlba) return false;
-        uint64_t info = 1ull << hd_shift;           /* first disc's info block */
+        uint64_t info = 1ull << hd_shift; /* first disc's info block */
         uint8_t *raw = malloc(d->nwlba * 2ull);
         if (!raw || !src_read_full(f, info + 0x100, raw, d->nwlba * 2)) {
             free(raw);
             return false;
         }
-        for (uint32_t i = 0; i < d->nwlba; i++) d->wlba[i] = be16(raw + i * 2);
+        for (uint32_t i = 0; i < d->nwlba; i++)
+            d->wlba[i] = be16(raw + i * 2);
         free(raw);
         d->disc_size = wii_secs * CLUSTER;
         return true;
@@ -235,8 +238,7 @@ static bool setup_container(const src_t *f, disc_t *d)
     return true;
 }
 
-static void add_part(disc_t *d, uint64_t data_off, uint64_t data_size, uint64_t raw_off,
-                     bool clustered)
+static void add_part(disc_t *d, uint64_t data_off, uint64_t data_size, uint64_t raw_off, bool clustered)
 {
     part_t *p = &d->part[d->nparts++];
     memset(p, 0, sizeof(*p));
@@ -306,12 +308,15 @@ static bool add_files(archive_t *a, disc_t *d, int pi, int parent, int shift)
     bool ok = files >= 0;
 
     for (uint32_t i = 1; ok && i < count; i++) {
-        while (depth > 0 && i >= end[depth]) depth--;
+        while (depth > 0 && i >= end[depth])
+            depth--;
         const uint8_t *e = fst + i * 12;
         uint32_t no = be32(e) & 0x00FFFFFF;
         char nm[256];
-        if (no < nlen) snprintf(nm, sizeof(nm), "%s", names + no);
-        else nm[0] = 0;
+        if (no < nlen)
+            snprintf(nm, sizeof(nm), "%s", names + no);
+        else
+            nm[0] = 0;
         tree_clean_name(nm);
         if (!nm[0]) snprintf(nm, sizeof(nm), "entry%u", (unsigned)i);
         if (e[0]) {
@@ -352,8 +357,7 @@ static bool open_wii(archive_t *a, disc_t *d)
             uint32_t type = be32(ent + i * 8 + 4);
             uint8_t ph[0x2C0];
             if (!disc_read(&a->src, d, po, ph, sizeof(ph))) continue;
-            uint64_t doff = po + ((uint64_t)be32(ph + 0x2B8) << 2),
-                     dsz = (uint64_t)be32(ph + 0x2BC) << 2;
+            uint64_t doff = po + ((uint64_t)be32(ph + 0x2B8) << 2), dsz = (uint64_t)be32(ph + 0x2BC) << 2;
 
             int pi = d->nparts;
             add_part(d, doff, dsz, po, true);
@@ -362,7 +366,7 @@ static bool open_wii(archive_t *a, disc_t *d)
             /* Hash and encryption can be turned off on development discs (header 0x60 / 0x61). */
             uint8_t flags[2];
             p->encrypted = !(disc_read(&a->src, d, 0x60, flags, 2) && flags[1]);
-            if (d->kind == C_RVZ) {             /* stored decrypted, without hashes */
+            if (d->kind == C_RVZ) { /* stored decrypted, without hashes */
                 p->encrypted = false;
                 for (int k = 0; k < rvz_partitions(d->rvz); k++)
                     if (rvz_part_disc_offset(d->rvz, k) == doff) {
@@ -370,7 +374,7 @@ static bool open_wii(archive_t *a, disc_t *d)
                         p->data_size = rvz_part_size(d->rvz, k);
                     }
             } else if (p->encrypted) {
-                uint8_t ck[16], iv[16] = { 0 }, tk[16];
+                uint8_t ck[16], iv[16] = {0}, tk[16];
                 if (!arc_common_key(arc_key_index(ph + 0x140, ph[0x1F1]), ck)) {
                     d->nparts--;
                     continue;
@@ -383,26 +387,21 @@ static bool open_wii(archive_t *a, disc_t *d)
             }
 
             char pn[24];
-            const char *tn = type == 0   ? "DATA"
-                             : type == 1 ? "UPDATE"
-                             : type == 2 ? "CHANNEL"
-                                         : NULL;
+            const char *tn = type == 0 ? "DATA" : type == 1 ? "UPDATE" : type == 2 ? "CHANNEL" : NULL;
             if (tn)
                 snprintf(pn, sizeof(pn), "%s", tn);
             else
-                snprintf(pn, sizeof(pn), "P%u-%c%c%c%c", (unsigned)pi, type >> 24 & 0xFF,
-                         type >> 16 & 0xFF, type >> 8 & 0xFF, type & 0xFF);
+                snprintf(pn, sizeof(pn), "P%u-%c%c%c%c", (unsigned)pi, type >> 24 & 0xFF, type >> 16 & 0xFF,
+                         type >> 8 & 0xFF, type & 0xFF);
 
             tree_clean_name(pn);
-            if (tree_find_child(&a->tree, 0, pn) >= 0)
-                snprintf(pn + strlen(pn), sizeof(pn) - strlen(pn), "-%d", pi);
+            if (tree_find_child(&a->tree, 0, pn) >= 0) snprintf(pn + strlen(pn), sizeof(pn) - strlen(pn), "-%d", pi);
             int dir = tree_add(&a->tree, 0, pn, true, 0, 0, 0, 0);
             if (dir < 0) return false;
             tree_add(&a->tree, dir, "ticket.bin", false, 0x2A4, po, pi, 1);
             uint32_t tmd_sz = be32(ph + 0x2A4);
             uint64_t tmd_off = (uint64_t)be32(ph + 0x2A8) << 2;
-            if (tmd_sz && tmd_sz < 0x10000)
-                tree_add(&a->tree, dir, "tmd.bin", false, tmd_sz, po + tmd_off, pi, 1);
+            if (tmd_sz && tmd_sz < 0x10000) tree_add(&a->tree, dir, "tmd.bin", false, tmd_sz, po + tmd_off, pi, 1);
 
             uint8_t chk[0x20];
             /* no data stored for it */
@@ -446,12 +445,13 @@ archive_t *arc_disc_open(const src_t *f, const char *name)
         add_part(d, 0, d->disc_size, 0, false);
         add_sys(a, d, 0, 0, 0);
         ok = add_files(a, d, 0, 0, 0);
-    } else ok = false;
+    } else
+        ok = false;
 
     if (!ok || a->tree.count <= 1) goto fail_a;
     return a;
 fail_a:
-    memset(&a->base, 0, sizeof(a->base));      /* the caller keeps the file on failure */
+    memset(&a->base, 0, sizeof(a->base)); /* the caller keeps the file on failure */
     memset(&a->src, 0, sizeof(a->src));
     archive_close(a);
     return NULL;

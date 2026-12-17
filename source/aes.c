@@ -7,7 +7,10 @@ static uint32_t td0[256], td1[256], td2[256], td3[256];
 static uint32_t te0[256], te1[256], te2[256], te3[256];
 static int tables_ready;
 
-static uint8_t xtime(uint8_t x) { return (uint8_t)((x << 1) ^ ((x & 0x80) ? 0x1B : 0)); }
+static uint8_t xtime(uint8_t x)
+{
+    return (uint8_t)((x << 1) ^ ((x & 0x80) ? 0x1B : 0));
+}
 
 static uint8_t gmul(uint8_t a, uint8_t b)
 {
@@ -20,14 +23,17 @@ static uint8_t gmul(uint8_t a, uint8_t b)
     return p;
 }
 
-static uint32_t ror8(uint32_t x) { return (x >> 8) | (x << 24); }
+static uint32_t ror8(uint32_t x)
+{
+    return (x >> 8) | (x << 24);
+}
 
 static void build_tables(void)
 {
     /* S-box from the multiplicative inverse + affine transform */
     uint8_t p = 1, q = 1;
     do {
-        p = p ^ (uint8_t)(p << 1) ^ ((p & 0x80) ? 0x1B : 0);       /* p *= 3 */
+        p = p ^ (uint8_t)(p << 1) ^ ((p & 0x80) ? 0x1B : 0); /* p *= 3 */
         /* q /= 3 */
         q ^= q << 1;
         q ^= q << 2;
@@ -93,8 +99,7 @@ static void expand_key(const uint8_t key[16], uint32_t ek[44])
 
 void aes128_init_dec(aes128_t *ctx, const uint8_t key[16])
 {
-    if (!tables_ready)
-        build_tables();
+    if (!tables_ready) build_tables();
 
     uint32_t ek[44];
     expand_key(key, ek);
@@ -105,8 +110,7 @@ void aes128_init_dec(aes128_t *ctx, const uint8_t key[16])
         for (int c = 0; c < 4; c++) {
             uint32_t k = ek[(10 - r) * 4 + c];
             if (r != 0 && r != 10)
-                k = td0[sbox[k >> 24]] ^ td1[sbox[(k >> 16) & 255]] ^ td2[sbox[(k >> 8) & 255]] ^
-                    td3[sbox[k & 255]];
+                k = td0[sbox[k >> 24]] ^ td1[sbox[(k >> 16) & 255]] ^ td2[sbox[(k >> 8) & 255]] ^ td3[sbox[k & 255]];
             ctx->dk[r * 4 + c] = k;
         }
     }
@@ -115,8 +119,7 @@ void aes128_init_dec(aes128_t *ctx, const uint8_t key[16])
 static void dec_block(const aes128_t *ctx, const uint8_t *in, uint8_t *out)
 {
     const uint32_t *rk = ctx->dk;
-    uint32_t s0 = rd32(in) ^ rk[0], s1 = rd32(in + 4) ^ rk[1], s2 = rd32(in + 8) ^ rk[2],
-             s3 = rd32(in + 12) ^ rk[3];
+    uint32_t s0 = rd32(in) ^ rk[0], s1 = rd32(in + 4) ^ rk[1], s2 = rd32(in + 8) ^ rk[2], s3 = rd32(in + 12) ^ rk[3];
     uint32_t t0, t1, t2, t3;
     rk += 4;
     for (int r = 1; r < 10; r++, rk += 4) {
@@ -145,13 +148,12 @@ static void dec_block(const aes128_t *ctx, const uint8_t *in, uint8_t *out)
     wr32(out + 12, t3 ^ rk[3]);
 }
 
-void aes128_cbc_decrypt(const aes128_t *ctx, const uint8_t iv[16], const uint8_t *in, uint8_t *out,
-                        size_t len)
+void aes128_cbc_decrypt(const aes128_t *ctx, const uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len)
 {
     uint8_t prev[16], cur[16], tmp[16];
     memcpy(prev, iv, 16);
     for (size_t off = 0; off + 16 <= len; off += 16) {
-        memcpy(cur, in + off, 16);          /* keep the ciphertext: in == out is allowed */
+        memcpy(cur, in + off, 16); /* keep the ciphertext: in == out is allowed */
         dec_block(ctx, cur, tmp);
         for (int i = 0; i < 16; i++)
             out[off + i] = tmp[i] ^ prev[i];
@@ -161,8 +163,7 @@ void aes128_cbc_decrypt(const aes128_t *ctx, const uint8_t iv[16], const uint8_t
 
 void aes128_ecb_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t out[16])
 {
-    if (!tables_ready)
-        build_tables();
+    if (!tables_ready) build_tables();
     uint8_t rk[11][16];
     memcpy(rk[0], key, 16);
     uint8_t rcon = 1;
@@ -209,16 +210,14 @@ void aes128_ecb_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t out
 
 void aes128_init_enc(aes128_enc_t *ctx, const uint8_t key[16])
 {
-    if (!tables_ready)
-        build_tables();
+    if (!tables_ready) build_tables();
     expand_key(key, ctx->ek);
 }
 
 static void enc_block(const aes128_enc_t *ctx, const uint8_t *in, uint8_t *out)
 {
     const uint32_t *rk = ctx->ek;
-    uint32_t s0 = rd32(in) ^ rk[0], s1 = rd32(in + 4) ^ rk[1], s2 = rd32(in + 8) ^ rk[2],
-             s3 = rd32(in + 12) ^ rk[3];
+    uint32_t s0 = rd32(in) ^ rk[0], s1 = rd32(in + 4) ^ rk[1], s2 = rd32(in + 8) ^ rk[2], s3 = rd32(in + 12) ^ rk[3];
     uint32_t t0, t1, t2, t3;
     rk += 4;
     for (int r = 1; r < 10; r++, rk += 4) {

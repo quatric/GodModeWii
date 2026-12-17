@@ -10,9 +10,9 @@
 typedef struct {
     u8 pat[64];
     int len;
-    bool any_case;       /* text: case aside; hex bytes: exact */
-    bool hex;            /* the pattern was typed as hex bytes */
-    char typed[80];      /* what was typed, for "Find next" */
+    bool any_case;  /* text: case aside; hex bytes: exact */
+    bool hex;       /* the pattern was typed as hex bytes */
+    char typed[80]; /* what was typed, for "Find next" */
 } viewfind_t;
 
 /* Asks what to look for. hex_ok offers hex bytes as well as text. False if cancelled; "next" set when the user

@@ -49,8 +49,7 @@ static void show_info(void)
     if (setting_get("CODE", code, sizeof(code)) && setting_get("SERNO", serno, sizeof(serno)))
         p += snprintf(msg + p, sizeof(msg) - p, "Serial:    %s%s\n", code, serno);
     u32 id = 0;
-    if (ES_GetDeviceID(&id) >= 0)
-        p += snprintf(msg + p, sizeof(msg) - p, "Console ID: %08X\n", (unsigned)id);
+    if (ES_GetDeviceID(&id) >= 0) p += snprintf(msg + p, sizeof(msg) - p, "Console ID: %08X\n", (unsigned)id);
 
     u32 b2 = 0;
     if (!g_is_vwii && ES_GetBoot2Version(&b2) >= 0)
@@ -76,7 +75,7 @@ static void show_info(void)
 
 /* ---- NAND write test (Risky Mode): a file in /tmp written, read back, compared and deleted ---- */
 
-#define NT_PATH "/tmp/gmw_nandtest.bin"
+#define NT_PATH  "/tmp/gmw_nandtest.bin"
 #define NT_BLOCK 0x4000
 
 static u32 nt_word(u32 i)
@@ -106,10 +105,13 @@ static int nand_write_test(u32 mb, char *msg, size_t mn, FILE *lg)
     }
 
     for (u32 b = 0; b < blocks && r >= 0; b++) {
-        for (u32 i = 0; i < NT_BLOCK / 4; i++) buf[i] = nt_word(b * (NT_BLOCK / 4) + i);
+        for (u32 i = 0; i < NT_BLOCK / 4; i++)
+            buf[i] = nt_word(b * (NT_BLOCK / 4) + i);
         r = ISFS_Write(fd, buf, NT_BLOCK);
-        if (r == NT_BLOCK) r = 0;
-        else if (r >= 0) r = -1;
+        if (r == NT_BLOCK)
+            r = 0;
+        else if (r >= 0)
+            r = -1;
         if (!lg && (b & 15) == 15) ui_busy_progress((u64)b + 1, (u64)blocks * 2);
     }
     ISFS_Close(fd);
@@ -137,15 +139,16 @@ static int nand_write_test(u32 mb, char *msg, size_t mn, FILE *lg)
     s32 del = ISFS_Delete(NT_PATH);
     free(buf);
 
-    snprintf(msg, mn,
-             "Wrote and read back %u MB in /tmp.\n\nWrite: %u KB/s\nRead:  %u KB/s\nWords that came back wrong: %u\n%s\n\n%s",
-             (unsigned)mb, tw ? (unsigned)((u64)mb * 1024 * 1000 / tw) : 0,
-             tr ? (unsigned)((u64)mb * 1024 * 1000 / tr) : 0, (unsigned)bad,
-             del < 0 ? "The test file couldn't be deleted (it goes at the next boot: /tmp is cleared)."
-                     : "The test file was deleted.",
-             fd < 0 ? "The file couldn't be opened again to read it."
-                    : bad ? "Data came back different from what was written: the NAND is failing. Back it up now."
-                          : "Everything came back as written.");
+    snprintf(
+        msg, mn,
+        "Wrote and read back %u MB in /tmp.\n\nWrite: %u KB/s\nRead:  %u KB/s\nWords that came back wrong: %u\n%s\n\n%s",
+        (unsigned)mb, tw ? (unsigned)((u64)mb * 1024 * 1000 / tw) : 0, tr ? (unsigned)((u64)mb * 1024 * 1000 / tr) : 0,
+        (unsigned)bad,
+        del < 0 ? "The test file couldn't be deleted (it goes at the next boot: /tmp is cleared)."
+                : "The test file was deleted.",
+        fd < 0 ? "The file couldn't be opened again to read it."
+        : bad  ? "Data came back different from what was written: the NAND is failing. Back it up now."
+               : "Everything came back as written.");
     if (lg) fprintf(lg, "nandtest: mb %u bad %u fd %d del %d\n", (unsigned)mb, (unsigned)bad, fd, (int)del);
     return bad || fd < 0 ? 1 : 0;
 }
@@ -154,13 +157,14 @@ static void nand_test_menu(void)
 {
     const char *T = "NAND WRITE TEST";
     if (!risk_ensure_unlocked()) return;
-    if (!ui_confirm(T, C_YELLOW,
-                    "Write a test file to the NAND's /tmp, read it back, compare it and delete it. It shows "
-                    "whether the NAND still keeps what is written and how fast it is.\n\nEvery write wears the NAND a little: "
-                    "run it when you suspect the NAND, not for fun. Nothing else on the NAND is touched."))
+    if (!ui_confirm(
+            T, C_YELLOW,
+            "Write a test file to the NAND's /tmp, read it back, compare it and delete it. It shows "
+            "whether the NAND still keeps what is written and how fast it is.\n\nEvery write wears the NAND a little: "
+            "run it when you suspect the NAND, not for fun. Nothing else on the NAND is touched."))
         return;
-    const char *sizes[] = { "4 MB (quick)", "16 MB", "64 MB" };
-    static const u32 mbs[] = { 4, 16, 64 };
+    const char *sizes[] = {"4 MB (quick)", "16 MB", "64 MB"};
+    static const u32 mbs[] = {4, 16, 64};
     int k = ui_menu("TEST SIZE", sizes, NULL, 3, 0);
     if (k < 0) return;
     char msg[500];
@@ -185,11 +189,12 @@ void sysinfo_nandtest_autotest(void)
  * tells a chipped drive from a stock one by what it reports (see the text). */
 static void bca_check(void)
 {
-    u8 bca[64] = { 0 }, book = 0xFF;
+    u8 bca[64] = {0}, book = 0xFF;
     ui_splash("Reading the disc's BCA...");
     int r = virt_disc_bca(bca, &book);
     bool any = false;
-    for (int i = 0; i < 64; i++) any |= bca[i] != 0;
+    for (int i = 0; i < 64; i++)
+        any |= bca[i] != 0;
     bool recordable = (r & 1) && (book == 1 || book == 2 || book == 3 || book == 9 || book == 0xA || book == 0xE);
     char m[500];
     int col = C_CYAN;
@@ -200,21 +205,24 @@ static void bca_check(void)
     } else if (!recordable) {
         snprintf(m, sizeof(m),
                  "This is a pressed disc (book type %X), which has a BCA of its own when it is a Nintendo original. "
-                 "Run this on a burned disc that is not a Nintendo backup.", book);
+                 "Run this on a burned disc that is not a Nintendo backup.",
+                 book);
     } else if ((r & 2) && any) {
-        snprintf(m, sizeof(m),
-                 "A recordable disc (book type %X) with a BCA: it starts %02X %02X %02X %02X %02X %02X %02X %02X.\n\n"
-                 "A burned disc has none, so the drive is making one up. That is how a modchip makes a burned Wii game pass "
-                 "(the BCA of New Super Mario Bros. Wii is the usual one). Likely a modded drive.", book,
-                 bca[0], bca[1], bca[2], bca[3], bca[4], bca[5], bca[6], bca[7]);
+        snprintf(
+            m, sizeof(m),
+            "A recordable disc (book type %X) with a BCA: it starts %02X %02X %02X %02X %02X %02X %02X %02X.\n\n"
+            "A burned disc has none, so the drive is making one up. That is how a modchip makes a burned Wii game pass "
+            "(the BCA of New Super Mario Bros. Wii is the usual one). Likely a modded drive.",
+            book, bca[0], bca[1], bca[2], bca[3], bca[4], bca[5], bca[6], bca[7]);
         col = C_YELLOW;
     } else {
         snprintf(m, sizeof(m),
                  "A recordable disc (book type %X) and no BCA from the drive, as it should be. No sign of a modchip "
-                 "from this test (a chip that only fakes a BCA for Wii game discs would not show here).", book);
+                 "from this test (a chip that only fakes a BCA for Wii game discs would not show here).",
+                 book);
         col = C_GREEN;
     }
-    app_redraw();                       /* the result sits over the drive list, not the splash */
+    app_redraw(); /* the result sits over the drive list, not the splash */
     ui_message("BCA CHECK", col, m);
 }
 
@@ -232,27 +240,30 @@ static void drive_info(void)
         return;
     }
     char m[800];
-    snprintf(m, sizeof(m),
-             "What the drive reports:\n\n  Firmware date   %04x-%02x-%02x\n  Revision        %04X\n  Device code     %04X\n  Disc            %s\n  DVD reading     %s\n\n"
-             "This is the drive's own ID. Compare it with another console of the same make, or with the drive chip databases "
-             "(wiidrives.com). It can't say whether a modchip is fitted: a chip is patched firmware, and no documented value "
-             "separates a chipped drive from a stock one.",
-             (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF),
-             (unsigned)rev, (unsigned)dev,
-             disc ? "inserted" : "none",
-             date == 0x20081218 ? "no (firmware date 2008-12-18)" : "yes (firmware date isn't 2008-12-18)");
+    snprintf(
+        m, sizeof(m),
+        "What the drive reports:\n\n  Firmware date   %04x-%02x-%02x\n  Revision        %04X\n  Device code     %04X\n  Disc            %s\n  DVD reading     %s\n\n"
+        "This is the drive's own ID. Compare it with another console of the same make, or with the drive chip databases "
+        "(wiidrives.com). It can't say whether a modchip is fitted: a chip is patched firmware, and no documented value "
+        "separates a chipped drive from a stock one.",
+        (unsigned)(date >> 16), (unsigned)(date >> 8 & 0xFF), (unsigned)(date & 0xFF), (unsigned)rev, (unsigned)dev,
+        disc ? "inserted" : "none",
+        date == 0x20081218 ? "no (firmware date 2008-12-18)" : "yes (firmware date isn't 2008-12-18)");
     app_redraw();
     ui_message("DISC DRIVE INFO", C_CYAN, m);
-    app_redraw();                       /* one box at a time */
-    if (disc && ui_confirm("BCA CHECK", C_CYAN,
-                           "Run the BCA check on the disc in the drive?\n\nPut in a burned disc that is not a copy of a "
-                           "Nintendo original (a data DVD-R will do). A recordable disc has no BCA, so a drive that returns one for "
-                           "it is answering for the disc itself, which is what a drive modchip does for a burned Wii game. A guess "
-                           "from one observation, not proof (idea: 1nicboy)."))
+    app_redraw(); /* one box at a time */
+    if (disc &&
+        ui_confirm(
+            "BCA CHECK", C_CYAN,
+            "Run the BCA check on the disc in the drive?\n\nPut in a burned disc that is not a copy of a "
+            "Nintendo original (a data DVD-R will do). A recordable disc has no BCA, so a drive that returns one for "
+            "it is answering for the disc itself, which is what a drive modchip does for a burned Wii game. A guess "
+            "from one observation, not proof (idea: 1nicboy)."))
         bca_check();
 }
 
-/* Battery of each connected controller, as the Wii Remote reports it (0 - 100%, finer than the HOME menu's four bars). */
+/* Battery of each connected controller, as the Wii Remote reports it (0 - 100%, finer than the HOME menu's four bars).
+ */
 static void battery_show(void)
 {
     char m[600];
@@ -263,7 +274,9 @@ static void battery_show(void)
         if (!INPUT_DeviceGet(i, &d) || d.battery < 0) continue;
         n += snprintf(m + n, sizeof(m) - n, "%s %d   %d%%\n", d.name, d.port + 1, d.battery);
     }
-    if (!m[0]) snprintf(m, sizeof(m), "No connected controller reports a battery level.\n\nPress a button on each Wii Remote first.");
+    if (!m[0])
+        snprintf(m, sizeof(m),
+                 "No connected controller reports a battery level.\n\nPress a button on each Wii Remote first.");
     ui_message("CONTROLLER BATTERY", C_CYAN, m);
 }
 
@@ -274,14 +287,19 @@ static void gecko_test(void)
     int devs[2], n = 0;
     const char *names[2];
     for (int d = DEV_GCA; d <= DEV_GCB; d++)
-        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) { devs[n] = d; names[n++] = g_devs[d].name; }
+        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) {
+            devs[n] = d;
+            names[n++] = g_devs[d].name;
+        }
     if (!n) {
         char msg[640];
-        snprintf(msg, sizeof(msg), "No SD Gecko with a readable card was found.\n\nSlot A: %s\nSlot B: %s\n\n"
-                 "An SD Gecko goes in a GameCube memory card slot (only Wiis that have them). The card has to be FAT32. "
-                 "Insert it before starting GodModeWii, or use Remount drives in the HOME menu.",
-                 g_devs[DEV_GCA].note[0] ? g_devs[DEV_GCA].note : "nothing found",
-                 g_devs[DEV_GCB].note[0] ? g_devs[DEV_GCB].note : "nothing found");
+        snprintf(
+            msg, sizeof(msg),
+            "No SD Gecko with a readable card was found.\n\nSlot A: %s\nSlot B: %s\n\n"
+            "An SD Gecko goes in a GameCube memory card slot (only Wiis that have them). The card has to be FAT32. "
+            "Insert it before starting GodModeWii, or use Remount drives in the HOME menu.",
+            g_devs[DEV_GCA].note[0] ? g_devs[DEV_GCA].note : "nothing found",
+            g_devs[DEV_GCB].note[0] ? g_devs[DEV_GCB].note : "nothing found");
         ui_message(T, C_YELLOW, msg);
         return;
     }
@@ -290,8 +308,10 @@ static void gecko_test(void)
     int dev = devs[r];
     char q[300], path[VFS_PATH_MAX];
     snprintf(path, sizeof(path), "%sGodModeWii-gecko-test.bin", g_devs[dev].root);
-    snprintf(q, sizeof(q), "Write a 4 MB test file to %s, read it back and compare it, then delete it?\n\nNothing "
-             "else on the card is touched. It needs 4 MB free.", g_devs[dev].name);
+    snprintf(q, sizeof(q),
+             "Write a 4 MB test file to %s, read it back and compare it, then delete it?\n\nNothing "
+             "else on the card is touched. It needs 4 MB free.",
+             g_devs[dev].name);
     if (!ui_confirm(T, C_CYAN, q)) return;
 
     const u32 SZ = 4u * 1024 * 1024, CH = 64u * 1024;
@@ -306,11 +326,13 @@ static void gecko_test(void)
     u64 t0 = gettime(), tw = 0, tr = 0;
     vfs_file f;
     ui_busy_begin("Writing the test file...");
-    if (!vfs_open_write(&f, path)) fail = "Couldn't create the test file (is the card write-protected?).";
+    if (!vfs_open_write(&f, path))
+        fail = "Couldn't create the test file (is the card write-protected?).";
     else {
         vfs_unbuffered(&f);
         for (u32 done = 0; done < SZ && !fail; done += CH) {
-            for (u32 i = 0; i < CH; i++) buf[i] = (u8)((done + i) * 2654435761u >> 24);
+            for (u32 i = 0; i < CH; i++)
+                buf[i] = (u8)((done + i) * 2654435761u >> 24);
             if (vfs_write(&f, buf, CH) != (s32)CH) fail = "Writing failed part way (is the card full?).";
             ui_busy_progress(done + CH, SZ * 2);
         }
@@ -320,11 +342,15 @@ static void gecko_test(void)
     u32 bad = 0;
     if (!fail) {
         t0 = gettime();
-        if (!vfs_open_read(&f, path)) fail = "Couldn't open the test file again to read it.";
+        if (!vfs_open_read(&f, path))
+            fail = "Couldn't open the test file again to read it.";
         else {
             vfs_unbuffered(&f);
             for (u32 done = 0; done < SZ && !fail; done += CH) {
-                if (vfs_read(&f, rd, CH) != (s32)CH) { fail = "Reading it back failed part way."; break; }
+                if (vfs_read(&f, rd, CH) != (s32)CH) {
+                    fail = "Reading it back failed part way.";
+                    break;
+                }
                 for (u32 i = 0; i < CH; i++)
                     if (rd[i] != (u8)((done + i) * 2654435761u >> 24)) bad++;
                 ui_busy_progress(SZ + done + CH, SZ * 2);
@@ -354,9 +380,28 @@ static void gecko_test(void)
 }
 
 enum {
-    C_INFO, C_BOOT, C_SETTING, C_BATTERY, C_DRIVE, C_PADTEST, C_SAFEZONE, C_GPU, C_RAM, C_GECKO, C_DISC_STRESS,
-    C_NAND_WRITE, C_HBC_REBORN, C_HBC_ORIGINAL, C_GMW_CHANNEL, C_QUICK, C_WIILINK, C_SYSCH, C_TITLES, C_CIOS,
-    C_PATCHED_IOS, C_COUNT
+    C_INFO,
+    C_BOOT,
+    C_SETTING,
+    C_BATTERY,
+    C_DRIVE,
+    C_PADTEST,
+    C_SAFEZONE,
+    C_GPU,
+    C_RAM,
+    C_GECKO,
+    C_DISC_STRESS,
+    C_NAND_WRITE,
+    C_HBC_REBORN,
+    C_HBC_ORIGINAL,
+    C_GMW_CHANNEL,
+    C_QUICK,
+    C_WIILINK,
+    C_SYSCH,
+    C_TITLES,
+    C_CIOS,
+    C_PATCHED_IOS,
+    C_COUNT
 };
 
 static const char *const ITEM_NAME[C_COUNT] = {
@@ -386,10 +431,20 @@ static const char *const ITEM_NAME[C_COUNT] = {
 static bool item_on(int id)
 {
     switch (id) {
-    case C_BOOT: return !g_is_dolphin && !g_is_vwii;
-    case C_DRIVE: case C_GECKO: case C_DISC_STRESS: return !g_is_vwii;
-    case C_CIOS: case C_PATCHED_IOS: case C_WIILINK: case C_SYSCH: case C_TITLES: return !g_is_dolphin;
-    default: return true;
+    case C_BOOT:
+        return !g_is_dolphin && !g_is_vwii;
+    case C_DRIVE:
+    case C_GECKO:
+    case C_DISC_STRESS:
+        return !g_is_vwii;
+    case C_CIOS:
+    case C_PATCHED_IOS:
+    case C_WIILINK:
+    case C_SYSCH:
+    case C_TITLES:
+        return !g_is_dolphin;
+    default:
+        return true;
     }
 }
 
@@ -397,7 +452,7 @@ static void item_run(int id)
 {
     switch (id) {
     case C_INFO:
-        app_redraw();                           /* the menu would show through behind the info box */
+        app_redraw(); /* the menu would show through behind the info box */
         show_info();
         break;
     case C_BOOT: {
@@ -407,28 +462,64 @@ static void item_run(int id)
         ui_message(ok == 0 ? "BOOT1 / BOOT2" : "BOOT1 / BOOT2: COULDN'T READ", ok == 0 ? C_CYAN : C_RED, out);
         break;
     }
-    case C_SETTING: setting_editor(); break;
+    case C_SETTING:
+        setting_editor();
+        break;
     case C_BATTERY:
-        app_redraw();                           /* as for the console info: no menu behind the box */
+        app_redraw(); /* as for the console info: no menu behind the box */
         battery_show();
         break;
-    case C_DRIVE: drive_info(); break;
-    case C_PADTEST: padtest_run(); break;
-    case C_SAFEZONE: safezone_run(); break;
-    case C_GPU: gputest_run(); break;
-    case C_RAM: memtest_run(); break;
-    case C_GECKO: gecko_test(); break;
-    case C_DISC_STRESS: discdump_stress_test(); break;
-    case C_NAND_WRITE: nand_test_menu(); break;
-    case C_HBC_REBORN: hbcreborn_install(); break;
-    case C_HBC_ORIGINAL: hbc_original_install(); break;
-    case C_GMW_CHANNEL: gmw_forwarder_install(); break;
-    case C_QUICK: quickinstall_run(); break;
-    case C_WIILINK: wiilink_install(); break;
-    case C_SYSCH: sysch_restore(); break;
-    case C_TITLES: titlemgr_run(); break;
-    case C_CIOS: cios_install(); break;
-    case C_PATCHED_IOS: ios_patched_install(); break;
+    case C_DRIVE:
+        drive_info();
+        break;
+    case C_PADTEST:
+        padtest_run();
+        break;
+    case C_SAFEZONE:
+        safezone_run();
+        break;
+    case C_GPU:
+        gputest_run();
+        break;
+    case C_RAM:
+        memtest_run();
+        break;
+    case C_GECKO:
+        gecko_test();
+        break;
+    case C_DISC_STRESS:
+        discdump_stress_test();
+        break;
+    case C_NAND_WRITE:
+        nand_test_menu();
+        break;
+    case C_HBC_REBORN:
+        hbcreborn_install();
+        break;
+    case C_HBC_ORIGINAL:
+        hbc_original_install();
+        break;
+    case C_GMW_CHANNEL:
+        gmw_forwarder_install();
+        break;
+    case C_QUICK:
+        quickinstall_run();
+        break;
+    case C_WIILINK:
+        wiilink_install();
+        break;
+    case C_SYSCH:
+        sysch_restore();
+        break;
+    case C_TITLES:
+        titlemgr_run();
+        break;
+    case C_CIOS:
+        cios_install();
+        break;
+    case C_PATCHED_IOS:
+        ios_patched_install();
+        break;
     }
 }
 
@@ -439,11 +530,13 @@ typedef struct {
 } group_t;
 
 static const group_t GROUPS[] = {
-    { "Info...", "INFO", 5, { C_INFO, C_BOOT, C_DRIVE, C_BATTERY, C_SETTING } },
-    { "Tests...", "TESTS", 7, { C_PADTEST, C_SAFEZONE, C_GPU, C_RAM, C_GECKO, C_DISC_STRESS, C_NAND_WRITE } },
-    { "Homebrew and channels...", "HOMEBREW AND CHANNELS", 7,
-      { C_HBC_REBORN, C_HBC_ORIGINAL, C_GMW_CHANNEL, C_QUICK, C_WIILINK, C_SYSCH, C_TITLES } },
-    { "IOS and cIOS...", "IOS AND cIOS", 2, { C_CIOS, C_PATCHED_IOS } },
+    {"Info...", "INFO", 5, {C_INFO, C_BOOT, C_DRIVE, C_BATTERY, C_SETTING}},
+    {"Tests...", "TESTS", 7, {C_PADTEST, C_SAFEZONE, C_GPU, C_RAM, C_GECKO, C_DISC_STRESS, C_NAND_WRITE}},
+    {"Homebrew and channels...",
+     "HOMEBREW AND CHANNELS",
+     7,
+     {C_HBC_REBORN, C_HBC_ORIGINAL, C_GMW_CHANNEL, C_QUICK, C_WIILINK, C_SYSCH, C_TITLES}},
+    {"IOS and cIOS...", "IOS AND cIOS", 2, {C_CIOS, C_PATCHED_IOS}},
 };
 #define NGROUPS ((int)(sizeof(GROUPS) / sizeof(GROUPS[0])))
 
@@ -458,11 +551,11 @@ static bool group_run(const group_t *g)
             items[i] = ITEM_NAME[g->ids[i]];
             on[i] = item_on(g->ids[i]);
         }
-        app_redraw();                       /* over the drive list, as the HOME menu is */
+        app_redraw(); /* over the drive list, as the HOME menu is */
         int r = ui_menu_ex(g->title, items, on, g->n, sel, "A Select   B Back");
         if (r < 0) return r == UI_MENU_HOME;
         sel = r;
-        app_redraw();                       /* each item's own box or screen starts clean, not over this menu */
+        app_redraw(); /* each item's own box or screen starts clean, not over this menu */
         item_run(g->ids[r]);
     }
 }
@@ -485,7 +578,7 @@ bool sysinfo_run(void)
         sel = r;
         if (r == NGROUPS) {
             setupwiz_run();
-            if (launch_pending()) return true;  /* Priiloader's installer: leave the menus so it can start */
+            if (launch_pending()) return true; /* Priiloader's installer: leave the menus so it can start */
             continue;
         }
         if (group_run(&GROUPS[r])) return true;

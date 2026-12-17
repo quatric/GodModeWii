@@ -20,36 +20,62 @@
 
 #include "tracker.h"
 
-#define MAX_CHAN 64
-#define MAX_ROWS 256
+#define MAX_CHAN         64
+#define MAX_ROWS         256
 #define MAX_SAMPLE_BYTES (24u << 20)
-#define MAX_SECONDS 3600
+#define MAX_SECONDS      3600
 
 enum {
-    FX_NONE, FX_ARP, FX_SLIDEUP, FX_SLIDEDN, FX_PORTA, FX_VIB, FX_PORTAVOL, FX_VIBVOL, FX_TREM, FX_PAN,
-    FX_OFFSET, FX_VOLSLIDE, FX_JUMP, FX_BREAK, FX_SETVOL, FX_SPEED, FX_TEMPO, FX_FINEUP, FX_FINEDN,
-    FX_FINEVOLUP, FX_FINEVOLDN, FX_CUT, FX_DELAY, FX_RETRIG, FX_GVOL, FX_PATDELAY, FX_VIBDEPTH,
-    FX_LOOP, FX_KEYOFF, FX_COUNT
+    FX_NONE,
+    FX_ARP,
+    FX_SLIDEUP,
+    FX_SLIDEDN,
+    FX_PORTA,
+    FX_VIB,
+    FX_PORTAVOL,
+    FX_VIBVOL,
+    FX_TREM,
+    FX_PAN,
+    FX_OFFSET,
+    FX_VOLSLIDE,
+    FX_JUMP,
+    FX_BREAK,
+    FX_SETVOL,
+    FX_SPEED,
+    FX_TEMPO,
+    FX_FINEUP,
+    FX_FINEDN,
+    FX_FINEVOLUP,
+    FX_FINEVOLDN,
+    FX_CUT,
+    FX_DELAY,
+    FX_RETRIG,
+    FX_GVOL,
+    FX_PATDELAY,
+    FX_VIBDEPTH,
+    FX_LOOP,
+    FX_KEYOFF,
+    FX_COUNT
 };
 
 enum { FMT_MOD, FMT_S3M, FMT_XM, FMT_IT };
 
 typedef struct {
-    uint8_t note;               /* 0 none, pitch + 1, 254 cut, 255 key off */
+    uint8_t note; /* 0 none, pitch + 1, 254 cut, 255 key off */
     uint8_t inst;
-    uint8_t c1, p1;             /* volume column */
-    uint8_t c2, p2;             /* effect column */
+    uint8_t c1, p1; /* volume column */
+    uint8_t c2, p2; /* effect column */
 } cell_t;
 
 typedef struct {
     int16_t *data;
     uint32_t len, loop_start, loop_end;
-    uint8_t loop;               /* 0 none, 1 forward, 2 ping-pong */
-    uint8_t vol;                /* 0..64 */
-    uint8_t gv;                 /* IT global volume 0..64, plus one; 0 = full */
-    int pan;                    /* -1 none, 0..255 */
-    float c5;                   /* Hz at note 60 */
-    float tune;                 /* semitones added to the note (relative note, fine tune) */
+    uint8_t loop; /* 0 none, 1 forward, 2 ping-pong */
+    uint8_t vol;  /* 0..64 */
+    uint8_t gv;   /* IT global volume 0..64, plus one; 0 = full */
+    int pan;      /* -1 none, 0..255 */
+    float c5;     /* Hz at note 60 */
+    float tune;   /* semitones added to the note (relative note, fine tune) */
 } smp_t;
 
 typedef struct {
@@ -60,23 +86,26 @@ typedef struct {
 } env_t;
 
 typedef struct {
-    uint16_t map_smp[120];      /* sample for each note; 0 = none, else index + 1 */
-    uint8_t map_note[120];      /* note played instead (IT keyboard table) */
+    uint16_t map_smp[120]; /* sample for each note; 0 = none, else index + 1 */
+    uint8_t map_note[120]; /* note played instead (IT keyboard table) */
     env_t env;
-    uint16_t fadeout;           /* per tick, out of 65536 */
-    uint8_t gv;                 /* IT global volume 0..128, plus one; 0 = full */
+    uint16_t fadeout; /* per tick, out of 65536 */
+    uint8_t gv;       /* IT global volume 0..128, plus one; 0 = full */
 } inst_t;
 
-typedef struct { int rows; cell_t *cells; } pat_t;
+typedef struct {
+    int rows;
+    cell_t *cells;
+} pat_t;
 
 typedef struct {
     const smp_t *smp;
     const inst_t *inst;
     int inst_no;
-    int64_t pos;                /* 16.16 */
+    int64_t pos; /* 16.16 */
     int dir;
     bool playing;
-    float pitch, target, offs;  /* note, porta target, temporary offset (vibrato, arpeggio) */
+    float pitch, target, offs; /* note, porta target, temporary offset (vibrato, arpeggio) */
     int vol, pan, trem;
     bool key_on;
     int fade, env_tick;
@@ -86,8 +115,8 @@ typedef struct {
     int loop_row, loop_cnt;
     int cut_at, delay_at, key_at, retrig;
     cell_t pending;
-    int curl, curr;             /* Q12 gains actually used, ramping to ... */
-    int dstl, dstr;             /* ... these */
+    int curl, curr; /* Q12 gains actually used, ramping to ... */
+    int dstl, dstr; /* ... these */
     float freq;
     int chan_pan;
 } chan_t;
@@ -98,8 +127,8 @@ struct trk {
     int nchan, norders, npat, ninst, nsmp;
     uint8_t *orders;
     pat_t *pats;
-    inst_t *insts;              /* [ninst + 1] */
-    smp_t *smps;                /* [nsmp] */
+    inst_t *insts; /* [ninst + 1] */
+    smp_t *smps;   /* [nsmp] */
     bool linear;
     int init_speed, init_tempo, init_gvol;
     uint8_t init_pan[MAX_CHAN];
@@ -114,18 +143,36 @@ struct trk {
     bool ended;
     float tick_frac;
     int tick_left;
-    uint8_t *visited;           /* norders * MAX_ROWS bits */
+    uint8_t *visited; /* norders * MAX_ROWS bits */
     int master;
 };
 
 /* ---------------------------------------------------------------- helpers */
 
-typedef struct { const uint8_t *d; uint32_t n; } buf_t;
-static inline uint8_t r8(buf_t b, uint32_t o) { return o < b.n ? b.d[o] : 0; }
-static inline uint16_t r16(buf_t b, uint32_t o) { return (uint16_t)(r8(b, o) | r8(b, o + 1) << 8); }
-static inline uint32_t r32(buf_t b, uint32_t o) { return r16(b, o) | (uint32_t)r16(b, o + 2) << 16; }
-static inline uint16_t r16b(buf_t b, uint32_t o) { return (uint16_t)(r8(b, o) << 8 | r8(b, o + 1)); }
-static bool in_range(buf_t b, uint64_t o, uint64_t len) { return o <= b.n && len <= b.n - o; }
+typedef struct {
+    const uint8_t *d;
+    uint32_t n;
+} buf_t;
+static inline uint8_t r8(buf_t b, uint32_t o)
+{
+    return o < b.n ? b.d[o] : 0;
+}
+static inline uint16_t r16(buf_t b, uint32_t o)
+{
+    return (uint16_t)(r8(b, o) | r8(b, o + 1) << 8);
+}
+static inline uint32_t r32(buf_t b, uint32_t o)
+{
+    return r16(b, o) | (uint32_t)r16(b, o + 2) << 16;
+}
+static inline uint16_t r16b(buf_t b, uint32_t o)
+{
+    return (uint16_t)(r8(b, o) << 8 | r8(b, o + 1));
+}
+static bool in_range(buf_t b, uint64_t o, uint64_t len)
+{
+    return o <= b.n && len <= b.n - o;
+}
 
 static void copy_name(char *out, size_t cap, buf_t b, uint32_t o, uint32_t len)
 {
@@ -138,20 +185,31 @@ static void copy_name(char *out, size_t cap, buf_t b, uint32_t o, uint32_t len)
     out[i] = 0;
 }
 
-static float semi_to_hz(float c5, float semis) { return c5 * exp2f(semis / 12.0f); }
-static float pitch_to_period(float pitch) { return 428.0f * exp2f((60.0f - pitch) / 12.0f); }
-static float period_to_pitch(float period) { return 60.0f - 12.0f * log2f(period / 428.0f); }
+static float semi_to_hz(float c5, float semis)
+{
+    return c5 * exp2f(semis / 12.0f);
+}
+static float pitch_to_period(float pitch)
+{
+    return 428.0f * exp2f((60.0f - pitch) / 12.0f);
+}
+static float period_to_pitch(float period)
+{
+    return 60.0f - 12.0f * log2f(period / 428.0f);
+}
 
 static void free_module(trk_t *t)
 {
     if (!t) return;
     if (t->pats)
-        for (int i = 0; i < t->npat; i++) free(t->pats[i].cells);
+        for (int i = 0; i < t->npat; i++)
+            free(t->pats[i].cells);
     free(t->pats);
     free(t->orders);
     free(t->insts);
     if (t->smps)
-        for (int i = 0; i < t->nsmp; i++) free(t->smps[i].data);
+        for (int i = 0; i < t->nsmp; i++)
+            free(t->smps[i].data);
     free(t->smps);
     free(t->visited);
     free(t);
@@ -177,15 +235,22 @@ static void set_loop(smp_t *s, uint32_t start, uint32_t end, int kind)
 
 /* ---------------------------------------------------------------- MOD */
 
-static uint8_t mod_vol_pan(int c) { return (c & 3) == 1 || (c & 3) == 2 ? 0xB0 : 0x50; }
+static uint8_t mod_vol_pan(int c)
+{
+    return (c & 3) == 1 || (c & 3) == 2 ? 0xB0 : 0x50;
+}
 
 static bool mod_sig_channels(const uint8_t *s, int *chans)
 {
-    if (!memcmp(s, "M.K.", 4) || !memcmp(s, "M!K!", 4) || !memcmp(s, "FLT4", 4) || !memcmp(s, "4CHN", 4)) *chans = 4;
-    else if (!memcmp(s, "6CHN", 4)) *chans = 6;
+    if (!memcmp(s, "M.K.", 4) || !memcmp(s, "M!K!", 4) || !memcmp(s, "FLT4", 4) || !memcmp(s, "4CHN", 4))
+        *chans = 4;
+    else if (!memcmp(s, "6CHN", 4))
+        *chans = 6;
     else if (!memcmp(s, "8CHN", 4) || !memcmp(s, "FLT8", 4) || !memcmp(s, "CD81", 4) || !memcmp(s, "OKTA", 4) ||
-             !memcmp(s, "OCTA", 4)) *chans = 8;
-    else if (s[0] >= '1' && s[0] <= '9' && !memcmp(s + 1, "CHN", 3)) *chans = s[0] - '0';
+             !memcmp(s, "OCTA", 4))
+        *chans = 8;
+    else if (s[0] >= '1' && s[0] <= '9' && !memcmp(s + 1, "CHN", 3))
+        *chans = s[0] - '0';
     else if (s[0] >= '1' && s[0] <= '3' && s[1] >= '0' && s[1] <= '9' && !memcmp(s + 2, "CH", 2)) {
         *chans = (s[0] - '0') * 10 + (s[1] - '0');
         if (*chans > 32) return false;
@@ -194,7 +259,10 @@ static bool mod_sig_channels(const uint8_t *s, int *chans)
     return true;
 }
 
-static bool mod_channels(buf_t b, int *chans) { return b.n >= 1084 && mod_sig_channels(b.d + 1080, chans); }
+static bool mod_channels(buf_t b, int *chans)
+{
+    return b.n >= 1084 && mod_sig_channels(b.d + 1080, chans);
+}
 
 bool trk_is_mod_sig(const uint8_t *sig)
 {
@@ -206,35 +274,87 @@ static void fx_mod(cell_t *c, int eff, int par)
 {
     uint8_t code = FX_NONE, p = (uint8_t)par;
     switch (eff) {
-    case 0x0: if (par) code = FX_ARP; break;
-    case 0x1: code = FX_SLIDEUP; break;
-    case 0x2: code = FX_SLIDEDN; break;
-    case 0x3: code = FX_PORTA; break;
-    case 0x4: code = FX_VIB; break;
-    case 0x5: code = FX_PORTAVOL; break;
-    case 0x6: code = FX_VIBVOL; break;
-    case 0x7: code = FX_TREM; break;
-    case 0x8: code = FX_PAN; break;
-    case 0x9: code = FX_OFFSET; break;
-    case 0xA: code = FX_VOLSLIDE; break;
-    case 0xB: code = FX_JUMP; break;
-    case 0xC: code = FX_SETVOL; p = par > 64 ? 64 : (uint8_t)par; break;
-    case 0xD: code = FX_BREAK; p = (uint8_t)((par >> 4) * 10 + (par & 15)); break;
+    case 0x0:
+        if (par) code = FX_ARP;
+        break;
+    case 0x1:
+        code = FX_SLIDEUP;
+        break;
+    case 0x2:
+        code = FX_SLIDEDN;
+        break;
+    case 0x3:
+        code = FX_PORTA;
+        break;
+    case 0x4:
+        code = FX_VIB;
+        break;
+    case 0x5:
+        code = FX_PORTAVOL;
+        break;
+    case 0x6:
+        code = FX_VIBVOL;
+        break;
+    case 0x7:
+        code = FX_TREM;
+        break;
+    case 0x8:
+        code = FX_PAN;
+        break;
+    case 0x9:
+        code = FX_OFFSET;
+        break;
+    case 0xA:
+        code = FX_VOLSLIDE;
+        break;
+    case 0xB:
+        code = FX_JUMP;
+        break;
+    case 0xC:
+        code = FX_SETVOL;
+        p = par > 64 ? 64 : (uint8_t)par;
+        break;
+    case 0xD:
+        code = FX_BREAK;
+        p = (uint8_t)((par >> 4) * 10 + (par & 15));
+        break;
     case 0xE:
         p = (uint8_t)(par & 15);
         switch (par >> 4) {
-        case 1: code = FX_FINEUP; break;
-        case 2: code = FX_FINEDN; break;
-        case 6: code = FX_LOOP; break;
-        case 9: code = FX_RETRIG; break;
-        case 0xA: code = FX_FINEVOLUP; break;
-        case 0xB: code = FX_FINEVOLDN; break;
-        case 0xC: code = FX_CUT; break;
-        case 0xD: code = FX_DELAY; break;
-        case 0xE: code = FX_PATDELAY; break;
+        case 1:
+            code = FX_FINEUP;
+            break;
+        case 2:
+            code = FX_FINEDN;
+            break;
+        case 6:
+            code = FX_LOOP;
+            break;
+        case 9:
+            code = FX_RETRIG;
+            break;
+        case 0xA:
+            code = FX_FINEVOLUP;
+            break;
+        case 0xB:
+            code = FX_FINEVOLDN;
+            break;
+        case 0xC:
+            code = FX_CUT;
+            break;
+        case 0xD:
+            code = FX_DELAY;
+            break;
+        case 0xE:
+            code = FX_PATDELAY;
+            break;
         }
         break;
-    case 0xF: if (par) { code = par < 32 ? FX_SPEED : FX_TEMPO; } break;
+    case 0xF:
+        if (par) {
+            code = par < 32 ? FX_SPEED : FX_TEMPO;
+        }
+        break;
     }
     c->c2 = code;
     c->p2 = p;
@@ -304,7 +424,8 @@ static bool load_mod(trk_t *t, buf_t b)
         s->data = len > 2 ? alloc_pcm(len, &budget) : NULL;
         if (s->data) {
             s->len = len;
-            for (uint32_t k = 0; k < len; k++) s->data[k] = (int16_t)((int8_t)b.d[pos + k] * 256);
+            for (uint32_t k = 0; k < len; k++)
+                s->data[k] = (int16_t)((int8_t)b.d[pos + k] * 256);
             if (ll > 2) set_loop(s, ls, ls + ll > len ? len : ls + ll, 1);
         }
         pos += len;
@@ -315,7 +436,8 @@ static bool load_mod(trk_t *t, buf_t b)
         }
     }
 
-    for (int c = 0; c < chans; c++) t->init_pan[c] = mod_vol_pan(c);
+    for (int c = 0; c < chans; c++)
+        t->init_pan[c] = mod_vol_pan(c);
     return true;
 }
 
@@ -333,9 +455,16 @@ static void fx_s3m(cell_t *c, int cmd, int par, uint8_t *last)
     else if (cmd != 1 && cmd != 2 && cmd != 3 && cmd != 20)
         p = par = last[cmd & 31], x = par >> 4, y = par & 15;
     switch (letter) {
-    case 'A': if (par) code = FX_SPEED; break;
-    case 'B': code = FX_JUMP; break;
-    case 'C': code = FX_BREAK; p = (uint8_t)(x * 10 + y); break;
+    case 'A':
+        if (par) code = FX_SPEED;
+        break;
+    case 'B':
+        code = FX_JUMP;
+        break;
+    case 'C':
+        code = FX_BREAK;
+        p = (uint8_t)(x * 10 + y);
+        break;
     case 'D':
         if (y == 0xF && x) {
             code = FX_FINEVOLUP;
@@ -366,27 +495,63 @@ static void fx_s3m(cell_t *c, int cmd, int par, uint8_t *last)
         } else
             code = FX_SLIDEUP;
         break;
-    case 'G': code = FX_PORTA; break;
-    case 'H': code = FX_VIB; break;
-    case 'J': code = FX_ARP; break;
-    case 'K': code = FX_VIBVOL; break;
-    case 'L': code = FX_PORTAVOL; break;
-    case 'O': code = FX_OFFSET; break;
-    case 'Q': code = FX_RETRIG; p = (uint8_t)y; break;
-    case 'R': code = FX_TREM; break;
+    case 'G':
+        code = FX_PORTA;
+        break;
+    case 'H':
+        code = FX_VIB;
+        break;
+    case 'J':
+        code = FX_ARP;
+        break;
+    case 'K':
+        code = FX_VIBVOL;
+        break;
+    case 'L':
+        code = FX_PORTAVOL;
+        break;
+    case 'O':
+        code = FX_OFFSET;
+        break;
+    case 'Q':
+        code = FX_RETRIG;
+        p = (uint8_t)y;
+        break;
+    case 'R':
+        code = FX_TREM;
+        break;
     case 'S':
         p = (uint8_t)y;
         switch (x) {
-        case 8: code = FX_PAN; p = (uint8_t)(y * 17); break;
-        case 0xB: code = FX_LOOP; break;
-        case 0xC: code = FX_CUT; break;
-        case 0xD: code = FX_DELAY; break;
-        case 0xE: code = FX_PATDELAY; break;
+        case 8:
+            code = FX_PAN;
+            p = (uint8_t)(y * 17);
+            break;
+        case 0xB:
+            code = FX_LOOP;
+            break;
+        case 0xC:
+            code = FX_CUT;
+            break;
+        case 0xD:
+            code = FX_DELAY;
+            break;
+        case 0xE:
+            code = FX_PATDELAY;
+            break;
         }
         break;
-    case 'T': if (par >= 32) code = FX_TEMPO; break;
-    case 'V': code = FX_GVOL; p = par > 64 ? 64 : (uint8_t)par; break;
-    case 'X': code = FX_PAN; p = (uint8_t)par; break;
+    case 'T':
+        if (par >= 32) code = FX_TEMPO;
+        break;
+    case 'V':
+        code = FX_GVOL;
+        p = par > 64 ? 64 : (uint8_t)par;
+        break;
+    case 'X':
+        code = FX_PAN;
+        p = (uint8_t)par;
+        break;
     }
     c->c2 = code;
     c->p2 = p;
@@ -439,7 +604,7 @@ static bool load_s3m(trk_t *t, buf_t b)
         uint32_t end = o + 2 + r16(b, o), pos = o + 2;
         if (end > b.n) end = b.n;
         int row = 0;
-        uint8_t last[32] = { 0 };
+        uint8_t last[32] = {0};
         while (pos < end && row < 64) {
             uint8_t v = r8(b, pos++);
             if (!v) {
@@ -453,7 +618,8 @@ static bool load_s3m(trk_t *t, buf_t b)
                 uint8_t n = r8(b, pos), in = r8(b, pos + 1);
                 pos += 2;
                 tmp.inst = in;
-                if (n == 254) tmp.note = 254;
+                if (n == 254)
+                    tmp.note = 254;
                 else if (n != 255) {
                     int pitch = (n >> 4) * 12 + (n & 15) + 12;
                     tmp.note = (uint8_t)(pitch > 119 ? 120 : pitch + 1);
@@ -524,38 +690,96 @@ static void fx_xm(cell_t *c, int cmd, int par)
 {
     uint8_t code = FX_NONE, p = (uint8_t)par;
     switch (cmd) {
-    case 0x0: if (par) code = FX_ARP; break;
-    case 0x1: code = FX_SLIDEUP; break;
-    case 0x2: code = FX_SLIDEDN; break;
-    case 0x3: code = FX_PORTA; break;
-    case 0x4: code = FX_VIB; break;
-    case 0x5: code = FX_PORTAVOL; break;
-    case 0x6: code = FX_VIBVOL; break;
-    case 0x7: code = FX_TREM; break;
-    case 0x8: code = FX_PAN; break;
-    case 0x9: code = FX_OFFSET; break;
-    case 0xA: code = FX_VOLSLIDE; break;
-    case 0xB: code = FX_JUMP; break;
-    case 0xC: code = FX_SETVOL; p = par > 64 ? 64 : (uint8_t)par; break;
-    case 0xD: code = FX_BREAK; p = (uint8_t)((par >> 4) * 10 + (par & 15)); break;
+    case 0x0:
+        if (par) code = FX_ARP;
+        break;
+    case 0x1:
+        code = FX_SLIDEUP;
+        break;
+    case 0x2:
+        code = FX_SLIDEDN;
+        break;
+    case 0x3:
+        code = FX_PORTA;
+        break;
+    case 0x4:
+        code = FX_VIB;
+        break;
+    case 0x5:
+        code = FX_PORTAVOL;
+        break;
+    case 0x6:
+        code = FX_VIBVOL;
+        break;
+    case 0x7:
+        code = FX_TREM;
+        break;
+    case 0x8:
+        code = FX_PAN;
+        break;
+    case 0x9:
+        code = FX_OFFSET;
+        break;
+    case 0xA:
+        code = FX_VOLSLIDE;
+        break;
+    case 0xB:
+        code = FX_JUMP;
+        break;
+    case 0xC:
+        code = FX_SETVOL;
+        p = par > 64 ? 64 : (uint8_t)par;
+        break;
+    case 0xD:
+        code = FX_BREAK;
+        p = (uint8_t)((par >> 4) * 10 + (par & 15));
+        break;
     case 0xE:
         p = (uint8_t)(par & 15);
         switch (par >> 4) {
-        case 1: code = FX_FINEUP; break;
-        case 2: code = FX_FINEDN; break;
-        case 6: code = FX_LOOP; break;
-        case 9: code = FX_RETRIG; break;
-        case 0xA: code = FX_FINEVOLUP; break;
-        case 0xB: code = FX_FINEVOLDN; break;
-        case 0xC: code = FX_CUT; break;
-        case 0xD: code = FX_DELAY; break;
-        case 0xE: code = FX_PATDELAY; break;
+        case 1:
+            code = FX_FINEUP;
+            break;
+        case 2:
+            code = FX_FINEDN;
+            break;
+        case 6:
+            code = FX_LOOP;
+            break;
+        case 9:
+            code = FX_RETRIG;
+            break;
+        case 0xA:
+            code = FX_FINEVOLUP;
+            break;
+        case 0xB:
+            code = FX_FINEVOLDN;
+            break;
+        case 0xC:
+            code = FX_CUT;
+            break;
+        case 0xD:
+            code = FX_DELAY;
+            break;
+        case 0xE:
+            code = FX_PATDELAY;
+            break;
         }
         break;
-    case 0xF: if (par) code = par < 32 ? FX_SPEED : FX_TEMPO; break;
-    case 16: code = FX_GVOL; p = par > 64 ? 64 : (uint8_t)par; break;           /* G */
-    case 20: code = FX_KEYOFF; break;                                          /* K */
-    case 27: code = FX_RETRIG; p = (uint8_t)(par & 15); break;                 /* R */
+    case 0xF:
+        if (par) code = par < 32 ? FX_SPEED : FX_TEMPO;
+        break;
+    case 16:
+        code = FX_GVOL;
+        p = par > 64 ? 64 : (uint8_t)par;
+        break; /* G */
+    case 20:
+        code = FX_KEYOFF;
+        break; /* K */
+    case 27:
+        code = FX_RETRIG;
+        p = (uint8_t)(par & 15);
+        break; /* R */
     }
     c->c2 = code;
     c->p2 = p;
@@ -570,14 +794,38 @@ static void vol_xm(cell_t *c, int v)
         return;
     }
     switch (x) {
-    case 0x6: c->c1 = FX_VOLSLIDE; c->p1 = (uint8_t)y; break;                   /* down */
-    case 0x7: c->c1 = FX_VOLSLIDE; c->p1 = (uint8_t)(y << 4); break;            /* up */
-    case 0x8: c->c1 = FX_FINEVOLDN; c->p1 = (uint8_t)y; break;
-    case 0x9: c->c1 = FX_FINEVOLUP; c->p1 = (uint8_t)y; break;
-    case 0xA: c->c1 = FX_VIB; c->p1 = (uint8_t)(y << 4); break;                 /* speed */
-    case 0xB: c->c1 = FX_VIBDEPTH; c->p1 = (uint8_t)y; break;
-    case 0xC: c->c1 = FX_PAN; c->p1 = (uint8_t)(y * 17); break;
-    case 0xF: c->c1 = FX_PORTA; c->p1 = (uint8_t)(y << 4); break;
+    case 0x6:
+        c->c1 = FX_VOLSLIDE;
+        c->p1 = (uint8_t)y;
+        break; /* down */
+    case 0x7:
+        c->c1 = FX_VOLSLIDE;
+        c->p1 = (uint8_t)(y << 4);
+        break; /* up */
+    case 0x8:
+        c->c1 = FX_FINEVOLDN;
+        c->p1 = (uint8_t)y;
+        break;
+    case 0x9:
+        c->c1 = FX_FINEVOLUP;
+        c->p1 = (uint8_t)y;
+        break;
+    case 0xA:
+        c->c1 = FX_VIB;
+        c->p1 = (uint8_t)(y << 4);
+        break; /* speed */
+    case 0xB:
+        c->c1 = FX_VIBDEPTH;
+        c->p1 = (uint8_t)y;
+        break;
+    case 0xC:
+        c->c1 = FX_PAN;
+        c->p1 = (uint8_t)(y * 17);
+        break;
+    case 0xF:
+        c->c1 = FX_PORTA;
+        c->p1 = (uint8_t)(y << 4);
+        break;
     }
 }
 
@@ -616,7 +864,8 @@ static bool load_xm(trk_t *t, buf_t b)
     t->norders = song_len;
     t->orders = malloc(song_len);
     if (!t->orders) return false;
-    for (int i = 0; i < song_len; i++) t->orders[i] = r8(b, 80 + i);
+    for (int i = 0; i < song_len; i++)
+        t->orders[i] = r8(b, 80 + i);
 
     uint32_t pos = 60 + hsize;
     t->npat = npat > 0 ? npat : 1;
@@ -650,8 +899,10 @@ static bool load_xm(trk_t *t, buf_t b)
                 par = r8(b, q + 3);
                 q += 4;
             }
-            if (note == 97) c->note = 255;
-            else if (note >= 1 && note <= 96) c->note = (uint8_t)(note - 1 + 12 + 1);
+            if (note == 97)
+                c->note = 255;
+            else if (note >= 1 && note <= 96)
+                c->note = (uint8_t)(note - 1 + 12 + 1);
             c->inst = inst;
             vol_xm(c, vol);
             fx_xm(c, cmd, par);
@@ -675,10 +926,11 @@ static bool load_xm(trk_t *t, buf_t b)
             uint32_t ssize = r32(b, pos + 29);
             if (ssize < 18) ssize = 40;
             uint8_t keymap[96];
-            for (int k = 0; k < 96; k++) keymap[k] = r8(b, pos + 33 + k);
+            for (int k = 0; k < 96; k++)
+                keymap[k] = r8(b, pos + 33 + k);
             if (isize >= 239) {
-                env_xm(&in->env, b, pos + 129, r8(b, pos + 225), r8(b, pos + 227), r8(b, pos + 228),
-                       r8(b, pos + 229), r8(b, pos + 233));
+                env_xm(&in->env, b, pos + 129, r8(b, pos + 225), r8(b, pos + 227), r8(b, pos + 228), r8(b, pos + 229),
+                       r8(b, pos + 233));
                 in->fadeout = (uint16_t)(r16(b, pos + 239) * 2);
             }
             uint32_t sp = pos + isize, data_at = sp + ssize * (uint32_t)ns;
@@ -701,17 +953,20 @@ static bool load_xm(trk_t *t, buf_t b)
                 sm->tune = rel + fine / 128.0f;
                 uint32_t frames = sixteen ? len / 2 : len;
                 if (data_at > b.n) frames = 0;
-                if (data_at + (uint64_t)frames * (sixteen ? 2 : 1) > b.n)
-                    frames = (b.n - data_at) / (sixteen ? 2 : 1);
+                if (data_at + (uint64_t)frames * (sixteen ? 2 : 1) > b.n) frames = (b.n - data_at) / (sixteen ? 2 : 1);
                 sm->data = alloc_pcm(frames, &budget);
                 if (sm->data) {
                     sm->len = frames;
                     int acc = 0;
                     for (uint32_t k = 0; k < frames; k++) {
-                        if (sixteen) acc += (int16_t)r16(b, data_at + k * 2);
-                        else acc += (int8_t)b.d[data_at + k];
-                        if (sixteen) sm->data[k] = (int16_t)acc;
-                        else sm->data[k] = (int16_t)((int8_t)acc * 256);
+                        if (sixteen)
+                            acc += (int16_t)r16(b, data_at + k * 2);
+                        else
+                            acc += (int8_t)b.d[data_at + k];
+                        if (sixteen)
+                            sm->data[k] = (int16_t)acc;
+                        else
+                            sm->data[k] = (int16_t)((int8_t)acc * 256);
                     }
                     if (sixteen) {
                         ls /= 2;
@@ -749,9 +1004,15 @@ static void fx_it(cell_t *c, int cmd, int par, uint8_t *last)
     else if (cmd != 1 && cmd != 2 && cmd != 3 && cmd != 20)
         p = par = last[cmd], x = par >> 4, y = par & 15;
     switch ('A' + cmd - 1) {
-    case 'A': if (par) code = FX_SPEED; break;
-    case 'B': code = FX_JUMP; break;
-    case 'C': code = FX_BREAK; break;
+    case 'A':
+        if (par) code = FX_SPEED;
+        break;
+    case 'B':
+        code = FX_JUMP;
+        break;
+    case 'C':
+        code = FX_BREAK;
+        break;
     case 'D':
         if (y == 0xF && x) {
             code = FX_FINEVOLUP;
@@ -782,27 +1043,63 @@ static void fx_it(cell_t *c, int cmd, int par, uint8_t *last)
         } else
             code = FX_SLIDEUP;
         break;
-    case 'G': code = FX_PORTA; break;
-    case 'H': code = FX_VIB; break;
-    case 'J': code = FX_ARP; break;
-    case 'K': code = FX_VIBVOL; break;
-    case 'L': code = FX_PORTAVOL; break;
-    case 'O': code = FX_OFFSET; break;
-    case 'Q': code = FX_RETRIG; p = (uint8_t)y; break;
-    case 'R': code = FX_TREM; break;
+    case 'G':
+        code = FX_PORTA;
+        break;
+    case 'H':
+        code = FX_VIB;
+        break;
+    case 'J':
+        code = FX_ARP;
+        break;
+    case 'K':
+        code = FX_VIBVOL;
+        break;
+    case 'L':
+        code = FX_PORTAVOL;
+        break;
+    case 'O':
+        code = FX_OFFSET;
+        break;
+    case 'Q':
+        code = FX_RETRIG;
+        p = (uint8_t)y;
+        break;
+    case 'R':
+        code = FX_TREM;
+        break;
     case 'S':
         p = (uint8_t)y;
         switch (x) {
-        case 8: code = FX_PAN; p = (uint8_t)(y * 17); break;
-        case 0xB: code = FX_LOOP; break;
-        case 0xC: code = FX_CUT; break;
-        case 0xD: code = FX_DELAY; break;
-        case 0xE: code = FX_PATDELAY; break;
+        case 8:
+            code = FX_PAN;
+            p = (uint8_t)(y * 17);
+            break;
+        case 0xB:
+            code = FX_LOOP;
+            break;
+        case 0xC:
+            code = FX_CUT;
+            break;
+        case 0xD:
+            code = FX_DELAY;
+            break;
+        case 0xE:
+            code = FX_PATDELAY;
+            break;
         }
         break;
-    case 'T': if (par >= 32) code = FX_TEMPO; break;
-    case 'V': code = FX_GVOL; p = par > 128 ? 64 : (uint8_t)(par / 2); break;
-    case 'X': code = FX_PAN; p = (uint8_t)par; break;
+    case 'T':
+        if (par >= 32) code = FX_TEMPO;
+        break;
+    case 'V':
+        code = FX_GVOL;
+        p = par > 128 ? 64 : (uint8_t)(par / 2);
+        break;
+    case 'X':
+        code = FX_PAN;
+        p = (uint8_t)par;
+        break;
     }
     c->c2 = code;
     c->p2 = p;
@@ -810,15 +1107,32 @@ static void fx_it(cell_t *c, int cmd, int par, uint8_t *last)
 
 static void vol_it(cell_t *c, int v)
 {
-    static const uint8_t porta[10] = { 0, 1, 4, 8, 16, 32, 64, 96, 128, 255 };
-    if (v <= 64) { c->c1 = FX_SETVOL; c->p1 = (uint8_t)v; }
-    else if (v <= 74) { c->c1 = FX_FINEVOLUP; c->p1 = (uint8_t)(v - 65); }
-    else if (v <= 84) { c->c1 = FX_FINEVOLDN; c->p1 = (uint8_t)(v - 75); }
-    else if (v <= 94) { c->c1 = FX_VOLSLIDE; c->p1 = (uint8_t)((v - 85) << 4); }
-    else if (v <= 104) { c->c1 = FX_VOLSLIDE; c->p1 = (uint8_t)(v - 95); }
-    else if (v >= 128 && v <= 192) { c->c1 = FX_PAN; c->p1 = (uint8_t)((v - 128) * 255 / 64); }
-    else if (v >= 193 && v <= 202) { c->c1 = FX_PORTA; c->p1 = porta[v - 193]; }
-    else if (v >= 203 && v <= 212) { c->c1 = FX_VIBDEPTH; c->p1 = (uint8_t)(v - 203); }
+    static const uint8_t porta[10] = {0, 1, 4, 8, 16, 32, 64, 96, 128, 255};
+    if (v <= 64) {
+        c->c1 = FX_SETVOL;
+        c->p1 = (uint8_t)v;
+    } else if (v <= 74) {
+        c->c1 = FX_FINEVOLUP;
+        c->p1 = (uint8_t)(v - 65);
+    } else if (v <= 84) {
+        c->c1 = FX_FINEVOLDN;
+        c->p1 = (uint8_t)(v - 75);
+    } else if (v <= 94) {
+        c->c1 = FX_VOLSLIDE;
+        c->p1 = (uint8_t)((v - 85) << 4);
+    } else if (v <= 104) {
+        c->c1 = FX_VOLSLIDE;
+        c->p1 = (uint8_t)(v - 95);
+    } else if (v >= 128 && v <= 192) {
+        c->c1 = FX_PAN;
+        c->p1 = (uint8_t)((v - 128) * 255 / 64);
+    } else if (v >= 193 && v <= 202) {
+        c->c1 = FX_PORTA;
+        c->p1 = porta[v - 193];
+    } else if (v >= 203 && v <= 212) {
+        c->c1 = FX_VIBDEPTH;
+        c->p1 = (uint8_t)(v - 203);
+    }
 }
 
 /* IT's compressed samples (IT 2.14 / 2.15): bit-packed deltas with a variable width. */
@@ -851,7 +1165,7 @@ static bool it_decompress(buf_t b, uint32_t at, int16_t *out, uint32_t len, bool
         uint32_t clen = r16(b, at);
         at += 2;
         if (!in_range(b, at, clen)) clen = b.n > at ? b.n - at : 0;
-        bits_t br = { b.d + at, clen, 0, 0, 0 };
+        bits_t br = {b.d + at, clen, 0, 0, 0};
         uint32_t block = len - done < (sixteen ? 0x4000u : 0x8000u) ? len - done : (sixteen ? 0x4000u : 0x8000u);
         int width = sixteen ? 17 : 9;
         int d1 = 0, d2 = 0;
@@ -941,7 +1255,7 @@ static bool load_it(trk_t *t, buf_t b)
         if (!o || !in_range(b, o, 8)) continue;
         uint32_t size = r16(b, o), pos = o + 8, end = pos + size;
         if (end > b.n) end = b.n;
-        uint8_t mask[64] = { 0 };
+        uint8_t mask[64] = {0};
         while (pos < end) {
             uint8_t v = r8(b, pos++);
             if (!v) continue;
@@ -971,7 +1285,7 @@ static bool load_it(trk_t *t, buf_t b)
         if (!o || !in_range(b, o, 8)) continue;
         uint32_t size = r16(b, o), pos = o + 8, end = pos + size;
         if (end > b.n) end = b.n;
-        uint8_t mask[64] = { 0 }, ln[64] = { 0 }, li[64] = { 0 }, lv[64] = { 0 }, lc[64] = { 0 }, lp[64] = { 0 };
+        uint8_t mask[64] = {0}, ln[64] = {0}, li[64] = {0}, lv[64] = {0}, lc[64] = {0}, lp[64] = {0};
         uint8_t mem[26 + 1];
         memset(mem, 0, sizeof(mem));
         int row = 0;
@@ -995,9 +1309,12 @@ static bool load_it(trk_t *t, buf_t b)
             if (chn >= nch) continue;
             cell_t *c = &pt->cells[row * nch + chn];
             if (m & 17) {
-                if (ln[chn] == 255 || ln[chn] == 246 || (ln[chn] >= 120 && ln[chn] < 254)) c->note = 255;
-                else if (ln[chn] == 254) c->note = 254;
-                else c->note = (uint8_t)(ln[chn] + 1);
+                if (ln[chn] == 255 || ln[chn] == 246 || (ln[chn] >= 120 && ln[chn] < 254))
+                    c->note = 255;
+                else if (ln[chn] == 254)
+                    c->note = 254;
+                else
+                    c->note = (uint8_t)(ln[chn] + 1);
             }
             if (m & 34) c->inst = li[chn];
             if (m & 68) vol_it(c, lv[chn]);
@@ -1024,12 +1341,12 @@ static bool load_it(trk_t *t, buf_t b)
         uint8_t dfp = r8(b, o + 0x2F);
         if (dfp & 128) s->pan = (dfp & 127) * 255 / 64;
         bool sixteen = fl & 2;
-        if (!(fl & 1) || !len || !ptr || fl & 4) continue;      /* stereo samples: skipped */
+        if (!(fl & 1) || !len || !ptr || fl & 4) continue; /* stereo samples: skipped */
         s->data = alloc_pcm(len, &budget);
         if (!s->data) continue;
         s->len = len;
         if (fl & 8) {
-            it_decompress(b, ptr, s->data, len, sixteen, (cvt & 4) != 0);       /* a failed unpack keeps what it got */
+            it_decompress(b, ptr, s->data, len, sixteen, (cvt & 4) != 0); /* a failed unpack keeps what it got */
         } else if (in_range(b, ptr, (uint64_t)len * (sixteen ? 2 : 1))) {
             for (uint32_t k = 0; k < len; k++) {
                 if (sixteen) {
@@ -1139,13 +1456,13 @@ static void state_reset(trk_t *t)
     vis_test_set(t, 0, 0);
 }
 
-static const int8_t SINE[32] = { 0, 24, 49, 74, 97, 120, 141, 161, 180, 197, 212, 224, 235, 244, 250, 253,
-                                 255, 253, 250, 244, 235, 224, 212, 197, 180, 161, 141, 120, 97, 74, 49, 24 };
+static const int8_t SINE[32] = {0,   24,  49,  74,  97,  120, 141, 161, 180, 197, 212, 224, 235, 244, 250, 253,
+                                255, 253, 250, 244, 235, 224, 212, 197, 180, 161, 141, 120, 97,  74,  49,  24};
 
 static int wave(int pos)
 {
     int v = SINE[pos & 31];
-    return (pos & 32) ? -v : v;                         /* -255 .. 255 */
+    return (pos & 32) ? -v : v; /* -255 .. 255 */
 }
 
 static void slide(trk_t *t, chan_t *c, float units, bool up)
@@ -1186,8 +1503,10 @@ static void key_off(trk_t *t, chan_t *c)
     c->key_on = false;
     if (c->inst && c->inst->env.on) return;
     if (t->fmt == FMT_XM || (t->fmt == FMT_IT && !(c->inst && c->inst->fadeout))) {
-        if (t->fmt == FMT_XM && (!c->inst || !c->inst->fadeout)) c->vol = 0;
-        else if (t->fmt == FMT_IT) c->vol = 0;
+        if (t->fmt == FMT_XM && (!c->inst || !c->inst->fadeout))
+            c->vol = 0;
+        else if (t->fmt == FMT_IT)
+            c->vol = 0;
     }
 }
 
@@ -1224,7 +1543,8 @@ static void trigger(trk_t *t, chan_t *c, const cell_t *cell)
             if (t->fmt == FMT_IT) pitch = c->inst->map_note[idx];
         }
         if (!s) {
-            if (has_porta(cell) && c->smp) s = c->smp;
+            if (has_porta(cell) && c->smp)
+                s = c->smp;
             else {
                 c->playing = false;
                 return;
@@ -1232,7 +1552,9 @@ static void trigger(trk_t *t, chan_t *c, const cell_t *cell)
         }
         if (has_porta(cell) && c->playing) {
             c->target = (float)pitch;
-            if (new_inst) { c->vol = s->vol; }
+            if (new_inst) {
+                c->vol = s->vol;
+            }
             return;
         }
         c->smp = s;
@@ -1265,10 +1587,18 @@ static void fx_row(trk_t *t, chan_t *c, int code, int p)
     if (code == FX_NONE) return;
     if (p) c->mem[code] = (uint8_t)p;
     switch (code) {
-    case FX_SETVOL: c->vol = p > 64 ? 64 : p; break;
-    case FX_PAN: c->pan = p; break;
-    case FX_SPEED: if (p) t->speed = p; break;
-    case FX_TEMPO: if (p >= 32) t->tempo = p; break;
+    case FX_SETVOL:
+        c->vol = p > 64 ? 64 : p;
+        break;
+    case FX_PAN:
+        c->pan = p;
+        break;
+    case FX_SPEED:
+        if (p) t->speed = p;
+        break;
+    case FX_TEMPO:
+        if (p >= 32) t->tempo = p;
+        break;
     case FX_JUMP:
         t->nxt_order = p;
         if (t->nxt_row < 0) t->nxt_row = 0;
@@ -1277,9 +1607,15 @@ static void fx_row(trk_t *t, chan_t *c, int code, int p)
         t->nxt_row = p;
         if (t->nxt_order < 0) t->nxt_order = t->order + 1;
         break;
-    case FX_GVOL: t->gvol = p > 64 ? 64 : p; break;
-    case FX_FINEUP: slide(t, c, (float)(p ? p : c->mem[code]), true); break;
-    case FX_FINEDN: slide(t, c, (float)(p ? p : c->mem[code]), false); break;
+    case FX_GVOL:
+        t->gvol = p > 64 ? 64 : p;
+        break;
+    case FX_FINEUP:
+        slide(t, c, (float)(p ? p : c->mem[code]), true);
+        break;
+    case FX_FINEDN:
+        slide(t, c, (float)(p ? p : c->mem[code]), false);
+        break;
     case FX_FINEVOLUP:
         c->vol += p ? p : c->mem[code];
         if (c->vol > 64) c->vol = 64;
@@ -1288,29 +1624,45 @@ static void fx_row(trk_t *t, chan_t *c, int code, int p)
         c->vol -= p ? p : c->mem[code];
         if (c->vol < 0) c->vol = 0;
         break;
-    case FX_CUT: c->cut_at = p; break;
-    case FX_KEYOFF:
-        if (p == 0) key_off(t, c);
-        else c->key_at = p;
+    case FX_CUT:
+        c->cut_at = p;
         break;
-    case FX_PATDELAY: if (!t->delaying) t->patdelay = p; break;
-    case FX_RETRIG: c->retrig = p; break;
+    case FX_KEYOFF:
+        if (p == 0)
+            key_off(t, c);
+        else
+            c->key_at = p;
+        break;
+    case FX_PATDELAY:
+        if (!t->delaying) t->patdelay = p;
+        break;
+    case FX_RETRIG:
+        c->retrig = p;
+        break;
     case FX_VIB:
         if (p >> 4) c->vib_spd = (uint8_t)(p >> 4);
         if (p & 15) c->vib_dep = (uint8_t)(p & 15);
         break;
-    case FX_VIBDEPTH: if (p) c->vib_dep = (uint8_t)p; break;
+    case FX_VIBDEPTH:
+        if (p) c->vib_dep = (uint8_t)p;
+        break;
     case FX_TREM:
         if (p >> 4) c->trem_spd = (uint8_t)(p >> 4);
         if (p & 15) c->trem_dep = (uint8_t)(p & 15);
         break;
-    case FX_PORTA: if (p) c->porta = (uint8_t)p; break;
-    case FX_VIBVOL: break;
+    case FX_PORTA:
+        if (p) c->porta = (uint8_t)p;
+        break;
+    case FX_VIBVOL:
+        break;
     case FX_LOOP:
-        if (p == 0) c->loop_row = t->row;
+        if (p == 0)
+            c->loop_row = t->row;
         else {
-            if (c->loop_cnt == 0) c->loop_cnt = p;
-            else c->loop_cnt--;
+            if (c->loop_cnt == 0)
+                c->loop_cnt = p;
+            else
+                c->loop_cnt--;
             if (c->loop_cnt > 0) {
                 t->nxt_row = c->loop_row;
                 t->nxt_order = t->order;
@@ -1318,15 +1670,18 @@ static void fx_row(trk_t *t, chan_t *c, int code, int p)
             }
         }
         break;
-    default: break;
+    default:
+        break;
     }
 }
 
 static void vol_slide(chan_t *c, int p)
 {
     int up = p >> 4, down = p & 15;
-    if (up && !down) c->vol += up;
-    else c->vol -= down;
+    if (up && !down)
+        c->vol += up;
+    else
+        c->vol -= down;
     if (c->vol < 0) c->vol = 0;
     if (c->vol > 64) c->vol = 64;
 }
@@ -1336,27 +1691,43 @@ static void fx_tick(trk_t *t, chan_t *c, int code, int p)
     if (code == FX_NONE) return;
     if (!p && code < FX_COUNT) p = c->mem[code];
     switch (code) {
-    case FX_SLIDEUP: slide(t, c, (float)p, true); break;
-    case FX_SLIDEDN: slide(t, c, (float)p, false); break;
-    case FX_PORTA: porta_toward(t, c, (float)c->porta); break;
-    case FX_PORTAVOL: porta_toward(t, c, (float)c->porta); vol_slide(c, p); break;
-    case FX_VIB: case FX_VIBVOL: case FX_VIBDEPTH: break;      /* handled below, every tick */
-    case FX_VOLSLIDE: vol_slide(c, p); break;
+    case FX_SLIDEUP:
+        slide(t, c, (float)p, true);
+        break;
+    case FX_SLIDEDN:
+        slide(t, c, (float)p, false);
+        break;
+    case FX_PORTA:
+        porta_toward(t, c, (float)c->porta);
+        break;
+    case FX_PORTAVOL:
+        porta_toward(t, c, (float)c->porta);
+        vol_slide(c, p);
+        break;
+    case FX_VIB:
+    case FX_VIBVOL:
+    case FX_VIBDEPTH:
+        break; /* handled below, every tick */
+    case FX_VOLSLIDE:
+        vol_slide(c, p);
+        break;
     case FX_ARP: {
         int step = t->tick % 3;
         c->offs = step == 0 ? 0 : step == 1 ? (float)(p >> 4) : (float)(p & 15);
         break;
     }
-    case FX_RETRIG: break;
-    default: break;
+    case FX_RETRIG:
+        break;
+    default:
+        break;
     }
     if (code == FX_VIBVOL) vol_slide(c, p);
 }
 
 static void channel_tick(trk_t *t, chan_t *c, const cell_t *cell, bool row_start)
 {
-    int codes[2] = { cell ? cell->c1 : 0, cell ? cell->c2 : 0 };
-    int pars[2] = { cell ? cell->p1 : 0, cell ? cell->p2 : 0 };
+    int codes[2] = {cell ? cell->c1 : 0, cell ? cell->c2 : 0};
+    int pars[2] = {cell ? cell->p1 : 0, cell ? cell->p2 : 0};
     if (!row_start) {
         c->offs = 0;
         for (int i = 0; i < 2; i++) {
@@ -1418,7 +1789,8 @@ static void apply_row(trk_t *t)
         trigger(t, c, cell);
         fx_row(t, c, cell->c1, cell->p1);
         fx_row(t, c, cell->c2, cell->p2);
-        if (cell->c2 == FX_DELAY && cell->p2 == 0) { /* SD0: plays at once */ }
+        if (cell->c2 == FX_DELAY && cell->p2 == 0) { /* SD0: plays at once */
+        }
     }
 }
 
@@ -1435,11 +1807,13 @@ static void update_channel(trk_t *t, chan_t *c, int ci)
     if (in && in->env.on) {
         const env_t *e = &in->env;
         int n = e->n, k = 0;
-        while (k + 1 < n && c->env_tick >= e->tick[k + 1]) k++;
+        while (k + 1 < n && c->env_tick >= e->tick[k + 1])
+            k++;
         if (k + 1 < n) {
             int t0 = e->tick[k], t1 = e->tick[k + 1];
             env = t1 > t0 ? e->val[k] + (e->val[k + 1] - e->val[k]) * (c->env_tick - t0) / (t1 - t0) : e->val[k];
-        } else env = e->val[n - 1];
+        } else
+            env = e->val[n - 1];
         /* advance */
         int next = c->env_tick + 1;
         if (e->sus && c->key_on && k >= e->sus_end && next > e->tick[e->sus_end]) {
@@ -1453,8 +1827,10 @@ static void update_channel(trk_t *t, chan_t *c, int ci)
     }
 
     if (!c->key_on && in) {
-        if (in->fadeout) c->fade -= in->fadeout;
-        else if (in->env.on && c->env_tick >= in->env.tick[in->env.n - 1]) c->fade = 0;
+        if (in->fadeout)
+            c->fade -= in->fadeout;
+        else if (in->env.on && c->env_tick >= in->env.tick[in->env.n - 1])
+            c->fade = 0;
         if (c->fade <= 0) {
             c->fade = 0;
             c->playing = false;
@@ -1558,15 +1934,19 @@ bool trk_probe(const uint8_t *h, uint32_t n, const char *name)
 
 trk_t *trk_open(const uint8_t *data, uint32_t len, int rate)
 {
-    buf_t b = { data, len };
+    buf_t b = {data, len};
     trk_t *t = calloc(1, sizeof(*t));
     if (!t) return NULL;
     t->rate = rate > 0 ? rate : 32000;
     bool ok = false;
-    if (len >= 17 && !memcmp(data, "Extended Module: ", 17)) ok = load_xm(t, b);
-    else if (len >= 4 && !memcmp(data, "IMPM", 4)) ok = load_it(t, b);
-    else if (len >= 0x30 && !memcmp(data + 0x2C, "SCRM", 4)) ok = load_s3m(t, b);
-    else ok = load_mod(t, b);
+    if (len >= 17 && !memcmp(data, "Extended Module: ", 17))
+        ok = load_xm(t, b);
+    else if (len >= 4 && !memcmp(data, "IMPM", 4))
+        ok = load_it(t, b);
+    else if (len >= 0x30 && !memcmp(data + 0x2C, "SCRM", 4))
+        ok = load_s3m(t, b);
+    else
+        ok = load_mod(t, b);
     if (!ok || t->nchan < 1 || t->norders < 1) {
         free_module(t);
         return NULL;
@@ -1594,15 +1974,30 @@ trk_t *trk_open(const uint8_t *data, uint32_t len, int rate)
 
 const char *trk_format(const trk_t *t)
 {
-    static const char *const names[] = { "MOD", "S3M", "XM", "IT" };
+    static const char *const names[] = {"MOD", "S3M", "XM", "IT"};
     return names[t->fmt];
 }
-int trk_channels(const trk_t *t) { return t->nchan; }
-uint64_t trk_frames(const trk_t *t) { return t->total; }
-void trk_rewind(trk_t *t) { state_reset(t); }
-void trk_close(trk_t *t) { free_module(t); }
+int trk_channels(const trk_t *t)
+{
+    return t->nchan;
+}
+uint64_t trk_frames(const trk_t *t)
+{
+    return t->total;
+}
+void trk_rewind(trk_t *t)
+{
+    state_reset(t);
+}
+void trk_close(trk_t *t)
+{
+    free_module(t);
+}
 
-static inline int clip16(int v) { return v > 32767 ? 32767 : v < -32768 ? -32768 : v; }
+static inline int clip16(int v)
+{
+    return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+}
 
 static void mix_chunk(trk_t *t, int32_t *mix, int frames)
 {
@@ -1680,7 +2075,8 @@ uint32_t trk_read(trk_t *t, int16_t *out, uint32_t frames)
         if (take > 512) take = 512;
         memset(mix, 0, take * 2 * sizeof(int32_t));
         mix_chunk(t, mix, (int)take);
-        for (uint32_t i = 0; i < take * 2; i++) out[done * 2 + i] = (int16_t)clip16((mix[i] * t->master) >> 12);
+        for (uint32_t i = 0; i < take * 2; i++)
+            out[done * 2 + i] = (int16_t)clip16((mix[i] * t->master) >> 12);
         done += take;
         t->tick_left -= (int)take;
     }

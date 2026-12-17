@@ -27,7 +27,7 @@
 #include <input_wiiu.h>
 #include <ir_wiiu.h>
 #define APP_DIR "sd:/wiiu/apps/GodModeU"
-#define SENDER "the GamePad's IR window"
+#define SENDER  "the GamePad's IR window"
 #else
 #include <gccore.h>
 #include <ogc/lwp_watchdog.h>
@@ -36,7 +36,7 @@
 #include <ir_wii.h>
 #include "wiilight.h"
 #define APP_DIR GMW_DIR
-#define SENDER "the sensor bar"
+#define SENDER  "the sensor bar"
 #endif
 
 #include "input.h"
@@ -49,15 +49,15 @@
 #define PRESETS_FILE APP_DIR "/ir_presets.txt"
 #define MAX_PRESETS  32
 #define MAX_BINDS    64
-#define KEYS         64   /* kind * 8 + port */
-#define REPEAT_MS    450  /* a held button repeats its code after this */
+#define KEYS         64  /* kind * 8 + port */
+#define REPEAT_MS    450 /* a held button repeats its code after this */
 
 typedef struct {
-    u8   kind;            /* input_device_kind */
-    bool ext;             /* a Wii Remote extension's button (raw_ext), else the device's own (raw) */
-    u32  bit;
-    char ext_name[12];    /* "Nunchuk" / "Classic", when ext */
-    char signal[40];      /* the remote's button: "Power", or "Power (2)" for a second one of that name */
+    u8 kind;  /* input_device_kind */
+    bool ext; /* a Wii Remote extension's button (raw_ext), else the device's own (raw) */
+    u32 bit;
+    char ext_name[12]; /* "Nunchuk" / "Classic", when ext */
+    char signal[40];   /* the remote's button: "Power", or "Power (2)" for a second one of that name */
 } binding;
 
 typedef struct {
@@ -88,15 +88,15 @@ typedef struct {
 } btn;
 
 /* A Wii Remote's power button: not a button bit (pressing it turns the remote off), so it gets one of its own */
-#define POWER_BIT 0x80000000u
+#define POWER_BIT        0x80000000u
 #define HOLD_TO_LEAVE_MS 1000 /* when HOME sends a code, holding it this long leaves instead */
 
 static const btn wiimote_btns[] = {
 #ifndef __WIIU__
     {POWER_BIT, "Power"},
 #endif
-    {WPAD_BUTTON_A, "A"}, {WPAD_BUTTON_B, "B"}, {WPAD_BUTTON_1, "1"}, {WPAD_BUTTON_2, "2"},
-    {WPAD_BUTTON_PLUS, "+"}, {WPAD_BUTTON_MINUS, "-"}, {WPAD_BUTTON_UP, "Up"}, {WPAD_BUTTON_DOWN, "Down"},
+    {WPAD_BUTTON_A, "A"},       {WPAD_BUTTON_B, "B"},         {WPAD_BUTTON_1, "1"},       {WPAD_BUTTON_2, "2"},
+    {WPAD_BUTTON_PLUS, "+"},    {WPAD_BUTTON_MINUS, "-"},     {WPAD_BUTTON_UP, "Up"},     {WPAD_BUTTON_DOWN, "Down"},
     {WPAD_BUTTON_LEFT, "Left"}, {WPAD_BUTTON_RIGHT, "Right"}, {WPAD_BUTTON_HOME, "HOME"},
 };
 static const btn nunchuk_btns[] = {{WPAD_NUNCHUK_BUTTON_Z, "Z"}, {WPAD_NUNCHUK_BUTTON_C, "C"}};
@@ -109,39 +109,74 @@ static const btn nunchuk_btns[] = {{WPAD_NUNCHUK_BUTTON_Z, "Z"}, {WPAD_NUNCHUK_B
 #define CLASSIC_R WPAD_CLASSIC_BUTTON_FULL_R
 #endif
 static const btn classic_btns[] = {
-    {WPAD_CLASSIC_BUTTON_A, "A"}, {WPAD_CLASSIC_BUTTON_B, "B"}, {WPAD_CLASSIC_BUTTON_X, "X"},
-    {WPAD_CLASSIC_BUTTON_Y, "Y"}, {CLASSIC_L, "L"}, {CLASSIC_R, "R"}, {WPAD_CLASSIC_BUTTON_ZL, "ZL"},
-    {WPAD_CLASSIC_BUTTON_ZR, "ZR"}, {WPAD_CLASSIC_BUTTON_PLUS, "+"}, {WPAD_CLASSIC_BUTTON_MINUS, "-"},
-    {WPAD_CLASSIC_BUTTON_UP, "Up"}, {WPAD_CLASSIC_BUTTON_DOWN, "Down"}, {WPAD_CLASSIC_BUTTON_LEFT, "Left"},
-    {WPAD_CLASSIC_BUTTON_RIGHT, "Right"}, {WPAD_CLASSIC_BUTTON_HOME, "HOME"},
+    {WPAD_CLASSIC_BUTTON_A, "A"},
+    {WPAD_CLASSIC_BUTTON_B, "B"},
+    {WPAD_CLASSIC_BUTTON_X, "X"},
+    {WPAD_CLASSIC_BUTTON_Y, "Y"},
+    {CLASSIC_L, "L"},
+    {CLASSIC_R, "R"},
+    {WPAD_CLASSIC_BUTTON_ZL, "ZL"},
+    {WPAD_CLASSIC_BUTTON_ZR, "ZR"},
+    {WPAD_CLASSIC_BUTTON_PLUS, "+"},
+    {WPAD_CLASSIC_BUTTON_MINUS, "-"},
+    {WPAD_CLASSIC_BUTTON_UP, "Up"},
+    {WPAD_CLASSIC_BUTTON_DOWN, "Down"},
+    {WPAD_CLASSIC_BUTTON_LEFT, "Left"},
+    {WPAD_CLASSIC_BUTTON_RIGHT, "Right"},
+    {WPAD_CLASSIC_BUTTON_HOME, "HOME"},
 };
 
 #ifdef __WIIU__
 static const btn gamepad_btns[] = {
-    {VPAD_BUTTON_A, "A"}, {VPAD_BUTTON_B, "B"}, {VPAD_BUTTON_X, "X"}, {VPAD_BUTTON_Y, "Y"},
-    {VPAD_BUTTON_L, "L"}, {VPAD_BUTTON_R, "R"}, {VPAD_BUTTON_ZL, "ZL"}, {VPAD_BUTTON_ZR, "ZR"},
-    {VPAD_BUTTON_PLUS, "+"}, {VPAD_BUTTON_MINUS, "-"}, {VPAD_BUTTON_UP, "Up"}, {VPAD_BUTTON_DOWN, "Down"},
-    {VPAD_BUTTON_LEFT, "Left"}, {VPAD_BUTTON_RIGHT, "Right"}, {VPAD_BUTTON_STICK_L, "L stick"},
-    {VPAD_BUTTON_STICK_R, "R stick"}, {VPAD_BUTTON_TV, "TV"}, {VPAD_BUTTON_HOME, "HOME"},
+    {VPAD_BUTTON_A, "A"},
+    {VPAD_BUTTON_B, "B"},
+    {VPAD_BUTTON_X, "X"},
+    {VPAD_BUTTON_Y, "Y"},
+    {VPAD_BUTTON_L, "L"},
+    {VPAD_BUTTON_R, "R"},
+    {VPAD_BUTTON_ZL, "ZL"},
+    {VPAD_BUTTON_ZR, "ZR"},
+    {VPAD_BUTTON_PLUS, "+"},
+    {VPAD_BUTTON_MINUS, "-"},
+    {VPAD_BUTTON_UP, "Up"},
+    {VPAD_BUTTON_DOWN, "Down"},
+    {VPAD_BUTTON_LEFT, "Left"},
+    {VPAD_BUTTON_RIGHT, "Right"},
+    {VPAD_BUTTON_STICK_L, "L stick"},
+    {VPAD_BUTTON_STICK_R, "R stick"},
+    {VPAD_BUTTON_TV, "TV"},
+    {VPAD_BUTTON_HOME, "HOME"},
 };
 static const btn pro_btns[] = {
-    {WPAD_PRO_BUTTON_A, "A"}, {WPAD_PRO_BUTTON_B, "B"}, {WPAD_PRO_BUTTON_X, "X"}, {WPAD_PRO_BUTTON_Y, "Y"},
-    {WPAD_PRO_BUTTON_L, "L"}, {WPAD_PRO_BUTTON_R, "R"}, {WPAD_PRO_BUTTON_ZL, "ZL"}, {WPAD_PRO_BUTTON_ZR, "ZR"},
-    {WPAD_PRO_BUTTON_PLUS, "+"}, {WPAD_PRO_BUTTON_MINUS, "-"}, {WPAD_PRO_BUTTON_UP, "Up"},
-    {WPAD_PRO_BUTTON_DOWN, "Down"}, {WPAD_PRO_BUTTON_LEFT, "Left"}, {WPAD_PRO_BUTTON_RIGHT, "Right"},
-    {WPAD_PRO_BUTTON_STICK_L, "L stick"}, {WPAD_PRO_BUTTON_STICK_R, "R stick"}, {WPAD_PRO_BUTTON_HOME, "HOME"},
+    {WPAD_PRO_BUTTON_A, "A"},
+    {WPAD_PRO_BUTTON_B, "B"},
+    {WPAD_PRO_BUTTON_X, "X"},
+    {WPAD_PRO_BUTTON_Y, "Y"},
+    {WPAD_PRO_BUTTON_L, "L"},
+    {WPAD_PRO_BUTTON_R, "R"},
+    {WPAD_PRO_BUTTON_ZL, "ZL"},
+    {WPAD_PRO_BUTTON_ZR, "ZR"},
+    {WPAD_PRO_BUTTON_PLUS, "+"},
+    {WPAD_PRO_BUTTON_MINUS, "-"},
+    {WPAD_PRO_BUTTON_UP, "Up"},
+    {WPAD_PRO_BUTTON_DOWN, "Down"},
+    {WPAD_PRO_BUTTON_LEFT, "Left"},
+    {WPAD_PRO_BUTTON_RIGHT, "Right"},
+    {WPAD_PRO_BUTTON_STICK_L, "L stick"},
+    {WPAD_PRO_BUTTON_STICK_R, "R stick"},
+    {WPAD_PRO_BUTTON_HOME, "HOME"},
 };
 static const btn gc_btns[] = {
-    {INPUT_GC_A, "A"}, {INPUT_GC_B, "B"}, {INPUT_GC_X, "X"}, {INPUT_GC_Y, "Y"}, {INPUT_GC_Z, "Z"},
-    {INPUT_GC_L, "L"}, {INPUT_GC_R, "R"}, {INPUT_GC_START, "Start"}, {INPUT_GC_UP, "Up"},
-    {INPUT_GC_DOWN, "Down"}, {INPUT_GC_LEFT, "Left"}, {INPUT_GC_RIGHT, "Right"},
+    {INPUT_GC_A, "A"},   {INPUT_GC_B, "B"},       {INPUT_GC_X, "X"},       {INPUT_GC_Y, "Y"},
+    {INPUT_GC_Z, "Z"},   {INPUT_GC_L, "L"},       {INPUT_GC_R, "R"},       {INPUT_GC_START, "Start"},
+    {INPUT_GC_UP, "Up"}, {INPUT_GC_DOWN, "Down"}, {INPUT_GC_LEFT, "Left"}, {INPUT_GC_RIGHT, "Right"},
 };
 #else
 #define pro_btns classic_btns /* a Wii U Pro Controller reads as a Classic Controller here */
 static const btn gc_btns[] = {
-    {PAD_BUTTON_A, "A"}, {PAD_BUTTON_B, "B"}, {PAD_BUTTON_X, "X"}, {PAD_BUTTON_Y, "Y"}, {PAD_TRIGGER_Z, "Z"},
-    {PAD_TRIGGER_L, "L"}, {PAD_TRIGGER_R, "R"}, {PAD_BUTTON_START, "Start"}, {PAD_BUTTON_UP, "Up"},
-    {PAD_BUTTON_DOWN, "Down"}, {PAD_BUTTON_LEFT, "Left"}, {PAD_BUTTON_RIGHT, "Right"},
+    {PAD_BUTTON_A, "A"},   {PAD_BUTTON_B, "B"},       {PAD_BUTTON_X, "X"},       {PAD_BUTTON_Y, "Y"},
+    {PAD_TRIGGER_Z, "Z"},  {PAD_TRIGGER_L, "L"},      {PAD_TRIGGER_R, "R"},      {PAD_BUTTON_START, "Start"},
+    {PAD_BUTTON_UP, "Up"}, {PAD_BUTTON_DOWN, "Down"}, {PAD_BUTTON_LEFT, "Left"}, {PAD_BUTTON_RIGHT, "Right"},
 };
 #endif
 
@@ -156,29 +191,42 @@ static const btn *buttons_of(int kind, bool ext, const char *ext_name, size_t *n
         return *n = 0, NULL;
     }
     switch (kind) {
-    case INPUT_DEV_WIIMOTE: return *n = COUNT(wiimote_btns), wiimote_btns;
-    case INPUT_DEV_PRO: return *n = COUNT(pro_btns), pro_btns;
+    case INPUT_DEV_WIIMOTE:
+        return *n = COUNT(wiimote_btns), wiimote_btns;
+    case INPUT_DEV_PRO:
+        return *n = COUNT(pro_btns), pro_btns;
     case INPUT_DEV_GAMECUBE:
     case INPUT_DEV_GCADAPTER:
-    case INPUT_DEV_USBPAD: return *n = COUNT(gc_btns), gc_btns;
+    case INPUT_DEV_USBPAD:
+        return *n = COUNT(gc_btns), gc_btns;
 #ifdef __WIIU__
-    case INPUT_DEV_GAMEPAD: return *n = COUNT(gamepad_btns), gamepad_btns;
+    case INPUT_DEV_GAMEPAD:
+        return *n = COUNT(gamepad_btns), gamepad_btns;
 #endif
-    default: return *n = 0, NULL;
+    default:
+        return *n = 0, NULL;
     }
 }
 
 static const char *kind_name(int kind)
 {
     switch (kind) {
-    case INPUT_DEV_GAMEPAD: return "GamePad";
-    case INPUT_DEV_WIIMOTE: return "Wii Remote";
-    case INPUT_DEV_PRO: return "Pro Controller";
-    case INPUT_DEV_GAMECUBE: return "GameCube";
-    case INPUT_DEV_USBPAD: return "USB pad";
-    case INPUT_DEV_GCADAPTER: return "GC adapter";
-    case INPUT_DEV_DS3: return "DualShock 3";
-    default: return "Controller";
+    case INPUT_DEV_GAMEPAD:
+        return "GamePad";
+    case INPUT_DEV_WIIMOTE:
+        return "Wii Remote";
+    case INPUT_DEV_PRO:
+        return "Pro Controller";
+    case INPUT_DEV_GAMECUBE:
+        return "GameCube";
+    case INPUT_DEV_USBPAD:
+        return "USB pad";
+    case INPUT_DEV_GCADAPTER:
+        return "GC adapter";
+    case INPUT_DEV_DS3:
+        return "DualShock 3";
+    default:
+        return "Controller";
     }
 }
 
@@ -204,17 +252,13 @@ static u32 bindable(int kind, bool ext, const char *ext_name, u32 pressed)
 {
     size_t n;
     const btn *t = buttons_of(kind, ext, ext_name, &n);
-    if (!t && ext)
-        return 0; /* an extension we have no names for (Guitar, Drums...): left alone */
+    if (!t && ext) return 0; /* an extension we have no names for (Guitar, Drums...): left alone */
     for (int i = 0; i < 32; i++) {
         u32 bit = 1u << i;
-        if (!(pressed & bit))
-            continue;
-        if (!t)
-            return bit;
+        if (!(pressed & bit)) continue;
+        if (!t) return bit;
         for (size_t k = 0; k < n; k++)
-            if (t[k].bit == bit)
-                return bit;
+            if (t[k].bit == bit) return bit;
     }
     return 0;
 }
@@ -243,8 +287,7 @@ static void presets_load(void)
     npresets = 0;
     current = 0;
     FILE *f = fopen(PRESETS_FILE, "r");
-    if (!f)
-        return;
+    if (!f) return;
     char line[512];
     preset *p = NULL;
     while (fgets(line, sizeof line, f)) {
@@ -267,17 +310,14 @@ static void presets_load(void)
             b->kind = atoi(field(&rest));
             const char *ext = field(&rest);
             b->ext = strcmp(ext, "-") != 0;
-            if (b->ext)
-                copy(b->ext_name, sizeof b->ext_name, ext);
+            if (b->ext) copy(b->ext_name, sizeof b->ext_name, ext);
             b->bit = strtoul(field(&rest), NULL, 0);
             copy(b->signal, sizeof b->signal, field(&rest));
-            if (b->bit && b->signal[0])
-                p->nbinds++;
+            if (b->bit && b->signal[0]) p->nbinds++;
         }
     }
     fclose(f);
-    if (current < 0 || current >= npresets)
-        current = 0;
+    if (current < 0 || current >= npresets) current = 0;
 }
 
 /* Written to a new file first, so a failed write never loses the presets already saved. */
@@ -288,8 +328,7 @@ static bool presets_save(void)
 #endif
     mkdir(APP_DIR, 0777);
     FILE *f = fopen(PRESETS_FILE ".new", "w");
-    if (!f)
-        return false;
+    if (!f) return false;
     bool ok = fprintf(f, "# IR remote presets (tab-separated)\ncurrent\t%d\n", current) > 0;
     for (int i = 0; i < npresets && ok; i++) {
         const preset *p = &presets[i];
@@ -325,51 +364,49 @@ static void custom_template(void)
         return;
     }
     f = fopen(APP_DIR "/irdb_custom.xml", "w");
-    if (!f)
-        return;
-    fputs("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-          "<!-- Your own remotes. They show up in the IR remote next to the built-in list, and app updates\n"
-          "     never replace this file.\n\n"
-          "     A device needs a manufacturer, a name and a category (a new category is fine). Each\n"
-          "     <ButtonEntry> is one button; its <Data> is the code, in one of three forms:\n\n"
-          "       Protocol:address,command   NEC, NECext, NEC42, NEC42ext, Samsung32, RC5, RC5X, RC6,\n"
-          "                                  SIRC, SIRC15, SIRC20, Kaseikyo, RCA, Pioneer or JVC, with the\n"
-          "                                  address and command as Flipper-IRDB writes them (0x hex or\n"
-          "                                  decimal; a Flipper .ir file's \"address: 04 00 00 00\" is 0x04)\n"
-          "       raw timings                microseconds, mark first, with frequency=\"38000\" and\n"
-          "                                  duty=\"0.33\" on the <Data> tag\n"
-          "       RAW:pronto                 a learned Pronto hex code (0000 ...)\n\n"
-          "     Copy the example out of this comment, between <Manufacturers> and </Manufacturers>,\n"
-          "     and change it:\n\n"
-          "  <Manufacturer name=\"My brand\">\n"
-          "    <DeviceList>\n"
-          "      <DeviceEntry name=\"Living room TV\" category=\"TVs\">\n"
-          "        <ButtonEntry name=\"Power\"><Data>NEC:0x04,0x08</Data></ButtonEntry>\n"
-          "        <ButtonEntry name=\"Vol_up\"><Data>NECext:0x7F00,0xEA15</Data></ButtonEntry>\n"
-          "        <ButtonEntry name=\"Input\"><Data frequency=\"38000\" duty=\"0.33\">9000 4500 560 560 560 1690 560</Data></ButtonEntry>\n"
-          "        <ButtonEntry name=\"Mute\"><Data>RAW:0000 006D 0002 0000 0157 00AC 0015 0689</Data></ButtonEntry>\n"
-          "      </DeviceEntry>\n"
-          "    </DeviceList>\n"
-          "  </Manufacturer>\n"
-          "-->\n"
-          "<Manufacturers>\n"
-          "</Manufacturers>\n",
-          f);
+    if (!f) return;
+    fputs(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+        "<!-- Your own remotes. They show up in the IR remote next to the built-in list, and app updates\n"
+        "     never replace this file.\n\n"
+        "     A device needs a manufacturer, a name and a category (a new category is fine). Each\n"
+        "     <ButtonEntry> is one button; its <Data> is the code, in one of three forms:\n\n"
+        "       Protocol:address,command   NEC, NECext, NEC42, NEC42ext, Samsung32, RC5, RC5X, RC6,\n"
+        "                                  SIRC, SIRC15, SIRC20, Kaseikyo, RCA, Pioneer or JVC, with the\n"
+        "                                  address and command as Flipper-IRDB writes them (0x hex or\n"
+        "                                  decimal; a Flipper .ir file's \"address: 04 00 00 00\" is 0x04)\n"
+        "       raw timings                microseconds, mark first, with frequency=\"38000\" and\n"
+        "                                  duty=\"0.33\" on the <Data> tag\n"
+        "       RAW:pronto                 a learned Pronto hex code (0000 ...)\n\n"
+        "     Copy the example out of this comment, between <Manufacturers> and </Manufacturers>,\n"
+        "     and change it:\n\n"
+        "  <Manufacturer name=\"My brand\">\n"
+        "    <DeviceList>\n"
+        "      <DeviceEntry name=\"Living room TV\" category=\"TVs\">\n"
+        "        <ButtonEntry name=\"Power\"><Data>NEC:0x04,0x08</Data></ButtonEntry>\n"
+        "        <ButtonEntry name=\"Vol_up\"><Data>NECext:0x7F00,0xEA15</Data></ButtonEntry>\n"
+        "        <ButtonEntry name=\"Input\"><Data frequency=\"38000\" duty=\"0.33\">9000 4500 560 560 560 1690 560</Data></ButtonEntry>\n"
+        "        <ButtonEntry name=\"Mute\"><Data>RAW:0000 006D 0002 0000 0157 00AC 0015 0689</Data></ButtonEntry>\n"
+        "      </DeviceEntry>\n"
+        "    </DeviceList>\n"
+        "  </Manufacturer>\n"
+        "-->\n"
+        "<Manufacturers>\n"
+        "</Manufacturers>\n",
+        f);
     fclose(f);
 }
 
 static bool db_open(void)
 {
-    if (db.count)
-        return true;
+    if (db.count) return true;
     ui_splash("Reading the remote list (irdb.dat)...");
     custom_template();
     IR_DbAdd(&db, APP_DIR "/irdb.dat");
     IR_DbAdd(&db, APP_DIR "/irdb_custom.xml");
     input_flush();
-    if (db.count)
-        return true;
-    app_redraw();                       /* the box sits over the drive list, not the splash */
+    if (db.count) return true;
+    app_redraw(); /* the box sits over the drive list, not the splash */
     ui_message("NO REMOTE LIST", C_YELLOW,
                "irdb.dat was not found in " APP_DIR "/. It comes in the release zip next to the app: copy it "
                "there.");
@@ -386,8 +423,7 @@ static void pretty(char *out, size_t size, const char *s)
 {
     snprintf(out, size, "%s", s);
     for (char *c = out; *c; c++)
-        if (*c == '_')
-            *c = ' ';
+        if (*c == '_') *c = ' ';
 }
 
 static int by_name(const void *a, const void *b)
@@ -410,7 +446,8 @@ static int search_device(void)
     char words[48], *w[8];
     int nw = 0;
     snprintf(words, sizeof(words), "%s", text);
-    for (char *t = strtok(words, " "); t && nw < 8; t = strtok(NULL, " ")) w[nw++] = t;
+    for (char *t = strtok(words, " "); t && nw < 8; t = strtok(NULL, " "))
+        w[nw++] = t;
     enum { FOUND_MAX = 1000 };
     int *idx = malloc(FOUND_MAX * sizeof *idx);
     char (*dl)[112] = malloc(FOUND_MAX * sizeof *dl);
@@ -419,7 +456,8 @@ static int search_device(void)
     for (size_t i = 0; idx && dl && di && i < db.count && nd < FOUND_MAX; i++) {
         const ir_db_device *d = &db.devices[i];
         int k = 0;
-        while (k < nw && (has_text(d->manufacturer, w[k]) || has_text(d->name, w[k]) || has_text(d->category, w[k]))) k++;
+        while (k < nw && (has_text(d->manufacturer, w[k]) || has_text(d->name, w[k]) || has_text(d->category, w[k])))
+            k++;
         if (k < nw) continue;
         char cat[40];
         pretty(cat, sizeof cat, d->category);
@@ -446,15 +484,13 @@ static int pick_device(void)
 {
     for (;;) {
         const char **cats = malloc((db.count + 1) * sizeof *cats);
-        if (!cats)
-            return -1;
+        if (!cats) return -1;
         int nc = 0;
         for (size_t i = 0; i < db.count; i++) {
             int k = 0;
             while (k < nc && cats[k] != db.devices[i].category)
                 k++;
-            if (k == nc)
-                cats[nc++] = db.devices[i].category;
+            if (k == nc) cats[nc++] = db.devices[i].category;
         }
         qsort(cats, nc, sizeof *cats, by_name);
         char (*labels)[64] = malloc((nc + 1) * sizeof *labels);
@@ -477,23 +513,20 @@ static int pick_device(void)
             if (pick >= 0) return pick;
             continue;
         }
-        if (!cat)
-            return -1;
+        if (!cat) return -1;
 
         for (;;) {
             /* manufacturers that make one */
             const char **makers = malloc(db.count * sizeof *makers);
             int nm = 0;
             for (size_t i = 0; makers && i < db.count; i++) {
-                if (db.devices[i].category != cat)
-                    continue;
+                if (db.devices[i].category != cat) continue;
                 if (nm && !strcasecmp(makers[nm - 1], db.devices[i].manufacturer))
-                    continue;                   /* the list is sorted by maker: most repeats are the last one */
+                    continue; /* the list is sorted by maker: most repeats are the last one */
                 int k = 0;
                 while (k < nm && strcasecmp(makers[k], db.devices[i].manufacturer))
                     k++;
-                if (k == nm)
-                    makers[nm++] = db.devices[i].manufacturer;
+                if (k == nm) makers[nm++] = db.devices[i].manufacturer;
             }
             if (!makers || !nm) {
                 free(makers);
@@ -504,8 +537,7 @@ static int pick_device(void)
             int m = ui_menu("MANUFACTURER", makers, NULL, nm, 0);
             const char *maker = m >= 0 ? makers[m] : NULL;
             free(makers);
-            if (!maker)
-                break;
+            if (!maker) break;
 
             /* its devices */
             size_t many = 0;
@@ -517,19 +549,16 @@ static int pick_device(void)
             int nd = 0;
             for (size_t i = 0; idx && dl && di && i < db.count && (size_t)nd < many; i++) {
                 const ir_db_device *d = &db.devices[i];
-                if (d->category != cat || strcasecmp(d->manufacturer, maker))
-                    continue;
+                if (d->category != cat || strcasecmp(d->manufacturer, maker)) continue;
                 snprintf(dl[nd], sizeof dl[nd], "%s  (%u buttons)", d->name, (unsigned)d->buttons);
                 di[nd] = dl[nd];
                 idx[nd++] = (int)i;
             }
-            if (nd)
-                app_redraw();
+            if (nd) app_redraw();
             int d = nd ? ui_menu(maker, di, NULL, nd, 0) : -1;
             int pick = d >= 0 ? idx[d] : -1;
             free(idx), free(dl), free(di);
-            if (pick >= 0)
-                return pick;
+            if (pick >= 0) return pick;
         }
     }
 }
@@ -552,8 +581,7 @@ static void signal_label(const ir_remote *r, size_t i, char *out, size_t size)
 static const ir_signal *find_signal(const ir_remote *r, const char *label)
 {
     for (size_t i = 0; i < r->count; i++)
-        if (!strcmp(r->signals[i].name, label))
-            return &r->signals[i];
+        if (!strcmp(r->signals[i].name, label)) return &r->signals[i];
     const char *p = strrchr(label, '(');
     int k = p && p > label && p[-1] == ' ' ? atoi(p + 1) : 0;
     size_t len = p ? (size_t)(p - 1 - label) : 0;
@@ -572,22 +600,19 @@ static void send(const ir_remote *r, const char *name, bool repeat, char *status
     }
     sfx_cancel(); /* nothing else plays while the code goes out */
     int ret = repeat ? IR_SendRepeat(s) : IR_Send(s);
-    if (!repeat)
-        snprintf(status, size, ret ? "Could not send %s" : "Sent %s", name);
+    if (!repeat) snprintf(status, size, ret ? "Could not send %s" : "Sent %s", name);
 }
 
 /* `pulses` short buzzes on device `dev` (and a flash of the disc slot light), for knowing without looking. */
 static void buzz(int dev, int pulses, int on_ms)
 {
     for (int i = 0; i < pulses; i++) {
-        if (dev >= 0)
-            INPUT_DeviceRumble(dev, true);
+        if (dev >= 0) INPUT_DeviceRumble(dev, true);
 #ifndef __WIIU__
         wiilight_pulse();
 #endif
         usleep(on_ms * 1000);
-        if (dev >= 0)
-            INPUT_DeviceRumble(dev, false);
+        if (dev >= 0) INPUT_DeviceRumble(dev, false);
         usleep(160000);
     }
 }
@@ -595,20 +620,17 @@ static void buzz(int dev, int pulses, int on_ms)
 /* Each device's buttons as of the last INPUT_Update, and which are new since the call before. */
 static u32 prev_raw[KEYS], prev_ext[KEYS];
 
-static void read_devices(void (*each)(int index, const input_device *d, u32 new_raw, u32 new_ext, void *ctx),
-                         void *ctx)
+static void read_devices(void (*each)(int index, const input_device *d, u32 new_raw, u32 new_ext, void *ctx), void *ctx)
 {
     int n = INPUT_DeviceCount();
     for (int i = 0; i < n; i++) {
         input_device d;
-        if (!INPUT_DeviceGet(i, &d))
-            continue;
+        if (!INPUT_DeviceGet(i, &d)) continue;
         int key = (d.kind & 7) * 8 + (d.port & 7);
         u32 new_raw = d.raw & ~prev_raw[key], new_ext = d.raw_ext & ~prev_ext[key];
         prev_raw[key] = d.raw;
         prev_ext[key] = d.raw_ext;
-        if (each)
-            each(i, &d, new_raw, new_ext, ctx);
+        if (each) each(i, &d, new_raw, new_ext, ctx);
     }
 }
 
@@ -623,22 +645,19 @@ static void learn_each(int index, const input_device *d, u32 new_raw, u32 new_ex
 {
     (void)index;
     learn_ctx *l = ctx;
-    if (l->got)
-        return;
+    if (l->got) return;
     u32 bit = bindable(d->kind, false, NULL, new_raw);
     bool ext = false;
     if (!bit && d->raw_ext) {
         bit = bindable(d->kind, true, d->name, new_ext);
         ext = bit != 0;
     }
-    if (!bit)
-        return;
+    if (!bit) return;
     memset(l->b, 0, sizeof *l->b);
     l->b->kind = d->kind;
     l->b->ext = ext;
     l->b->bit = bit;
-    if (ext)
-        copy(l->b->ext_name, sizeof l->b->ext_name, d->name);
+    if (ext) copy(l->b->ext_name, sizeof l->b->ext_name, d->name);
     l->got = true;
 }
 
@@ -678,8 +697,7 @@ static bool learn(const char *signal, binding *out)
             read_devices(learn_each, &l);
         }
         /* the button that is HOME (or Start) counts once let go; held, it cancels */
-        if (home && !home_at)
-            home_at = now_ms();
+        if (home && !home_at) home_at = now_ms();
         if (home && now_ms() - home_at > HOLD_TO_LEAVE_MS) {
             input_flush();
             return false;
@@ -705,27 +723,23 @@ typedef struct {
     u64 sent_at;
     char *status;
     size_t status_size;
-    bool home;               /* HOME held: no codes, D-pad changes preset */
-    bool home_new;           /* ...since this frame */
-    int home_bind;           /* the binding of the button that is HOME, sent when it is let go quickly */
+    bool home;     /* HOME held: no codes, D-pad changes preset */
+    bool home_new; /* ...since this frame */
+    int home_bind; /* the binding of the button that is HOME, sent when it is let go quickly */
 } remote_ctx;
 
 static void remote_each(int index, const input_device *d, u32 new_raw, u32 new_ext, void *ctx)
 {
     (void)index;
     remote_ctx *c = ctx;
-    if (!new_raw && !new_ext)
-        return;
+    if (!new_raw && !new_ext) return;
     for (int i = 0; i < c->p->nbinds; i++) {
         const binding *b = &c->p->binds[i];
-        if (b->kind != d->kind)
-            continue;
+        if (b->kind != d->kind) continue;
         bool hit = b->ext ? !strcmp(d->name, b->ext_name) && (new_ext & b->bit) : (new_raw & b->bit) != 0;
-        if (!hit)
-            continue;
+        if (!hit) continue;
         if (c->home) { /* only the button that is HOME, pressed this frame, waits to be let go */
-            if (c->home_new && c->home_bind < 0)
-                c->home_bind = i;
+            if (c->home_new && c->home_bind < 0) c->home_bind = i;
             continue;
         }
         send(c->r, b->signal, false, c->status, c->status_size);
@@ -757,8 +771,7 @@ static bool home_mapped(const preset *p)
         char l[48];
         bind_label(&p->binds[i], l, sizeof l);
         size_t n = strlen(l);
-        if ((n > 5 && !strcmp(l + n - 5, " HOME")) || (n > 6 && !strcmp(l + n - 6, " Start")))
-            return true;
+        if ((n > 5 && !strcmp(l + n - 5, " HOME")) || (n > 6 && !strcmp(l + n - 6, " Start"))) return true;
     }
     return false;
 }
@@ -807,10 +820,8 @@ static void run_remote(void)
         ui_message("IR REMOTE", C_YELLOW, "There is no preset yet: make one with \"New preset\".");
         return;
     }
-    if (!db_open())
-        return;
-    if (current >= npresets)
-        current = 0;
+    if (!db_open()) return;
+    if (current >= npresets) current = 0;
 
     ir_remote r = {0};
     bool loaded = load_remote(&presets[current], &r);
@@ -856,15 +867,14 @@ static void run_remote(void)
             c.p = &presets[current];
             c.sent_bind = -1;
             c.home_bind = -1;
-            snprintf(status, sizeof status, loaded ? "Preset %d: %s" : "Preset %d: its remote is missing",
-                     current + 1, c.p->name);
+            snprintf(status, sizeof status, loaded ? "Preset %d: %s" : "Preset %d: its remote is missing", current + 1,
+                     c.p->name);
             draw_remote(c.p, status);
             /* the controller that asked: one buzz per preset number, or a long one when it cannot be used */
             int who = -1, n = INPUT_DeviceCount();
             for (int i = 0; i < n && who < 0; i++) {
                 input_device d;
-                if (INPUT_DeviceGet(i, &d) && (d.held & WPAD_BUTTON_HOME))
-                    who = i;
+                if (INPUT_DeviceGet(i, &d) && (d.held & WPAD_BUTTON_HOME)) who = i;
             }
             if (loaded)
                 buzz(who, current + 1, 120);
@@ -878,8 +888,7 @@ static void run_remote(void)
         if (home_was && !c.home) {
             if (!home_used) {
                 /* a mapped HOME sends its code when tapped; held longer (or not mapped) it leaves */
-                if (c.home_bind < 0 || now_ms() - home_at >= HOLD_TO_LEAVE_MS)
-                    break;
+                if (c.home_bind < 0 || now_ms() - home_at >= HOLD_TO_LEAVE_MS) break;
                 send(&r, c.p->binds[c.home_bind].signal, false, status, sizeof status);
                 dirty = true;
             }
@@ -925,8 +934,7 @@ static int by_signal_name(const void *a, const void *b)
 
 static void edit_buttons(preset *p)
 {
-    if (!db_open())
-        return;
+    if (!db_open()) return;
     ir_remote r;
     if (!load_remote(p, &r)) {
         ui_message("IR REMOTE", C_RED, "This preset's remote is not in irdb.dat any more.");
@@ -956,8 +964,7 @@ static void edit_buttons(preset *p)
             for (int b = 0; b < p->nbinds; b++)
                 if (!strcmp(p->binds[b].signal, name)) {
                     bind_label(&p->binds[b], one, sizeof one);
-                    if (n++)
-                        strncat(mapped, ", ", sizeof mapped - strlen(mapped) - 1);
+                    if (n++) strncat(mapped, ", ", sizeof mapped - strlen(mapped) - 1);
                     strncat(mapped, one, sizeof mapped - strlen(mapped) - 1);
                 }
             snprintf(labels[k], sizeof labels[k], "%-24.24s %s", name, n ? mapped : "-");
@@ -965,8 +972,7 @@ static void edit_buttons(preset *p)
         }
         app_redraw(); /* nothing left behind from a bigger window before */
         int c = ui_menu_ex(p->name, items, NULL, r.count + 1, sel, "A Choose   B Done");
-        if (c <= 0)
-            break;
+        if (c <= 0) break;
         sel = c;
         const char *name = names[order[c - 1]];
         int has = 0;
@@ -978,8 +984,7 @@ static void edit_buttons(preset *p)
         int a = ui_menu(name, acts, on, 3, 0);
         if (a == 0) {
             binding b;
-            if (!learn(name, &b))
-                continue;
+            if (!learn(name, &b)) continue;
             if (p->nbinds >= MAX_BINDS) {
                 ui_message("IR REMOTE", C_YELLOW, "This preset has as many buttons as it can hold.");
                 continue;
@@ -1019,11 +1024,9 @@ static void new_preset(void)
         ui_message("IR REMOTE", C_YELLOW, "There are 32 presets already: delete one first.");
         return;
     }
-    if (!db_open())
-        return;
+    if (!db_open()) return;
     int d = pick_device();
-    if (d < 0)
-        return;
+    if (d < 0) return;
     preset *p = &presets[npresets];
     memset(p, 0, sizeof *p);
     const ir_db_device *dev = &db.devices[d];
@@ -1077,8 +1080,7 @@ static void preset_menu(int i)
         if (ui_confirm("DELETE PRESET", C_RED, "Delete this preset? Its button mapping is lost.")) {
             memmove(&presets[i], &presets[i + 1], (npresets - i - 1) * sizeof *presets);
             npresets--;
-            if (current >= i && current > 0)
-                current--;
+            if (current >= i && current > 0) current--;
             save_or_warn();
         }
         break;
@@ -1088,14 +1090,15 @@ static void preset_menu(int i)
 /* Several presets at once: A marks one, then "Delete the marked" asks once. */
 static void delete_many(void)
 {
-    bool mark[MAX_PRESETS] = { false };
+    bool mark[MAX_PRESETS] = {false};
     int sel = 0;
     for (;;) {
         const char *items[MAX_PRESETS + 3];
         static char labels[MAX_PRESETS][48];
         char top[48];
         int marked = 0;
-        for (int i = 0; i < npresets; i++) marked += mark[i];
+        for (int i = 0; i < npresets; i++)
+            marked += mark[i];
         snprintf(top, sizeof top, marked ? "Delete the %d marked" : "Delete the marked (none yet)", marked);
         items[0] = top;
         items[1] = marked == npresets ? "Unmark all" : "Mark all";
@@ -1109,16 +1112,24 @@ static void delete_many(void)
         sel = r;
         if (r == 1) {
             bool all = marked != npresets;
-            for (int i = 0; i < npresets; i++) mark[i] = all;
+            for (int i = 0; i < npresets; i++)
+                mark[i] = all;
         } else if (r >= 2) {
             mark[r - 2] = !mark[r - 2];
         } else if (marked) {
             char q[96];
-            snprintf(q, sizeof q, "Delete %d preset%s? Their button mappings are lost.", marked, marked == 1 ? "" : "s");
+            snprintf(q, sizeof q, "Delete %d preset%s? Their button mappings are lost.", marked,
+                     marked == 1 ? "" : "s");
             if (!ui_confirm("DELETE PRESETS", C_RED, q)) continue;
             int k = 0, cur = current;
             for (int i = 0; i < npresets; i++) {
-                if (mark[i]) { if (i < current) cur--; else if (i == current) cur = k; continue; }
+                if (mark[i]) {
+                    if (i < current)
+                        cur--;
+                    else if (i == current)
+                        cur = k;
+                    continue;
+                }
                 presets[k++] = presets[i];
             }
             npresets = k;
@@ -1148,8 +1159,7 @@ static const char HELP[] =
 /* The presets and the remote list only while the IR remote is open. */
 static bool ir_open(void)
 {
-    if (!presets)
-        presets = calloc(MAX_PRESETS, sizeof *presets);
+    if (!presets) presets = calloc(MAX_PRESETS, sizeof *presets);
     if (!presets) {
         ui_message("IR REMOTE", C_RED, "Not enough memory to open the IR remote.");
         return false;
@@ -1167,11 +1177,9 @@ static void ir_close(void)
 
 void irremote_run(bool quick)
 {
-    if (!ir_open())
-        return;
+    if (!ir_open()) return;
     presets_load();
-    if (quick && npresets)
-        run_remote();
+    if (quick && npresets) run_remote();
 
     int sel = 0;
     for (;;) {
@@ -1187,8 +1195,7 @@ void irremote_run(bool quick)
         items[n++] = "Help";
         app_redraw();
         int r = ui_menu_ex("IR REMOTE", items, NULL, n, sel, "A Select   B Back");
-        if (r < 0)
-            break;
+        if (r < 0) break;
         sel = r;
         if (r < npresets)
             preset_menu(r);
@@ -1215,8 +1222,7 @@ void irremote_autotest(void)
 {
     extern bool ui_test_dump(void);
     FILE *lg = fopen("sd:/gmwtest.log", "a");
-    if (!lg)
-        return;
+    if (!lg) return;
     u64 t0 = now_ms();
     IR_DbFree(&db);
     int added = IR_DbAdd(&db, APP_DIR "/irdb.dat");
@@ -1233,15 +1239,14 @@ void irremote_autotest(void)
             static uint32_t t[4096];
             uint32_t freq;
             float duty;
-            if (!IR_Encode(&r.signals[k], t, 4096, &freq, &duty))
-                unencodable++;
+            if (!IR_Encode(&r.signals[k], t, 4096, &freq, &duty)) unencodable++;
         }
         buttons += r.count;
         IR_FreeRemote(&r);
     }
     u64 t2 = now_ms();
-    fprintf(lg, "irremote db %d devices %u loaded %u buttons %u bad %u unencodable %u index_ms %u load_ms %u\n",
-            added, (unsigned)db.count, (unsigned)loaded, (unsigned)buttons, (unsigned)bad, (unsigned)unencodable,
+    fprintf(lg, "irremote db %d devices %u loaded %u buttons %u bad %u unencodable %u index_ms %u load_ms %u\n", added,
+            (unsigned)db.count, (unsigned)loaded, (unsigned)buttons, (unsigned)bad, (unsigned)unencodable,
             (unsigned)(t1 - t0), (unsigned)(t2 - t1));
 
     u64 s0 = now_ms();
@@ -1262,8 +1267,7 @@ void irremote_autotest(void)
         ir_remote r;
         bool ok = load_remote(&presets[0], &r);
         fprintf(lg, "irremote preset0 %s loaded %d binds %d\n", presets[0].name, ok, presets[0].nbinds);
-        if (ok)
-            IR_FreeRemote(&r);
+        if (ok) IR_FreeRemote(&r);
         current = 0;
         draw_remote(&presets[0], "Sent Power");
         ui_test_dump();
