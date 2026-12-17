@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <stdbool.h>
+#include <time.h>
 #include <gccore.h>
 
 /* One flat namespace for every storage device:
@@ -50,6 +51,7 @@ typedef struct {
     char name[VFS_NAME_MAX];
     bool is_dir;
     u64 size;
+    time_t mtime; /* last modified; 0 when the drive doesn't say */
 } vfs_entry;
 
 typedef struct {
@@ -126,6 +128,8 @@ bool vfs_list(const char *path, vfs_entry **out, int *count);
 bool vfs_list_visible(const char *path, vfs_entry **out, int *count);
 bool vfs_is_hidden_name(const char *name);
 bool vfs_stat(const char *path, bool *is_dir, u64 *size);
+/* When a file or folder was last modified (FAT, NTFS, ext drives); false where the drive keeps no date. */
+bool vfs_mtime(const char *path, time_t *t);
 bool vfs_exists(const char *path);
 bool vfs_mkdir(const char *path);
 bool vfs_remove(const char *path, bool is_dir); /* empty dirs only */

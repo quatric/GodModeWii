@@ -440,6 +440,36 @@ static void start_stream(sess_t *s)
     s->ts = s->op == OP_RETR ? T_SEND_FILE : T_SEND_LIST;
 }
 
+/* A file's date the way ls writes it: "Mar 05 14:02" within the last six months, "Mar 05  2019" before that. Files
+ * that carry no date keep the old fixed one. Times are as the drive stores them (the Wii has no time zone). */
+static void ls_date(time_t t, char *out, size_t n)
+{
+    static const char *const mon[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    struct tm tm;
+    time_t now = time(NULL);
+    if (t <= 0 || !gmtime_r(&t, &tm)) {
+        snprintf(out, n, "Jan 01  2000");
+        return;
+    }
+    if (now >= 1000000000 && t <= now + 3600 && now - t < 182 * 24 * 3600)
+        snprintf(out, n, "%s %02d %02d:%02d", mon[tm.tm_mon], tm.tm_mday, tm.tm_hour, tm.tm_min);
+    else
+        snprintf(out, n, "%s %02d  %04d", mon[tm.tm_mon], tm.tm_mday, tm.tm_year + 1900);
+}
+
+/* the YYYYMMDDHHMMSS of MLSD's modify fact and MDTM */
+static void mlsx_time(time_t t, char *out, size_t n)
+{
+    struct tm tm;
+    if (t <= 0 || !gmtime_r(&t, &tm)) {
+        snprintf(out, n, "20000101000000");
+        return;
+    }
+    snprintf(out, n, "%04d%02d%02d%02d%02d%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min,
+             tm.tm_sec);
+}
+
 static int fill_list(sess_t *s)
 {
     s->blen = s->bpos = 0;
@@ -449,15 +479,20 @@ static int fill_list(sess_t *s)
         int n;
         if (s->op == OP_NLST)
             n = snprintf(dst, 400, "%s\r\n", e->name);
-        else if (s->op == OP_MLSD)
-            n = snprintf(dst, 400, "type=%s;size=%llu;modify=20000101000000;perm=%s; %s\r\n",
-                         e->is_dir ? "dir" : "file", (unsigned long long)e->size,
+        else if (s->op == OP_MLSD) {
+            char ts[16];
+            mlsx_time(e->mtime, ts, sizeof(ts));
+            n = snprintf(dst, 400, "type=%s;size=%llu;modify=%s;perm=%s; %s\r\n", e->is_dir ? "dir" : "file",
+                         (unsigned long long)e->size, ts,
                          e->is_dir ? (s->ro_list ? "el" : "cdeflmp") : (s->ro_list ? "r" : "radfw"), e->name);
-        else
-            n = snprintf(dst, 400, "%s 1 wii wii %llu Jan 01  2000 %s\r\n",
+        } else {
+            char ds[16];
+            ls_date(e->mtime, ds, sizeof(ds));
+            n = snprintf(dst, 400, "%s 1 wii wii %llu %s %s\r\n",
                          e->is_dir ? (s->ro_list ? "dr-xr-xr-x" : "drwxr-xr-x")
                                    : (s->ro_list ? "-r--r--r--" : "-rw-r--r--"),
-                         (unsigned long long)e->size, e->name);
+                         (unsigned long long)e->size, ds, e->name);
+        }
         if (n > 0) s->blen += n > 399 ? 399 : n;
     }
     return s->blen;
@@ -898,6 +933,7 @@ static void run_command(sess_t *s, char *line)
     if (!strcmp(cmd, "FEAT")) {
         reply(s, "211-Features:");
         reply(s, " SIZE");
+        reply(s, " MDTM");
         reply(s, " REST STREAM");
         reply(s, " MLST type*;size*;modify*;perm*;");
         reply(s, " UTF8");
@@ -1060,7 +1096,15 @@ static void run_command(sess_t *s, char *line)
     }
 
     if (!strcmp(cmd, "MDTM")) {
-        reply(s, "550 Not available");
+        time_t mt;
+        if (*arg && canon(s->cwd, arg, v, sizeof(v)) && to_real(v, real, sizeof(real), &dev) && dev >= 0 &&
+            vfs_mtime(real, &mt)) {
+            char ts[16];
+            mlsx_time(mt, ts, sizeof(ts));
+            reply(s, "213 %s", ts);
+        } else {
+            reply(s, "550 Not available");
+        }
         return;
     }
 

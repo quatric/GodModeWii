@@ -36,6 +36,7 @@
 #include "vfs.h"
 #include "ui.h"
 #include "input.h"
+#include "pointer.h"
 #include "md5.h"
 #include "sha1.h"
 #include "iospatch.h"
@@ -511,6 +512,8 @@ typedef struct {
 static u8 seg[SPIRAL_N]; /* 0 unread, 1 good, 2 unconfirmed, 3 bad */
 static short seg_x[SPIRAL_N], seg_y[SPIRAL_N];
 static bool spiral_on = true, spiral_ready;
+static bool dump_over;           /* the dump has ended and the screen is only being looked at */
+static u64 last_began, last_now; /* when the dump began and when it was last drawn, for the rate line */
 
 static void spiral_layout(int cx, int cy, int r0, int r1)
 {
@@ -564,16 +567,23 @@ static void spiral_draw(void)
 
 static void progress(u32 done, u64 began)
 {
-    u64 ms = ticks_to_millisecs(gettime()) - began;
+    last_began = began;
+    if (!dump_over) last_now = ticks_to_millisecs(gettime()); /* the rate stops with the dump */
+    u64 ms = last_now - began;
     u64 rate = ms ? (u64)done * SEC * 1000 / ms : 0;
     u32 eta = rate ? (u32)((u64)(S.sectors - done) * SEC / rate) : 0;
     char l1[96], l2[96];
     u32 pm = S.sectors ? (u32)((u64)done * 1000 / S.sectors) : 0; /* per mille: 42.5% */
-    snprintf(l1, sizeof(l1), "%u.%u%%   %u / %u MB   %u.%u MB/s   %u:%02u left   (hold B to stop)", (unsigned)(pm / 10),
+    snprintf(l1, sizeof(l1), "%u.%u%%   %u / %u MB   %u.%u MB/s   %u:%02u left   (%s)", (unsigned)(pm / 10),
              (unsigned)(pm % 10), (unsigned)((u64)done * SEC >> 20), (unsigned)((u64)S.sectors * SEC >> 20),
-             (unsigned)(rate >> 20), (unsigned)((rate % (1 << 20)) * 10 >> 20), eta / 60, eta % 60);
-    snprintf(l2, sizeof(l2), "unreadable sectors: %u   retries: %d (+/-)   (1: %s the spiral)", (unsigned)bad_secs,
-             retries, spiral_on ? "hide" : "show");
+             (unsigned)(rate >> 20), (unsigned)((rate % (1 << 20)) * 10 >> 20), eta / 60, eta % 60,
+             dump_over ? "A: back to the menu" : "hold B to stop");
+    if (dump_over)
+        snprintf(l2, sizeof(l2), "unreadable sectors: %u   (1: %s the spiral)", (unsigned)bad_secs,
+                 spiral_on ? "hide" : "show");
+    else
+        snprintf(l2, sizeof(l2), "unreadable sectors: %u   retries: %d (+/-)   (1: %s the spiral)", (unsigned)bad_secs,
+                 retries, spiral_on ? "hide" : "show");
 
     int r = ui_rows() / 2 + 1, cols = ui_cols();
     if (spiral_on) {
@@ -607,6 +617,26 @@ static void progress(u32 done, u64 began)
                  l3);
     }
     if (spiral_on) spiral_draw();
+}
+
+/* After a dump the result box is answered with A and the spiral as it ended is left on the screen to look at (1 hides
+ * it); a second A goes back to the menu. */
+static void spiral_hold(u32 done)
+{
+    if (!spiral_ready || !S.sectors) return;
+    dump_over = true;
+    ui_clear();
+    progress(done, last_began);
+    for (;;) {
+        u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
+        if (p & (WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
+        if (p & WPAD_BUTTON_1) {
+            spiral_on = !spiral_on;
+            ui_clear();
+            progress(done, last_began);
+        }
+    }
+    dump_over = false;
 }
 
 /* off: a DVD-Video is dumped raw, scrambled, like CleanRip (ARccOS discs can stall libdvdcss) */
@@ -1199,6 +1229,7 @@ void discdump_run_preset(const dump_preset_t *p)
                    good || finished ? SFX_DONE
                    : r.wfail        ? SFX_ERROR
                                     : SFX_BONK);
+    spiral_hold(r.secs_done);
     if (good) {
         redump_verify_offer(S.kind, bytes, r.sha1, g_devs[dev].root);
         burn_offer(o.part_size ? (snprintf(msg, sizeof(msg), "%s.part0.iso", o.base), msg) : o.path);

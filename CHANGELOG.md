@@ -6,6 +6,8 @@
 - Exit: the Unmounting... screen names the stage it is on (network, drives, controllers, starting the Homebrew Channel), so a hang on leaving shows where it stopped.
 - About / Credits: the crawl glides up smoothly instead of jumping a line at a time, and is laid out as in the approved mockup: the cyan GodModeWii logo first, each credit's name with what it's for in cyan below it, on a black background. Paused shows in the title, and 2 says Resume.
 - Install the original Homebrew Channel: FIX94's 1.1.4 always goes in as its own channel (OHBC). It was put in place of an installed LULZ channel under that ID, but its apps go back to OHBC when they exit, so on a Wii without OHBC every exit to the Homebrew Channel hung (in other apps too). HBC Reborn likewise installs only as LULZ or OHBC, the IDs its WADs are built for.
+- Disc dump: when it ends, A closes the result box and the spiral as it ended stays on the screen to look at (1 hides it); a second A goes back to the menu.
+- FTP: listings (LIST and MLSD) and MDTM give each file's real modified date instead of 1 January 2000, so clients that mirror by timestamp (wget --mirror, rsync-style tools) skip files that haven't changed.
 
 ## 0.24.0
 

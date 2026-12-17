@@ -1409,6 +1409,7 @@ bool vfs_list(const char *path, vfs_entry **out, int *count)
             if (vfs_join(child, sizeof(child), path, de->d_name) && stat(child, &st) == 0) {
                 e->is_dir = S_ISDIR(st.st_mode);
                 e->size = e->is_dir ? 0 : (u64)st.st_size;
+                e->mtime = st.st_mtime;
             }
             n++;
         }
@@ -1483,6 +1484,16 @@ bool vfs_stat(const char *path, bool *is_dir, u64 *size)
     if (stat(path, &st) != 0) return false;
     if (is_dir) *is_dir = S_ISDIR(st.st_mode);
     if (size) *size = S_ISDIR(st.st_mode) ? 0 : (u64)st.st_size;
+    return true;
+}
+
+bool vfs_mtime(const char *path, time_t *t)
+{
+    int dev = vfs_dev_of(path);
+    if (dev < 0 || !g_devs[dev].mounted || dev == DEV_NAND || vfs_is_virtual(dev) || arcfs_is_path(path)) return false;
+    struct stat st;
+    if (stat(path, &st) != 0 || st.st_mtime <= 0) return false;
+    *t = st.st_mtime;
     return true;
 }
 
