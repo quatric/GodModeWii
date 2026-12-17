@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.24.1
 
 - Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
 - Exit: the Unmounting... screen names the stage it is on (network, drives, controllers, starting the Homebrew Channel), so a hang on leaving shows where it stopped.
