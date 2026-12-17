@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
+
 ## 0.24.0
 
 - WiiLink installer: the warning boxes are drawn over the drive list, so the Console menu and the channel list don't show around them.
