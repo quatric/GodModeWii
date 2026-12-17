@@ -7,11 +7,23 @@ Every sound becomes 48 kHz stereo signed 16-bit big-endian (what ASND mixes, so 
 sfx.bin: "SFX0", u32 count, count * { u32 offset, u32 bytes }, then the sounds, each 32-byte aligned.
 The order is the SFX_* enum in source/sfx.h.
 """
+
 import struct, sys, wave
 
-NAMES = ["snd_click", "snd_open", "snd_notify", "snd_poweroff", "snd_movepage", "snd_longtap",
-         "snd_memoerase", "snd_memopendown", "snd_memoundo", "opening"]
+NAMES = [
+    "snd_click",
+    "snd_open",
+    "snd_notify",
+    "snd_poweroff",
+    "snd_movepage",
+    "snd_longtap",
+    "snd_memoerase",
+    "snd_memopendown",
+    "snd_memoundo",
+    "opening",
+]
 OUT_RATE = 48000
+
 
 def load(path):
     w = wave.open(path, "rb")
@@ -23,6 +35,7 @@ def load(path):
         fr = [[s[0], s[0]] for s in fr]
     return fr, rate
 
+
 def resample(fr, rate):
     n = len(fr) * OUT_RATE // rate
     out = []
@@ -33,6 +46,7 @@ def resample(fr, rate):
         t = pos - a
         out.append([int(fr[a][c] * (1 - t) + fr[b][c] * t) for c in (0, 1)])
     return out
+
 
 def main():
     src, dst = sys.argv[1], sys.argv[2]
@@ -51,5 +65,6 @@ def main():
     data += b"\0" * (off - len(data)) + body
     open(dst, "wb").write(data)
     print(dst, len(data), "bytes")
+
 
 main()
