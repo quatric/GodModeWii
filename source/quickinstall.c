@@ -35,6 +35,7 @@ static const qapp_t APPS[] = {
     {"SysCheck ModMii Edition", "SysCheckME", "Checks the console's IOS and system titles."},
     {"InspectMii", "InspectMii", "Shows what's installed on the console."},
     {"Settings Editor GUI", "Settings-Editor-GUI", "Edits the Wii's settings files."},
+    {"RiftWii", "RiftWii", "A USB loader and Riivolution replacement for the Wii."},
 };
 #define NAPPS    ((int)(sizeof(APPS) / sizeof(APPS[0])))
 #define CATALOG  "https://hbb1.oscwii.org/api/v4/contents"
