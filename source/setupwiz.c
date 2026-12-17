@@ -45,8 +45,8 @@ static const struct {
                   "Channel and others) from Nintendo's update server. You pick which.",
                   true},
     [ST_HBC] = {"Install a Homebrew Channel",
-                "HBC Reborn (the latest, from GitHub) or the original open-source Homebrew Channel (FIX94's 1.1.4-1), "
-                "in place of the one installed now.",
+                "HBC Reborn (the latest, from GitHub, updating the one installed now) or the original open-source "
+                "Homebrew Channel (FIX94's 1.1.4-1, as its own channel, OHBC).",
                 true},
     [ST_WIILINK] = {"Install WiiLink",
                     "WiiLink's channels, made like the WiiLink Patcher makes them (not affiliated with WiiLink), then "
