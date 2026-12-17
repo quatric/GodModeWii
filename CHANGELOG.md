@@ -9,8 +9,14 @@
 - Image viewer and music player: holding the left stick pans a big picture or scrubs through a song, as holding the D-pad does.
 - 3D model viewer: the keys take two lines, so the sticks fit: D-Pad/R stick/Point+A drag Rotate, L stick Move, +/- Zoom; then A Shading, 1 Next, 2 Anim or Info, B Close.
 - Controller test: each controller shows its own buttons (a GameCube pad's A B X Y Z L R Start, a Classic Controller's, a Nunchuk's Z and C on their own row); controllers without a table still show the Wii Remote buttons they work as.
-- Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
 - Console > Controller battery levels: the HOME Menu's four bars beside each Wii Remote, and the Balance Board when one is connected.
+
+## 0.24.1
+
+- Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
+- Exit: the Unmounting... screen names the stage it is on (network, drives, controllers, starting the Homebrew Channel), so a hang on leaving shows where it stopped.
+- About / Credits: the crawl glides up smoothly instead of jumping a line at a time, and is laid out as in the approved mockup: the cyan GodModeWii logo first, each credit's name with what it's for in cyan below it, on a black background. Paused shows in the title, and 2 says Resume.
+- Install the original Homebrew Channel: FIX94's 1.1.4 always goes in as its own channel (OHBC). It was put in place of an installed LULZ channel under that ID, but its apps go back to OHBC when they exit, so on a Wii without OHBC every exit to the Homebrew Channel hung (in other apps too). HBC Reborn likewise installs only as LULZ or OHBC, the IDs its WADs are built for.
 
 ## 0.24.0
 

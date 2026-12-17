@@ -39,8 +39,12 @@ void ui_message(const char *title, int color, const char *text);
 void ui_message_sfx(const char *title, int color, const char *text, int sfx);
 /* Several pages of text; L / R (or - / +) flip between them, A closes. */
 void ui_message_pages(const char *title, int color, const char *const *pages, int n);
-/* Text crawling up through one window, like the Homebrew Channel's credits: A held is faster, 2 pauses, B closes.
- * True when `code` was entered as it ran. */
+/* The logo, then `text` crawling up through one window, like the Homebrew Channel's credits: A held is faster,
+ * 2 pauses, B closes. A line starting with CRAWL_CYAN or CRAWL_YELLOW is in that color. True when `code` was entered.
+ */
+#define CRAWL_CYAN   '\x01'
+#define CRAWL_YELLOW '\x02'
+
 bool ui_crawl_code(const char *title, int color, const char *text, const u32 *code, int code_n);
 /* The same, and true (closed) once the button sequence code[] has been entered on the last page. */
 bool ui_message_pages_code(const char *title, int color, const char *const *pages, int n, const u32 *code, int code_n);

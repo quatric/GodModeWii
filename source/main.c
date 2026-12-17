@@ -97,6 +97,7 @@ static void exit_to_loader(void)
     static const u64 hbc[] = {0x000100014F484243ll, 0x000100014C554C5All, 0x00010001AF1BF516ll, 0x000100014A4F4449ll,
                               0x0001000148415858ll};
     if (!memcmp((const void *)0x80001804, "STUBHAXX", 8)) exit(0);
+    ui_splash_status("Starting the Homebrew Channel...");
     WII_Initialize();
     for (size_t i = 0; i < sizeof(hbc) / sizeof(hbc[0]); i++)
         WII_LaunchTitle(hbc[i]);
@@ -621,8 +622,12 @@ int main(int argc, char **argv)
         }
         ui_splash("Unmounting...");
     }
+    /* Each stage names itself, so a hang on a real Wii says where it stopped. */
+    ui_splash_status("Unmounting... (network)");
     ftp_net_shutdown();
+    ui_splash_status("Unmounting... (drives)");
     vfs_shutdown();
+    ui_splash_status("Unmounting... (controllers)");
     input_shutdown();
 
     switch (mode) {
