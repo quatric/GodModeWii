@@ -1,5 +1,5 @@
 /*
- * Quick install of a few well-known homebrew apps from the Open Shop Channel catalog: the app's zip is downloaded,
+ * Quick install of a few well-known homebrew apps from the Open Shop Channel catalog or a GitHub release: the app's zip is downloaded,
  * checked against the MD5 the catalog lists for it, and unpacked onto the SD card or a USB drive. Nothing is bundled.
  */
 #include <stdio.h>
@@ -22,7 +22,7 @@
 extern int hbc_pick_drive(void);
 
 typedef struct {
-    const char *name, *slug, *about;
+    const char *name, *slug, *about, *repo; /* repo: a GitHub "owner/name", for an app not on the catalog */
 } qapp_t;
 
 /* From the Open Shop Channel catalog (hbb1.oscwii.org): its zip and the MD5 it lists for it. */
@@ -35,7 +35,7 @@ static const qapp_t APPS[] = {
     {"SysCheck ModMii Edition", "SysCheckME", "Checks the console's IOS and system titles."},
     {"InspectMii", "InspectMii", "Shows what's installed on the console."},
     {"Settings Editor GUI", "Settings-Editor-GUI", "Edits the Wii's settings files."},
-    {"RiftWii", "RiftWii", "A USB loader and Riivolution replacement for the Wii."},
+    {"RiftWii", NULL, "A USB loader and Riivolution replacement for the Wii.", "KakarottoCake/RiftWii"},
 };
 #define NAPPS    ((int)(sizeof(APPS) / sizeof(APPS[0])))
 #define CATALOG  "https://hbb1.oscwii.org/api/v4/contents"
@@ -115,11 +115,17 @@ static void say(const char *title, int color, const char *text)
 }
 
 /* The catalog, after bringing the network up; NULL (and a message said) when it couldn't be fetched. */
-static char *qi_catalog(const char *T)
+static bool qi_net(void)
 {
     ui_splash("Connecting...");
-    if (!ftp_net_start()) return NULL;
+    if (!ftp_net_start()) return false;
     WIIUPDATE_Wait(15000);
+    return true;
+}
+
+static char *qi_catalog(const char *T)
+{
+    if (!qi_net()) return NULL;
     ui_splash("Asking the Open Shop Channel for its app list...");
     char *json = NULL;
     if (net_get_retry(CATALOG, "application/json", &json, NULL, 1u << 20, NULL, NULL) < 0) {
@@ -146,8 +152,57 @@ static bool qi_entry(const char *e, char *url, size_t un, u8 sum[16], char *ver,
     return found;
 }
 
-/* Downloads, checks and unpacks one app onto the drive; says what went wrong. The number of files written, or -1. */
-static int qi_unpack(const char *T, const char *name, const char *url, const u8 sum[16], int dev)
+/* The latest release of a GitHub repo: its tag, and the zip whose name starts with prefix, with its url and the SHA-256
+ * GitHub lists for it. False (and a message said) when there is no such zip or the release can't be read. */
+static bool gh_zip(const char *T, const char *repo, const char *prefix, char *tag, size_t tn, char *url, size_t un,
+                   u8 sum[32])
+{
+    char api[160];
+    char *json = NULL;
+    snprintf(api, sizeof(api), "https://api.github.com/repos/%s/releases/latest", repo);
+    ui_splash("Asking GitHub for the latest release...");
+    if (net_get_retry(api, "application/vnd.github+json", &json, NULL, 512u << 10, NULL, NULL) < 0) {
+        say(T, C_RED, "Couldn't get the latest release from GitHub. Is the network up?");
+        return false;
+    }
+    json_str(json, "tag_name", tag, tn);
+    bool found = false;
+    const char *p = json;
+    while (!found && (p = strstr(p, "\"browser_download_url\""))) {
+        char burl[300] = "";
+        json_str(p, "browser_download_url", burl, sizeof(burl));
+        p++;
+        const char *sl = strrchr(burl, '/');
+        size_t nl = sl ? strlen(sl + 1) : 0;
+        if (!sl || strncasecmp(sl + 1, prefix, strlen(prefix)) || nl < 4 || strcasecmp(sl + 1 + nl - 4, ".zip") ||
+            strncmp(burl, "https://", 8))
+            continue;
+        /* the asset's "digest" sits between its name and its download URL */
+        char hex[80] = "";
+        const char *q = strstr(json, sl + 1);
+        const char *dg = q ? strstr(q, "\"digest\"") : NULL;
+        const char *end = q ? strstr(q, "\"browser_download_url\"") : NULL;
+        if (!dg || !end || dg > end || !json_str(dg, "digest", hex, sizeof(hex)) || strncmp(hex, "sha256:", 7) ||
+            strlen(hex + 7) != 64)
+            continue;
+        for (int i = 0; i < 32; i++) {
+            unsigned v = 0;
+            sscanf(hex + 7 + i * 2, "%2x", &v);
+            sum[i] = (u8)v;
+        }
+        snprintf(url, un, "%s", burl);
+        found = true;
+    }
+    free(json);
+    if (!found) say(T, C_RED, "The latest GitHub release has no zip with a SHA-256 checksum, so nothing was installed.");
+    return found;
+}
+
+/* Downloads, checks and unpacks one app onto the drive; says what went wrong. The number of files written, or -1.
+ * sl is the sum's length (16 for MD5, 32 for SHA-256). strip, when set, is the folder of the zip that maps onto the
+ * drive's root ("sd-card/"); other entries are left out. */
+static int qi_unpack(const char *T, const char *name, const char *url, const u8 *sum, size_t sl, const char *strip,
+                     int dev)
 {
     char *zip = NULL;
     size_t zl = 0;
@@ -156,12 +211,14 @@ static int qi_unpack(const char *T, const char *name, const char *url, const u8 
             input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the zip.");
         return -1;
     }
-    u8 got[16];
-    md5(zip, zl, got);
-    if (memcmp(got, sum, 16)) {
+    u8 got[32];
+    if (sl == 32)
+        WIIUPDATE_Sha256((u8 *)zip, zl, got);
+    else
+        md5(zip, zl, got);
+    if (memcmp(got, sum, sl)) {
         free(zip);
-        say(T, C_RED,
-            "The download doesn't match the checksum the Open Shop Channel lists for it, so nothing was installed.");
+        say(T, C_RED, "The download doesn't match the checksum its host lists for it, so nothing was installed.");
         return -1;
     }
     archive_t *za = archive_open_memory((uint8_t *)zip, zl, "app.zip"); /* owns zip from here */
@@ -178,10 +235,15 @@ static int qi_unpack(const char *T, const char *name, const char *url, const u8 
         if (n->is_dir || !node_path(za, i, rel, sizeof(rel))) continue;
         /* a relative path with no way out of the drive */
         if (rel[0] == '/' || strstr(rel, "..") || n->size > FILE_MAX) continue;
-        ui_splash(rel);
-        make_dirs(root, rel);
+        const char *dst = rel;
+        if (strip) {
+            if (strncmp(rel, strip, strlen(strip))) continue;
+            dst = rel + strlen(strip);
+        }
+        ui_splash(dst);
+        make_dirs(root, dst);
         char path[VFS_PATH_MAX];
-        snprintf(path, sizeof(path), "%s%s", root, rel);
+        snprintf(path, sizeof(path), "%s%s", root, dst);
         u8 *buf = n->size ? malloc(n->size) : NULL;
         vfs_file f;
         bool ok = (!n->size || (buf && za->read(za, n, 0, buf, (u32)n->size) == (int32_t)n->size)) &&
@@ -224,29 +286,47 @@ void quickinstall_run(void)
         return;
     }
 
-    char *json = qi_catalog(T);
-    if (!json) return;
+    char url[300] = "", ver[40] = "";
+    u8 sum[32];
+    size_t sl;
+    const char *strip = NULL;
+    if (app->repo) {
+        /* a GitHub release: its zip's folders for the SD card or USB drive map onto the drive's root */
+        if (!qi_net()) {
+            say(T, C_RED, "Couldn't bring the network up, so nothing was installed.");
+            return;
+        }
+        if (!gh_zip(T, app->repo, "riftwii-", ver, sizeof(ver), url, sizeof(url), sum)) return;
+        sl = 32;
+        strip = dev == DEV_SD ? "sd-card/" : "usb-drive/";
+    } else {
+        char *json = qi_catalog(T);
+        if (!json) return;
 
-    /* the app's entry: "slug":"<slug>", then its archive's url and MD5 */
-    char key[80], url[300] = "", ver[40] = "";
-    u8 sum[16];
-    snprintf(key, sizeof(key), "\"slug\":\"%s\"", app->slug);
-    bool found = qi_entry(strstr(json, key), url, sizeof(url), sum, ver, sizeof(ver));
-    free(json);
-    if (!found) {
-        say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for this app, so nothing was installed.");
-        return;
+        /* the app's entry: "slug":"<slug>", then its archive's url and MD5 */
+        char key[80];
+        u8 md[16];
+        snprintf(key, sizeof(key), "\"slug\":\"%s\"", app->slug);
+        bool found = qi_entry(strstr(json, key), url, sizeof(url), md, ver, sizeof(ver));
+        free(json);
+        if (!found) {
+            say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for this app, so nothing was installed.");
+            return;
+        }
+        memcpy(sum, md, 16);
+        sl = 16;
     }
 
-    char q[420];
+    char q[600];
     snprintf(q, sizeof(q),
-             "Install %s %s?\n\n%s It is downloaded from the Open Shop Channel, checked against the "
-             "MD5 it lists, and unpacked onto the %s. Files of an older copy are overwritten.",
-             app->name, ver, app->about, dev == DEV_SD ? "SD card" : "USB drive");
+             "Install %s %s?\n\n%s It is downloaded from %s, checked against the %s it lists, and unpacked onto the %s. "
+             "Files of an older copy are overwritten.",
+             app->name, ver, app->about, app->repo ? "GitHub" : "the Open Shop Channel", sl == 32 ? "SHA-256" : "MD5",
+             dev == DEV_SD ? "SD card" : "USB drive");
     app_redraw();
     if (!ui_confirm(T, C_YELLOW, q)) return;
 
-    int files = qi_unpack(T, app->name, url, sum, dev);
+    int files = qi_unpack(T, app->name, url, sum, sl, strip, dev);
     if (files > 0) {
         char msg[200];
         snprintf(msg, sizeof(msg), "%s %s is installed: %d files.", app->name, ver, files);
@@ -278,7 +358,7 @@ bool quickinstall_priiloader(char *dol, size_t n)
         say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for Priiloader, so nothing was downloaded.");
         return false;
     }
-    if (qi_unpack(T, "Priiloader", url, sum, dev) <= 0) return false;
+    if (qi_unpack(T, "Priiloader", url, sum, 16, NULL, dev) <= 0) return false;
 
     const char *root = g_devs[dev].root;
     static const char *const progs[] = {"apps/priiloader/boot.dol", "apps/priiloader/boot.elf"};
@@ -408,7 +488,7 @@ void quickinstall_wiilink_apps(void)
             say(T, C_RED, m);
             continue;
         }
-        int files = qi_unpack(T, names[i], url, sum, dev);
+        int files = qi_unpack(T, names[i], url, sum, 16, NULL, dev);
         if (files > 0) {
             ok++;
             if (dl + 80 < sizeof(done))
