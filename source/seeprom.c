@@ -24,11 +24,11 @@
 #define HW_GPIO_OUT (*(vu32 *)0xCD8000E0)
 #define HW_GPIO_IN  (*(vu32 *)0xCD8000E8)
 
-#define EEP_CS   (1u << 10)
-#define EEP_CLK  (1u << 11)
-#define EEP_MOSI (1u << 12)
-#define EEP_MISO (1u << 13)
-#define EEP_MASK (EEP_CS | EEP_CLK | EEP_MOSI | EEP_MISO)
+#define EEP_CS      (1u << 10)
+#define EEP_CLK     (1u << 11)
+#define EEP_MOSI    (1u << 12)
+#define EEP_MISO    (1u << 13)
+#define EEP_MASK    (EEP_CS | EEP_CLK | EEP_MOSI | EEP_MISO)
 
 /* busy-wait ~5 us: usleep() would sleep far longer than a clock phase */
 static inline void tick(void)
@@ -41,8 +41,10 @@ static inline void tick(void)
 static void send_bits(u32 value, int nbits)
 {
     for (int i = nbits - 1; i >= 0; i--) {
-        if ((value >> i) & 1) HW_GPIO_OUT |= EEP_MOSI;
-        else                  HW_GPIO_OUT &= ~EEP_MOSI;
+        if ((value >> i) & 1)
+            HW_GPIO_OUT |= EEP_MOSI;
+        else
+            HW_GPIO_OUT &= ~EEP_MOSI;
         tick();
         HW_GPIO_OUT |= EEP_CLK;
         tick();
@@ -76,7 +78,7 @@ bool seeprom_read(u8 out[SEEPROM_SIZE])
     for (int w = 0; w < SEEPROM_SIZE / 2; w++) {
         HW_GPIO_OUT |= EEP_CS;
         tick();
-        send_bits(0x600 | w, 11);               /* 1 | 10 (READ) | 8 bit address */
+        send_bits(0x600 | w, 11); /* 1 | 10 (READ) | 8 bit address */
         u16 v = recv_bits16();
         HW_GPIO_OUT &= ~(EEP_CS | EEP_CLK | EEP_MOSI);
         tick();

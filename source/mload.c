@@ -1,4 +1,4 @@
-/* mload.c (for PPC) (c) 2009, Hermes 
+/* mload.c (for PPC) (c) 2009, Hermes
 
   This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -28,41 +28,36 @@ static s32 hid = -1;
 
 int mload_init()
 {
-int n;
+    int n;
 
-	if(hid<0) hid = iosCreateHeap(0x800);
+    if (hid < 0) hid = iosCreateHeap(0x800);
 
-	if(hid<0)
-		{
-		if(mload_fd>=0)
-			IOS_Close(mload_fd);
+    if (hid < 0) {
+        if (mload_fd >= 0) IOS_Close(mload_fd);
 
-		mload_fd=-1;
+        mload_fd = -1;
 
-		return hid;
-		}
+        return hid;
+    }
 
-	if(mload_fd>=0) 
-		{
-		return 0;
-		}
+    if (mload_fd >= 0) {
+        return 0;
+    }
 
-	for(n=0;n<20;n++) // try 5 seconds
-	{
-		mload_fd=IOS_Open(mload_fs, 0);
-		
-		if(mload_fd>=0) break;
+    for (n = 0; n < 20; n++) // try 5 seconds
+    {
+        mload_fd = IOS_Open(mload_fs, 0);
 
-		usleep(250*1000);
-	}
+        if (mload_fd >= 0) break;
 
-	if(mload_fd<0)
-		{
-		
-	/* GodModeWii: current libogc has no iosDestroyHeap; the small IPC heap is kept for the next mload_init */
-		}
+        usleep(250 * 1000);
+    }
 
-return mload_fd;
+    if (mload_fd < 0) {
+        /* GodModeWii: current libogc has no iosDestroyHeap; the small IPC heap is kept for the next mload_init */
+    }
+
+    return mload_fd;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -71,17 +66,17 @@ return mload_fd;
 
 int mload_close()
 {
-int ret;
+    int ret;
 
-	/* GodModeWii: current libogc has no iosDestroyHeap; the small IPC heap is kept for the next mload_init */
+    /* GodModeWii: current libogc has no iosDestroyHeap; the small IPC heap is kept for the next mload_init */
 
-	if(mload_fd<0) return -1;
-	
-	ret=IOS_Close(mload_fd);
-	
-	mload_fd=-1;
+    if (mload_fd < 0) return -1;
 
-return ret;
+    ret = IOS_Close(mload_fd);
+
+    mload_fd = -1;
+
+    return ret;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -90,14 +85,13 @@ return ret;
 
 int mload_get_thread_id()
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_MLOAD_THREAD_ID, ":");
+    if (mload_init() < 0) return -1;
 
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_MLOAD_THREAD_ID, ":");
 
+    return ret;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -106,14 +100,13 @@ return ret;
 
 int mload_get_load_base(u32 *starlet_base, int *size)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_GET_LOAD_BASE, ":ii",starlet_base, size);
+    if (mload_init() < 0) return -1;
 
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_GET_LOAD_BASE, ":ii", starlet_base, size);
 
+    return ret;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -127,69 +120,58 @@ return ret;
 
 int mload_elf(void *my_elf, data_elf *data_elf)
 {
-int n,m;
-int p;
-u8 *adr;
-u32 elf=(u32) my_elf;
+    int n, m;
+    int p;
+    u8 *adr;
+    u32 elf = (u32)my_elf;
 
-if(elf & 3) return -1; // aligned to 4 please!
+    if (elf & 3) return -1; // aligned to 4 please!
 
-elfheader *head=(void *) elf;
-elfphentry *entries;
+    elfheader *head = (void *)elf;
+    elfphentry *entries;
 
-if(head->ident0!=0x7F454C46) return -1;
-if(head->ident1!=0x01020161) return -1;
-if(head->ident2!=0x01000000) return -1;
+    if (head->ident0 != 0x7F454C46) return -1;
+    if (head->ident1 != 0x01020161) return -1;
+    if (head->ident2 != 0x01000000) return -1;
 
-p=head->phoff;
+    p = head->phoff;
 
-data_elf->start=(void *)  head->entry;
+    data_elf->start = (void *)head->entry;
 
-for(n=0; n<head->phnum; n++)
-	{
-	entries=(void *) (elf+p);
-	p+=sizeof(elfphentry);
+    for (n = 0; n < head->phnum; n++) {
+        entries = (void *)(elf + p);
+        p += sizeof(elfphentry);
 
-	if(entries->type == 4)
-		{
-		adr=(void *) (elf + entries->offset);
+        if (entries->type == 4) {
+            adr = (void *)(elf + entries->offset);
 
-        if(getbe32(0)!=0) return -2; // bad info (sure)
+            if (getbe32(0) != 0) return -2; // bad info (sure)
 
-		for(m=4; m < entries->memsz; m+=8)
-			{
-			switch(getbe32(m))
-				{
-				case 0x9:
-					data_elf->start= (void *) getbe32(m+4);
-					break;
-				case 0x7D:
-					data_elf->prio= getbe32(m+4);
-					break;
-				case 0x7E:
-					data_elf->size_stack= getbe32(m+4);
-					break;
-				case 0x7F:
-					data_elf->stack= (void *) (getbe32(m+4));
-					break;
-				
-				}
+            for (m = 4; m < entries->memsz; m += 8) {
+                switch (getbe32(m)) {
+                case 0x9:
+                    data_elf->start = (void *)getbe32(m + 4);
+                    break;
+                case 0x7D:
+                    data_elf->prio = getbe32(m + 4);
+                    break;
+                case 0x7E:
+                    data_elf->size_stack = getbe32(m + 4);
+                    break;
+                case 0x7F:
+                    data_elf->stack = (void *)(getbe32(m + 4));
+                    break;
+                }
+            }
 
-			}
+        } else if (entries->type == 1 && entries->memsz != 0 && entries->vaddr != 0) {
+            if (mload_memset((void *)entries->vaddr, 0, entries->memsz) < 0) return -1;
+            if (mload_seek(entries->vaddr, SEEK_SET) < 0) return -1;
+            if (mload_write((void *)(elf + entries->offset), entries->filesz) < 0) return -1;
+        }
+    }
 
-		}
-    else
-	if(entries->type == 1  && entries->memsz != 0 && entries->vaddr!=0)
-		{
-
-		if(mload_memset((void *) entries->vaddr, 0, entries->memsz)<0) return -1;
-		if(mload_seek(entries->vaddr, SEEK_SET)<0) return -1;
-	    if(mload_write((void *) (elf + entries->offset), entries->filesz)<0) return -1;
-			
-		}
-	}
-
-return 0;
+    return 0;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -198,15 +180,16 @@ return 0;
 
 int mload_run_thread(void *starlet_addr, void *starlet_top_stack, int stack_size, int priority)
 {
-int ret;
+    int ret;
 
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_RUN_THREAD, "iiii:", starlet_addr,starlet_top_stack, stack_size, priority);
+    if (mload_init() < 0) return -1;
+
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_RUN_THREAD, "iiii:", starlet_addr, starlet_top_stack, stack_size,
+                           priority);
 
 
-return ret;
+    return ret;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -215,14 +198,13 @@ return ret;
 
 int mload_stop_thread(int id)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_STOP_THREAD, "i:", id);
+    if (mload_init() < 0) return -1;
 
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_STOP_THREAD, "i:", id);
 
+    return ret;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -231,46 +213,45 @@ return ret;
 
 int mload_continue_thread(int id)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
+    if (mload_init() < 0) return -1;
 
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_CONTINUE_THREAD, "i:", id);
-	
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_CONTINUE_THREAD, "i:", id);
 
+    return ret;
 }
 /*--------------------------------------------------------------------------------------------------------------*/
 
 // fix starlet address to read/write (uses SEEK_SET, etc as mode)
 
-int mload_seek(int offset, int mode) 
+int mload_seek(int offset, int mode)
 {
-	if(mload_init()<0) return -1;
+    if (mload_init() < 0) return -1;
 
-	return IOS_Seek(mload_fd, offset, mode);
+    return IOS_Seek(mload_fd, offset, mode);
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
 
 // read bytes from starlet (it update the offset)
 
-int mload_read(void* buf, u32 size) 
+int mload_read(void *buf, u32 size)
 {
-	if(mload_init()<0) return -1;
+    if (mload_init() < 0) return -1;
 
-	return IOS_Read(mload_fd, buf, size);
+    return IOS_Read(mload_fd, buf, size);
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
 
 // write bytes from starlet (it update the offset)
 
-int mload_write(const void * buf, u32 size) 
+int mload_write(const void *buf, u32 size)
 {
-	if(mload_init()<0) return -1;
+    if (mload_init() < 0) return -1;
 
-	return IOS_Write(mload_fd, buf, size);
+    return IOS_Write(mload_fd, buf, size);
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -279,30 +260,30 @@ int mload_write(const void * buf, u32 size)
 
 int mload_memset(void *starlet_addr, int set, int len)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_MEMSET, "iii:", starlet_addr, set, len);
+    if (mload_init() < 0) return -1;
+
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_MEMSET, "iii:", starlet_addr, set, len);
 
 
-return ret;
+    return ret;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
 
 // get the ehci datas ( ehcmodule.elf uses this address)
 
-void * mload_get_ehci_data()
+void *mload_get_ehci_data()
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return NULL;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_GET_EHCI_DATA, ":");
-	if(ret<0) return NULL;
+    if (mload_init() < 0) return NULL;
 
-return (void *) ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_GET_EHCI_DATA, ":");
+    if (ret < 0) return NULL;
+
+    return (void *)ret;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -311,81 +292,80 @@ return (void *) ret;
 
 int mload_set_ES_ioctlv_vector(void *starlet_addr)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
+    if (mload_init() < 0) return -1;
 
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_SET_ES_IOCTLV, "i:", starlet_addr);
-	
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_SET_ES_IOCTLV, "i:", starlet_addr);
+
+    return ret;
 }
 
 
-
-int mload_getw(const void * addr, u32 *dat)
+int mload_getw(const void *addr, u32 *dat)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_GETW, "i:i", addr, dat);
+    if (mload_init() < 0) return -1;
 
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_GETW, "i:i", addr, dat);
+
+    return ret;
 }
 
-int mload_geth(const void * addr, u16 *dat)
+int mload_geth(const void *addr, u16 *dat)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_GETH, "i:h", addr, dat);
-	
-return ret;
+    if (mload_init() < 0) return -1;
+
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_GETH, "i:h", addr, dat);
+
+    return ret;
 }
 
-int mload_getb(const void * addr, u8 *dat)
+int mload_getb(const void *addr, u8 *dat)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_GETB, "i:b", addr, dat);
-	
-return ret;
+    if (mload_init() < 0) return -1;
+
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_GETB, "i:b", addr, dat);
+
+    return ret;
 }
 
-int mload_setw(const void * addr, u32 dat)
+int mload_setw(const void *addr, u32 dat)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_SETW, "ii:", addr, dat);
-	
-return ret;
+    if (mload_init() < 0) return -1;
+
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_SETW, "ii:", addr, dat);
+
+    return ret;
 }
 
-int mload_seth(const void * addr, u16 dat)
+int mload_seth(const void *addr, u16 dat)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_SETH, "ih:", addr, dat);
+    if (mload_init() < 0) return -1;
 
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_SETH, "ih:", addr, dat);
+
+    return ret;
 }
 
-int mload_setb(const void * addr, u8 dat)
+int mload_setb(const void *addr, u8 dat)
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
+    if (mload_init() < 0) return -1;
 
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_SETB, "ib:", addr, dat);
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_SETB, "ib:", addr, dat);
 
-return ret;
+    return ret;
 }
 
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -395,14 +375,13 @@ return ret;
 
 int mload_get_log()
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_GET_LOG, ":");
+    if (mload_init() < 0) return -1;
 
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_GET_LOG, ":");
 
+    return ret;
 }
 
 
@@ -412,14 +391,11 @@ return ret;
 
 int mload_get_IOS_base()
 {
-int ret;
+    int ret;
 
-	if(mload_init()<0) return -1;
-	
-	ret= IOS_IoctlvFormat(hid, mload_fd, MLOAD_GET_IOS_BASE, ":");
+    if (mload_init() < 0) return -1;
 
-return ret;
+    ret = IOS_IoctlvFormat(hid, mload_fd, MLOAD_GET_IOS_BASE, ":");
 
+    return ret;
 }
-
-

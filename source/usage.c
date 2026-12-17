@@ -19,7 +19,7 @@ typedef struct {
 } urow;
 
 static bool s_cancel;
-static bool s_armed;   /* B was let go since the scan began: the press that opened it isn't a stop */
+static bool s_armed; /* B was let go since the scan began: the press that opened it isn't a stop */
 static bool s_by_name;
 
 /* Size of everything below path. Nothing is kept: only the totals, so a big drive costs time, not
@@ -28,8 +28,7 @@ static void walk(const char *path, u64 *bytes, u32 *files)
 {
     vfs_entry *list;
     int n;
-    if (s_cancel || !vfs_list(path, &list, &n))
-        return;
+    if (s_cancel || !vfs_list(path, &list, &n)) return;
     for (int i = 0; i < n && !s_cancel; i++) {
         ui_busy_tick();
         if (!input_cancel_held())
@@ -39,8 +38,7 @@ static void walk(const char *path, u64 *bytes, u32 *files)
             break;
         }
         char child[VFS_PATH_MAX];
-        if (!vfs_join(child, sizeof(child), path, list[i].name))
-            continue;
+        if (!vfs_join(child, sizeof(child), path, list[i].name)) continue;
         if (list[i].is_dir) {
             walk(child, bytes, files);
         } else {
@@ -61,25 +59,21 @@ static void rows_free(urow *r, int n)
 static int cmp_size(const void *a, const void *b)
 {
     const urow *x = a, *y = b;
-    if (x->is_dir != y->is_dir && x->size == y->size)
-        return x->is_dir ? -1 : 1;
-    if (x->size != y->size)
-        return x->size > y->size ? -1 : 1;
+    if (x->is_dir != y->is_dir && x->size == y->size) return x->is_dir ? -1 : 1;
+    if (x->size != y->size) return x->size > y->size ? -1 : 1;
     return strcasecmp(x->name, y->name);
 }
 
 static int cmp_name(const void *a, const void *b)
 {
     const urow *x = a, *y = b;
-    if (x->is_dir != y->is_dir)
-        return x->is_dir ? -1 : 1;
+    if (x->is_dir != y->is_dir) return x->is_dir ? -1 : 1;
     return strcasecmp(x->name, y->name);
 }
 
 static void sort_rows(urow *r, int n)
 {
-    if (n > 1)
-        qsort(r, n, sizeof(urow), s_by_name ? cmp_name : cmp_size);
+    if (n > 1) qsort(r, n, sizeof(urow), s_by_name ? cmp_name : cmp_size);
 }
 
 /* The entries of dir with their recursive sizes. false if dir can't be read or B stopped the scan
@@ -92,8 +86,7 @@ static bool scan(const char *dir, urow **out, int *count, u64 *total, u32 *files
     *count = 0;
     *total = 0;
     *files = 0;
-    if (!vfs_list(dir, &list, &n))
-        return false;
+    if (!vfs_list(dir, &list, &n)) return false;
     urow *r = n ? calloc(n, sizeof(urow)) : NULL;
     if (n && !r) {
         free(list);
@@ -107,11 +100,9 @@ static bool scan(const char *dir, urow **out, int *count, u64 *total, u32 *files
     for (int i = 0; i < n && !s_cancel; i++) {
         ui_busy_tick();
         char child[VFS_PATH_MAX];
-        if (!vfs_join(child, sizeof(child), dir, list[i].name))
-            continue;
+        if (!vfs_join(child, sizeof(child), dir, list[i].name)) continue;
         r[k].name = strdup(list[i].name);
-        if (!r[k].name)
-            break;
+        if (!r[k].name) break;
         r[k].is_dir = list[i].is_dir;
         if (list[i].is_dir) {
             walk(child, &r[k].size, &r[k].files);
@@ -212,18 +203,14 @@ void usage_browse(const char *start)
     u64 total = 0;
     u32 files = 0;
 
-    if (!scan(dir, &r, &n, &total, &files))
-        return;
+    if (!scan(dir, &r, &n, &total, &files)) return;
 
     bool redraw = true;
     for (;;) {
         int L = ui_rows() - 6;
-        if (cursor >= n)
-            cursor = n ? n - 1 : 0;
-        if (cursor < top)
-            top = cursor;
-        if (cursor >= top + L)
-            top = cursor - L + 1;
+        if (cursor >= n) cursor = n ? n - 1 : 0;
+        if (cursor < top) top = cursor;
+        if (cursor >= top + L) top = cursor - L + 1;
         if (redraw) {
             draw(dir, r, n, total, files, cursor, top);
             redraw = false;
@@ -251,18 +238,15 @@ void usage_browse(const char *start)
             redraw = true;
         }
 
-        if (p & WPAD_BUTTON_HOME)
-            break;
+        if (p & WPAD_BUTTON_HOME) break;
 
         if (p & WPAD_BUTTON_1) {
             char keep[VFS_NAME_MAX] = "";
-            if (n)
-                snprintf(keep, sizeof(keep), "%s", r[cursor].name);
+            if (n) snprintf(keep, sizeof(keep), "%s", r[cursor].name);
             s_by_name = !s_by_name;
             sort_rows(r, n);
             for (int i = 0; i < n; i++)
-                if (!strcmp(r[i].name, keep))
-                    cursor = i;
+                if (!strcmp(r[i].name, keep)) cursor = i;
             redraw = true;
         }
 
@@ -289,8 +273,7 @@ void usage_browse(const char *start)
 
         if (p & WPAD_BUTTON_B) {
             char parent[VFS_PATH_MAX];
-            if (!depth || !vfs_parent(dir, parent, sizeof(parent)))
-                break;
+            if (!depth || !vfs_parent(dir, parent, sizeof(parent))) break;
             urow *nr;
             int nn;
             u64 nt;
@@ -312,14 +295,12 @@ void usage_browse(const char *start)
             char child[VFS_PATH_MAX];
             if (vfs_join(child, sizeof(child), dir, r[cursor].name)) {
                 char msg[VFS_NAME_MAX + 64];
-                snprintf(msg, sizeof(msg), "Delete \"%s\"?\n\nThis cannot be undone.",
-                         r[cursor].name);
+                snprintf(msg, sizeof(msg), "Delete \"%s\"?\n\nThis cannot be undone.", r[cursor].name);
                 if (ui_confirm("DELETE", C_RED, msg)) {
-                    char *one[1] = { child };
+                    char *one[1] = {child};
                     ops_delete(one, 1);
                     int dev = vfs_dev_of(dir);
-                    if (dev >= 0)
-                        vfs_update_space(dev);
+                    if (dev >= 0) vfs_update_space(dev);
                     int keep = cursor;
                     urow *nr;
                     int nn;

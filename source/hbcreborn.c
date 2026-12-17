@@ -28,25 +28,31 @@
 #include "sha1.h"
 #include "archive.h"
 
-#define API_URL  "https://api.github.com/repos/Monsterray/hbc-reborn/releases/latest"
-#define WAD_MAX  (16 * 1024 * 1024)
+#define API_URL "https://api.github.com/repos/Monsterray/hbc-reborn/releases/latest"
+#define WAD_MAX (16 * 1024 * 1024)
 
 typedef struct {
-    u32 id;             /* low half of the title ID; the high half is 00010001 */
+    u32 id; /* low half of the title ID; the high half is 00010001 */
     const char *what;
 } hbc_id;
 
 static const hbc_id IDS[] = {
-    { 0x4C554C5A, "the Homebrew Channel (LULZ)" },
-    { 0x4F484243, "HBC Reborn's own channel (OHBC)" },
-    { 0x4A4F4449, "the Homebrew Channel 1.0.x (JODI)" },
-    { 0x48415858, "the Homebrew Channel beta (HAXX)" },
+    {0x4C554C5A, "the Homebrew Channel (LULZ)"},
+    {0x4F484243, "HBC Reborn's own channel (OHBC)"},
+    {0x4A4F4449, "the Homebrew Channel 1.0.x (JODI)"},
+    {0x48415858, "the Homebrew Channel beta (HAXX)"},
 };
 #define NIDS ((int)(sizeof(IDS) / sizeof(IDS[0])))
 
-static u64 tid_of(u32 lo) { return 0x0001000100000000ull | lo; }
+static u64 tid_of(u32 lo)
+{
+    return 0x0001000100000000ull | lo;
+}
 
-static u32 up64(u32 v) { return (v + 63) & ~63u; }
+static u32 up64(u32 v)
+{
+    return (v + 63) & ~63u;
+}
 
 /* The installed version of a title, or -1 when it isn't installed. */
 static int installed_version(u32 lo)
@@ -69,10 +75,12 @@ static const char *json_str(const char *p, const char *key, char *out, size_t n)
     if (!s) return NULL;
     s = strchr(s + strlen(k), ':');
     if (!s) return NULL;
-    while (*++s == ' ') {}
+    while (*++s == ' ') {
+    }
     if (*s != '"') return NULL;
     size_t i = 0;
-    for (s++; *s && *s != '"' && i + 1 < n; s++) out[i++] = *s;
+    for (s++; *s && *s != '"' && i + 1 < n; s++)
+        out[i++] = *s;
     out[i] = '\0';
     return *s == '"' ? s + 1 : NULL;
 }
@@ -94,7 +102,7 @@ static bool asset_url(const char *json, const char *suffix, char *url, size_t n,
 typedef struct {
     const char *what;
     u64 last;
-    const char *title;      /* NULL: "HBC REBORN" */
+    const char *title; /* NULL: "HBC REBORN" */
 } prog_t;
 
 static int progress(void *ctx, long long done, long long total)
@@ -126,7 +134,8 @@ static bool sum_for(const char *sums, const char *name, u8 out[32])
         const char *sp = memchr(p, ' ', (size_t)(end - p));
         if (sp && sp - p == 64) {
             const char *nm = sp;
-            while (nm < end && (*nm == ' ' || *nm == '*')) nm++;
+            while (nm < end && (*nm == ' ' || *nm == '*'))
+                nm++;
             if ((size_t)(end - nm) == strlen(name) && !memcmp(nm, name, strlen(name))) {
                 for (int i = 0; i < 32; i++) {
                     unsigned v;
@@ -167,7 +176,7 @@ static bool retitle(u8 *w, u32 len, u32 lo)
     u32 tik_off = up64(0x20) + up64(certs) + up64(crl), tmd_off = tik_off + up64(tik_len);
     if (tik_len < 0x2A4 || tmd_len < 0x1E4 || (u64)tmd_off + tmd_len > len) return false;
     u8 *tik = w + tik_off, *tmd = w + tmd_off;
-    if (be32(tik) != 0x10001 || be32(tmd) != 0x10001) return false;   /* RSA-2048 signatures */
+    if (be32(tik) != 0x10001 || be32(tmd) != 0x10001) return false; /* RSA-2048 signatures */
 
     u8 ck[16], key[16], iv[16];
     if (!arc_common_key(tik[0x1F1], ck)) return false;
@@ -176,7 +185,7 @@ static bool retitle(u8 *w, u32 len, u32 lo)
     aes128_t d;
     aes128_init_dec(&d, ck);
     aes128_cbc_decrypt(&d, iv, tik + 0x1BF, key, 16);
-    u8 newid[8] = { 0x00, 0x01, 0x00, 0x01, (u8)(lo >> 24), (u8)(lo >> 16), (u8)(lo >> 8), (u8)lo };
+    u8 newid[8] = {0x00, 0x01, 0x00, 0x01, (u8)(lo >> 24), (u8)(lo >> 16), (u8)(lo >> 8), (u8)lo};
     memcpy(tik + 0x1DC, newid, 8);
     memcpy(tmd + 0x18C, newid, 8);
     memset(iv, 0, 16);
@@ -194,14 +203,14 @@ static bool retitle(u8 *w, u32 len, u32 lo)
 
 int hbc_pick_drive(void)
 {
-    static const int order[] = { DEV_SD, DEV_USB0, DEV_USB1, DEV_USB2, DEV_USB3, DEV_USB4, DEV_USB5, DEV_USB6,
-                                 DEV_USB7, DEV_GCA, DEV_GCB };
+    static const int order[] = {DEV_SD,   DEV_USB0, DEV_USB1, DEV_USB2, DEV_USB3, DEV_USB4,
+                                DEV_USB5, DEV_USB6, DEV_USB7, DEV_GCA,  DEV_GCB};
     for (size_t i = 0; i < sizeof(order) / sizeof(order[0]); i++)
         if (vfs_dev_writable(order[i])) return order[i];
     return -1;
 }
 
-static bool g_test;     /* autotest: no questions (target given), results to sd:/gmwtest.log */
+static bool g_test; /* autotest: no questions (target given), results to sd:/gmwtest.log */
 static int g_test_target;
 
 static void tlog(const char *what, const char *msg)
@@ -219,7 +228,7 @@ static void fail(const char *msg)
         tlog("FAIL", msg);
         return;
     }
-    app_redraw();                       /* the box sits over the drive list, not a splash */
+    app_redraw(); /* the box sits over the drive list, not a splash */
     ui_alert_window(true);
     ui_message("HBC REBORN", C_RED, msg);
     ui_alert_window(false);
@@ -240,7 +249,7 @@ void hbcreborn_install(void)
 
     ui_splash("Connecting...");
     if (!ftp_net_start()) return;
-    WIIUPDATE_Wait(15000);              /* GodModeWii's own update check shares the HTTPS code */
+    WIIUPDATE_Wait(15000); /* GodModeWii's own update check shares the HTTPS code */
 
     ui_splash("Asking GitHub for HBC Reborn's latest release...");
     char *json = NULL;
@@ -279,8 +288,8 @@ void hbcreborn_install(void)
             if (ver[i] >= 0)
                 snprintf(labels[n], sizeof(labels[n]), "Update %s, installed v%d", IDS[i].what, ver[i]);
             else
-                snprintf(labels[n], sizeof(labels[n]), i == 0 ? "As the Homebrew Channel (LULZ)" :
-                                                                "As its own channel (OHBC)");
+                snprintf(labels[n], sizeof(labels[n]),
+                         i == 0 ? "As the Homebrew Channel (LULZ)" : "As its own channel (OHBC)");
             items[n] = labels[n];
             map[n++] = i;
         }
@@ -297,23 +306,24 @@ void hbcreborn_install(void)
     char now[48] = "";
     if (ver[target] >= 0) snprintf(now, sizeof(now), "\nInstalled now: title version %d.", ver[target]);
     char q[700];
-    snprintf(q, sizeof(q),
+    snprintf(
+        q, sizeof(q),
         "Install HBC Reborn %s as %s (00010001-%08X)?%s\n\nThe channel WAD is downloaded from GitHub, checked "
         "against the release's SHA256SUMS and installed %s. It is fakesigned, which "
         "GodModeWii's patched IOS accepts.\n\nHave a BootMii NAND backup and Priiloader first, as HBC Reborn asks.",
         tag, IDS[target].what, (unsigned)IDS[target].id, now,
-        ver[target] < 0
-            ? "as a new channel"
-            : target > 1
-                ? "in place, given this channel's title ID (its saved settings stay)"
-                : "in place (its saved settings stay)");
+        ver[target] < 0 ? "as a new channel"
+        : target > 1    ? "in place, given this channel's title ID (its saved settings stay)"
+                        : "in place (its saved settings stay)");
     app_redraw();
-    if (g_test) tlog("ask", q);
-    else if (!ui_confirm("HBC REBORN", C_YELLOW, q)) return;
+    if (g_test)
+        tlog("ask", q);
+    else if (!ui_confirm("HBC REBORN", C_YELLOW, q))
+        return;
 
     /* SHA256SUMS, then the WAD, into memory */
     char *sums = NULL;
-    prog_t pr = { "Downloading SHA256SUMS", 0, NULL };
+    prog_t pr = {"Downloading SHA256SUMS", 0, NULL};
     if (net_get_retry(sums_url, NULL, &sums, NULL, 64 * 1024, progress, &pr) < 0) {
         fail("Couldn't download SHA256SUMS from the release.");
         return;
@@ -342,8 +352,8 @@ void hbcreborn_install(void)
         fail("The downloaded WAD doesn't match the release's SHA256SUMS, so it wasn't installed.");
         return;
     }
-    char lo[5] = { (char)(IDS[target].id >> 24), (char)(IDS[target].id >> 16), (char)(IDS[target].id >> 8),
-                   (char)IDS[target].id, 0 };
+    char lo[5] = {(char)(IDS[target].id >> 24), (char)(IDS[target].id >> 16), (char)(IDS[target].id >> 8),
+                  (char)IDS[target].id, 0};
     if (target > 1 && !retitle((u8 *)wad, (u32)len, IDS[target].id)) {
         free(wad);
         fail("Couldn't give the WAD this channel's title ID (an unexpected WAD layout, or no common key).");
@@ -387,8 +397,7 @@ void hbcreborn_install(void)
 
     r = wad_install_one(path, msg, sizeof(msg));
     char text[VFS_PATH_MAX + 700];
-    snprintf(text, sizeof(text), "%s\n\n%s%s", file, msg,
-             r == 0 ? "\n\nThe WAD stays in GodModeWii/hbc-reborn/." : "");
+    snprintf(text, sizeof(text), "%s\n\n%s%s", file, msg, r == 0 ? "\n\nThe WAD stays in GodModeWii/hbc-reborn/." : "");
     if (r == 0) {
         app_redraw();
         ui_message("HBC REBORN INSTALLED", C_GREEN, text);
@@ -452,8 +461,8 @@ void hbc_original_install(void)
             if (ver[i] >= 0)
                 snprintf(labels[n], sizeof(labels[n]), "Replace %s, installed v%d", IDS[i].what, ver[i]);
             else
-                snprintf(labels[n], sizeof(labels[n]), i == 0 ? "As the Homebrew Channel (LULZ)" :
-                                                                "As its own channel (OHBC)");
+                snprintf(labels[n], sizeof(labels[n]),
+                         i == 0 ? "As the Homebrew Channel (LULZ)" : "As its own channel (OHBC)");
             items[n] = labels[n];
             map[n++] = i;
         }
@@ -467,22 +476,22 @@ void hbc_original_install(void)
     if (ver[target] >= 0) snprintf(now, sizeof(now), "\nInstalled now: title version %d.", ver[target]);
     char q[800];
     snprintf(q, sizeof(q),
-        "Install the original Homebrew Channel 1.1.4 (FIX94's open-source build, release 1.1.4-1) as %s "
-        "(00010001-%08X)?%s\n\nThe channel WAD is downloaded from GitHub, checked against its known SHA-256 and "
-        "installed %s. It is fakesigned, which GodModeWii's patched IOS accepts.%s\n\nHave a BootMii NAND backup "
-        "and Priiloader first.",
-        AS[target], (unsigned)IDS[target].id, now,
-        ver[target] < 0 ? "as a new channel" : "in place (its saved settings stay)",
-        target == 1 ? "\n\nThis is the same title ID as HBC Reborn's own channel, so that one is replaced." : "");
+             "Install the original Homebrew Channel 1.1.4 (FIX94's open-source build, release 1.1.4-1) as %s "
+             "(00010001-%08X)?%s\n\nThe channel WAD is downloaded from GitHub, checked against its known SHA-256 and "
+             "installed %s. It is fakesigned, which GodModeWii's patched IOS accepts.%s\n\nHave a BootMii NAND backup "
+             "and Priiloader first.",
+             AS[target], (unsigned)IDS[target].id, now,
+             ver[target] < 0 ? "as a new channel" : "in place (its saved settings stay)",
+             target == 1 ? "\n\nThis is the same title ID as HBC Reborn's own channel, so that one is replaced." : "");
     if (!ui_confirm(ORIG_T, C_YELLOW, q)) return;
 
     ui_splash("Connecting...");
     if (!ftp_net_start()) return;
-    WIIUPDATE_Wait(15000);              /* GodModeWii's own update check shares the HTTPS code */
+    WIIUPDATE_Wait(15000); /* GodModeWii's own update check shares the HTTPS code */
 
     char *wad = NULL;
     size_t len = 0;
-    prog_t pr = { "Downloading the Homebrew Channel 1.1.4-1", 0, ORIG_T };
+    prog_t pr = {"Downloading the Homebrew Channel 1.1.4-1", 0, ORIG_T};
     if (net_get_retry(ORIG_URL, NULL, &wad, &len, WAD_MAX, progress, &pr) < 0) {
         orig_fail(input_cancel_held() ? "Stopped. Nothing was installed."
                                       : "Couldn't download the channel WAD from GitHub (FIX94/hbc, release 1.1.4-1).");
@@ -502,8 +511,8 @@ void hbc_original_install(void)
     }
 
     /* to <drive>/GodModeWii/hbc-original/, then the usual install */
-    char lo[5] = { (char)(IDS[target].id >> 24), (char)(IDS[target].id >> 16), (char)(IDS[target].id >> 8),
-                   (char)IDS[target].id, 0 };
+    char lo[5] = {(char)(IDS[target].id >> 24), (char)(IDS[target].id >> 16), (char)(IDS[target].id >> 8),
+                  (char)IDS[target].id, 0};
     char dir[VFS_PATH_MAX], path[VFS_PATH_MAX], file[64];
     snprintf(dir, sizeof(dir), "%sGodModeWii", g_devs[dev].root);
     if (!vfs_exists(dir)) vfs_mkdir(dir);
@@ -539,8 +548,8 @@ void hbc_original_install(void)
 
 /* ------------------------------------------------------------------ GodModeWii's forwarder channel */
 
-#define FWD_API  "https://api.github.com/repos/cmyksoda/godmodewii-forwarder-channel/releases/latest"
-#define FWD_TID  0x474D5741u            /* 00010001-GMWA */
+#define FWD_API "https://api.github.com/repos/cmyksoda/godmodewii-forwarder-channel/releases/latest"
+#define FWD_TID 0x474D5741u /* 00010001-GMWA */
 
 /* The GMWA channel WAD out of the forwarder's latest release (Jaxi's,
  * github.com/cmyksoda/godmodewii-forwarder-channel): the Wii-ONLY or vWii-ONLY zip for this console, checked against
@@ -613,11 +622,12 @@ void gmw_forwarder_install(void)
 
     char q[700], nowv[64] = "";
     if (have >= 0) snprintf(nowv, sizeof(nowv), "\nInstalled now: title version %d.", have);
-    snprintf(q, sizeof(q),
-             "Install GodModeWii's channel %s (%s version) as 00010001-GMWA?%s\n\nA forwarder made by cmyksoda: it starts "
-             "apps/GodModeWii/boot.dol from the SD card or a USB drive. It needs IOS58, and is downloaded from GitHub, "
-             "checked and installed with the usual WAD installer.",
-             tag, g_is_vwii ? "vWii" : "Wii", nowv);
+    snprintf(
+        q, sizeof(q),
+        "Install GodModeWii's channel %s (%s version) as 00010001-GMWA?%s\n\nA forwarder made by cmyksoda: it starts "
+        "apps/GodModeWii/boot.dol from the SD card or a USB drive. It needs IOS58, and is downloaded from GitHub, "
+        "checked and installed with the usual WAD installer.",
+        tag, g_is_vwii ? "vWii" : "Wii", nowv);
     app_redraw();
     if (!ui_confirm(T, C_YELLOW, q)) return;
 
@@ -625,7 +635,7 @@ void gmw_forwarder_install(void)
     size_t zl = 0;
     char what[128];
     snprintf(what, sizeof(what), "Downloading %s", name);
-    prog_t pr = { what, 0, T };
+    prog_t pr = {what, 0, T};
     if (net_get_retry(url, NULL, &zip, &zl, 4u << 20, progress, &pr) < 0) {
         app_redraw();
         ui_alert_window(true);

@@ -13,9 +13,15 @@
 
 #define TGA_MAX 4096
 
-static uint32_t u16le(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
+static uint32_t u16le(const uint8_t *p)
+{
+    return p[0] | (uint32_t)p[1] << 8;
+}
 
-static bool type_ok(int type) { return type == 1 || type == 2 || type == 3 || type == 9 || type == 10 || type == 11; }
+static bool type_ok(int type)
+{
+    return type == 1 || type == 2 || type == 3 || type == 9 || type == 10 || type == 11;
+}
 
 bool tga_header_ok(const uint8_t *h, uint32_t n, uint64_t size)
 {
@@ -33,8 +39,10 @@ bool tga_header_ok(const uint8_t *h, uint32_t n, uint64_t size)
         return false;
     if (cmtype == 1 && cmbits != 15 && cmbits != 16 && cmbits != 24 && cmbits != 32) return false;
     uint64_t need = 18 + h[0] + (cmtype ? (uint64_t)cmlen * ((cmbits + 7) / 8) : 0);
-    if (type < 8) need += (uint64_t)w * ht * ((bits + 7) / 8);   /* raw: all the pixels are there */
-    else need += 2;                                             /* RLE: at least one packet */
+    if (type < 8)
+        need += (uint64_t)w * ht * ((bits + 7) / 8); /* raw: all the pixels are there */
+    else
+        need += 2; /* RLE: at least one packet */
     return need <= size;
 }
 
@@ -63,10 +71,16 @@ static void color(const uint8_t *p, int bits, bool gray, bool alpha, uint8_t *o)
         break;
     }
     case 24:
-        o[0] = p[2]; o[1] = p[1]; o[2] = p[0]; o[3] = 255;
+        o[0] = p[2];
+        o[1] = p[1];
+        o[2] = p[0];
+        o[3] = 255;
         break;
     default:
-        o[0] = p[2]; o[1] = p[1]; o[2] = p[0]; o[3] = alpha ? p[3] : 255;
+        o[0] = p[2];
+        o[1] = p[1];
+        o[2] = p[0];
+        o[3] = alpha ? p[3] : 255;
         break;
     }
 }
@@ -95,7 +109,7 @@ uint8_t *tga_decode(const uint8_t *d, uint32_t n, int *wp, int *hp)
 
     uint8_t one[4];
     const uint8_t *src = NULL;
-    uint32_t run = 0, lit = 0;                  /* RLE: pixels left in the current run / literal packet */
+    uint32_t run = 0, lit = 0; /* RLE: pixels left in the current run / literal packet */
     bool ok = true;
     for (uint32_t i = 0; i < total && ok; i++) {
         const uint8_t *p;
@@ -104,11 +118,17 @@ uint8_t *tga_decode(const uint8_t *d, uint32_t n, int *wp, int *hp)
             at += psz;
         } else {
             if (!run && !lit) {
-                if (at >= n) { ok = false; break; }
+                if (at >= n) {
+                    ok = false;
+                    break;
+                }
                 uint8_t c = d[at++];
                 if (c & 0x80) {
                     run = (c & 0x7F) + 1;
-                    if ((uint64_t)at + psz > n) { ok = false; break; }
+                    if ((uint64_t)at + psz > n) {
+                        ok = false;
+                        break;
+                    }
                     src = d + at;
                     at += psz;
                 } else
@@ -118,7 +138,10 @@ uint8_t *tga_decode(const uint8_t *d, uint32_t n, int *wp, int *hp)
                 p = src;
                 run--;
             } else {
-                if ((uint64_t)at + psz > n) { ok = false; break; }
+                if ((uint64_t)at + psz > n) {
+                    ok = false;
+                    break;
+                }
                 p = d + at;
                 at += psz;
                 lit--;
@@ -146,9 +169,11 @@ uint8_t *tga_decode(const uint8_t *d, uint32_t n, int *wp, int *hp)
     /* an alpha channel that is 0 everywhere is unused (common in 32-bit files with no alpha bits) */
     if (alpha && !abits) {
         bool any = false;
-        for (uint32_t i = 0; i < total && !any; i++) any = px[i * 4 + 3] != 0;
+        for (uint32_t i = 0; i < total && !any; i++)
+            any = px[i * 4 + 3] != 0;
         if (!any)
-            for (uint32_t i = 0; i < total; i++) px[i * 4 + 3] = 255;
+            for (uint32_t i = 0; i < total; i++)
+                px[i * 4 + 3] = 255;
     }
 
     /* to top-to-bottom, left-to-right */

@@ -8,8 +8,8 @@
 #include "vfs.h"
 #include "wiilight_patterns.h"
 
-#define SETTING GMW_DIR "/light_off"
-#define PERIOD_US 10200                     /* one switching period, as GlowWii's */
+#define SETTING   GMW_DIR "/light_off"
+#define PERIOD_US 10200 /* one switching period, as GlowWii's */
 
 enum { M_OFF, M_GLOW, M_PULSE, M_PATTERN, M_BREATHE };
 
@@ -17,7 +17,7 @@ static vu32 *const reg = (vu32 *)0xCD0000C0;
 static lwp_t thread;
 static volatile bool running, usable, enabled = true;
 static volatile int mode, glow_level, pat_id;
-static volatile u32 mode_serial;            /* bumped by every request, so the thread restarts its clock */
+static volatile u32 mode_serial; /* bumped by every request, so the thread restarts its clock */
 
 static void turn(bool on)
 {
@@ -45,7 +45,10 @@ static void pwm(int level, int periods_left_us)
     usleep(PERIOD_US - on);
 }
 
-static u64 now_ms(void) { return ticks_to_millisecs(gettime()); }
+static u64 now_ms(void)
+{
+    return ticks_to_millisecs(gettime());
+}
 
 /* brightness of the current effect at `t` ms after it began (-1: it is over) */
 static int level_at(int m, u64 t)
@@ -53,10 +56,10 @@ static int level_at(int m, u64 t)
     switch (m) {
     case M_GLOW:
         return glow_level;
-    case M_PULSE:                           /* up for 120 ms, down for 480 */
+    case M_PULSE: /* up for 120 ms, down for 480 */
         if (t >= 600) return -1;
         return t < 120 ? (int)(255 * t / 120) : (int)(255 * (600 - t) / 480);
-    case M_BREATHE: {                       /* a 2.4 s triangle, never fully dark */
+    case M_BREATHE: { /* a 2.4 s triangle, never fully dark */
         int ph = (int)(t % 2400);
         int tri = ph < 1200 ? ph : 2400 - ph;
         return 12 + (int)(200 * tri / 1200);
@@ -89,7 +92,7 @@ static void *worker(void *arg)
             if (step_end == 0 || now_ms() >= step_end) {
                 if (step_end) step++;
                 u16 cmd = step < 255 ? LightPatterns[pat_id][step] : 0;
-                if (step >= 255 || (cmd >> 12) == 0) {      /* the end (a loop command isn't used) */
+                if (step >= 255 || (cmd >> 12) == 0) { /* the end (a loop command isn't used) */
                     mode = M_OFF;
                     continue;
                 }
@@ -119,7 +122,7 @@ static void request(int m)
 
 void wiilight_init(void)
 {
-    usable = !g_is_dolphin && !g_is_vwii;   /* neither has a light */
+    usable = !g_is_dolphin && !g_is_vwii; /* neither has a light */
     if (!usable || running) return;
     running = true;
     mode = M_OFF;
@@ -142,22 +145,34 @@ void wiilight_shutdown(void)
     turn(false);
 }
 
-void wiilight_off(void) { request(M_OFF); }
+void wiilight_off(void)
+{
+    request(M_OFF);
+}
 void wiilight_glow(int level)
 {
     glow_level = level < 0 ? 0 : level > 255 ? 255 : level;
     request(M_GLOW);
 }
-void wiilight_pulse(void) { request(M_PULSE); }
+void wiilight_pulse(void)
+{
+    request(M_PULSE);
+}
 void wiilight_pattern(int id)
 {
     if (id < 0 || id >= 17) return;
     pat_id = id;
     request(M_PATTERN);
 }
-void wiilight_breathe(bool on) { request(on ? M_BREATHE : M_OFF); }
+void wiilight_breathe(bool on)
+{
+    request(on ? M_BREATHE : M_OFF);
+}
 
-bool wiilight_enabled(void) { return enabled; }
+bool wiilight_enabled(void)
+{
+    return enabled;
+}
 
 void wiilight_set_enabled(bool on)
 {

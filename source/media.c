@@ -31,28 +31,38 @@ bool media_open_type(const char *path, ftype_t t)
 static bool media_open_type_(const char *path, ftype_t t)
 {
     switch (t) {
-    case FT_STREAM: case FT_AUDIO: case FT_MIDI: case FT_SEQ:
+    case FT_STREAM:
+    case FT_AUDIO:
+    case FT_MIDI:
+    case FT_SEQ:
         if (audio_play(path)) return true;
-        ui_message("AUDIO", C_YELLOW,
-                   "This file couldn't be played: its format or layout isn't supported.");
+        ui_message("AUDIO", C_YELLOW, "This file couldn't be played: its format or layout isn't supported.");
         return true;
     case FT_VIDEO:
         if (video_play(path)) return true;
-        ui_message("VIDEO", C_YELLOW,
-                   "This file couldn't be played: it isn't a video this player understands.");
+        ui_message("VIDEO", C_YELLOW, "This file couldn't be played: it isn't a video this player understands.");
         return true;
-    case FT_MODEL:                              /* a BRRES with no model may still hold textures */
+    case FT_MODEL: /* a BRRES with no model may still hold textures */
         return model_view(path) || image_view(path);
-    case FT_IMAGE:  return image_view(path);
-    case FT_BMG:    return bmg_view(path);
-    case FT_BREFF:  return breff_view(path);
-    case FT_MSBT:   return msbt_view(path);
+    case FT_IMAGE:
+        return image_view(path);
+    case FT_BMG:
+        return bmg_view(path);
+    case FT_BREFF:
+        return breff_view(path);
+    case FT_MSBT:
+        return msbt_view(path);
     case FT_LAYOUT:
-    case FT_ANIM:   return lyt_view(path) || layout_view(path);
-    case FT_KMP:    return kmp_view(path);
-    case FT_PD:     return pd_view(path);
-    case FT_MII:    return mii_file_view(path);
-    default:        return false;
+    case FT_ANIM:
+        return lyt_view(path) || layout_view(path);
+    case FT_KMP:
+        return kmp_view(path);
+    case FT_PD:
+        return pd_view(path);
+    case FT_MII:
+        return mii_file_view(path);
+    default:
+        return false;
     }
 }
 
@@ -132,12 +142,12 @@ static void put_cp(sbuf *s, u32 c)
 static void bmg_escape(sbuf *s, const u8 *e, u32 size, bool utf16)
 {
     char line[64];
-    u32 hdr = utf16 ? 2 : 1;                         /* the 0x1A itself */
+    u32 hdr = utf16 ? 2 : 1; /* the 0x1A itself */
     if (size < hdr + 4) {
         put(s, "{?}", 3);
         return;
     }
-    const u8 *q = e + hdr + 1;                       /* after the size byte */
+    const u8 *q = e + hdr + 1; /* after the size byte */
     snprintf(line, sizeof(line), "{%u.%u", (unsigned)q[0], (unsigned)be16(q + 1));
     put(s, line, strlen(line));
     q += 3;
@@ -154,8 +164,10 @@ static void bmg_escape(sbuf *s, const u8 *e, u32 size, bool utf16)
             put(s, line, strlen(line));
             for (u32 i = 1; i + 1 < plen; i += 2) {
                 u32 c = be16(q + i);
-                if (!c) put(s, "|", 1);
-                else put_cp(s, c);
+                if (!c)
+                    put(s, "|", 1);
+                else
+                    put_cp(s, c);
             }
             put(s, "\"", 1);
         } else {
@@ -203,23 +215,27 @@ bool bmg_view(const char *path)
     u32 count = be16(b + inf + 8), esz = be16(b + inf + 10);
     u32 nids = 0;
     if (mid && mid + 16 <= len) nids = be16(b + mid + 8);
-    sbuf s = { 0 };
+    sbuf s = {0};
     char line[160];
     snprintf(line, sizeof(line), "%u messages, %s, sections: %s\n\n", (unsigned)count,
-             enc == 2 ? "UTF-16" : enc == 3 ? "Shift-JIS" : enc == 4 ? "UTF-8" : "CP1252", names);
+             enc == 2   ? "UTF-16"
+             : enc == 3 ? "Shift-JIS"
+             : enc == 4 ? "UTF-8"
+                        : "CP1252",
+             names);
     put(&s, line, strlen(line));
 
     for (u32 i = 0; i < count && esz >= 4 && inf + 0x10 + (i + 1) * esz <= len; i++) {
         u32 off = dat + 8 + be32(b + inf + 0x10 + i * esz);
         if (mid && i < nids && mid + 16 + (i + 1) * 4 <= len)
-            snprintf(line, sizeof(line), "#%u [id %u]", (unsigned)i,
-                     (unsigned)be32(b + mid + 16 + i * 4));
+            snprintf(line, sizeof(line), "#%u [id %u]", (unsigned)i, (unsigned)be32(b + mid + 16 + i * 4));
         else
             snprintf(line, sizeof(line), "#%u", (unsigned)i);
         put(&s, line, strlen(line));
         /* the attribute bytes after the string offset, when any is set */
         bool attr = false;
-        for (u32 k = 4; k < esz; k++) attr |= b[inf + 0x10 + i * esz + k] != 0;
+        for (u32 k = 4; k < esz; k++)
+            attr |= b[inf + 0x10 + i * esz + k] != 0;
         if (attr) {
             put(&s, " (attr", 6);
             for (u32 k = 4; k < esz; k++) {
@@ -242,7 +258,7 @@ bool bmg_view(const char *path)
                 c = b[p++];
             }
             if (!c) break;
-            if (c == 0x1A) {                /* control code */
+            if (c == 0x1A) { /* control code */
                 u32 size = p < len ? b[p] : 0;
                 if (size < (enc == 2 ? 2u : 1u) + 1 || start + size > len) {
                     put(&s, "{?}", 3);
@@ -257,7 +273,8 @@ bool bmg_view(const char *path)
                 put(&s, "\n    ", 5);
                 continue;
             }
-            if (enc == 2 || enc == 1) put_cp(&s, c);
+            if (enc == 2 || enc == 1)
+                put_cp(&s, c);
             else {
                 char ch = (char)c;
                 put(&s, &ch, 1);
@@ -275,15 +292,13 @@ bool bmg_view(const char *path)
         for (u32 i = 0; i < nn && flw + 16 + (i + 1) * 8 <= len; i++) {
             const u8 *n = b + flw + 16 + i * 8;
             const char *t = n[0] == 1 ? "message" : n[0] == 2 ? "branch" : n[0] == 3 ? "event" : "node";
-            snprintf(line, sizeof(line), "  %3u %-7s sub %u  %04X %04X %04X\n", (unsigned)i, t,
-                     (unsigned)n[1], (unsigned)be16(n + 2), (unsigned)be16(n + 4),
-                     (unsigned)be16(n + 6));
+            snprintf(line, sizeof(line), "  %3u %-7s sub %u  %04X %04X %04X\n", (unsigned)i, t, (unsigned)n[1],
+                     (unsigned)be16(n + 2), (unsigned)be16(n + 4), (unsigned)be16(n + 6));
             put(&s, line, strlen(line));
         }
         u32 lab = flw + 16 + nn * 8;
         for (u32 i = 0; i < nl && lab + (i + 1) * 2 <= len; i++) {
-            snprintf(line, sizeof(line), "  label %u -> node %u\n", (unsigned)i,
-                     (unsigned)be16(b + lab + i * 2));
+            snprintf(line, sizeof(line), "  label %u -> node %u\n", (unsigned)i, (unsigned)be16(b + lab + i * 2));
             put(&s, line, strlen(line));
         }
     }
@@ -293,8 +308,7 @@ bool bmg_view(const char *path)
         put(&s, line, strlen(line));
         for (u32 i = 0; fes >= 8 && i < nf && fli + 16 + (i + 1) * fes <= len; i++) {
             const u8 *e = b + fli + 16 + i * fes;
-            snprintf(line, sizeof(line), "  id %u -> node %u\n", (unsigned)be32(e),
-                     (unsigned)be16(e + 6));
+            snprintf(line, sizeof(line), "  id %u -> node %u\n", (unsigned)be32(e), (unsigned)be16(e + 6));
             put(&s, line, strlen(line));
         }
     }
@@ -338,7 +352,7 @@ bool breff_view(const char *path)
     snprintf(proj, sizeof(proj), "%.*s", (int)nlen, (const char *)b + 0x28);
     u32 tsz = be32(b + tab), cnt = be16(b + tab + 4);
 
-    sbuf s = { 0 };
+    sbuf s = {0};
     char line[320];
     snprintf(line, sizeof(line), "Effect set \"%s\": %u emitters\n\n", proj, (unsigned)cnt);
     put(&s, line, strlen(line));
@@ -494,7 +508,7 @@ bool msbt_view(const char *path)
         }
     }
 
-    sbuf s = { 0 };
+    sbuf s = {0};
     putf(&s, "%u messages\n\n", (unsigned)count);
     for (u32 i = 0; i < count; i++) {
         u32 o = txt + be32(b + txt + 4 + i * 4);
@@ -503,7 +517,9 @@ bool msbt_view(const char *path)
         put(&s, "\n", 1);
     }
 
-    if (labels) for (u32 i = 0; i < count; i++) free(labels[i]);
+    if (labels)
+        for (u32 i = 0; i < count; i++)
+            free(labels[i]);
     free(labels);
     free(b);
     return show_sbuf(path, &s);
@@ -544,7 +560,7 @@ bool pd_view(const char *path)
     }
 
     enum { INFO = 0x80, KANA = 0x80 + 0x256F };
-    sbuf s = { 0 };
+    sbuf s = {0};
     put(&s, "Personal data (pd.dat), version 2\n\n", 35);
     if (!memcmp(b + 5, "\0\0\0\0\0\0\0\0\0\0\0\0", 12)) {
         put(&s, "PIN               not set\n", 26);
@@ -584,7 +600,8 @@ bool pd_view(const char *path)
 static void str16(char *out, const u8 *p, u32 n)
 {
     u32 i = 0;
-    for (; i < n && p[i]; i++) out[i] = (p[i] >= 0x20 && p[i] < 0x7F) ? (char)p[i] : '?';
+    for (; i < n && p[i]; i++)
+        out[i] = (p[i] >= 0x20 && p[i] < 0x7F) ? (char)p[i] : '?';
     out[i] = 0;
 }
 
@@ -613,7 +630,7 @@ bool layout_view(const char *path)
         free(b);
         return false;
     }
-    sbuf s = { 0 };
+    sbuf s = {0};
 
     u32 nsec = be16(b + 0x0E), pos = be16(b + 0x0C), depth = 0;
     for (u32 i = 0; i < nsec && pos + 8 <= len; i++) {
@@ -626,8 +643,7 @@ bool layout_view(const char *path)
         ind[depth * 2 < sizeof(ind) - 1 ? depth * 2 : sizeof(ind) - 1] = 0;
 
         if (!memcmp(m, "lyt1", 4) && sz >= 0x14)
-            putf(&s, "Layout %.0f x %.0f%s\n\n", bef(m + 0x0C), bef(m + 0x10),
-                 m[8] ? ui_spell(", centered") : "");
+            putf(&s, "Layout %.0f x %.0f%s\n\n", bef(m + 0x0C), bef(m + 0x10), m[8] ? ui_spell(", centered") : "");
         else if (!memcmp(m, "txl1", 4)) {
             name_list(&s, b, len, pos, "Textures");
             put(&s, "\n", 1);
@@ -650,14 +666,13 @@ bool layout_view(const char *path)
             depth++;
         else if (!memcmp(m, "pae1", 4) || !memcmp(m, "gre1", 4)) {
             if (depth) depth--;
-        } else if ((!memcmp(m, "pan1", 4) || !memcmp(m, "pic1", 4) || !memcmp(m, "txt1", 4) ||
-                    !memcmp(m, "wnd1", 4) || !memcmp(m, "bnd1", 4)) &&
+        } else if ((!memcmp(m, "pan1", 4) || !memcmp(m, "pic1", 4) || !memcmp(m, "txt1", 4) || !memcmp(m, "wnd1", 4) ||
+                    !memcmp(m, "bnd1", 4)) &&
                    sz >= 0x4C) {
             char nm[20];
             str16(nm, m + 0x0C, 16);
-            putf(&s, "%s%.3s %-16s %4.0f x %-4.0f at %.0f, %.0f%s\n", ind, (const char *)m, nm,
-                 bef(m + 0x44), bef(m + 0x48), bef(m + 0x24) + 0.0f, bef(m + 0x28) + 0.0f,
-                 (m[8] & 1) ? "" : "  (hidden)");
+            putf(&s, "%s%.3s %-16s %4.0f x %-4.0f at %.0f, %.0f%s\n", ind, (const char *)m, nm, bef(m + 0x44),
+                 bef(m + 0x48), bef(m + 0x24) + 0.0f, bef(m + 0x28) + 0.0f, (m[8] & 1) ? "" : "  (hidden)");
             if (!memcmp(m, "txt1", 4) && sz >= 0x5C) {
                 u32 so = be32(m + 0x54), sl = be16(m + 0x4E);
                 if (so < sz && sl) {
@@ -674,9 +689,8 @@ bool layout_view(const char *path)
             putf(&s, "Animation tag, order %u\n", (unsigned)be16(m + 8));
         } else if (!memcmp(m, "pai1", 4) && sz >= 0x14) {
             u32 nent = be16(m + 0x0E), eo = be32(m + 0x10);
-            putf(&s, "%u frames%s, %u textures, %u animated panes / materials\n\n",
-                 (unsigned)be16(m + 8), m[0x0A] ? ", looping" : "", (unsigned)be16(m + 0x0C),
-                 (unsigned)nent);
+            putf(&s, "%u frames%s, %u textures, %u animated panes / materials\n\n", (unsigned)be16(m + 8),
+                 m[0x0A] ? ", looping" : "", (unsigned)be16(m + 0x0C), (unsigned)nent);
             for (u32 k = 0; k < nent && eo + k * 4 + 4 <= sz; k++) {
                 u32 e = be32(m + eo + k * 4);
                 if (e + 0x18 > sz) continue;
@@ -712,27 +726,26 @@ bool kmp_view(const char *path)
     }
 
     static const char *const what[][2] = {
-        { "KTPT", "start positions" },
-        { "ENPT", "enemy route points" },
-        { "ENPH", "enemy route groups" },
-        { "ITPT", "item route points" },
-        { "ITPH", "item route groups" },
-        { "CKPT", "checkpoints" },
-        { "CKPH", "checkpoint groups" },
-        { "GOBJ", "objects" },
-        { "POTI", "routes" },
-        { "AREA", "areas" },
-        { "CAME", "cameras" },
-        { "JGPT", "respawn points" },
-        { "CNPT", "cannon points" },
-        { "MSPT", "battle end positions" },
-        { "STGI", "stage info" },
+        {"KTPT", "start positions"},
+        {"ENPT", "enemy route points"},
+        {"ENPH", "enemy route groups"},
+        {"ITPT", "item route points"},
+        {"ITPH", "item route groups"},
+        {"CKPT", "checkpoints"},
+        {"CKPH", "checkpoint groups"},
+        {"GOBJ", "objects"},
+        {"POTI", "routes"},
+        {"AREA", "areas"},
+        {"CAME", "cameras"},
+        {"JGPT", "respawn points"},
+        {"CNPT", "cannon points"},
+        {"MSPT", "battle end positions"},
+        {"STGI", "stage info"},
     };
 
     u32 n = be16(b + 8), hl = be16(b + 10);
-    sbuf s = { 0 };
-    putf(&s, "Mario Kart Wii course data, version %u, %u sections\n\n", (unsigned)be32(b + 12),
-         (unsigned)n);
+    sbuf s = {0};
+    putf(&s, "Mario Kart Wii course data, version %u, %u sections\n\n", (unsigned)be32(b + 12), (unsigned)n);
 
     for (u32 i = 0; i < n && 0x10 + i * 4 + 4 <= len; i++) {
         u32 o = hl + be32(b + 0x10 + i * 4);
@@ -742,9 +755,8 @@ bool kmp_view(const char *path)
             if (!memcmp(b + o, what[k][0], 4)) d = what[k][1];
         putf(&s, "%.4s  %5u  %s\n", (const char *)b + o, (unsigned)be16(b + o + 4), d);
         if (!memcmp(b + o, "STGI", 4) && o + 8 + 0x0C <= len && be16(b + o + 4))
-            putf(&s, "      %u laps, pole position on the %s, %s start, lens flare %s\n",
-                 (unsigned)b[o + 8], b[o + 9] ? "right" : "left", b[o + 0x0A] ? "narrow" : "normal",
-                 b[o + 0x0B] ? "on" : "off");
+            putf(&s, "      %u laps, pole position on the %s, %s start, lens flare %s\n", (unsigned)b[o + 8],
+                 b[o + 9] ? "right" : "left", b[o + 0x0A] ? "narrow" : "normal", b[o + 0x0B] ? "on" : "off");
     }
     free(b);
     return show_sbuf(path, &s);

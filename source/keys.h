@@ -18,11 +18,11 @@
  * Original Wii only, needs HW_AHBPROT off. Keys are unique to the console:
  * keep the files private. */
 
-void keys_refresh(void);               /* sets g_devs[DEV_KEYS].mounted / .note */
+void keys_refresh(void); /* sets g_devs[DEV_KEYS].mounted / .note */
 bool keys_list(const char *rel, vfs_entry **out, int *count);
 bool keys_stat(const char *rel, bool *is_dir, u64 *size);
 bool keys_open(vfs_file *f, const char *rel);
-s32  keys_read(vfs_file *f, void *buf, u32 len);
-void keys_shutdown(void);              /* wipes the keys from memory */
+s32 keys_read(vfs_file *f, void *buf, u32 len);
+void keys_shutdown(void); /* wipes the keys from memory */
 
 #endif

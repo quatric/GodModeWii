@@ -45,7 +45,7 @@
 #include "nd_realcode_bin.h"
 
 #define BACKUP_DIR "GodModeWii/nand"
-#define IS_WIIU ((*(volatile u32 *)0xCD8005A0 & 0xFFFF0000) == 0xCAFE0000)
+#define IS_WIIU    ((*(volatile u32 *)0xCD8005A0 & 0xFFFF0000) == 0xCAFE0000)
 
 /* ---------------------------------------------------------------- /dev/sha and the exploit */
 
@@ -97,8 +97,8 @@ struct thread_parameters {
 };
 
 static const u32 stage0[10] = {
-    0x4906468d, 0x48064907, 0x478846c0, 0x477846c0,     /* thumb: sp = 0x10100000; blx stage1(params) */
-    0xe3a00000, 0xee070f90, 0xeafffffc,                 /* arm: wait for interrupt, forever */
+    0x4906468d, 0x48064907, 0x478846c0, 0x477846c0, /* thumb: sp = 0x10100000; blx stage1(params) */
+    0xe3a00000, 0xee070f90, 0xeafffffc,             /* arm: wait for interrupt, forever */
     0x10100000, 0xdeadbeef, 0x0badc0de,
 };
 
@@ -106,9 +106,11 @@ static bool hijacked;
 bool nanddump_ios_busy(void)
 {
     if (!hijacked) return false;
-    int fd = IOS_Open("/dev/realcode", 0);              /* gone after an IOS reload */
-    if (fd >= 0) IOS_Close(fd);
-    else hijacked = false;
+    int fd = IOS_Open("/dev/realcode", 0); /* gone after an IOS reload */
+    if (fd >= 0)
+        IOS_Close(fd);
+    else
+        hijacked = false;
     return hijacked;
 }
 
@@ -159,7 +161,7 @@ static int rc_fd = -1;
 static int realcode_init(void)
 {
     if (rc_fd >= 0) {
-        int fd = IOS_Open("/dev/realcode", 0);              /* still there (no IOS reload since)? */
+        int fd = IOS_Open("/dev/realcode", 0); /* still there (no IOS reload since)? */
         if (fd >= 0) {
             IOS_Close(fd);
             return 0;
@@ -183,8 +185,14 @@ static int realcode_init(void)
     return 0;
 }
 
-static void *rc_virt_to_phys(void *addr) { return (void *)IOS_Ioctl(rc_fd, 0, addr, 0, 0, 0); }
-static void rc_invalidate_icache(void) { IOS_Ioctl(rc_fd, 1, 0, 0, 0, 0); }
+static void *rc_virt_to_phys(void *addr)
+{
+    return (void *)IOS_Ioctl(rc_fd, 0, addr, 0, 0, 0);
+}
+static void rc_invalidate_icache(void)
+{
+    IOS_Ioctl(rc_fd, 1, 0, 0, 0, 0);
+}
 static void rc_invalidate_dcache(const void *addr, u32 len)
 {
     static u32 p[2] ATTRIBUTE_ALIGN(32);
@@ -197,18 +205,18 @@ static void rc_invalidate_dcache(const void *addr, u32 len)
 static int patch_flash_access(char *err, size_t en)
 {
     int fd = IOS_Open("/dev/flash", 0);
-    if (fd >= 0) {                                          /* patched already */
+    if (fd >= 0) { /* patched already */
         IOS_Close(fd);
         return 0;
     }
-    u8 *va = (u8 *)0x20000000;                               /* the FS module's code, in IOS */
+    u8 *va = (u8 *)0x20000000; /* the FS module's code, in IOS */
     u8 *text = (u8 *)MEM_PHYSICAL_TO_K0((u32)rc_virt_to_phys(va));
     int translate = va - text;
     DCInvalidateRange(text, 0x8000);
 
-    static const u16 patA[] = { 0x2300, 0x2b01, 0xd102 };    /* mov r3,#0; cmp r3,#1; bne (new IOS) */
-    static const u16 patB[] = { 0x4643, 0x2b01, 0xd102 };    /* mov r3,r8; cmp r3,#1; bne (old IOS) */
-    static const u16 pat2[] = { 0x68ab, 0x2b00, 0xd002, 0x2001, 0x4240, 0xe008 };   /* the /dev/boot2 uid check */
+    static const u16 patA[] = {0x2300, 0x2b01, 0xd102}; /* mov r3,#0; cmp r3,#1; bne (new IOS) */
+    static const u16 patB[] = {0x4643, 0x2b01, 0xd102}; /* mov r3,r8; cmp r3,#1; bne (old IOS) */
+    static const u16 pat2[] = {0x68ab, 0x2b00, 0xd002, 0x2001, 0x4240, 0xe008}; /* the /dev/boot2 uid check */
 
     u16 *pc = memmem(text, 0x8000, patA, sizeof(patA));
     if (!pc) pc = memmem(text, 0x8000, patB, sizeof(patB));
@@ -250,7 +258,7 @@ static int patch_flash_access(char *err, size_t en)
         return fd;
     }
     dst = open_flash - (pc + 2);
-    pc[0] = 0xF000 | ((dst >> 11) & 0x7FF);                 /* bl FS_OpenFlash */
+    pc[0] = 0xF000 | ((dst >> 11) & 0x7FF); /* bl FS_OpenFlash */
     pc[1] = 0xF800 | (dst & 0x7FF);
     DCFlushRange(pc, 4);
     DCFlushRange(s, 32);
@@ -260,7 +268,7 @@ static int patch_flash_access(char *err, size_t en)
 }
 
 typedef struct {
-    u32 nand_size, block_size, page_size, spare_size, spare_misc_size;   /* log2 */
+    u32 nand_size, block_size, page_size, spare_size, spare_misc_size; /* log2 */
     u16 block_copy_mask, supports_page_copy, check_byte_ofs, pad;
 } flash_info;
 
@@ -326,7 +334,8 @@ static bool build_keys(u8 keys[0x400], char *err, size_t en)
     serial_of(serial);
     snprintf((char *)keys, 0x100,
              "nanddumper@IOS by thepikachugamer (in GodModeWii)\nConsole model: %s [%s]\nConsole ID: %08x\n"
-             "Serial number: %s\n\nthank you mkwcat <3", type, model, (unsigned)id, serial);
+             "Serial number: %s\n\nthank you mkwcat <3",
+             type, model, (unsigned)id, serial);
     if (!otp_read_all(keys + 0x100)) {
         snprintf(err, en, "Couldn't read the OTP");
         return false;
@@ -395,8 +404,8 @@ static void block_map(const u8 *st, u32 blocks, u32 done)
             u32 first = (u32)(y * MC + x) * per, worst = 0;
             for (u32 k = first; k < first + per && k < done; k++)
                 if (st[k] > worst) worst = st[k];
-            static const char CH[4] = { '.', '#', '+', 'X' };
-            static const int CO[4] = { C_WHITE, C_GREEN, C_YELLOW, C_RED };
+            static const char CH[4] = {'.', '#', '+', 'X'};
+            static const int CO[4] = {C_WHITE, C_GREEN, C_YELLOW, C_RED};
             ui_color(CO[worst], worst != 0);
             putchar(CH[worst]);
         }
@@ -441,11 +450,13 @@ static void run_inner(bool full)
                  "Back up the whole NAND to %s?\n\nMade the way nanddumper@IOS makes it: a 1:1 BootMii-format nand.bin "
                  "(about 529 MB, with its ECC data) and keys.bin in /GodModeWii/nand, plus its SHA-1. It takes about 5 "
                  "minutes; hold B to stop. The NAND is only read.\n\nIOS is patched in memory to allow it (until the "
-                 "next IOS reload).", g_devs[dev].name);
+                 "next IOS reload).",
+                 g_devs[dev].name);
     else
         snprintf(q, sizeof(q),
                  "Save this console's keys.bin (BootMii's layout: OTP and SEEPROM) to /GodModeWii/nand on %s?\n\n"
-                 "It holds keys unique to your console. Keep it private.", g_devs[dev].name);
+                 "It holds keys unique to your console. Keep it private.",
+                 g_devs[dev].name);
     if (!ui_confirm(T, C_CYAN, q)) return;
 
     ui_splash("Getting into IOS...");
@@ -527,7 +538,7 @@ static void run_inner(bool full)
         snprintf(err, sizeof(err), "Couldn't create %s", npath);
     } else if (fseeko(fp, (off_t)file_sz, SEEK_SET) < 0 || fwrite(keys, 0x400, 1, fp) != 1 ||
                fseeko(fp, 0, SEEK_SET) < 0) {
-        snprintf(err, sizeof(err), "Couldn't make room for the backup (is the drive full?)");   /* sized up front */
+        snprintf(err, sizeof(err), "Couldn't make room for the backup (is the drive full?)"); /* sized up front */
     } else {
         static sha_ctx sha ATTRIBUTE_ALIGN(32);
         static u32 hash[5] ATTRIBUTE_ALIGN(32);
@@ -535,7 +546,7 @@ static void run_inner(bool full)
         sha_init(&sha);
 
         u32 bad = 0, corrected = 0, uncorrectable = 0, ioerr = 0;
-        u8 *st = calloc(blocks, 1);                                  /* each block's state, for the block display */
+        u8 *st = calloc(blocks, 1); /* each block's state, for the block display */
         u64 began = ticks_to_millisecs(gettime()), last = 0;
         bool stop = false, wfail = false;
 
@@ -546,13 +557,16 @@ static void run_inner(bool full)
                 u8 *pg = blk + p * page_sz;
                 int r = read_page(b * pages + p, pg);
                 if (p < 2 && (r == 0 || r == FLASH_ECC_CRIT) && pg[(1u << fl.page_size) + fl.check_byte_ofs] != 0xFF) {
-                    memset(blk, 0, block_sz);                        /* a bad block, as BootMii writes it */
+                    memset(blk, 0, block_sz); /* a bad block, as BootMii writes it */
                     bad++;
                     break;
                 }
-                if (r == FLASH_ECC) corrected++;
-                else if (r == FLASH_ECC_CRIT) uncorrectable++;
-                else if (r < 0) ioerr++;
+                if (r == FLASH_ECC)
+                    corrected++;
+                else if (r == FLASH_ECC_CRIT)
+                    uncorrectable++;
+                else if (r < 0)
+                    ioerr++;
             }
             if (st) st[b] = bad > bad0 || uncorrectable > unc0 || ioerr > io0 ? 3 : corrected > cor0 ? 2 : 1;
             sha_update(&sha, blk, block_sz);
@@ -574,8 +588,8 @@ static void run_inner(bool full)
                 if (ui_confirm(T, C_YELLOW, "Stop the NAND backup? The unfinished file is deleted.")) {
                     stop = true;
                 } else {
-                    input_wait_cancel_release();                         /* the B that said No must not count as holding B */
-                    last = 0;                                            /* and the progress screen is drawn again at once */
+                    input_wait_cancel_release(); /* the B that said No must not count as holding B */
+                    last = 0;                    /* and the progress screen is drawn again at once */
                 }
             }
         }
@@ -590,8 +604,9 @@ static void run_inner(bool full)
 
         if (!ok) {
             remove(npath);
-            snprintf(err, sizeof(err), stop ? "Stopped. The unfinished backup was deleted."
-                                            : "Couldn't write the backup (is the drive full?). It was deleted.");
+            snprintf(err, sizeof(err),
+                     stop ? "Stopped. The unfinished backup was deleted."
+                          : "Couldn't write the backup (is the drive full?). It was deleted.");
         } else {
             char spath[VFS_PATH_MAX + 80];
             snprintf(spath, sizeof(spath), "%s.sha1", npath);
@@ -637,7 +652,7 @@ fail:
 
 void nanddump_menu(void)
 {
-    const char *items[] = { "Whole NAND (nand.bin + keys.bin, about 529 MB)", "Console keys only (keys.bin)" };
+    const char *items[] = {"Whole NAND (nand.bin + keys.bin, about 529 MB)", "Console keys only (keys.bin)"};
     int r = ui_menu("BACK UP THE NAND (nanddumper@IOS)", items, NULL, 2, 0);
     if (r >= 0) run(r == 0);
 }
@@ -646,21 +661,24 @@ void nanddump_menu(void)
 
 /* SHA-1s that page 1 of a boot2 block holds at 0x6B8 (its content's hash in the boot2 TMD) for each
  * official boot2 and the two RGD loaders; BootMii as boot2 has "BM" and its version at 0x676. */
-static const struct { const char *name; u8 sha[20]; } boot2_ids[] = {
-    { "boot2v1",
-      { 0xFD,0x53,0x7E,0x4E,0xD7,0x9A,0x3F,0xB3,0xE0,0x35,0xC5,0x10,0x1A,0xCC,0x48,0xF1,0x9E,0x5D,0xE1,0x05 } },
-    { "boot2v2",
-      { 0xBD,0x0F,0x4F,0xC7,0xDF,0xE0,0xD8,0xF1,0x37,0x54,0x9E,0xB3,0x6F,0xBF,0xD5,0x6B,0x3D,0xAE,0x84,0xEE } },
-    { "boot2v3",
-      { 0xEA,0x5C,0x22,0x73,0xC8,0xAB,0xAD,0x2B,0x13,0x64,0x7B,0xB4,0xCB,0x2D,0x20,0xF0,0xF9,0x49,0x29,0x51 } },
-    { "boot2v4",
-      { 0xEB,0xFC,0x36,0x20,0x0D,0xDB,0x3E,0x32,0x8D,0xA1,0xC5,0x2B,0x23,0x3D,0xFC,0x8C,0xAF,0x60,0xB6,0x71 } },
-    { "boot2v5",
-      { 0x4F,0x99,0xBA,0xDF,0x98,0x8E,0x3F,0xD7,0xA8,0x21,0x2C,0xCA,0x35,0xD5,0x3C,0xBB,0x9E,0x7B,0x7C,0xBC } },
-    { "SDBoot (RGD)",
-      { 0xE5,0x30,0xDE,0xAF,0x73,0x0D,0x24,0xE0,0xA8,0xE0,0x8D,0xCA,0xC0,0x94,0x39,0x01,0x46,0x36,0x1A,0x5E } },
-    { "NANDBoot (RGD)",
-      { 0xD3,0x84,0x29,0xDA,0xBB,0x18,0xF2,0x47,0xCC,0xF5,0x24,0x47,0x78,0xD4,0x66,0x6B,0x2E,0xFB,0x3F,0x29 } },
+static const struct {
+    const char *name;
+    u8 sha[20];
+} boot2_ids[] = {
+    {"boot2v1", {0xFD, 0x53, 0x7E, 0x4E, 0xD7, 0x9A, 0x3F, 0xB3, 0xE0, 0x35,
+                 0xC5, 0x10, 0x1A, 0xCC, 0x48, 0xF1, 0x9E, 0x5D, 0xE1, 0x05}},
+    {"boot2v2", {0xBD, 0x0F, 0x4F, 0xC7, 0xDF, 0xE0, 0xD8, 0xF1, 0x37, 0x54,
+                 0x9E, 0xB3, 0x6F, 0xBF, 0xD5, 0x6B, 0x3D, 0xAE, 0x84, 0xEE}},
+    {"boot2v3", {0xEA, 0x5C, 0x22, 0x73, 0xC8, 0xAB, 0xAD, 0x2B, 0x13, 0x64,
+                 0x7B, 0xB4, 0xCB, 0x2D, 0x20, 0xF0, 0xF9, 0x49, 0x29, 0x51}},
+    {"boot2v4", {0xEB, 0xFC, 0x36, 0x20, 0x0D, 0xDB, 0x3E, 0x32, 0x8D, 0xA1,
+                 0xC5, 0x2B, 0x23, 0x3D, 0xFC, 0x8C, 0xAF, 0x60, 0xB6, 0x71}},
+    {"boot2v5", {0x4F, 0x99, 0xBA, 0xDF, 0x98, 0x8E, 0x3F, 0xD7, 0xA8, 0x21,
+                 0x2C, 0xCA, 0x35, 0xD5, 0x3C, 0xBB, 0x9E, 0x7B, 0x7C, 0xBC}},
+    {"SDBoot (RGD)", {0xE5, 0x30, 0xDE, 0xAF, 0x73, 0x0D, 0x24, 0xE0, 0xA8, 0xE0,
+                      0x8D, 0xCA, 0xC0, 0x94, 0x39, 0x01, 0x46, 0x36, 0x1A, 0x5E}},
+    {"NANDBoot (RGD)", {0xD3, 0x84, 0x29, 0xDA, 0xBB, 0x18, 0xF2, 0x47, 0xCC, 0xF5,
+                        0x24, 0x47, 0x78, 0xD4, 0x66, 0x6B, 0x2E, 0xFB, 0x3F, 0x29}},
 };
 
 int nanddump_boot_report(char *out, size_t n)
@@ -669,8 +687,9 @@ int nanddump_boot_report(char *out, size_t n)
     int p = 0;
     out[0] = '\0';
     if (g_is_dolphin || g_is_vwii) {
-        snprintf(out, n, "%s", g_is_dolphin ? "Dolphin has no NAND chip to read." :
-                                              "vWii has no boot1 / boot2 of its own (the Wii U boots it).");
+        snprintf(out, n, "%s",
+                 g_is_dolphin ? "Dolphin has no NAND chip to read."
+                              : "vWii has no boot1 / boot2 of its own (the Wii U boots it).");
         return -1;
     }
     ui_splash("Getting into IOS...");
@@ -705,15 +724,17 @@ int nanddump_boot_report(char *out, size_t n)
     char b1 = '?';
     if (r == 0 || r == FLASH_ECC)
         b1 = pg[0x40] == 0x99 ? 'a' : pg[0x40] == 0xC1 ? 'b' : pg[0x40] == 0xFC ? 'c' : pg[0x40] == 0x48 ? 'd' : '?';
-#define APPEND_FMT(...) do { \
-    if (p < n) { \
-        int w_ = snprintf(out + p, n - p, __VA_ARGS__); \
-        if (w_ > 0) p += (size_t)w_ < n - p ? (size_t)w_ : n - p; \
-    } \
-} while (0)
+#define APPEND_FMT(...)                                                                                                \
+    do {                                                                                                               \
+        if (p < n) {                                                                                                   \
+            int w_ = snprintf(out + p, n - p, __VA_ARGS__);                                                            \
+            if (w_ > 0) p += (size_t)w_ < n - p ? (size_t)w_ : n - p;                                                  \
+        }                                                                                                              \
+    } while (0)
     APPEND_FMT("boot1%c%s\n", b1,
                b1 == 'a' || b1 == 'b' ? "  (BootMii can be installed as boot2)"
-               : b1 == '?' ? "  (not recognised)" : "  (BootMii only as an IOS: boot1 checks boot2's signature)");
+               : b1 == '?'            ? "  (not recognised)"
+                                      : "  (BootMii only as an IOS: boot1 checks boot2's signature)");
 
     /* blocks 0-7: bad ones, and ECC trouble in their pages */
     u32 bad = 0, corrected = 0, uncorrectable = 0, ioerr = 0;
@@ -729,9 +750,12 @@ int nanddump_boot_report(char *out, size_t n)
                 if (b) snprintf(found[b - 1], sizeof(found[0]), "bad block");
                 break;
             }
-            if (r == FLASH_ECC) corrected++;
-            else if (r == FLASH_ECC_CRIT) uncorrectable++;
-            else if (r < 0) ioerr++;
+            if (r == FLASH_ECC)
+                corrected++;
+            else if (r == FLASH_ECC_CRIT)
+                uncorrectable++;
+            else if (r < 0)
+                ioerr++;
             if (b && i == 1 && (r == 0 || r == FLASH_ECC)) {
                 for (size_t k = 0; k < sizeof(boot2_ids) / sizeof(boot2_ids[0]); k++)
                     if (!memcmp(pg + 0x6B8, boot2_ids[k].sha, 20))
@@ -747,8 +771,8 @@ int nanddump_boot_report(char *out, size_t n)
 
     APPEND_FMT("Boot blocks 0-7: %s%s%s\n", bad ? "bad block(s):" : "no bad blocks", badlist,
                uncorrectable || ioerr ? "  (!)" : "");
-    APPEND_FMT("  ECC corrected %u, uncorrectable %u, read errors %u\n", (unsigned)corrected,
-               (unsigned)uncorrectable, (unsigned)ioerr);
+    APPEND_FMT("  ECC corrected %u, uncorrectable %u, read errors %u\n", (unsigned)corrected, (unsigned)uncorrectable,
+               (unsigned)ioerr);
     APPEND_FMT("boot2 copies:");
     int shown = 0;
     for (int b = 1; b < 8; b++)

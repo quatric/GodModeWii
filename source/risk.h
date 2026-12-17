@@ -19,7 +19,7 @@ bool risk_ensure_unlocked(void);
  * needed. Returns false if the user canceled. */
 bool risk_authorize_brick_only(const char *path, const char *what);
 bool risk_authorize(const char *path, const char *what);
-const char *risk_brick_reason(const char *path);   /* why changing this NAND path would brick, or NULL */
+const char *risk_brick_reason(const char *path); /* why changing this NAND path would brick, or NULL */
 
 /* Startup-only helpers (see main.c). */
 void risk_load_forced(void);

@@ -25,12 +25,15 @@
 
 enum { XF_I4 = 0, XF_I8 = 1, XF_IA4 = 2, XF_IA8 = 3, XF_RGB565 = 4, XF_RGB5A3 = 5, XF_RGBA8 = 6, XF_CMPR = 14 };
 
-static const u8 cands_fmt[] = { XF_CMPR, XF_I8, XF_IA4, XF_IA8, XF_RGB5A3, XF_RGB565, XF_I4, XF_RGBA8 };
+static const u8 cands_fmt[] = {XF_CMPR, XF_I8, XF_IA4, XF_IA8, XF_RGB5A3, XF_RGB565, XF_I4, XF_RGBA8};
 #define NFMT (sizeof(cands_fmt) / sizeof(cands_fmt[0]))
-static const u32 dims[] = { 4, 8, 16, 32, 64, 128, 256, 512, 1024 };
+static const u32 dims[] = {4, 8, 16, 32, 64, 128, 256, 512, 1024};
 #define NDIM (sizeof(dims) / sizeof(dims[0]))
 
-static u16 le16p(const u8 *p) { return (u16)(p[0] | p[1] << 8); }
+static u16 le16p(const u8 *p)
+{
+    return (u16)(p[0] | p[1] << 8);
+}
 
 static bool is_dim(u32 v)
 {
@@ -41,17 +44,24 @@ static bool is_dim(u32 v)
 
 static void tile(u8 f, u32 *bw, u32 *bh)
 {
-    if (f == XF_I4 || f == XF_CMPR) *bw = 8, *bh = 8;
-    else if (f == XF_I8 || f == XF_IA4) *bw = 8, *bh = 4;
-    else *bw = 4, *bh = 4;
+    if (f == XF_I4 || f == XF_CMPR)
+        *bw = 8, *bh = 8;
+    else if (f == XF_I8 || f == XF_IA4)
+        *bw = 8, *bh = 4;
+    else
+        *bw = 4, *bh = 4;
 }
 
-static u32 lvl(u8 f, u32 w, u32 h) { return image_gx_size(f, (int)w, (int)h); }
+static u32 lvl(u8 f, u32 w, u32 h)
+{
+    return image_gx_size(f, (int)w, (int)h);
+}
 
 static u64 chain(u8 f, u32 w, u32 h, u32 levels)
 {
     u64 t = 0;
-    for (u32 i = 0; i < levels; i++) t += lvl(f, w >> i ? w >> i : 1, h >> i ? h >> i : 1);
+    for (u32 i = 0; i < levels; i++)
+        t += lvl(f, w >> i ? w >> i : 1, h >> i ? h >> i : 1);
     return t;
 }
 
@@ -94,14 +104,16 @@ static double mip_score(const u8 *d, u32 n, u8 f, u32 w, u32 h)
         u64 tot = 0;
         for (u32 y = 0; y < hh; y += sy)
             for (u32 x = 0; x < hw; x += sx) {
-                u32 acc[4] = { 0, 0, 0, 0 };
+                u32 acc[4] = {0, 0, 0, 0};
                 for (u32 dy = 0; dy < 2; dy++)
                     for (u32 dx = 0; dx < 2; dx++) {
                         const u8 *p = a + ((size_t)(y * 2 + dy) * w + (x * 2 + dx)) * 4;
-                        for (int k = 0; k < 4; k++) acc[k] += p[k];
+                        for (int k = 0; k < 4; k++)
+                            acc[k] += p[k];
                     }
                 const u8 *q = c + ((size_t)y * hw + x) * 4;
-                for (int k = 0; k < 4; k++) tot += acc[k] / 4 > q[k] ? acc[k] / 4 - q[k] : q[k] - acc[k] / 4;
+                for (int k = 0; k < 4; k++)
+                    tot += acc[k] / 4 > q[k] ? acc[k] / 4 - q[k] : q[k] - acc[k] / 4;
                 cnt += 4;
             }
         r = cnt ? (double)tot / cnt : -1;
@@ -115,7 +127,8 @@ static u32 delta(const u8 *px, u32 w, u32 x0, u32 y0, u32 x1, u32 y1)
 {
     const u8 *a = px + ((size_t)y0 * w + x0) * 4, *b = px + ((size_t)y1 * w + x1) * 4;
     u32 s = 0;
-    for (int k = 0; k < 4; k++) s += a[k] > b[k] ? a[k] - b[k] : b[k] - a[k];
+    for (int k = 0; k < 4; k++)
+        s += a[k] > b[k] ? a[k] - b[k] : b[k] - a[k];
     return s;
 }
 
@@ -124,12 +137,14 @@ static double seam_score(const u8 *px, u32 w, u32 h, u32 bw, u32 bh)
     u64 es = 0, is = 0;
     u32 en = 0, in = 0;
     for (u32 y = 0; y < h; y++) {
-        for (u32 x = bw - 1; x + 1 < w; x += bw) es += delta(px, w, x, y, x + 1, y), en++;
+        for (u32 x = bw - 1; x + 1 < w; x += bw)
+            es += delta(px, w, x, y, x + 1, y), en++;
         for (u32 x = 0; x + 1 < w; x += bw)
             if ((x + 1) % bw) is += delta(px, w, x, y, x + 1, y), in++;
     }
     for (u32 x = 0; x < w; x++) {
-        for (u32 y = bh - 1; y + 1 < h; y += bh) es += delta(px, w, x, y, x, y + 1), en++;
+        for (u32 y = bh - 1; y + 1 < h; y += bh)
+            es += delta(px, w, x, y, x, y + 1), en++;
         for (u32 y = 0; y + 1 < h; y += bh)
             if ((y + 1) % bh) is += delta(px, w, x, y, x, y + 1), in++;
     }
@@ -157,13 +172,14 @@ typedef struct {
 
 static bool find_footer(const u8 *d, u32 n, u32 *hoff, u32 *w, u32 *h)
 {
-    static const int offs[] = { -64, -32, -128, -96 };
+    static const int offs[] = {-64, -32, -128, -96};
     for (u32 i = 0; i < 4; i++) {
         if ((int)n + offs[i] < 0) continue;
         u32 ho = n + offs[i], fw = le16p(d + ho), fh = le16p(d + ho + 2);
         if (!is_dim(fw) || !is_dim(fh)) continue;
         u32 bl = 0;
-        for (u32 t = fw; t; t >>= 1) bl++;
+        for (u32 t = fw; t; t >>= 1)
+            bl++;
         if (d[ho + 4] == bl - 3) {
             *hoff = ho;
             *w = fw;
@@ -190,12 +206,12 @@ static u8 *classify(const u8 *d, u32 n, bool want_footer, int *ow, int *oh)
 
     static cand_t c[256];
     u32 nc = 0;
-#define ADD(f_, w_, h_, d_)                                                                       \
-    do {                                                                                          \
-        bool dup = false;                                                                         \
-        for (u32 k = 0; k < nc; k++)                                                              \
-            if (c[k].fmt == (f_) && c[k].w == (w_) && c[k].h == (h_) && c[k].dl == (d_)) dup = true; \
-        if (!dup && nc < 256) c[nc++] = (cand_t){ (f_), (w_), (h_), (d_) };                       \
+#define ADD(f_, w_, h_, d_)                                                                                            \
+    do {                                                                                                               \
+        bool dup = false;                                                                                              \
+        for (u32 k = 0; k < nc; k++)                                                                                   \
+            if (c[k].fmt == (f_) && c[k].w == (w_) && c[k].h == (h_) && c[k].dl == (d_)) dup = true;                   \
+        if (!dup && nc < 256) c[nc++] = (cand_t){(f_), (w_), (h_), (d_)};                                              \
     } while (0)
     if (foot)
         for (u32 i = 0; i < NFMT; i++)
@@ -212,7 +228,7 @@ static u8 *classify(const u8 *d, u32 n, bool want_footer, int *ow, int *oh)
 
     double best = 1e18;
     int bi = -1;
-    for (u32 i = 0; i < nc; i++) {                                   /* 1: mip chain agrees */
+    for (u32 i = 0; i < nc; i++) { /* 1: mip chain agrees */
         double m = mip_score(d, c[i].dl, c[i].fmt, c[i].w, c[i].h);
         if (m >= 0 && (bi < 0 || m < best)) best = m, bi = (int)i;
     }
@@ -220,7 +236,7 @@ static u8 *classify(const u8 *d, u32 n, bool want_footer, int *ow, int *oh)
 
     bi = -1;
     best = 1e18;
-    for (u32 i = 0; i < nc; i++) {                                   /* 2: GX tiles join up */
+    for (u32 i = 0; i < nc; i++) { /* 2: GX tiles join up */
         u8 *px = dec(c[i].fmt, c[i].w, c[i].h, d, c[i].dl);
         if (!px) continue;
         if (distinct(px, c[i].w * c[i].h) < 3) {
@@ -240,7 +256,7 @@ static u8 *classify(const u8 *d, u32 n, bool want_footer, int *ow, int *oh)
 
     bi = -1;
     best = 1e18;
-    for (u32 i = 0; i < nc; i++) {                                   /* 3: smoothest */
+    for (u32 i = 0; i < nc; i++) { /* 3: smoothest */
         u8 *px = dec(c[i].fmt, c[i].w, c[i].h, d, c[i].dl);
         if (!px) continue;
         double s = smoothness(px, c[i].w, c[i].h);
@@ -293,8 +309,10 @@ static bool looks_like_mask(const u8 *px, u32 w, u32 h)
     for (u32 i = half; i < total; i += step) {
         const u8 *p = px + (size_t)i * 4;
         if (((u32)p[0] + p[1] + p[2]) / 3 < 24) dark++;
-        if (p[3] < 128) lo++;
-        else hi++;
+        if (p[3] < 128)
+            lo++;
+        else
+            hi++;
         sampled++;
     }
     if (!sampled) return false;
@@ -319,7 +337,7 @@ u8 *excite_art(const u8 *d, u32 n, int *w, int *h)
     for (u32 i = n - 128; i < n; i++)
         if (d[i]) return NULL;
     px = classify(d, n, false, w, h);
-    if (px && *h == 2 * *w && looks_like_mask(px, (u32)*w, (u32)*h)) {       /* color over stencil */
+    if (px && *h == 2 * *w && looks_like_mask(px, (u32)*w, (u32)*h)) { /* color over stencil */
         u32 W = (u32)*w, hh = (u32)*h / 2;
         for (u32 y = 0; y < hh; y++)
             for (u32 x = 0; x < W; x++) {
@@ -351,7 +369,8 @@ u8 *excite_tm0(const u8 *d, u32 n, int *w, int *h)
             free(px);
             return NULL;
         }
-        for (u32 i = 0; i < W * H; i++) px[4 * i + 3] = m[4 * i];
+        for (u32 i = 0; i < W * H; i++)
+            px[4 * i + 3] = m[4 * i];
         free(m);
     }
     *w = (int)W;

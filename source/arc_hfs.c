@@ -12,7 +12,9 @@
 
 #define HFS_ROOT 2
 
-typedef struct { uint32_t start, count; } hext;
+typedef struct {
+    uint32_t start, count;
+} hext;
 
 typedef struct {
     uint64_t size;
@@ -22,13 +24,13 @@ typedef struct {
 
 typedef struct {
     fsc_t c;
-    uint64_t base;              /* start of the HFS+ volume inside the source (wrapper) */
+    uint64_t base; /* start of the HFS+ volume inside the source (wrapper) */
     uint32_t bs;
     hfork catalog, extents;
     uint32_t cat_node, cat_root, cat_first;
     uint32_t ext_node, ext_root, ext_first;
     bool hfsx;
-    hfork *forks;               /* by tree node index (files only) */
+    hfork *forks; /* by tree node index (files only) */
     int nforks;
 } hfs;
 
@@ -47,7 +49,7 @@ static bool hfs_header(const src_t *f, uint64_t *base, uint8_t vh[512])
     uint8_t h[512];
     uint64_t b = 0;
     if (f->size < 4096 || !src_read_full(f, 1024, h, 512)) return false;
-    if (be16(h) == 0x4244 && be16(h + 0x7C) == 0x482B) {          /* HFS wrapper around HFS+ */
+    if (be16(h) == 0x4244 && be16(h + 0x7C) == 0x482B) { /* HFS wrapper around HFS+ */
         uint32_t alblksz = be32(h + 0x14), alblkst = be16(h + 0x1C);
         uint32_t estart = be16(h + 0x7E);
         b = (uint64_t)alblkst * 512 + (uint64_t)estart * alblksz;
@@ -92,12 +94,15 @@ static bool overflow_find(hfs *h, uint32_t cnid, uint32_t startblock, hext out[8
             const uint8_t *k = node + ro;
             if (be16(k) < 10 || k[2] != 0 || be32(k + 4) != cnid) continue;
             if (be32(k + 8) == startblock) {
-                for (int i = 0; i < 8; i++) { out[i].start = be32(k + 12 + i * 8); out[i].count = be32(k + 16 + i * 8); }
+                for (int i = 0; i < 8; i++) {
+                    out[i].start = be32(k + 12 + i * 8);
+                    out[i].count = be32(k + 16 + i * 8);
+                }
                 found = true;
                 break;
             }
         }
-        cur = be32(node);                           /* fLink */
+        cur = be32(node); /* fLink */
     }
     free(node);
     return found;
@@ -111,7 +116,10 @@ static bool fork_block(hfs *h, const hfork *f, uint32_t cnid, uint32_t blk, uint
     int guard = 0;
     for (;;) {
         for (int i = 0; i < 8; i++) {
-            if (!e[i].count) { if (pos >= f->blocks) return false; continue; }
+            if (!e[i].count) {
+                if (pos >= f->blocks) return false;
+                continue;
+            }
             if (blk < pos + e[i].count) {
                 *phys = h->base + ((uint64_t)e[i].start + (blk - pos)) * h->bs;
                 *run = pos + e[i].count - blk;
@@ -134,7 +142,9 @@ static bool fork_read(hfs *h, const hfork *f, uint32_t cnid, uint64_t off, uint8
         uint32_t n = run * h->bs - skew;
         if (n > len) n = len;
         if (!fsc_read(&h->c, phys + skew, buf, n)) return false;
-        buf += n; off += n; len -= n;
+        buf += n;
+        off += n;
+        len -= n;
     }
     return true;
 }
@@ -143,7 +153,7 @@ static bool fork_read(hfs *h, const hfork *f, uint32_t cnid, uint64_t off, uint8
  * needed by real volumes: they are kept contiguous) */
 static bool fork_read_raw(hfs *h, const hfork *f, uint64_t off, uint8_t *buf, uint32_t len)
 {
-    return fork_read(h, f, f == &h->catalog ? 4 : 0, off, buf, len);     /* CNID 4: the catalog may have overflow extents */
+    return fork_read(h, f, f == &h->catalog ? 4 : 0, off, buf, len); /* CNID 4: the catalog may have overflow extents */
 }
 
 static bool node_read(hfs *h, const hfork *tree, uint32_t node, uint32_t node_size, uint8_t *buf)
@@ -155,7 +165,8 @@ static void utf16_name(const uint8_t *p, uint32_t n, char *out, size_t outsz)
 {
     uint16_t u[256];
     if (n > 255) n = 255;
-    for (uint32_t i = 0; i < n; i++) u[i] = be16(p + 2 * i);
+    for (uint32_t i = 0; i < n; i++)
+        u[i] = be16(p + 2 * i);
     fs_utf16_to_utf8(u, n, out, outsz);
     tree_clean_name(out);
     if (!out[0]) snprintf(out, outsz, "unnamed");
@@ -172,21 +183,36 @@ static bool list_dir(archive_t *a, int parent_node, uint32_t dir)
     uint32_t cur = h->cat_root, depth = 0;
     bool ok = true;
     while (cur && depth++ < 16) {
-        if (!node_read(h, &h->catalog, cur, ns, node)) { ok = false; break; }
+        if (!node_read(h, &h->catalog, cur, ns, node)) {
+            ok = false;
+            break;
+        }
         int kind = (int8_t)node[8];
-        if (kind == -1) break;                                  /* leaf */
-        if (kind != 0) { ok = false; break; }
+        if (kind == -1) break; /* leaf */
+        if (kind != 0) {
+            ok = false;
+            break;
+        }
         uint32_t nrec = be16(node + 10), pick = 0;
-        if (nrec == 0 || 14 + 2 > ns) { ok = false; break; }
+        if (nrec == 0 || 14 + 2 > ns) {
+            ok = false;
+            break;
+        }
         for (uint32_t r = 0; r < nrec && 14 + 2 * (r + 1) <= ns; r++) {
             uint32_t ro = be16(node + ns - 2 * (r + 1));
             if (ro + 8 > ns) continue;
             if (be32(node + ro + 2) < dir) pick = r;
         }
         uint32_t ro = be16(node + ns - 2 * (pick + 1));
-        if (ro + 2 > ns) { ok = false; break; }
+        if (ro + 2 > ns) {
+            ok = false;
+            break;
+        }
         uint32_t klen = be16(node + ro), po = (ro + 2 + klen + 1) & ~1u;
-        if (po + 4 > ns) { ok = false; break; }
+        if (po + 4 > ns) {
+            ok = false;
+            break;
+        }
         cur = be32(node + po);
     }
     int count = 0;
@@ -200,7 +226,10 @@ static bool list_dir(archive_t *a, int parent_node, uint32_t dir)
             if (ro + 8 > ns) continue;
             uint32_t klen = be16(node + ro), parent = be32(node + ro + 2);
             if (parent < dir) continue;
-            if (parent > dir) { past = true; break; }
+            if (parent > dir) {
+                past = true;
+                break;
+            }
             uint32_t nlen = be16(node + ro + 6);
             uint32_t rec = ro + 2 + klen;
             rec = (rec + 1) & ~1u;
@@ -208,7 +237,8 @@ static bool list_dir(archive_t *a, int parent_node, uint32_t dir)
             int16_t type = (int16_t)be16(node + rec);
             char name[256];
             utf16_name(node + ro + 8, nlen, name, sizeof(name));
-            if (!strncmp(name, "HFS+ Private", 12) || !strncmp(name, ".HFS+ Private", 13) || !strncmp(name, "\xE2\x90\x80\xE2\x90\x80\xE2\x90\x80\xE2\x90\x80HFS+", 15))
+            if (!strncmp(name, "HFS+ Private", 12) || !strncmp(name, ".HFS+ Private", 13) ||
+                !strncmp(name, "\xE2\x90\x80\xE2\x90\x80\xE2\x90\x80\xE2\x90\x80HFS+", 15))
                 continue;
             if (type == 1 && rec + 12 <= ns) {
                 tree_add(&a->tree, parent_node, name, true, 0, be32(node + rec + 8), 0, 0);
@@ -230,7 +260,10 @@ static bool list_dir(archive_t *a, int parent_node, uint32_t dir)
                 }
                 count++;
             }
-            if (count > FS_MAX_DIR_ENTRIES) { past = true; break; }
+            if (count > FS_MAX_DIR_ENTRIES) {
+                past = true;
+                break;
+            }
         }
         cur = be32(node);
     }
@@ -249,7 +282,10 @@ static int32_t hfs_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
     return fork_read(h, f, (uint32_t)n->a, off, buf, len) ? (int32_t)len : -1;
 }
 
-static bool hfs_expand(archive_t *a, int node) { return list_dir(a, node, (uint32_t)a->tree.n[node].a); }
+static bool hfs_expand(archive_t *a, int node)
+{
+    return list_dir(a, node, (uint32_t)a->tree.n[node].a);
+}
 
 static void hfs_destroy(archive_t *a)
 {

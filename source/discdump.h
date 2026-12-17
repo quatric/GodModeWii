@@ -9,9 +9,9 @@ void discdump_run(void);
 /* A quick action's way of dumping (quickact.c): where from and to (0: ask), what to do with an unreadable sector, and
  * whether to decrypt a DVD-Video's CSS. No questions beyond that. */
 typedef struct {
-    int src;                /* 0 ask, 1 the Wii's disc drive, 2 the first USB CD / DVD drive */
-    int target;             /* 0 ask, 1 the SD card, 2 the first writable USB drive */
-    bool stop_on_bad;       /* else 0x55 in the sector, logged, and on */
+    int src;          /* 0 ask, 1 the Wii's disc drive, 2 the first USB CD / DVD drive */
+    int target;       /* 0 ask, 1 the SD card, 2 the first writable USB drive */
+    bool stop_on_bad; /* else 0x55 in the sector, logged, and on */
     bool css;
 } dump_preset_t;
 void discdump_run_preset(const dump_preset_t *p);

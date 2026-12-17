@@ -18,14 +18,24 @@
 static bool degrees = true;
 static double ans;
 static bool bad;
-static const char *s;                       /* the expression being read */
+static const char *s; /* the expression being read */
 
 static double parse_expr(void);
 
-static void skip(void) { while (*s == ' ') s++; }
+static void skip(void)
+{
+    while (*s == ' ')
+        s++;
+}
 
-static double to_rad(double x) { return degrees ? x * M_PI / 180.0 : x; }
-static double from_rad(double x) { return degrees ? x * 180.0 / M_PI : x; }
+static double to_rad(double x)
+{
+    return degrees ? x * M_PI / 180.0 : x;
+}
+static double from_rad(double x)
+{
+    return degrees ? x * 180.0 / M_PI : x;
+}
 
 static double call(const char *fn, double x)
 {
@@ -56,13 +66,14 @@ static double primary(void)
         s++;
         double v = parse_expr();
         skip();
-        if (*s == ')') s++;                 /* a missing ) at the end is let go */
+        if (*s == ')') s++; /* a missing ) at the end is let go */
         return v;
     }
     if (isalpha((unsigned char)*s)) {
         char name[8];
         int n = 0;
-        while (isalpha((unsigned char)*s) && n < 7) name[n++] = *s++;
+        while (isalpha((unsigned char)*s) && n < 7)
+            name[n++] = *s++;
         name[n] = '\0';
         if (!strcmp(name, "pi")) return M_PI;
         if (!strcmp(name, "e")) return M_E;
@@ -86,7 +97,7 @@ static double power(void)
 {
     double v = primary();
     skip();
-    while (*s == '%') {                     /* a percentage */
+    while (*s == '%') { /* a percentage */
         v /= 100.0;
         s++;
         skip();
@@ -101,8 +112,14 @@ static double power(void)
 static double unary(void)
 {
     skip();
-    if (*s == '-') { s++; return -unary(); }
-    if (*s == '+') { s++; return unary(); }
+    if (*s == '-') {
+        s++;
+        return -unary();
+    }
+    if (*s == '+') {
+        s++;
+        return unary();
+    }
     return power();
 }
 
@@ -111,9 +128,14 @@ static double term(void)
     double v = unary();
     for (;;) {
         skip();
-        if (*s == '*') { s++; v *= unary(); }
-        else if (*s == '/') { s++; v /= unary(); }
-        else return v;
+        if (*s == '*') {
+            s++;
+            v *= unary();
+        } else if (*s == '/') {
+            s++;
+            v /= unary();
+        } else
+            return v;
     }
 }
 
@@ -122,9 +144,14 @@ static double parse_expr(void)
     double v = term();
     for (;;) {
         skip();
-        if (*s == '+') { s++; v += term(); }
-        else if (*s == '-') { s++; v -= term(); }
-        else return v;
+        if (*s == '+') {
+            s++;
+            v += term();
+        } else if (*s == '-') {
+            s++;
+            v -= term();
+        } else
+            return v;
     }
 }
 
@@ -141,32 +168,34 @@ static bool evaluate(const char *text, double *out)
 
 /* ---------------------------------------------------------------- the keys */
 
-#define KCOLS 6
-#define KROWS 6
-#define KEY_W 10
-#define KEY_H 2
-#define KEY_ROW_OFF 9                               /* keys start this far below the top of the block */
-#define BLOCK_W (KCOLS * KEY_W - 1)
-#define BLOCK_H (KEY_ROW_OFF + KROWS * KEY_H)
-static int ox0, oy0;                                /* top-left of the centred block */
+#define KCOLS       6
+#define KROWS       6
+#define KEY_W       10
+#define KEY_H       2
+#define KEY_ROW_OFF 9 /* keys start this far below the top of the block */
+#define BLOCK_W     (KCOLS * KEY_W - 1)
+#define BLOCK_H     (KEY_ROW_OFF + KROWS * KEY_H)
+static int ox0, oy0; /* top-left of the centred block */
 #define KEY_ROW0 (oy0 + KEY_ROW_OFF)
 #define KEY_COL0 ox0
 
-typedef struct { const char *label, *insert; } key_t_;
+typedef struct {
+    const char *label, *insert;
+} key_t_;
 static const key_t_ KEYS[KROWS][KCOLS] = {
-    { { "sin", "sin(" }, { "cos", "cos(" }, { "tan", "tan(" }, { "ln", "ln(" }, { "log", "log(" }, { "DEL", "\b" } },
-    { { "asin", "asin(" }, { "acos", "acos(" }, { "atan", "atan(" }, { "sqrt", "sqrt(" }, { "^", "^" }, { "AC", "\f" } },
-    { { "7", "7" }, { "8", "8" }, { "9", "9" }, { "(", "(" }, { ")", ")" }, { "/", "/" } },
-    { { "4", "4" }, { "5", "5" }, { "6", "6" }, { "pi", "pi" }, { "e", "e" }, { "*", "*" } },
-    { { "1", "1" }, { "2", "2" }, { "3", "3" }, { "Ans", "ans" }, { "%", "%" }, { "-", "-" } },
-    { { "0", "0" }, { ".", "." }, { "x^2", "^2" }, { "1/x", "1/(" }, { "=", "=" }, { "+", "+" } },
+    {{"sin", "sin("}, {"cos", "cos("}, {"tan", "tan("}, {"ln", "ln("}, {"log", "log("}, {"DEL", "\b"}},
+    {{"asin", "asin("}, {"acos", "acos("}, {"atan", "atan("}, {"sqrt", "sqrt("}, {"^", "^"}, {"AC", "\f"}},
+    {{"7", "7"}, {"8", "8"}, {"9", "9"}, {"(", "("}, {")", ")"}, {"/", "/"}},
+    {{"4", "4"}, {"5", "5"}, {"6", "6"}, {"pi", "pi"}, {"e", "e"}, {"*", "*"}},
+    {{"1", "1"}, {"2", "2"}, {"3", "3"}, {"Ans", "ans"}, {"%", "%"}, {"-", "-"}},
+    {{"0", "0"}, {".", "."}, {"x^2", "^2"}, {"1/x", "1/("}, {"=", "="}, {"+", "+"}},
 };
 
 static char expr[96];
 static char result[48];
 static char hist[3][96];
 static int kx = 4, ky = 5;
-static bool fresh;                                  /* the expression is the last answer */
+static bool fresh; /* the expression is the last answer */
 
 static void show(void)
 {
@@ -217,7 +246,8 @@ static void draw_all(void)
     ui_clear();
     show();
     for (int r = 0; r < KROWS; r++)
-        for (int c = 0; c < KCOLS; c++) draw_key(r, c, r == ky && c == kx);
+        for (int c = 0; c < KCOLS; c++)
+            draw_key(r, c, r == ky && c == kx);
     ui_color(C_CYAN, true);
     ui_field(ui_rows() - 2, 1, ui_cols() - 2, "A Press  B Back  1 DEG/RAD  2 Delete  + =  - Clear");
     ui_reset();
@@ -226,18 +256,20 @@ static void draw_all(void)
 static void press(const char *ins)
 {
     size_t n = strlen(expr);
-    if (!strcmp(ins, "\f")) {                           /* AC */
+    if (!strcmp(ins, "\f")) { /* AC */
         expr[0] = result[0] = '\0';
         fresh = false;
         return;
     }
-    if (!strcmp(ins, "\b")) {                           /* DEL: a function name goes whole */
+    if (!strcmp(ins, "\b")) { /* DEL: a function name goes whole */
         if (!n) return;
         if (expr[n - 1] == '(') {
             n--;
-            while (n && isalpha((unsigned char)expr[n - 1])) n--;
+            while (n && isalpha((unsigned char)expr[n - 1]))
+                n--;
         } else if (isalpha((unsigned char)expr[n - 1])) {
-            while (n && isalpha((unsigned char)expr[n - 1])) n--;
+            while (n && isalpha((unsigned char)expr[n - 1]))
+                n--;
         } else {
             n--;
         }
@@ -255,21 +287,21 @@ static void press(const char *ins)
             memmove(hist[1], hist[2], sizeof(hist[0]));
             snprintf(hist[2], sizeof(hist[2]), "%s %s", expr, result);
             ans = v;
-            fresh = true;                               /* an operation next continues from Ans */
+            fresh = true; /* an operation next continues from Ans */
         } else {
             snprintf(result, sizeof(result), "Error");
         }
         return;
     }
     if (fresh) {
-        if (strchr("+-*/^%", ins[0])) {                     /* an operation after an answer: it's Ans's */
+        if (strchr("+-*/^%", ins[0])) { /* an operation after an answer: it's Ans's */
             snprintf(expr, sizeof(expr), "ans");
-        } else if (!strcmp(ins, "1/(")) {                    /* 1/x of the answer */
+        } else if (!strcmp(ins, "1/(")) { /* 1/x of the answer */
             snprintf(expr, sizeof(expr), "1/(ans)");
             fresh = false;
             result[0] = '\0';
             return;
-        } else {                                            /* anything else starts a new sum */
+        } else { /* anything else starts a new sum */
             expr[0] = '\0';
         }
         n = strlen(expr);
@@ -289,33 +321,54 @@ void calc_run(void)
         u32 p = input_pressed() | ptr_ui_buttons();
         int pr, pc, ok = ptr_cell(&pr, &pc);
         int hr = ok ? (pr - KEY_ROW0) / KEY_H : -1, hc = ok ? (pc - KEY_COL0) / KEY_W : -1;
-        bool over = ok && pr >= KEY_ROW0 && pc >= KEY_COL0 && hr < KROWS && hc < KCOLS &&
-                    (pc - KEY_COL0) % KEY_W < KEY_W - 1;
+        bool over =
+            ok && pr >= KEY_ROW0 && pc >= KEY_COL0 && hr < KROWS && hc < KCOLS && (pc - KEY_COL0) % KEY_W < KEY_W - 1;
         int ox = kx, oy = ky;
-        if (ok && (pr != last_r || pc != last_c)) {         /* moved: the key under it is the cursor */
+        if (ok && (pr != last_r || pc != last_c)) { /* moved: the key under it is the cursor */
             last_r = pr;
             last_c = pc;
-            if (over) { kx = hc; ky = hr; }
+            if (over) {
+                kx = hc;
+                ky = hr;
+            }
         } else if (!ok) {
             last_r = last_c = -1;
         }
-        if (p & WPAD_BUTTON_UP)    ky = (ky + KROWS - 1) % KROWS;
-        if (p & WPAD_BUTTON_DOWN)  ky = (ky + 1) % KROWS;
-        if (p & WPAD_BUTTON_LEFT)  kx = (kx + KCOLS - 1) % KCOLS;
+        if (p & WPAD_BUTTON_UP) ky = (ky + KROWS - 1) % KROWS;
+        if (p & WPAD_BUTTON_DOWN) ky = (ky + 1) % KROWS;
+        if (p & WPAD_BUTTON_LEFT) kx = (kx + KCOLS - 1) % KCOLS;
         if (p & WPAD_BUTTON_RIGHT) kx = (kx + 1) % KCOLS;
         /* the wheel (UP / DOWN from ptr_ui_buttons) and a click on a key */
-        if ((p & WPAD_BUTTON_A) && over) { kx = hc; ky = hr; }
+        if ((p & WPAD_BUTTON_A) && over) {
+            kx = hc;
+            ky = hr;
+        }
 
         bool changed = false;
         if (ox != kx || oy != ky) {
             draw_key(oy, ox, false);
             draw_key(ky, kx, true);
         }
-        if (p & WPAD_BUTTON_A) { press(KEYS[ky][kx].insert); changed = true; }
-        if (p & WPAD_BUTTON_2) { press("\b"); changed = true; }
-        if (p & WPAD_BUTTON_PLUS) { press("="); changed = true; }
-        if (p & WPAD_BUTTON_MINUS) { press("\f"); changed = true; }
-        if (p & WPAD_BUTTON_1) { degrees = !degrees; changed = true; }
+        if (p & WPAD_BUTTON_A) {
+            press(KEYS[ky][kx].insert);
+            changed = true;
+        }
+        if (p & WPAD_BUTTON_2) {
+            press("\b");
+            changed = true;
+        }
+        if (p & WPAD_BUTTON_PLUS) {
+            press("=");
+            changed = true;
+        }
+        if (p & WPAD_BUTTON_MINUS) {
+            press("\f");
+            changed = true;
+        }
+        if (p & WPAD_BUTTON_1) {
+            degrees = !degrees;
+            changed = true;
+        }
         if (changed) show();
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
     }

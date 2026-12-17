@@ -13,7 +13,7 @@
 #include "vfs.h"
 
 #define SEARCH_MAX 300
-#define DEPTH_MAX 24
+#define DEPTH_MAX  24
 
 static char (*found)[VFS_PATH_MAX];
 static int nfound;
@@ -24,7 +24,8 @@ static bool match(const char *p, const char *s)
 {
     for (; *p; p++, s++) {
         if (*p == '*') {
-            while (p[1] == '*') p++;
+            while (p[1] == '*')
+                p++;
             if (!p[1]) return true;
             for (; *s; s++)
                 if (match(p + 1, s)) return true;
@@ -77,8 +78,9 @@ bool file_search(const char *root, char *out, size_t outsz)
             size_t skip = strlen(root);
             for (int i = 0; i < nfound; i++) {
                 const char *s = found[i];
-                if (!strncmp(s, root, skip)) s += skip;       /* shown from the folder searched */
-                while (*s == '/') s++;
+                if (!strncmp(s, root, skip)) s += skip; /* shown from the folder searched */
+                while (*s == '/')
+                    s++;
                 items[i] = s;
             }
             char title[96];

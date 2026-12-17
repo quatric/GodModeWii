@@ -11,17 +11,31 @@
 
 #include "mcard.h"
 
-#define GCI_HEADER 0x40u
-#define CHUNK      (32u * 1024)
-#define SLOTS      2
-#define CARD_READ_SIZE 0x200u   /* CARD_Read offset / length granularity */
+#define GCI_HEADER     0x40u
+#define CHUNK          (32u * 1024)
+#define SLOTS          2
+#define CARD_READ_SIZE 0x200u /* CARD_Read offset / length granularity */
 
 /* libogc2 has no CARD_GetStatusEx/SetStatusEx (the raw directory entry); its card_stat holds
  * the same fields, so the 0x40-byte .gci header is rebuilt from it and written back through it. */
-static void put16(u8 *p, u32 v) { p[0] = v >> 8; p[1] = v; }
-static void put32(u8 *p, u32 v) { put16(p, v >> 16); put16(p + 2, v); }
-static u32 get16(const u8 *p) { return (u32)p[0] << 8 | p[1]; }
-static u32 get32(const u8 *p) { return get16(p) << 16 | get16(p + 2); }
+static void put16(u8 *p, u32 v)
+{
+    p[0] = v >> 8;
+    p[1] = v;
+}
+static void put32(u8 *p, u32 v)
+{
+    put16(p, v >> 16);
+    put16(p + 2, v);
+}
+static u32 get16(const u8 *p)
+{
+    return (u32)p[0] << 8 | p[1];
+}
+static u32 get32(const u8 *p)
+{
+    return get16(p) << 16 | get16(p + 2);
+}
 
 static s32 gci_header(s32 chn, const card_dir *dir, u8 *h)
 {
@@ -39,7 +53,7 @@ static s32 gci_header(s32 chn, const card_dir *dir, u8 *h)
     put16(h + 0x32, st.icon_speed);
     h[0x34] = dir->permissions;
     h[0x35] = 0;
-    put16(h + 0x36, 0);                       /* first block: only meaningful on the card itself */
+    put16(h + 0x36, 0); /* first block: only meaningful on the card itself */
     put16(h + 0x38, st.len / 0x2000);
     put32(h + 0x3C, st.comment_addr);
     return CARD_ERROR_READY;
@@ -62,7 +76,7 @@ static s32 gci_apply(s32 chn, s32 fileno, const u8 *h)
 typedef struct {
     char name[VFS_NAME_MAX];
     card_dir dir;
-    u8 header[GCI_HEADER];   /* raw directory entry, the start of the .gci */
+    u8 header[GCI_HEADER]; /* raw directory entry, the start of the .gci */
 } save_t;
 
 typedef struct {
@@ -77,7 +91,10 @@ static slot_t slots[SLOTS];
 static bool card_inited;
 static u8 *bounce;
 
-static int chan_of(int dev) { return dev == DEV_MCB ? 1 : 0; }
+static int chan_of(int dev)
+{
+    return dev == DEV_MCB ? 1 : 0;
+}
 
 static void set_note(int dev, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void set_note(int dev, const char *fmt, ...)
@@ -91,8 +108,8 @@ static void set_note(int dev, const char *fmt, ...)
 static void clean(char *s)
 {
     for (; *s; s++)
-        if (!((*s >= '0' && *s <= '9') || (*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') ||
-              *s == ' ' || *s == '.' || *s == '_' || *s == '-'))
+        if (!((*s >= '0' && *s <= '9') || (*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || *s == ' ' ||
+              *s == '.' || *s == '_' || *s == '-'))
             *s = '_';
 }
 
@@ -108,8 +125,7 @@ static void field(char *out, const u8 *in, int len)
 static void forget(int dev)
 {
     slot_t *s = &slots[chan_of(dev)];
-    if (s->mounted)
-        CARD_Unmount(chan_of(dev));
+    if (s->mounted) CARD_Unmount(chan_of(dev));
     s->mounted = false;
     free(s->saves);
     s->saves = NULL;
@@ -137,7 +153,7 @@ static bool load_saves(int dev, u32 *used)
         field(gc, dir.gamecode, 4);
         field(fn, (const u8 *)dir.filename, CARD_FILENAMELEN);
         snprintf(v->name, sizeof(v->name), "%s-%s-%s.gci", co, gc, fn);
-        for (int i = 0; i < n; i++)    /* names are unique on a card, but stay safe */
+        for (int i = 0; i < n; i++) /* names are unique on a card, but stay safe */
             if (!strcasecmp(l[i].name, v->name)) {
                 size_t len = strlen(v->name) - 4;
                 snprintf(v->name + len, sizeof(v->name) - len, "_%u.gci", (unsigned)dir.fileno);
@@ -149,7 +165,7 @@ static bool load_saves(int dev, u32 *used)
         r = CARD_FindNext(&dir);
     }
 
-    for (int a = 1; a < n; a++) {   /* by name, like every other drive */
+    for (int a = 1; a < n; a++) { /* by name, like every other drive */
         save_t t = l[a];
         int b = a;
         while (b > 0 && strcasecmp(l[b - 1].name, t.name) > 0) {
@@ -172,12 +188,10 @@ static bool reload(int dev)
     s->saves = NULL;
     s->count = 0;
     u32 used = 0;
-    if (!load_saves(dev, &used))
-        return false;
+    if (!load_saves(dev, &used)) return false;
 
     u32 sector = 0;
-    if (CARD_GetSectorSize(chn, &sector) != CARD_ERROR_READY || !sector)
-        sector = (u32)s->sect ? (u32)s->sect : 8192;
+    if (CARD_GetSectorSize(chn, &sector) != CARD_ERROR_READY || !sector) sector = (u32)s->sect ? (u32)s->sect : 8192;
     vfs_dev *d = &g_devs[dev];
     /* 5 blocks hold the card's own directory / allocation tables */
     u64 total = (u64)s->mem * 131072;
@@ -228,8 +242,7 @@ void mcard_refresh(int dev)
         return;
     }
 
-    if (!s->work)
-        s->work = memalign(32, CARD_WORKAREA);
+    if (!s->work) s->work = memalign(32, CARD_WORKAREA);
     if (!s->work) {
         set_note(dev, "out of memory");
         return;
@@ -238,8 +251,7 @@ void mcard_refresh(int dev)
     r = CARD_ERROR_BUSY;
     for (int tries = 0; tries < 20 && (r == CARD_ERROR_BUSY || r == CARD_ERROR_IOERROR); tries++) {
         r = CARD_Mount(chn, s->work, NULL);
-        if (r == CARD_ERROR_BUSY || r == CARD_ERROR_IOERROR)
-            usleep(100 * 1000);
+        if (r == CARD_ERROR_BUSY || r == CARD_ERROR_IOERROR) usleep(100 * 1000);
     }
     if (r == CARD_ERROR_BROKEN) {
         set_note(dev, "card damaged");
@@ -264,10 +276,10 @@ static save_t *find(int dev, const char *rel)
 {
     slot_t *s = &slots[chan_of(dev)];
     if (!s->mounted) return NULL;
-    while (*rel == '/') rel++;
+    while (*rel == '/')
+        rel++;
     for (int i = 0; i < s->count; i++)
-        if (!strcasecmp(s->saves[i].name, rel))
-            return &s->saves[i];
+        if (!strcasecmp(s->saves[i].name, rel)) return &s->saves[i];
     return NULL;
 }
 
@@ -276,7 +288,8 @@ bool mcard_list(int dev, const char *rel, vfs_entry **out, int *count)
     *out = NULL;
     *count = 0;
     slot_t *s = &slots[chan_of(dev)];
-    while (*rel == '/') rel++;
+    while (*rel == '/')
+        rel++;
     if (!s->mounted || *rel) return false;
     vfs_entry *l = calloc(s->count ? s->count : 1, sizeof(vfs_entry));
     if (!l) return false;
@@ -291,7 +304,8 @@ bool mcard_list(int dev, const char *rel, vfs_entry **out, int *count)
 
 bool mcard_stat(int dev, const char *rel, bool *is_dir, u64 *size)
 {
-    while (*rel == '/') rel++;
+    while (*rel == '/')
+        rel++;
     if (!slots[chan_of(dev)].mounted) return false;
     if (!*rel) {
         if (is_dir) *is_dir = true;
@@ -366,14 +380,17 @@ s32 mcard_read(vfs_file *f, void *buf, u32 len)
 typedef struct {
     u8 hdr[GCI_HEADER];
     u32 hdr_have;
-    u8 *data;            /* 32-byte aligned, the save's blocks */
-    u32 data_len;        /* length from the header, a multiple of the sector size */
+    u8 *data;     /* 32-byte aligned, the save's blocks */
+    u32 data_len; /* length from the header, a multiple of the sector size */
     u32 data_have;
     bool committed;
     bool failed;
 } wctx_t;
 
-static u32 be16(const u8 *p) { return ((u32)p[0] << 8) | p[1]; }
+static u32 be16(const u8 *p)
+{
+    return ((u32)p[0] << 8) | p[1];
+}
 
 static bool werr(wctx_t *w, const char *msg)
 {
@@ -385,12 +402,18 @@ static bool werr(wctx_t *w, const char *msg)
 static const char *card_err(s32 r)
 {
     switch (r) {
-    case CARD_ERROR_EXIST:    return "This save is already on the card (delete it first)";
-    case CARD_ERROR_INSSPACE: return "Not enough free blocks on the card";
-    case CARD_ERROR_NOENT:    return "No free directory entry on the card";
-    case CARD_ERROR_NOCARD:   return "Memory card removed";
-    case CARD_ERROR_NOPERM:   return "Card refused the write";
-    default:                  return "Memory card write failed";
+    case CARD_ERROR_EXIST:
+        return "This save is already on the card (delete it first)";
+    case CARD_ERROR_INSSPACE:
+        return "Not enough free blocks on the card";
+    case CARD_ERROR_NOENT:
+        return "No free directory entry on the card";
+    case CARD_ERROR_NOCARD:
+        return "Memory card removed";
+    case CARD_ERROR_NOPERM:
+        return "Card refused the write";
+    default:
+        return "Memory card write failed";
     }
 }
 
@@ -430,11 +453,11 @@ static bool commit(int dev, wctx_t *w)
         if (r != CARD_ERROR_READY) break;
     }
     if (r == CARD_ERROR_READY) {
-        r = gci_apply(chn, cf.filenum, h);   /* icon, banner, comment */
+        r = gci_apply(chn, cf.filenum, h); /* icon, banner, comment */
     }
     CARD_Close(&cf);
     if (r != CARD_ERROR_READY) {
-        CARD_DeleteEntry(chn, &d);                      /* no half-restored saves */
+        CARD_DeleteEntry(chn, &d); /* no half-restored saves */
         reload(dev);
         return werr(w, card_err(r));
     }
@@ -488,8 +511,7 @@ s32 mcard_write(vfs_file *f, const void *buf, u32 len)
         src += n;
         left -= n;
 
-        if (w->data_have == w->data_len && !commit(f->dev, w))
-            return -1;
+        if (w->data_have == w->data_len && !commit(f->dev, w)) return -1;
     }
 
     f->pos += len;
@@ -505,8 +527,7 @@ bool mcard_close_write(vfs_file *f)
             g_write_err = "Incomplete .gci file, nothing was written";
             ok = false;
         }
-        if (w->failed)
-            ok = false;
+        if (w->failed) ok = false;
         free(w->data);
         free(w);
     }
@@ -519,8 +540,7 @@ bool mcard_delete(int dev, const char *name)
     save_t *v = find(dev, name);
     if (!v) return false;
     card_dir d = v->dir;
-    if (CARD_DeleteEntry(chan_of(dev), &d) != CARD_ERROR_READY)
-        return false;
+    if (CARD_DeleteEntry(chan_of(dev), &d) != CARD_ERROR_READY) return false;
     return reload(dev);
 }
 

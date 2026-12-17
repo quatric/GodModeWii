@@ -22,14 +22,23 @@
 #include "netget.h"
 #include "input.h"
 
-#define T "REDUMP"
+#define T       "REDUMP"
 #define DAT_MAX (24u * 1024 * 1024)
 
 static const char *system_slug(const char *kind, const char **label)
 {
-    if (!strcmp(kind, "Wii") || !strcmp(kind, "Wii (dual layer)")) { *label = "Nintendo Wii"; return "wii"; }
-    if (!strcmp(kind, "GameCube")) { *label = "Nintendo GameCube"; return "gc"; }
-    if (!strcmp(kind, "DVD")) { *label = "DVD-Video"; return "dvd-video"; }
+    if (!strcmp(kind, "Wii") || !strcmp(kind, "Wii (dual layer)")) {
+        *label = "Nintendo Wii";
+        return "wii";
+    }
+    if (!strcmp(kind, "GameCube")) {
+        *label = "Nintendo GameCube";
+        return "gc";
+    }
+    if (!strcmp(kind, "DVD")) {
+        *label = "DVD-Video";
+        return "dvd-video";
+    }
     return NULL;
 }
 
@@ -79,8 +88,10 @@ static char *dat_text(u8 *zip, size_t zl)
         const tnode *n = &a->tree.n[i];
         if (n->is_dir || n->size < 64 || n->size > DAT_MAX) continue;
         char *b = calloc(1, (size_t)n->size + 1);
-        if (b && a->read(a, n, 0, b, (uint32_t)n->size) == (int32_t)n->size) text = b;
-        else free(b);
+        if (b && a->read(a, n, 0, b, (uint32_t)n->size) == (int32_t)n->size)
+            text = b;
+        else
+            free(b);
     }
     archive_close(a);
     return text;
@@ -136,11 +147,13 @@ void redump_verify_offer(const char *kind, u64 size, const char *sha1, const cha
     if (cached)
         snprintf(q, sizeof(q),
                  "Check this dump against Redump's database (redump.info)?\n\nThe saved copy of the %s "
-                 "datfile is used.", label);
+                 "datfile is used.",
+                 label);
     else
         snprintf(q, sizeof(q),
                  "Check this dump against Redump's database (redump.info)?\n\nThe %s datfile (a few hundred KB) "
-                 "is downloaded first and kept in GodModeWii/redump/.", label);
+                 "is downloaded first and kept in GodModeWii/redump/.",
+                 label);
     if (!ui_confirm(T, C_CYAN, q)) return;
 
     for (int attempt = 0; attempt < 2; attempt++) {
@@ -170,7 +183,7 @@ void redump_verify_offer(const char *kind, u64 size, const char *sha1, const cha
                 if (!vfs_exists(up)) vfs_mkdir(up);
                 vfs_mkdir(dir);
             }
-            FILE *f = fopen(path, "wb");           /* kept for next time; not fatal when it can't be */
+            FILE *f = fopen(path, "wb"); /* kept for next time; not fatal when it can't be */
             if (f) {
                 fwrite(zip, 1, zl, f);
                 fclose(f);

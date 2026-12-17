@@ -17,12 +17,12 @@
 #include "vfs.h"
 
 #define CACHE_MAX 64
-#define MASK_SIZE 256                   /* the face texture: sharp at this size */
+#define MASK_SIZE 256 /* the face texture: sharp at this size */
 
 typedef struct {
     u8 rec[MII_SIZE];
     int expression;
-    u32 *yuy2;                          /* a word per pixel pair; NULL: this Mii can't be drawn */
+    u32 *yuy2; /* a word per pixel pair; NULL: this Mii can't be drawn */
 } entry_t;
 
 static mii_res res;
@@ -32,16 +32,18 @@ static entry_t *cache;
 static int ncache;
 static bool dolphin_blank;
 
-static const char *const EXPRESSIONS[MIIFACE_EXPRESSIONS] = {
-    "Normal", "Smile", "Angry", "Sad", "Surprised", "Blink", "Open mouth"
-};
+static const char *const EXPRESSIONS[MIIFACE_EXPRESSIONS] = {"Normal",    "Smile", "Angry",     "Sad",
+                                                             "Surprised", "Blink", "Open mouth"};
 
 const char *miiface_expression_name(int expression)
 {
     return expression >= 0 && expression < MIIFACE_EXPRESSIONS ? EXPRESSIONS[expression] : "?";
 }
 
-bool miiface_dolphin_blank(void) { return dolphin_blank; }
+bool miiface_dolphin_blank(void)
+{
+    return dolphin_blank;
+}
 
 bool miiface_open(char *err, size_t errsz)
 {
@@ -57,14 +59,17 @@ bool miiface_open(char *err, size_t errsz)
         if (!have_bodies) mii_body_free(&male);
     }
     if (!have_res)
-        snprintf(err, errsz, "Couldn't read the Mii face models (RFL_Res.dat) from the Wii Menu (error %d) "
-                 "or from " MII_RES_PATH " (error %d), so the Miis are shown without pictures.", nand, sd);
+        snprintf(err, errsz,
+                 "Couldn't read the Mii face models (RFL_Res.dat) from the Wii Menu (error %d) "
+                 "or from " MII_RES_PATH " (error %d), so the Miis are shown without pictures.",
+                 nand, sd);
     return have_res;
 }
 
 void miiface_close(void)
 {
-    for (int i = 0; i < ncache; i++) free(cache[i].yuy2);
+    for (int i = 0; i < ncache; i++)
+        free(cache[i].yuy2);
     free(cache);
     cache = NULL;
     ncache = 0;
@@ -121,18 +126,18 @@ static bool drawn(const u8 *tex)
 /* The Mii by the GPU, or NULL. */
 static u32 *render(const u8 *rec, int expression)
 {
-    static const GXColor black = { 0, 0, 0, 255 };
+    static const GXColor black = {0, 0, 0, 255};
     const u32 size = MIIFACE_WIDTH * MIIFACE_HEIGHT * 4;
     mii m;
     mii_model model;
-    mii_pose pose = { 0 };
+    mii_pose pose = {0};
     mii_unpack(rec, &m);
-    mii_model_opts o = { MASK_SIZE, MII_EXPR_BIT(expression), NULL, 0, 1 };
+    mii_model_opts o = {MASK_SIZE, MII_EXPR_BIT(expression), NULL, 0, 1};
     model_gx_init();
     if (mii_model_build(&res, &m, &o, &model) != MII_OK) return NULL;
     if (have_bodies) {
         const mii_body *body = m.sex == MII_FEMALE ? &female : &male;
-        int wait = mii_body_anim(body, "bodyWait");  /* standing as in the Mii Channel, arms down */
+        int wait = mii_body_anim(body, "bodyWait"); /* standing as in the Mii Channel, arms down */
         mii_model_set_body(&model, body);
         if (wait >= 0) pose.anim = 1 + wait;
     }
@@ -143,8 +148,10 @@ static u32 *render(const u8 *rec, int expression)
         mii_capture_bust(&model, &pose, MIIFACE_WIDTH, MIIFACE_HEIGHT, black, tex) == MII_OK) {
         GX_DrawDone();
         DCInvalidateRange(tex, size);
-        if (drawn(tex)) yuy2 = tiles_to_yuy2(tex);
-        else if (g_is_dolphin) dolphin_blank = true;
+        if (drawn(tex))
+            yuy2 = tiles_to_yuy2(tex);
+        else if (g_is_dolphin)
+            dolphin_blank = true;
     }
     GX_DrawDone();
     mii_model_free(&model);
@@ -157,7 +164,7 @@ static const entry_t *face(const u8 *rec, int expression)
     for (int i = 0; i < ncache; i++)
         if (cache[i].expression == expression && !memcmp(cache[i].rec, rec, MII_SIZE)) return &cache[i];
     if (!cache && !(cache = calloc(CACHE_MAX, sizeof(*cache)))) return NULL;
-    if (ncache == CACHE_MAX) {                      /* full: the oldest goes */
+    if (ncache == CACHE_MAX) { /* full: the oldest goes */
         free(cache[0].yuy2);
         memmove(cache, cache + 1, (CACHE_MAX - 1) * sizeof(*cache));
         ncache--;
@@ -177,7 +184,7 @@ bool miiface_draw(const u8 *rec, int expression, int x, int y)
     const entry_t *e = have_res ? face(rec, expression) : NULL;
     const u32 *src = e ? e->yuy2 : NULL;
     if (!fb) return false;
-    x &= ~1;                                        /* YUY2: pixels go out in pairs */
+    x &= ~1; /* YUY2: pixels go out in pairs */
     for (int dy = 0; dy < MIIFACE_HEIGHT; dy++) {
         int sy = y + dy;
         if (sy < 0 || sy >= fh) continue;

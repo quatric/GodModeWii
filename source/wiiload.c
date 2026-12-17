@@ -33,14 +33,17 @@
 #include "ftype.h"
 #include "wadinstall.h"
 
-#define WIILOAD_PORT  4299
-#define IOS_NONBLOCK  0x04
-#define IDLE_MS       (15 * 1000)          /* a client that stops sending is dropped */
-#define CHUNK         (32 * 1024)
-#define SIZE_MAX_IN   (512u << 20)
-#define LOG_LINES     8
+#define WIILOAD_PORT 4299
+#define IOS_NONBLOCK 0x04
+#define IDLE_MS      (15 * 1000) /* a client that stops sending is dropped */
+#define CHUNK        (32 * 1024)
+#define SIZE_MAX_IN  (512u << 20)
+#define LOG_LINES    8
 
-static u64 now_ms(void) { return ticks_to_millisecs(gettime()); }
+static u64 now_ms(void)
+{
+    return ticks_to_millisecs(gettime());
+}
 
 static int g_gecko = -1; /* the USB Gecko's slot (0 = A), or -1 */
 
@@ -68,8 +71,7 @@ static bool lan_peer(u32 ip_net)
 {
     u32 ip = ntohl(ip_net);
     u32 a = ip >> 24, b = (ip >> 16) & 0xFF;
-    return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) ||
-           (a == 169 && b == 254) || a == 127;
+    return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 169 && b == 254) || a == 127;
 }
 
 static s32 make_listener(void)
@@ -107,22 +109,26 @@ static void draw(u32 ip, int dev, bool full, const char *busy, u64 done, u64 tot
     ui_color(C_WHITE, true);
 
     if (ip) {
-        ui_field(4, 1, cols - 2, "Address :  %u.%u.%u.%u  (port %d)%s", ip >> 24, (ip >> 16) & 255,
-                 (ip >> 8) & 255, ip & 255, WIILOAD_PORT, g_gecko >= 0 ? "  + USB Gecko" : "");
-        ui_field(5, 1, cols - 2, "Send    :  WIILOAD=tcp:%u.%u.%u.%u wiiload <file>", ip >> 24,
-                 (ip >> 16) & 255, (ip >> 8) & 255, ip & 255);
+        ui_field(4, 1, cols - 2, "Address :  %u.%u.%u.%u  (port %d)%s", ip >> 24, (ip >> 16) & 255, (ip >> 8) & 255,
+                 ip & 255, WIILOAD_PORT, g_gecko >= 0 ? "  + USB Gecko" : "");
+        ui_field(5, 1, cols - 2, "Send    :  WIILOAD=tcp:%u.%u.%u.%u wiiload <file>", ip >> 24, (ip >> 16) & 255,
+                 (ip >> 8) & 255, ip & 255);
     } else {
         ui_field(4, 1, cols - 2, "Address :  no network: USB Gecko in slot %c only", 'A' + g_gecko);
         ui_field(5, 1, cols - 2, "Send    :  WIILOAD=/dev/ttyUSB0 (or COMn) wiiload <file>");
     }
     ui_color(C_YELLOW, true);
     ui_field(6, 1, cols - 2, "Drive   :  %s",
-             dev < 0 ? "no drive to put it on!" : dev == DEV_SD ? "SD card" : g_devs[dev].name);
+             dev < 0         ? "no drive to put it on!"
+             : dev == DEV_SD ? "SD card"
+                             : g_devs[dev].name);
     bool soft = false;
     const char *why = dev >= 0 ? vfs_hbc_problem(dev, &soft) : NULL;
     ui_color(soft ? C_YELLOW : C_RED, true);
-    ui_field(7, 1, cols - 2, "%s", !why ? "" : soft ? "           Apps put here only show in HBC Reborn:"
-                                               : "           Apps put here won't show in the Homebrew Channel:");
+    ui_field(7, 1, cols - 2, "%s",
+             !why   ? ""
+             : soft ? "           Apps put here only show in HBC Reborn:"
+                    : "           Apps put here won't show in the Homebrew Channel:");
     ui_field(8, 1, cols - 2, "           %s", why ? why : "");
     ui_color(C_WHITE, false);
     ui_field(9, 1, cols - 2, "Apps    :  .zip / .7z / .rar go into apps/; a .dol / .elf can run.");
@@ -156,19 +162,18 @@ static void draw(u32 ip, int dev, bool full, const char *busy, u64 done, u64 tot
     }
 
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2,
-             busy ? "Hold B: cancel" : "1: next drive    B / HOME: stop");
+    ui_field(rows - 2, 1, cols - 2, busy ? "Hold B: cancel" : "1: next drive    B / HOME: stop");
     ui_reset();
 }
 
 /* ---------------------------------------------------------------- receiving */
 
 typedef struct {
-    s32 sock;    /* -1: the USB Gecko */
+    s32 sock; /* -1: the USB Gecko */
     u64 last;
     u32 ip;
     int dev;
-    int pre;     /* a byte already read (the Gecko's first), or -1 */
+    int pre; /* a byte already read (the Gecko's first), or -1 */
 } conn_t;
 
 /* Exactly n bytes, or false (closed, timed out, canceled). */
@@ -186,7 +191,7 @@ static bool recv_all(conn_t *c, void *buf, u32 n, const char *what, u64 done, u6
         s32 r;
         if (c->sock < 0) {
             r = usb_recvbuffer_safe_ex(g_gecko, p, n > CHUNK ? CHUNK : n, 1000);
-            if (r <= 0) r = -EAGAIN;     /* nothing yet */
+            if (r <= 0) r = -EAGAIN; /* nothing yet */
         } else
             r = net_recv(c->sock, p, n > CHUNK ? CHUNK : n, 0);
         if (r > 0) {
@@ -220,10 +225,9 @@ static void safe_name(char *out, size_t sz, const char *in)
     size_t k = 0;
     for (; *in && k + 1 < sz; in++) {
         unsigned char ch = *in;
-        out[k++] = (ch < 0x20 || ch == ':' || ch == '*' || ch == '?' || ch == '"' || ch == '<' ||
-                    ch == '>' || ch == '|')
-                       ? '_'
-                       : ch;
+        out[k++] =
+            (ch < 0x20 || ch == ':' || ch == '*' || ch == '?' || ch == '"' || ch == '<' || ch == '>' || ch == '|') ? '_'
+                                                                                                                   : ch;
     }
     out[k] = 0;
     if (!k || !strcmp(out, ".") || !strcmp(out, "..")) snprintf(out, sz, "wiiload.bin");
@@ -313,7 +317,7 @@ static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
                     break;
                 }
                 dn = CHUNK - z.avail_out;
-                if (dn > size - wrote) {        /* more than the sender said: stop before it fills the drive */
+                if (dn > size - wrote) { /* more than the sender said: stop before it fills the drive */
                     wl_log("Got more than the %u bytes expected", (unsigned)size);
                     ok = false;
                     break;
@@ -372,10 +376,17 @@ static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
      * zip: many formats are zips inside (.mym themes, .epub ...), so only a name ending in .zip is
      * installed as one */
     const char *ext = NULL;
-    if (*headn >= 6 && !memcmp(head, "7z\xBC\xAF\x27\x1C", 6)) ext = ".7z";
-    else if (*headn >= 4 && !memcmp(head, "Rar!", 4)) ext = ".rar";
+    if (*headn >= 6 && !memcmp(head, "7z\xBC\xAF\x27\x1C", 6))
+        ext = ".7z";
+    else if (*headn >= 4 && !memcmp(head, "Rar!", 4))
+        ext = ".rar";
     else if (ftype_sniff(head, *headn, size, NULL) == FT_PROGRAM)
-        ext = *headn >= 4 && !memcmp(head, "\x7F" "ELF", 4) ? ".elf" : ".dol";
+        ext = *headn >= 4 && !memcmp(head,
+                                     "\x7F"
+                                     "ELF",
+                                     4)
+                  ? ".elf"
+                  : ".dol";
     if (ext) {
         char *dot = strrchr(name, '.');
         if (!dot || strcasecmp(dot, ext)) {
@@ -397,8 +408,8 @@ static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
     if (c->sock < 0)
         wl_log("Received %s (%s) over the USB Gecko", name, sz);
     else
-        wl_log("Received %s (%s) from %u.%u.%u.%u", name, sz, c->ip >> 24, (c->ip >> 16) & 255,
-               (c->ip >> 8) & 255, c->ip & 255);
+        wl_log("Received %s (%s) from %u.%u.%u.%u", name, sz, c->ip >> 24, (c->ip >> 16) & 255, (c->ip >> 8) & 255,
+               c->ip & 255);
     return true;
 }
 
@@ -452,12 +463,14 @@ static int install_wads(char **paths, int n)
         wl_log("Would ask: %s to the NAND, to the SD card (wad2bin), or keep it?", title);
         continue;
 #endif
-        const char *items[] = { "Install to the NAND", "Install to the SD card (wad2bin: content.bin)",
-                                "Don't install it (keep the file)" };
+        const char *items[] = {"Install to the NAND", "Install to the SD card (wad2bin: content.bin)",
+                               "Don't install it (keep the file)"};
         int r = ui_menu(title, items, NULL, 3, 0);
         int got = 0;
-        if (r == 0) got = wad_install_paths(&paths[i], 1);
-        else if (r == 1) got = wad_install_sd(&paths[i], 1);
+        if (r == 0)
+            got = wad_install_paths(&paths[i], 1);
+        else if (r == 1)
+            got = wad_install_sd(&paths[i], 1);
         if (got) {
             ok++;
             wl_log("Installed %s to the %s", title, r == 0 ? "NAND" : "SD card");
@@ -468,8 +481,7 @@ static int install_wads(char **paths, int n)
 }
 
 /* true when the user chose to start the program now */
-static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *launch,
-                   size_t launchsz)
+static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *launch, size_t launchsz)
 {
     const char *name = vfs_basename(path);
 
@@ -477,7 +489,7 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
         char err[96] = "";
         g_inst_name = name;
         g_inst_dev = dev;
-        wadlist_t wads = { 0 };
+        wadlist_t wads = {0};
         install_on_written(note_wad, &wads);
         int n = install_archive_apps(path, dev, install_progress, err, sizeof(err));
         install_on_written(NULL, NULL);
@@ -487,12 +499,13 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
             bool soft;
             if (vfs_hbc_problem(dev, &soft))
                 wl_log(soft ? "Only HBC Reborn will list it there" : "The Homebrew Channel won't list it there");
-            if (wads.n) install_wads(wads.paths, wads.n);       /* they stay on the drive either way */
+            if (wads.n) install_wads(wads.paths, wads.n); /* they stay on the drive either way */
         } else {
             wl_log("Install failed: %s", err);
             wl_log("Kept it as GodModeWii/wiiload/%s", name);
         }
-        for (int i = 0; i < wads.n; i++) free(wads.paths[i]);
+        for (int i = 0; i < wads.n; i++)
+            free(wads.paths[i]);
         free(wads.paths);
         vfs_update_space(dev);
         return false;
@@ -501,7 +514,7 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
     if (ftype_sniff(head, headn, 0x100, name) == FT_WAD) {
         char *one = (char *)path;
         if (install_wads(&one, 1) == 1) {
-            vfs_remove(path, false);                    /* it's on the NAND now */
+            vfs_remove(path, false); /* it's on the NAND now */
             vfs_update_space(dev);
         } else
             wl_log("Kept GodModeWii/wiiload/%s", name);
@@ -539,8 +552,10 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
             return false;
         }
         char q[300];
-        snprintf(q, sizeof(q), "\"%s\" already exists at the root of the %s.\n\nReplace it with the file "
-                 "just received? (No keeps the new one in GodModeWii/wiiload.)", name, g_devs[dev].tag);
+        snprintf(q, sizeof(q),
+                 "\"%s\" already exists at the root of the %s.\n\nReplace it with the file "
+                 "just received? (No keeps the new one in GodModeWii/wiiload.)",
+                 name, g_devs[dev].tag);
 #ifdef GMW_AUTOTEST
         wl_log("Would ask: replace %s at the root? (answered yes)", name);
         bool replace = true;
@@ -570,20 +585,18 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
  * the first one the Homebrew Channel can load apps from, else the first writable one. */
 static int next_drive(int dev)
 {
-    static const int order[] = { DEV_SD, DEV_USB0, DEV_USB1, DEV_USB2, DEV_USB3, DEV_USB4, DEV_USB5,
-                                 DEV_USB6, DEV_USB7, DEV_GCA, DEV_GCB };
+    static const int order[] = {DEV_SD,   DEV_USB0, DEV_USB1, DEV_USB2, DEV_USB3, DEV_USB4,
+                                DEV_USB5, DEV_USB6, DEV_USB7, DEV_GCA,  DEV_GCB};
     int n = sizeof(order) / sizeof(order[0]), at = -1;
     if (dev < 0) {
         for (int i = 0; i < n; i++)
-            if (vfs_dev_writable(order[i]) && !vfs_hbc_problem(order[i], NULL))
-                return order[i];
+            if (vfs_dev_writable(order[i]) && !vfs_hbc_problem(order[i], NULL)) return order[i];
     }
     for (int i = 0; i < n; i++)
         if (order[i] == dev) at = i;
     for (int k = 1; k <= n; k++) {
         int d = order[(at + k + n) % n];
-        if (vfs_dev_writable(d))
-            return d;
+        if (vfs_dev_writable(d)) return d;
     }
     return -1;
 }
@@ -593,14 +606,12 @@ bool wiiload_run(char *launch, size_t launchsz)
     /* a USB Gecko in either slot takes uploads too, with or without a network */
     g_gecko = -1;
     for (int ch = 0; ch < 2 && g_gecko < 0 && !g_is_vwii; ch++)
-        if (!g_devs[DEV_GCA + ch].mounted && usb_isgeckoalive(ch))
-            g_gecko = ch;
-    if (g_gecko >= 0)
-        usb_flush(g_gecko);
+        if (!g_devs[DEV_GCA + ch].mounted && usb_isgeckoalive(ch)) g_gecko = ch;
+    if (g_gecko >= 0) usb_flush(g_gecko);
 
     u32 ip = 0;
     s32 ls = -1;
-    if (ftp_net_start()) {              /* with a Gecko, a network that won't come up is no stop */
+    if (ftp_net_start()) { /* with a Gecko, a network that won't come up is no stop */
         ip = net_gethostip();
         if (!ip && g_gecko < 0) {
             ui_message("NETWORK", C_RED, "The console has no IP address.");
@@ -627,7 +638,7 @@ bool wiiload_run(char *launch, size_t launchsz)
         /* the Gecko: a first byte waiting means an upload has started */
         u8 first;
         if (g_gecko >= 0 && dev >= 0 && usb_recvbuffer_safe_ex(g_gecko, &first, 1, 10) == 1) {
-            conn_t c = { -1, now_ms(), 0, dev, first };
+            conn_t c = {-1, now_ms(), 0, dev, first};
             char path[VFS_PATH_MAX];
             u8 head[0x100];
             u32 headn = 0;
@@ -647,15 +658,15 @@ bool wiiload_run(char *launch, size_t launchsz)
         if (s >= 0) {
             u32 pip = ntohl(a.sin_addr.s_addr);
             if (!lan_peer(a.sin_addr.s_addr)) {
-                wl_log("Refused %u.%u.%u.%u: not on the local network", pip >> 24,
-                       (pip >> 16) & 255, (pip >> 8) & 255, pip & 255);
+                wl_log("Refused %u.%u.%u.%u: not on the local network", pip >> 24, (pip >> 16) & 255, (pip >> 8) & 255,
+                       pip & 255);
                 net_close(s);
             } else if (dev < 0) {
                 wl_log("Nowhere to put it: insert an SD card or a USB drive");
                 net_close(s);
             } else {
                 net_fcntl(s, F_SETFL, IOS_NONBLOCK);
-                conn_t c = { s, now_ms(), pip, dev, -1 };
+                conn_t c = {s, now_ms(), pip, dev, -1};
                 char path[VFS_PATH_MAX];
                 u8 head[0x100];
                 u32 headn = 0;
@@ -671,7 +682,7 @@ bool wiiload_run(char *launch, size_t launchsz)
 #ifdef GMW_AUTOTEST
                 draw(ip, dev, true, NULL, 0, 0);
                 ui_test_dump();
-                break;                              /* test builds: one upload */
+                break; /* test builds: one upload */
 #endif
             }
         }

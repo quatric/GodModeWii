@@ -19,7 +19,7 @@
 #include "risk.h"
 #include "archive.h"
 
-#define CHUNK (64 * 1024)
+#define CHUNK   (64 * 1024)
 #define MEM_MAX (32u << 20)
 
 static s32 read_at(vfs_file *f, u64 off, u8 *buf, u32 len)
@@ -48,19 +48,21 @@ static s64 find_diff(vfs_file *a, vfs_file *b, u64 from, bool back, u8 *ba, u8 *
         for (u64 off = from; off < common;) {
             u32 n = common - off < CHUNK ? (u32)(common - off) : CHUNK;
             if (read_at(a, off, ba, n) != (s32)n || read_at(b, off, bb, n) != (s32)n) return -1;
-            for (u32 i = 0; i < n; i++) if (ba[i] != bb[i]) return (s64)(off + i);
+            for (u32 i = 0; i < n; i++)
+                if (ba[i] != bb[i]) return (s64)(off + i);
             off += n;
             if (input_cancel_held()) return -1;
         }
         return from < end && common < end ? (s64)(from > common ? from : common) : -1;
     }
     if (from > end) from = end;
-    if (from > common && common < end) return (s64)from - 1;      /* past the shorter file: all different */
+    if (from > common && common < end) return (s64)from - 1; /* past the shorter file: all different */
     for (u64 hi = from; hi > 0;) {
         u32 n = hi < CHUNK ? (u32)hi : CHUNK;
         u64 off = hi - n;
         if (read_at(a, off, ba, n) != (s32)n || read_at(b, off, bb, n) != (s32)n) return -1;
-        for (u32 i = n; i-- > 0;) if (ba[i] != bb[i]) return (s64)(off + i);
+        for (u32 i = n; i-- > 0;)
+            if (ba[i] != bb[i]) return (s64)(off + i);
         hi = off;
         if (input_cancel_held()) return -1;
     }
@@ -98,7 +100,8 @@ void hexcompare(const char *pa, const char *pb)
             counted = false;
             break;
         }
-        for (u32 i = 0; i < n; i++) ndiff += ba[i] != bb[i];
+        for (u32 i = 0; i < n; i++)
+            ndiff += ba[i] != bb[i];
         off += n;
         if (input_cancel_held()) {
             counted = false;
@@ -164,7 +167,9 @@ void hexcompare(const char *pa, const char *pb)
         ui_reset();
 
         u32 p;
-        do p = input_pressed(); while (!p);
+        do
+            p = input_pressed();
+        while (!p);
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         u64 page = (u64)L * ROWB, last = end > page ? (end - 1) / ROWB * ROWB - page + ROWB : 0;
         if (p & WPAD_BUTTON_DOWN) off = off + ROWB <= last ? off + ROWB : last;
@@ -176,8 +181,10 @@ void hexcompare(const char *pa, const char *pb)
             ui_splash("Looking for the next difference...   (hold B to stop)");
             s64 d = find_diff(&a, &b, back ? off : off + ROWB, back, ba, bb);
             input_flush();
-            if (d >= 0) off = (u64)d / ROWB * ROWB;
-            else ui_message("COMPARE", C_GREEN, back ? "No difference before this." : "No difference after this.");
+            if (d >= 0)
+                off = (u64)d / ROWB * ROWB;
+            else
+                ui_message("COMPARE", C_GREEN, back ? "No difference before this." : "No difference after this.");
         }
     }
     free(ba);
@@ -226,7 +233,7 @@ static bool stream_replace(const char *dst, const char *src, u64 at, bool inject
 {
     char tmp[VFS_PATH_MAX + 8];
     snprintf(tmp, sizeof(tmp), "%s.gmwtmp", dst);
-    vfs_file in = { 0 }, ins, out;
+    vfs_file in = {0}, ins, out;
     if (!vfs_open_write(&out, tmp)) return false;
     bool ok = vfs_open_read(&ins, src);
     bool have_in = inject && ok && vfs_open_read(&in, dst);
@@ -333,9 +340,18 @@ bool file_inject(const char *dst, const char *src)
 
 /* ---------------------------------------------------------------- WAD / TMD / ticket */
 
-static u16 g16(const u8 *p) { return p[0] << 8 | p[1]; }
-static u32 g32(const u8 *p) { return (u32)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
-static u64 g64(const u8 *p) { return (u64)g32(p) << 32 | g32(p + 4); }
+static u16 g16(const u8 *p)
+{
+    return p[0] << 8 | p[1];
+}
+static u32 g32(const u8 *p)
+{
+    return (u32)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
+}
+static u64 g64(const u8 *p)
+{
+    return (u64)g32(p) << 32 | g32(p + 4);
+}
 
 static bool ends(const char *s, const char *x)
 {
@@ -374,7 +390,10 @@ bool titleinfo_can(const char *path)
            !strncasecmp(b, "tmd.", 4) || nand_title_dir(path, &hi, &lo);
 }
 
-typedef struct { char *t; size_t n, cap; } strbuf_t;
+typedef struct {
+    char *t;
+    size_t n, cap;
+} strbuf_t;
 static void add(strbuf_t *s, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void add(strbuf_t *s, const char *fmt, ...)
 {
@@ -395,14 +414,22 @@ static void add(strbuf_t *s, const char *fmt, ...)
 static const char *type_name(u32 hi)
 {
     switch (hi) {
-    case 0x00000001: return "system (IOS, Wii Menu, BC, MIOS)";
-    case 0x00010000: return "disc game";
-    case 0x00010001: return "channel (WiiWare, Virtual Console...)";
-    case 0x00010002: return "system channel";
-    case 0x00010004: return "game channel (from a disc)";
-    case 0x00010005: return "downloadable content";
-    case 0x00010008: return "hidden title";
-    default: return "other";
+    case 0x00000001:
+        return "system (IOS, Wii Menu, BC, MIOS)";
+    case 0x00010000:
+        return "disc game";
+    case 0x00010001:
+        return "channel (WiiWare, Virtual Console...)";
+    case 0x00010002:
+        return "system channel";
+    case 0x00010004:
+        return "game channel (from a disc)";
+    case 0x00010005:
+        return "downloadable content";
+    case 0x00010008:
+        return "hidden title";
+    default:
+        return "other";
     }
 }
 
@@ -410,7 +437,8 @@ static void tid_text(char *out, size_t n, u64 tid)
 {
     u32 lo = (u32)tid;
     char a[5];
-    for (int i = 0; i < 4; i++) a[i] = (char)(lo >> (24 - 8 * i));
+    for (int i = 0; i < 4; i++)
+        a[i] = (char)(lo >> (24 - 8 * i));
     a[4] = 0;
     bool txt = isalnum((unsigned char)a[0]) && isalnum((unsigned char)a[1]) && isalnum((unsigned char)a[2]) &&
                isalnum((unsigned char)a[3]);
@@ -444,21 +472,24 @@ static void tmd_text(strbuf_t *s, const u8 *t, u32 len)
         add(s, "The TMD is too short.\n");
         return;
     }
-    bool wiiu = t[0x180] == 1;              /* version 1: a Wii U TMD, its contents after a 64-entry info table */
+    bool wiiu = t[0x180] == 1; /* version 1: a Wii U TMD, its contents after a 64-entry info table */
     u32 base = wiiu ? 0xB04 : 0x1E4, rsz = wiiu ? 0x30 : 0x24;
     u64 tid = g64(t + 0x18C), sysver = g64(t + 0x184);
     u16 ver = g16(t + 0x1DC), n = g16(t + 0x1DE);
     char id[40];
     tid_text(id, sizeof(id), tid);
-    static const char *const regions[] = { "Japan", "USA", "Europe", "region free", "Korea" };
+    static const char *const regions[] = {"Japan", "USA", "Europe", "region free", "Korea"};
     u16 region = g16(t + 0x19C);
     add(s, "TITLE METADATA (TMD)\n");
     add(s, "Title ID:     %s\n", id);
     add(s, "Type:         %s\n", type_name((u32)(tid >> 32)));
     add(s, "Version:      %u  (v%u.%u)\n", ver, ver >> 8, ver & 0xFF);
-    if (!wiiu && sysver >> 32 == 1) add(s, "Runs on:      IOS%u\n", (unsigned)(u32)sysver);
-    else if (sysver) add(s, "Runs on:      %016llX\n", (unsigned long long)sysver);
-    else add(s, "Runs on:      (none: this is an IOS or boot2)\n");
+    if (!wiiu && sysver >> 32 == 1)
+        add(s, "Runs on:      IOS%u\n", (unsigned)(u32)sysver);
+    else if (sysver)
+        add(s, "Runs on:      %016llX\n", (unsigned long long)sysver);
+    else
+        add(s, "Runs on:      (none: this is an IOS or boot2)\n");
     add(s, "Region:       %s\n", region < 5 ? regions[region] : "unknown");
     add(s, "Group ID:     %04X   (the maker; 3031 = \"01\", Nintendo)\n", g16(t + 0x198));
     u32 ar = g32(t + 0x1D8);
@@ -473,7 +504,11 @@ static void tmd_text(strbuf_t *s, const u8 *t, u32 len)
         char sz[16];
         ui_fmt_size(sz, sizeof(sz), g64(r + 8));
         add(s, "  %08X  %5u  %-6s  %-10s  %02x%02x%02x%02x%02x%02x...\n", (unsigned)g32(r), g16(r + 4),
-            ty & 0x8000 ? "shared" : ty & 0x4000 ? "DLC" : wiiu && (ty & 2) ? "hashed" : ty & 1 ? "normal" : "other",
+            ty & 0x8000        ? "shared"
+            : ty & 0x4000      ? "DLC"
+            : wiiu && (ty & 2) ? "hashed"
+            : ty & 1           ? "normal"
+                               : "other",
             sz, r[16], r[17], r[18], r[19], r[20], r[21]);
     }
 }
@@ -486,19 +521,24 @@ static void tik_text(strbuf_t *s, const u8 *k, u32 len)
     }
     char id[40];
     tid_text(id, sizeof(id), g64(k + 0x1DC));
-    static const char *const keys[] = { "Wii", "Korean Wii", "vWii (Wii U)" };
+    static const char *const keys[] = {"Wii", "Korean Wii", "vWii (Wii U)"};
     u8 ck = k[0x1F1];
     add(s, "\nTICKET\n");
     add(s, "Title ID:     %s\n", id);
     add(s, "Ticket ID:    %016llX\n", (unsigned long long)g64(k + 0x1D0));
     u32 console = g32(k + 0x1D8);
-    if (console) add(s, "For console:  %08X  (personalised: only that console)\n", (unsigned)console);
-    else add(s, "For console:  any\n");
-    add(s, "Common key:   %s\n", arc_key_is_dev(k + 0x140) ? "development (RVT)" : k[0x1BC] == 1 ? "Wii U"
-                                : ck < 3 ? keys[ck] : "unknown index");
-    add(s, "Title key:    %02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x  (encrypted)\n",
-        k[0x1BF], k[0x1C0], k[0x1C1], k[0x1C2], k[0x1C3], k[0x1C4], k[0x1C5], k[0x1C6], k[0x1C7], k[0x1C8], k[0x1C9],
-        k[0x1CA], k[0x1CB], k[0x1CC], k[0x1CD], k[0x1CE]);
+    if (console)
+        add(s, "For console:  %08X  (personalised: only that console)\n", (unsigned)console);
+    else
+        add(s, "For console:  any\n");
+    add(s, "Common key:   %s\n",
+        arc_key_is_dev(k + 0x140) ? "development (RVT)"
+        : k[0x1BC] == 1           ? "Wii U"
+        : ck < 3                  ? keys[ck]
+                                  : "unknown index");
+    add(s, "Title key:    %02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x  (encrypted)\n", k[0x1BF],
+        k[0x1C0], k[0x1C1], k[0x1C2], k[0x1C3], k[0x1C4], k[0x1C5], k[0x1C6], k[0x1C7], k[0x1C8], k[0x1C9], k[0x1CA],
+        k[0x1CB], k[0x1CC], k[0x1CD], k[0x1CE]);
     add(s, "ECDH data:    %s\n", zero(k + 0x180, 0x3C) ? "none" : "present (bought from the Wii Shop)");
     sig_text(s, k, len, "Ticket");
     bool lim = false;
@@ -530,7 +570,7 @@ static void show(const char *title, strbuf_t *s)
 
 void titleinfo_show(const char *path)
 {
-    strbuf_t s = { 0 };
+    strbuf_t s = {0};
     const char *b = vfs_basename(path);
     u32 hi, lo;
     u8 *tmd = NULL, *tik = NULL;

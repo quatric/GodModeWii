@@ -15,10 +15,10 @@ typedef struct rar5 rar5_t;
 typedef bool (*rar5_sink)(void *ud, const uint8_t *data, size_t len);
 
 typedef struct {
-    char name[512];     /* UTF-8, "/" separators */
+    char name[512]; /* UTF-8, "/" separators */
     uint64_t size;
     bool dir;
-    bool skip;          /* symlink, hardlink... : no data to write */
+    bool skip; /* symlink, hardlink... : no data to write */
 } rar5_entry;
 
 /* `stream` must be positioned anywhere; it is rewound. Returns NULL if this

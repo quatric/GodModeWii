@@ -25,16 +25,16 @@
 typedef struct {
     bool dir;
     char *name;
-    uint32_t a, b;              /* dirs: parent index, end index; files: offset, size (as read) */
-    const uint8_t *data;        /* files: their bytes (borrowed, or `owned`) */
+    uint32_t a, b;       /* dirs: parent index, end index; files: offset, size (as read) */
+    const uint8_t *data; /* files: their bytes (borrowed, or `owned`) */
     uint8_t *owned;
     uint32_t len;
-    uint32_t order;             /* files: where the data goes in the rebuilt archive */
+    uint32_t order; /* files: where the data goes in the rebuilt archive */
 } u8node;
 
 typedef struct {
     u8node *n;
-    char **paths;               /* "layout/common/cursor.ash", "" for the root */
+    char **paths; /* "layout/common/cursor.ash", "" for the root */
     int count, cap;
     uint8_t reserved[16];
 } u8arc;
@@ -44,7 +44,7 @@ typedef struct {
 bool u8_parse(u8arc *u, const uint8_t *data, uint32_t len);
 void u8_free(u8arc *u);
 /* A file node by path ("/a/b" or "a/b"); case-insensitive unless `exact`. -1 if missing. */
-int  u8_find(const u8arc *u, const char *path, bool exact);
+int u8_find(const u8arc *u, const char *path, bool exact);
 /* Replaces a file's data (takes ownership of `data`, which must be malloc()ed). */
 void u8_set(u8arc *u, int index, uint8_t *data, uint32_t len);
 /* The archive written out again, Nintendo's node and data order kept. malloc()ed. */
@@ -76,15 +76,14 @@ typedef bool (*mym_fetch_fn)(void *ctx, const char *member, uint8_t **data, uint
 typedef void (*mym_progress_fn)(void *ctx, const char *what, int done, int total);
 
 typedef struct {
-    int applied;                /* entries put in the menu */
+    int applied; /* entries put in the menu */
     int skipped;
-    char report[1024];          /* "[sdta3] ... isn't in this menu" lines */
+    char report[1024]; /* "[sdta3] ... isn't in this menu" lines */
 } mym_result;
 
 /* Builds the csm from the stock menu `base` (left as it is). Returns the new archive (malloc()ed)
  * or NULL with `err` filled in. */
-uint8_t *mym_build(const uint8_t *base, uint32_t base_len, mym_fetch_fn fetch, void *fctx,
-                   mym_progress_fn progress, void *pctx, uint32_t *out_len, mym_result *res,
-                   char *err, size_t errsz);
+uint8_t *mym_build(const uint8_t *base, uint32_t base_len, mym_fetch_fn fetch, void *fctx, mym_progress_fn progress,
+                   void *pctx, uint32_t *out_len, mym_result *res, char *err, size_t errsz);
 
 #endif

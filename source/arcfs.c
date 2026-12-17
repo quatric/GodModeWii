@@ -16,7 +16,7 @@
 
 #define KEY_MAX 512
 #define CACHE_N 4
-#define BOUNCE 0x4000
+#define BOUNCE  0x4000
 
 typedef struct entry entry;
 struct entry {
@@ -47,8 +47,7 @@ static int32_t filesrc_read(void *ctx, uint64_t off, void *buf, uint32_t len)
     uint32_t done = 0;
     while (done < len) {
         if (s->pos != off + done) {
-            if (!vfs_seek(&s->f, off + done))
-                return done ? (int32_t)done : -1;
+            if (!vfs_seek(&s->f, off + done)) return done ? (int32_t)done : -1;
             s->pos = off + done;
         }
         uint32_t n = len - done;
@@ -98,7 +97,10 @@ typedef struct {
     int node;
 } nestsrc;
 
-static void entry_release(entry *e) { if (e && e->refs > 0) e->refs--; }
+static void entry_release(entry *e)
+{
+    if (e && e->refs > 0) e->refs--;
+}
 
 static int32_t nestsrc_read(void *ctx, uint64_t off, void *buf, uint32_t len)
 {
@@ -129,8 +131,7 @@ static bool wfs_keys_loaded;
 static int read_small(const char *path, uint8_t *out, uint32_t max)
 {
     vfs_file f;
-    if (!vfs_open_read(&f, path))
-        return -1;
+    if (!vfs_open_read(&f, path)) return -1;
     uint8_t *b = memalign(32, (max + 31) & ~31u);
     if (!b) {
         vfs_close(&f);
@@ -153,17 +154,15 @@ static void add_key(const uint8_t key[16])
 {
     for (int i = 0; i < wfs_key_count; i++)
         if (!memcmp(wfs_keys[i], key, 16)) return;
-    if (wfs_key_count < WFS_KEYS_MAX)
-        memcpy(wfs_keys[wfs_key_count++], key, 16);
+    if (wfs_key_count < WFS_KEYS_MAX) memcpy(wfs_keys[wfs_key_count++], key, 16);
 }
 
 static void load_wfs_keys(void)
 {
-    static const char *dirs[] = { "sd:/wfs/", "sd:/" };
+    static const char *dirs[] = {"sd:/wfs/", "sd:/"};
     wfs_key_count = 0;
     wfs_keys_loaded = true;
-    if (!g_devs[DEV_SD].mounted)
-        return;
+    if (!g_devs[DEV_SD].mounted) return;
     for (int d = 0; d < 2; d++) {
         char path[64];
         uint8_t k[16];
@@ -176,7 +175,7 @@ static void load_wfs_keys(void)
         snprintf(path, sizeof(path), "%sotp.bin", dirs[d]);
         int on = read_small(path, otp, sizeof(otp));
         if (on >= 0x190) {
-            add_key(otp + 0x180);                                           /* MLC */
+            add_key(otp + 0x180); /* MLC */
             snprintf(path, sizeof(path), "%sseeprom.bin", dirs[d]);
             int sn = read_small(path, seeprom, sizeof(seeprom));
             if (sn >= 0xC0) {
@@ -194,10 +193,8 @@ static void load_wfs_keys(void)
 
 static bool wfs_key_provider(int index, uint8_t key[16])
 {
-    if (!wfs_keys_loaded)
-        load_wfs_keys();
-    if (index < 0 || index >= wfs_key_count)
-        return false;
+    if (!wfs_keys_loaded) load_wfs_keys();
+    if (index < 0 || index >= wfs_key_count) return false;
     memcpy(key, wfs_keys[index], 16);
     return true;
 }
@@ -206,7 +203,7 @@ static bool prng_provider(uint32_t console_id, uint8_t key[16]);
 static bool nand_provider(uint8_t key[16]);
 
 static bool open_src(const char *spec, size_t n, src_t *out, char *name, size_t namesz);
-static const char *opening;         /* the archive file being opened, for sibling_provider */
+static const char *opening; /* the archive file being opened, for sibling_provider */
 
 static bool sibling_provider(const char *name, src_t *out)
 {
@@ -216,7 +213,7 @@ static bool sibling_provider(const char *name, src_t *out)
     if (!slash) return false;
     snprintf(path, sizeof(path), "%.*s/%s", (int)(slash - opening), opening, name);
     const char *saved = opening;
-    opening = NULL;                 /* no nesting */
+    opening = NULL; /* no nesting */
     bool ok = open_src(path, strlen(path), out, nm, sizeof(nm));
     opening = saved;
     return ok;
@@ -224,8 +221,7 @@ static bool sibling_provider(const char *name, src_t *out)
 
 static void init_providers(void)
 {
-    if (provider_set)
-        return;
+    if (provider_set) return;
     archive_set_prng_key_provider(prng_provider);
     archive_set_nand_key_provider(nand_provider);
     archive_set_wfs_key_provider(wfs_key_provider);
@@ -248,7 +244,10 @@ static int32_t rawsrc_read(void *ctx, uint64_t off, void *buf, uint32_t len)
     return vfs_usb_raw_read(r->slot, off, buf, len) ? (int32_t)len : -1;
 }
 
-static void rawsrc_close(void *ctx) { free(ctx); }
+static void rawsrc_close(void *ctx)
+{
+    free(ctx);
+}
 
 static void entry_free(entry *e)
 {
@@ -262,8 +261,7 @@ void arcfs_flush(void)
     /* freeing a nested archive releases its parent */
     for (int pass = 0; pass < CACHE_N; pass++)
         for (int i = 0; i < CACHE_N; i++)
-            if (cache[i].a && cache[i].refs == 0)
-                entry_free(&cache[i]);
+            if (cache[i].a && cache[i].refs == 0) entry_free(&cache[i]);
 }
 
 /* The OTP inside a BootMii key dump: keys.bin (0x400 bytes, OTP at 0x100), a bare otp.bin, or the keys
@@ -273,14 +271,23 @@ static bool otp_from_file(const char *path, u8 otp[OTP_SIZE])
     vfs_file f;
     if (!vfs_open_read(&f, path)) return false;
     u64 at;
-    if (f.size == 0x400) at = 0x100;
-    else if (f.size == OTP_SIZE) at = 0;
-    else if (f.size == 0x21000400ull || f.size == 0x20000400ull) at = f.size - 0x400 + 0x100;
-    else { vfs_close(&f); return false; }
+    if (f.size == 0x400)
+        at = 0x100;
+    else if (f.size == OTP_SIZE)
+        at = 0;
+    else if (f.size == 0x21000400ull || f.size == 0x20000400ull)
+        at = f.size - 0x400 + 0x100;
+    else {
+        vfs_close(&f);
+        return false;
+    }
     u8 *buf = memalign(32, OTP_SIZE);
     bool ok = buf && vfs_seek(&f, at) && vfs_read(&f, buf, OTP_SIZE) == OTP_SIZE;
     if (ok) memcpy(otp, buf, OTP_SIZE);
-    if (buf) { memset(buf, 0, OTP_SIZE); free(buf); }
+    if (buf) {
+        memset(buf, 0, OTP_SIZE);
+        free(buf);
+    }
     vfs_close(&f);
     return ok;
 }
@@ -294,7 +301,7 @@ static bool prng_provider(uint32_t console_id, uint8_t key[16])
     if (!otp) return false;
     bool ok = otp_read_all(otp) && (!console_id || be32(((otp_t *)otp)->ng_id) == console_id);
     if (ok) memcpy(key, ((otp_t *)otp)->rng_key, 16);
-    static const char *const names[] = { "keys.bin", "otp.bin", "nand.bin" };
+    static const char *const names[] = {"keys.bin", "otp.bin", "nand.bin"};
     char dirs[3][VFS_PATH_MAX];
     int nd = 0;
     const char *slash = opening ? strrchr(opening, '/') : NULL;
@@ -372,7 +379,8 @@ static bool open_src(const char *spec, size_t n, src_t *out, char *name, size_t 
     entry *parent = get_archive(spec, (size_t)(bar - buf));
     if (!parent) return false;
     const char *inner = bar + 1;
-    while (*inner == '/') inner++;
+    while (*inner == '/')
+        inner++;
     int node = archive_find(parent->a, inner);
     if (node < 0 || parent->a->tree.n[node].is_dir) return false;
 
@@ -445,7 +453,7 @@ static bool resolve(const char *path, entry **e, int *node)
     const char *bar = NULL;
     for (const char *p = path; *p; p++)
         if (*p == '|') bar = p;
-    if (!bar) {                                     /* a path on a WFS volume: "usb1:/usr/title" */
+    if (!bar) { /* a path on a WFS volume: "usb1:/usr/title" */
         int dev = vfs_dev_of(path);
         if (!arcfs_dev_pinned(dev)) return false;
         *e = &pins[dev - DEV_USB0];
@@ -453,7 +461,8 @@ static bool resolve(const char *path, entry **e, int *node)
         char rel[KEY_MAX];
         snprintf(rel, sizeof(rel), "%s", rest);
         size_t l = strlen(rel);
-        while (l && rel[l - 1] == '/') rel[--l] = '\0';
+        while (l && rel[l - 1] == '/')
+            rel[--l] = '\0';
         *node = archive_find((*e)->a, rel);
         if (*node < 0) {
             g_archive_err = "Not found on the volume";
@@ -465,11 +474,13 @@ static bool resolve(const char *path, entry **e, int *node)
     *e = get_archive(path, (size_t)(bar - path));
     if (!*e) return false;
     const char *inner = bar + 1;
-    while (*inner == '/') inner++;
+    while (*inner == '/')
+        inner++;
     char rel[KEY_MAX];
     snprintf(rel, sizeof(rel), "%s", inner);
     size_t l = strlen(rel);
-    while (l && rel[l - 1] == '/') rel[--l] = '\0';
+    while (l && rel[l - 1] == '/')
+        rel[--l] = '\0';
 
     *node = archive_find((*e)->a, rel);
     if (*node < 0) {
@@ -495,23 +506,21 @@ bool arcfs_is_path(const char *path)
  * we read (ext2/3/4, XFS, HFS+, APFS, ZFS), shown read-only through the archive readers. */
 bool arcfs_mount_wfs(int dev, int usb_slot)
 {
-    if (dev < DEV_USB0 || dev >= DEV_USB0 + USB_SLOTS || pins[dev - DEV_USB0].a)
-        return false;
+    if (dev < DEV_USB0 || dev >= DEV_USB0 + USB_SLOTS || pins[dev - DEV_USB0].a) return false;
     init_providers();
     load_wfs_keys();
-    if (vfs_usb_raw_size(usb_slot) == 0)
-        return false;
+    if (vfs_usb_raw_size(usb_slot) == 0) return false;
     rawsrc *r = calloc(1, sizeof(*r));
     if (!r) return false;
     r->slot = usb_slot;
-    src_t src = { rawsrc_read, rawsrc_close, r, vfs_usb_raw_size(usb_slot) };
+    src_t src = {rawsrc_read, rawsrc_close, r, vfs_usb_raw_size(usb_slot)};
     g_archive_err = NULL;
     archive_t *a = NULL;
     if (arc_wfs_probe(&src, ""))
         a = arc_wfs_open(&src, "");
     else if (arc_wbfs_probe(&src, ""))
         a = arc_wbfs_open(&src, "");
-    else if (arc_mfs_probe(&src, ""))               /* a TiVo drive (before the generic partition tables) */
+    else if (arc_mfs_probe(&src, "")) /* a TiVo drive (before the generic partition tables) */
         a = arc_mfs_open(&src, "");
     else if (arc_disk_probe(&src, ""))
         a = arc_disk_open(&src, "");
@@ -521,7 +530,7 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
         a = arc_hfs_open(&src, "");
     else if (arc_hfsc_probe(&src, ""))
         a = arc_hfsc_open(&src, "");
-    else if (arc_udf_probe(&src, ""))               /* a data disc in a USB CD / DVD drive */
+    else if (arc_udf_probe(&src, "")) /* a data disc in a USB CD / DVD drive */
         a = arc_udf_open(&src, "");
     else if (arc_iso9660_probe(&src, ""))
         a = arc_iso9660_open(&src, "");
@@ -531,7 +540,7 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
         a = arc_apfs_open(&src, "");
     else if (arc_zfs_probe(&src, ""))
         a = arc_zfs_open(&src, "");
-    if (!a && vfs_usb_sector_size(usb_slot) == 2048) a = arc_cdda_open_slot(usb_slot);      /* an audio CD */
+    if (!a && vfs_usb_sector_size(usb_slot) == 2048) a = arc_cdda_open_slot(usb_slot); /* an audio CD */
     if (!a) {
         rawsrc_close(r);
         return false;
@@ -588,8 +597,7 @@ bool arcfs_can_open(const char *path)
     if (e) return true;
     src_t src;
     char name[VFS_NAME_MAX];
-    if (!open_src(path, strlen(path), &src, name, sizeof(name)))
-        return false;
+    if (!open_src(path, strlen(path), &src, name, sizeof(name))) return false;
     bool ok = src.size >= 8 && archive_probe(&src, name);
     if (src.close) src.close(src.ctx);
     return ok;
@@ -601,8 +609,7 @@ bool arcfs_list(const char *path, vfs_entry **out, int *count)
     *count = 0;
     entry *e;
     int node;
-    if (!resolve(path, &e, &node) || !e->a->tree.n[node].is_dir)
-        return false;
+    if (!resolve(path, &e, &node) || !e->a->tree.n[node].is_dir) return false;
     archive_expand(e->a, node);
     const tree_t *t = &e->a->tree;
     int n = 0;
@@ -628,8 +635,7 @@ bool arcfs_stat(const char *path, bool *is_dir, u64 *size)
 {
     entry *e;
     int node;
-    if (!resolve(path, &e, &node))
-        return false;
+    if (!resolve(path, &e, &node)) return false;
     const tnode *t = &e->a->tree.n[node];
     if (is_dir) *is_dir = t->is_dir;
     if (size) *size = t->is_dir ? 0 : t->size;
@@ -645,8 +651,7 @@ bool arcfs_open(vfs_file *f, const char *path)
 {
     entry *e;
     int node;
-    if (!resolve(path, &e, &node) || e->a->tree.n[node].is_dir)
-        return false;
+    if (!resolve(path, &e, &node) || e->a->tree.n[node].is_dir) return false;
     arcfile *h = calloc(1, sizeof(*h));
     if (!h) return false;
     h->e = e;

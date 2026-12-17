@@ -21,12 +21,18 @@ static int open_depth;
 
 /* ---------------------------------------------------------------- bytes */
 
-uint16_t be16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1]); }
+uint16_t be16(const uint8_t *p)
+{
+    return (uint16_t)((p[0] << 8) | p[1]);
+}
 uint32_t be32(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
-uint64_t be64(const uint8_t *p) { return ((uint64_t)be32(p) << 32) | be32(p + 4); }
+uint64_t be64(const uint8_t *p)
+{
+    return ((uint64_t)be32(p) << 32) | be32(p + 4);
+}
 uint32_t le32(const uint8_t *p)
 {
     return ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0];
@@ -42,22 +48,18 @@ bool arc_name_has_ext(const char *name, const char *ext)
 /* ---------------------------------------------------------------- keys */
 
 /* Fixed Wii SD card key / IV for data.bin and content.bin headers (same on every console). */
-const uint8_t ARC_SD_KEY[16] = { 0xAB, 0x01, 0xB9, 0xD8, 0xE1, 0x62, 0x2B, 0x08,
-                                 0xAF, 0xBA, 0xD8, 0x4D, 0xBF, 0xC2, 0xA5, 0x5D };
-const uint8_t ARC_SD_IV[16]  = { 0x21, 0x67, 0x12, 0xE6, 0xAA, 0x1F, 0x68, 0x9F,
-                                 0x95, 0xC5, 0xA2, 0x23, 0x24, 0xDC, 0x6A, 0x98 };
+const uint8_t ARC_SD_KEY[16] = {0xAB, 0x01, 0xB9, 0xD8, 0xE1, 0x62, 0x2B, 0x08,
+                                0xAF, 0xBA, 0xD8, 0x4D, 0xBF, 0xC2, 0xA5, 0x5D};
+const uint8_t ARC_SD_IV[16] = {0x21, 0x67, 0x12, 0xE6, 0xAA, 0x1F, 0x68, 0x9F,
+                               0x95, 0xC5, 0xA2, 0x23, 0x24, 0xDC, 0x6A, 0x98};
 
 /* Common keys 0 (Wii), 1 (Korean Wii) and 2 (vWii) decrypt the title key in a WAD's ticket; 3 is the development
  * consoles' (RVT), for tickets issued by Root-CA00000002. */
 static const uint8_t COMMON_KEYS[4][16] = {
-    { 0xEB, 0xE4, 0x2A, 0x22, 0x5E, 0x85, 0x93, 0xE4,
-      0x48, 0xD9, 0xC5, 0x45, 0x73, 0x81, 0xAA, 0xF7 },
-    { 0x63, 0xB8, 0x2B, 0xB4, 0xF4, 0x61, 0x4E, 0x2E,
-      0x13, 0xF2, 0xFE, 0xFB, 0xBA, 0x4C, 0x9B, 0x7E },
-    { 0x30, 0xBF, 0xC7, 0x6E, 0x7C, 0x19, 0xAF, 0xBB,
-      0x23, 0x16, 0x33, 0x30, 0xCE, 0xD7, 0xC2, 0x8D },
-    { 0xA1, 0x60, 0x4A, 0x6A, 0x71, 0x23, 0xB5, 0x29,
-      0xAE, 0x8B, 0xEC, 0x32, 0xC8, 0x16, 0xFC, 0xAA },
+    {0xEB, 0xE4, 0x2A, 0x22, 0x5E, 0x85, 0x93, 0xE4, 0x48, 0xD9, 0xC5, 0x45, 0x73, 0x81, 0xAA, 0xF7},
+    {0x63, 0xB8, 0x2B, 0xB4, 0xF4, 0x61, 0x4E, 0x2E, 0x13, 0xF2, 0xFE, 0xFB, 0xBA, 0x4C, 0x9B, 0x7E},
+    {0x30, 0xBF, 0xC7, 0x6E, 0x7C, 0x19, 0xAF, 0xBB, 0x23, 0x16, 0x33, 0x30, 0xCE, 0xD7, 0xC2, 0x8D},
+    {0xA1, 0x60, 0x4A, 0x6A, 0x71, 0x23, 0xB5, 0x29, 0xAE, 0x8B, 0xEC, 0x32, 0xC8, 0x16, 0xFC, 0xAA},
 };
 
 bool arc_key_is_dev(const uint8_t *issuer)
@@ -72,17 +74,26 @@ int arc_key_index(const uint8_t *issuer, int idx)
 
 bool arc_common_key(int index, uint8_t key[16])
 {
-    if (index < 0 || index > 3) index = 0;   /* an unknown index: the ordinary Wii common key */
+    if (index < 0 || index > 3) index = 0; /* an unknown index: the ordinary Wii common key */
     memcpy(key, COMMON_KEYS[index], 16);
     return true;
 }
 
-void archive_set_prng_key_provider(archive_prng_fn fn) { prng_provider = fn; }
+void archive_set_prng_key_provider(archive_prng_fn fn)
+{
+    prng_provider = fn;
+}
 
-void archive_set_wfs_key_provider(archive_wfs_key_fn fn) { wfs_provider = fn; }
+void archive_set_wfs_key_provider(archive_wfs_key_fn fn)
+{
+    wfs_provider = fn;
+}
 
 static archive_sibling_fn sibling_provider;
-void archive_set_sibling_provider(archive_sibling_fn fn) { sibling_provider = fn; }
+void archive_set_sibling_provider(archive_sibling_fn fn)
+{
+    sibling_provider = fn;
+}
 bool archive_open_sibling(const char *name, src_t *out)
 {
     return sibling_provider && sibling_provider(name, out);
@@ -171,7 +182,8 @@ bool tree_init(tree_t *t)
 
 void tree_free(tree_t *t)
 {
-    for (int i = 0; i < t->count; i++) free(t->n[i].name);
+    for (int i = 0; i < t->count; i++)
+        free(t->n[i].name);
     free(t->n);
     memset(t, 0, sizeof(*t));
 }
@@ -179,13 +191,10 @@ void tree_free(tree_t *t)
 void tree_clean_name(char *name)
 {
     for (char *p = name; *p; p++)
-        if (*p == '/' || *p == '|' || *p == '\\' || (unsigned char)*p < 0x20 ||
-            (unsigned char)*p == 0x7F)
-            *p = '_';
+        if (*p == '/' || *p == '|' || *p == '\\' || (unsigned char)*p < 0x20 || (unsigned char)*p == 0x7F) *p = '_';
 }
 
-int tree_add(tree_t *t, int parent, const char *name, bool is_dir, uint64_t size, uint64_t a,
-             uint64_t b, uint32_t c)
+int tree_add(tree_t *t, int parent, const char *name, bool is_dir, uint64_t size, uint64_t a, uint64_t b, uint32_t c)
 {
     if (t->count == t->cap) {
         int ncap = t->cap ? t->cap * 2 : 64;
@@ -212,8 +221,7 @@ int tree_add(tree_t *t, int parent, const char *name, bool is_dir, uint64_t size
 int tree_find_child(const tree_t *t, int parent, const char *name)
 {
     for (int i = 1; i < t->count; i++)
-        if (t->n[i].parent == parent && !strcasecmp(t->n[i].name, name))
-            return i;
+        if (t->n[i].parent == parent && !strcasecmp(t->n[i].name, name)) return i;
     return -1;
 }
 
@@ -223,7 +231,8 @@ int tree_find(const tree_t *t, const char *rel)
     char part[256];
     const char *p = rel;
     while (*p) {
-        while (*p == '/') p++;
+        while (*p == '/')
+            p++;
         if (!*p) break;
         size_t l = strcspn(p, "/");
         if (l >= sizeof(part)) return -1;
@@ -238,8 +247,7 @@ int tree_find(const tree_t *t, const char *rel)
 }
 
 /* Adds "a/b/c", creating any missing folders on the way. */
-int tree_add_path(tree_t *t, const char *path, bool is_dir, uint64_t size, uint64_t a, uint64_t b,
-                  uint32_t c)
+int tree_add_path(tree_t *t, const char *path, bool is_dir, uint64_t size, uint64_t a, uint64_t b, uint32_t c)
 {
     char buf[256];
     snprintf(buf, sizeof(buf), "%s", path);
@@ -247,7 +255,8 @@ int tree_add_path(tree_t *t, const char *path, bool is_dir, uint64_t size, uint6
     int cur = 0;
     char *p = buf;
     for (;;) {
-        while (*p == '/') p++;
+        while (*p == '/')
+            p++;
         if (!*p) return cur;
         char *slash = strchr(p, '/');
         bool last = !slash || !slash[strspn(slash, "/")];
@@ -255,8 +264,8 @@ int tree_add_path(tree_t *t, const char *path, bool is_dir, uint64_t size, uint6
 
         int child = tree_find_child(t, cur, p);
         if (child < 0) {
-            child = tree_add(t, cur, p, last ? is_dir : true, last && !is_dir ? size : 0,
-                             last ? a : 0, last ? b : 0, last ? c : 0);
+            child = tree_add(t, cur, p, last ? is_dir : true, last && !is_dir ? size : 0, last ? a : 0, last ? b : 0,
+                             last ? c : 0);
             if (child < 0) return -1;
         } else if (last && !is_dir && !t->n[child].is_dir) {
             t->n[child].size = size;
@@ -309,7 +318,8 @@ int archive_find(archive_t *a, const char *rel)
     char part[256];
     const char *p = rel;
     while (*p) {
-        while (*p == '/') p++;
+        while (*p == '/')
+            p++;
         if (!*p) break;
         size_t l = strcspn(p, "/");
         if (l >= sizeof(part)) return -1;
@@ -327,9 +337,8 @@ int archive_find(archive_t *a, const char *rel)
 
 /* Plaintext bytes [off, off+len) of a CBC stream stored at enc_off in src. Works from any
  * 16-byte block because the previous ciphertext block is the IV. */
-int32_t cbc_stream_read(const src_t *src, const aes128_t *ctx, const uint8_t iv0[16],
-                        uint64_t enc_off, uint64_t plain_size, uint64_t off, void *buf,
-                        uint32_t len)
+int32_t cbc_stream_read(const src_t *src, const aes128_t *ctx, const uint8_t iv0[16], uint64_t enc_off,
+                        uint64_t plain_size, uint64_t off, void *buf, uint32_t len)
 {
     if (off >= plain_size) return 0;
     if (len > plain_size - off) len = (uint32_t)(plain_size - off);
@@ -351,8 +360,7 @@ int32_t cbc_stream_read(const src_t *src, const aes128_t *ctx, const uint8_t iv0
             memcpy(iv, iv0, 16);
             if (!src_read_full(src, enc_off, tmp + 16, nbytes)) return done ? (int32_t)done : -1;
         } else {
-            if (!src_read_full(src, enc_off + bs - 16, tmp, nbytes + 16))
-                return done ? (int32_t)done : -1;
+            if (!src_read_full(src, enc_off + bs - 16, tmp, nbytes + 16)) return done ? (int32_t)done : -1;
             memcpy(iv, tmp, 16);
         }
 
@@ -371,8 +379,7 @@ int32_t cbc_stream_read(const src_t *src, const aes128_t *ctx, const uint8_t iv0
 /* ---------------------------------------------------------------- LZ10 / LZ11 */
 
 /* Nintendo LZ77: type byte 0x10 / 0x11, 24-bit size (0 = a 32-bit size comes next). */
-static bool lz_header(const uint8_t *h, uint32_t avail, uint8_t *type, uint32_t *size,
-                      uint32_t *hdr_len)
+static bool lz_header(const uint8_t *h, uint32_t avail, uint8_t *type, uint32_t *size, uint32_t *hdr_len)
 {
     if (avail < 4 || (h[0] != 0x10 && h[0] != 0x11)) return false;
     *type = h[0];
@@ -390,12 +397,18 @@ static bool lz_header(const uint8_t *h, uint32_t avail, uint8_t *type, uint32_t 
  * before the start. *end_pos is where the input was left. */
 enum { LZ_BAD, LZ_DONE, LZ_SHORT };
 
-static int lz_run(const uint8_t *in, uint32_t in_len, uint8_t type, uint32_t out_size, uint32_t pos,
-                  uint8_t *out, uint32_t *end_pos)
+static int lz_run(const uint8_t *in, uint32_t in_len, uint8_t type, uint32_t out_size, uint32_t pos, uint8_t *out,
+                  uint32_t *end_pos)
 {
     uint32_t op = 0;
     int r = LZ_DONE;
-#define LZ_NEED(k) do { if (pos + (k) > in_len) { r = LZ_SHORT; goto out; } } while (0)
+#define LZ_NEED(k)                                                                                                     \
+    do {                                                                                                               \
+        if (pos + (k) > in_len) {                                                                                      \
+            r = LZ_SHORT;                                                                                              \
+            goto out;                                                                                                  \
+        }                                                                                                              \
+    } while (0)
     while (op < out_size) {
         LZ_NEED(1);
         uint8_t flags = in[pos++];
@@ -460,7 +473,7 @@ static bool lz_plausible(const uint8_t *h, uint32_t n, uint64_t size)
     uint8_t t;
     uint32_t s, hl, end;
     if (!lz_header(h, n, &t, &s, &hl) || s > ARC_MAX_DECOMPRESSED) return false;
-    if (size > (uint64_t)s + s / 8 + hl + 32) return false;      /* LZ never grows data by more than 1/8 */
+    if (size > (uint64_t)s + s / 8 + hl + 32) return false; /* LZ never grows data by more than 1/8 */
     if (s > 0x10000 && size < 64) return false;
     uint32_t cap = s < 0x10000 ? s : 0x10000;
     uint8_t *out = malloc(cap);
@@ -468,13 +481,12 @@ static bool lz_plausible(const uint8_t *h, uint32_t n, uint64_t size)
     int r = lz_run(h, n, t, cap, hl, out, &end);
     free(out);
     if (r == LZ_BAD) return false;
-    if (r == LZ_SHORT) return n < size && n >= 64;               /* ran past the bytes read: fine if more follow */
-    if (cap < s) return true;                                     /* 64 KiB decoded cleanly */
+    if (r == LZ_SHORT) return n < size && n >= 64; /* ran past the bytes read: fine if more follow */
+    if (cap < s) return true;                      /* 64 KiB decoded cleanly */
     return size <= n ? size - end <= 32 : true;
 }
 
-static bool lz_decode(const uint8_t *in, uint32_t in_len, uint8_t type, uint32_t out_size,
-                      uint32_t pos, uint8_t *out)
+static bool lz_decode(const uint8_t *in, uint32_t in_len, uint8_t type, uint32_t out_size, uint32_t pos, uint8_t *out)
 {
     return lz_run(in, in_len, type, out_size, pos, out, NULL) == LZ_DONE;
 }
@@ -507,8 +519,7 @@ static bool read_whole(const src_t *file, uint8_t **out, uint32_t *len)
  * Menu files), run length 0x30 and LZH8 0x40 (Virtual Console, WiiWare).
  * Each decoder stops after `osz` bytes, so a probe can peek at the start. */
 
-static bool huff_decode(const uint8_t *src, uint32_t n, uint32_t pos, uint8_t *out, uint32_t osz,
-                        bool four)
+static bool huff_decode(const uint8_t *src, uint32_t n, uint32_t pos, uint8_t *out, uint32_t osz, bool four)
 {
     if (pos >= n) return false;
     uint32_t tsz = 2u * (src[pos] + 1u);
@@ -541,8 +552,10 @@ static bool huff_decode(const uint8_t *src, uint32_t n, uint32_t pos, uint8_t *o
             node = child;
         }
 
-        if (!four) out[op++] = sym;
-        else if (half < 0) half = sym & 15;
+        if (!four)
+            out[op++] = sym;
+        else if (half < 0)
+            half = sym & 15;
         else {
             out[op++] = (uint8_t)(half | (sym & 15) << 4);
             half = -1;
@@ -562,11 +575,13 @@ static bool rl_decode(const uint8_t *src, uint32_t n, uint32_t pos, uint8_t *out
             uint32_t len = (h & 0x7F) + 3u;
             if (pos >= n) return false;
             uint8_t b = src[pos++];
-            for (uint32_t k = 0; k < len && op < osz; k++) out[op++] = b;
+            for (uint32_t k = 0; k < len && op < osz; k++)
+                out[op++] = b;
         } else {
             uint32_t len = (h & 0x7F) + 1u;
             if (pos + len > n) return false;
-            for (uint32_t k = 0; k < len && op < osz; k++) out[op++] = src[pos + k];
+            for (uint32_t k = 0; k < len && op < osz; k++)
+                out[op++] = src[pos + k];
             pos += len;
         }
     }
@@ -603,7 +618,7 @@ static bool lzh8_decode(const uint8_t *src, uint32_t n, uint32_t pos, uint8_t *o
     uint8_t dt[64];
     memset(lt, 0, sizeof(lt));
     memset(dt, 0, sizeof(dt));
-    bitrd r = { src, n, pos, 0, 0 };
+    bitrd r = {src, n, pos, 0, 0};
     if (pos + 2 > n) return false;
     uint32_t lbytes = (uint32_t)(src[pos] | src[pos + 1] << 8) * 4 + 4, lstart = pos;
     r.pos = pos + 2;
@@ -678,8 +693,7 @@ static bool lzh8_decode(const uint8_t *src, uint32_t n, uint32_t pos, uint8_t *o
 }
 
 /* type byte, 24-bit size (0 = a 32-bit size comes next); every CX codec */
-static bool cx_header(const uint8_t *h, uint32_t avail, uint8_t *type, uint32_t *size,
-                      uint32_t *hdr_len)
+static bool cx_header(const uint8_t *h, uint32_t avail, uint8_t *type, uint32_t *size, uint32_t *hdr_len)
 {
     if (avail < 4) return false;
     uint8_t t = h[0];
@@ -695,14 +709,19 @@ static bool cx_header(const uint8_t *h, uint32_t avail, uint8_t *type, uint32_t 
     return *size != 0;
 }
 
-static bool cx_decode(const uint8_t *in, uint32_t in_len, uint8_t type, uint32_t pos, uint8_t *out,
-                      uint32_t osz)
+static bool cx_decode(const uint8_t *in, uint32_t in_len, uint8_t type, uint32_t pos, uint8_t *out, uint32_t osz)
 {
     switch (type) {
-    case 0x10: case 0x11: return lz_decode(in, in_len, type, osz, pos, out);
-    case 0x24: case 0x28: return huff_decode(in, in_len, pos, out, osz, type == 0x24);
-    case 0x30: return rl_decode(in, in_len, pos, out, osz);
-    case 0x40: return lzh8_decode(in, in_len, pos, out, osz);
+    case 0x10:
+    case 0x11:
+        return lz_decode(in, in_len, type, osz, pos, out);
+    case 0x24:
+    case 0x28:
+        return huff_decode(in, in_len, pos, out, osz, type == 0x24);
+    case 0x30:
+        return rl_decode(in, in_len, pos, out, osz);
+    case 0x40:
+        return lzh8_decode(in, in_len, pos, out, osz);
     }
     return false;
 }
@@ -769,7 +788,8 @@ static bool camelot_decode(const uint8_t *src, uint32_t n, uint32_t out_len, uin
                 } else
                     len++;
                 if (!back || len > out_len - dp) return false;
-                for (; len && dp < want; len--, dp++) out[dp] = back <= dp ? out[dp - back] : 0;
+                for (; len && dp < want; len--, dp++)
+                    out[dp] = back <= dp ? out[dp - back] : 0;
             } else {
                 if (sp >= n) return false;
                 out[dp++] = src[sp++];
@@ -783,9 +803,15 @@ static uint8_t *camelot_unpack(const uint8_t *src, uint32_t n, uint32_t *osz)
 {
     uint32_t out_len;
     if (!camelot_header(src, n, &out_len)) return NULL;
-    if (out_len > ARC_MAX_DECOMPRESSED) { g_archive_err = "Decompressed size is too big for memory"; return NULL; }
+    if (out_len > ARC_MAX_DECOMPRESSED) {
+        g_archive_err = "Decompressed size is too big for memory";
+        return NULL;
+    }
     uint8_t *out = malloc(out_len);
-    if (!out) { g_archive_err = "Out of memory"; return NULL; }
+    if (!out) {
+        g_archive_err = "Out of memory";
+        return NULL;
+    }
     if (!camelot_decode(src, n, out_len, out, out_len)) {
         free(out);
         g_archive_err = "Corrupt Camelot data";
@@ -807,11 +833,15 @@ static uint8_t *zlib_unpack(const uint8_t *src, uint32_t n, uint32_t *osz)
 {
     z_stream z;
     memset(&z, 0, sizeof(z));
-    if (inflateInit2(&z, 15 + 32) != Z_OK) return NULL;       /* zlib or gzip, whichever it is */
+    if (inflateInit2(&z, 15 + 32) != Z_OK) return NULL; /* zlib or gzip, whichever it is */
     uint32_t cap = n < 0x4000 ? 0x10000 : n * 3;
     if (cap > ARC_MAX_DECOMPRESSED) cap = ARC_MAX_DECOMPRESSED;
     uint8_t *out = malloc(cap);
-    if (!out) { inflateEnd(&z); g_archive_err = "Out of memory"; return NULL; }
+    if (!out) {
+        inflateEnd(&z);
+        g_archive_err = "Out of memory";
+        return NULL;
+    }
     z.next_in = (Bytef *)src;
     z.avail_in = n;
     int rc;
@@ -822,10 +852,16 @@ static uint8_t *zlib_unpack(const uint8_t *src, uint32_t n, uint32_t *osz)
         if (rc == Z_STREAM_END) break;
         if (rc != Z_OK && !(rc == Z_BUF_ERROR && z.avail_out == 0)) break;
         if (z.avail_out == 0) {
-            if (cap >= ARC_MAX_DECOMPRESSED) { rc = Z_MEM_ERROR; break; }
+            if (cap >= ARC_MAX_DECOMPRESSED) {
+                rc = Z_MEM_ERROR;
+                break;
+            }
             uint32_t nc = cap > ARC_MAX_DECOMPRESSED / 2 ? ARC_MAX_DECOMPRESSED : cap * 2;
             uint8_t *no = realloc(out, nc);
-            if (!no) { rc = Z_MEM_ERROR; break; }
+            if (!no) {
+                rc = Z_MEM_ERROR;
+                break;
+            }
             out = no;
             cap = nc;
         } else if (z.avail_in == 0)
@@ -842,19 +878,25 @@ static uint8_t *zlib_unpack(const uint8_t *src, uint32_t n, uint32_t *osz)
     return out;
 }
 
-static bool camelot_ext(const char *name) { return arc_name_has_ext(name, ".stpl") || arc_name_has_ext(name, ".camelot"); }
+static bool camelot_ext(const char *name)
+{
+    return arc_name_has_ext(name, ".stpl") || arc_name_has_ext(name, ".camelot");
+}
 static bool zlib_ext(const char *name)
 {
     return arc_name_has_ext(name, ".z") || arc_name_has_ext(name, ".zlib") || arc_name_has_ext(name, ".zz") ||
            arc_name_has_ext(name, ".gz");
 }
-static bool qlz_ext(const char *name) { return arc_name_has_ext(name, ".qlz") || arc_name_has_ext(name, ".quicklz"); }
+static bool qlz_ext(const char *name)
+{
+    return arc_name_has_ext(name, ".qlz") || arc_name_has_ext(name, ".quicklz");
+}
 
 static bool lz_ext(const char *name)
 {
-    static const char *const ext[] = { ".lz",  ".lz10", ".lz11", ".lz77", ".huff", ".huf",     ".rl",   ".rle",
-                                       ".lzh8", ".lh",  ".cx",   ".stpl", ".camelot", ".z",    ".zlib", ".zz",
-                                       ".gz",  ".gfcp", ".alz",  ".alz1", ".qlz",  ".quicklz", NULL };
+    static const char *const ext[] = {".lz",   ".lz10", ".lz11", ".lz77", ".huff",    ".huf",     ".rl",   ".rle",
+                                      ".lzh8", ".lh",   ".cx",   ".stpl", ".camelot", ".z",       ".zlib", ".zz",
+                                      ".gz",   ".gfcp", ".alz",  ".alz1", ".qlz",     ".quicklz", NULL};
     for (int i = 0; ext[i]; i++)
         if (arc_name_has_ext(name, ext[i])) return true;
     return false;
@@ -863,19 +905,26 @@ static bool lz_ext(const char *name)
 /* Nintendo files a compressed stream may hold, by their first four bytes. */
 static bool known_magic(const uint8_t *m)
 {
-    static const char *const tags[] = { "RSAR", "RSTM", "RWSD", "RBNK", "RSEQ", "RWAR", "RWAV",
-                                        "bres", "RLYT", "RLAN", "RFNT", "RFNA", "RFNU", "REFF",
-                                        "REFT", "RARC", "Yaz0", "Yay0", "MESG", "J3D2", "THP\0",
-                                        "IMD5", "BNR1", "BNR2", "WIBN", "RKGD", "RKMD", "MsgS",
-                                        "GFAC", "ASH0", "CRAR", "SARC", "TPL\0",
-                                        "OCN.", "FJG\0", "NARC", NULL };   /* Paon (DK: Barrel Blast) */
+    static const char *const tags[] = {"RSAR",  "RSTM", "RWSD",  "RBNK", "RSEQ",  "RWAR", "RWAV", "bres",
+                                       "RLYT",  "RLAN", "RFNT",  "RFNA", "RFNU",  "REFF", "REFT", "RARC",
+                                       "Yaz0",  "Yay0", "MESG",  "J3D2", "THP\0", "IMD5", "BNR1", "BNR2",
+                                       "WIBN",  "RKGD", "RKMD",  "MsgS", "GFAC",  "ASH0", "CRAR", "SARC",
+                                       "TPL\0", "OCN.", "FJG\0", "NARC", NULL}; /* Paon (DK: Barrel Blast) */
     for (int i = 0; tags[i]; i++)
         if (!memcmp(m, tags[i], 4)) return true;
     return be32(m) == 0x55AA382Du || be32(m) == 0x0020AF30u;
 }
 
-static void wbe16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
-static void wbe32(uint8_t *p, uint32_t v) { wbe16(p, (uint16_t)(v >> 16)); wbe16(p + 2, (uint16_t)v); }
+static void wbe16(uint8_t *p, uint16_t v)
+{
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)v;
+}
+static void wbe32(uint8_t *p, uint32_t v)
+{
+    wbe16(p, (uint16_t)(v >> 16));
+    wbe16(p + 2, (uint16_t)v);
+}
 
 /* ---- Camelot GX texture bank: what a Camelot stream usually holds (Mario Golf: Toadstool Tour, Mario
  * Power Tennis, We Love Golf!). It starts with the TPL magic, 0x0020AF30, but is not a TPL: u32 count,
@@ -886,11 +935,24 @@ static uint32_t gx_level(uint32_t fmt, uint32_t w, uint32_t h)
 {
     uint32_t bw, bh, bpp;
     switch (fmt) {
-    case 0: case 14: bw = 8, bh = 8, bpp = 4; break;
-    case 1: case 2: bw = 8, bh = 4, bpp = 8; break;
-    case 3: case 4: case 5: bw = 4, bh = 4, bpp = 16; break;
-    case 6: bw = 4, bh = 4, bpp = 32; break;
-    default: return 0;
+    case 0:
+    case 14:
+        bw = 8, bh = 8, bpp = 4;
+        break;
+    case 1:
+    case 2:
+        bw = 8, bh = 4, bpp = 8;
+        break;
+    case 3:
+    case 4:
+    case 5:
+        bw = 4, bh = 4, bpp = 16;
+        break;
+    case 6:
+        bw = 4, bh = 4, bpp = 32;
+        break;
+    default:
+        return 0;
     }
     return (w + bw - 1) / bw * ((h + bh - 1) / bh) * bw * bh * bpp / 8;
 }
@@ -994,7 +1056,10 @@ static uint8_t *gfcp_unpack(const uint8_t *src, uint32_t n, uint32_t *osz)
 {
     uint32_t mode = le32(src + 8), olen = le32(src + 12), zsz = le32(src + 16);
     uint8_t *out = malloc(olen);
-    if (!out) { g_archive_err = "Out of memory"; return NULL; }
+    if (!out) {
+        g_archive_err = "Out of memory";
+        return NULL;
+    }
     bool ok = mode == 1 ? arc_bpe_decode(out, olen, src + 20, zsz) : arc_lz10_raw(out, olen, src + 20, zsz);
     if (!ok) {
         free(out);
@@ -1064,9 +1129,8 @@ static int pack_kind(const char *name, const uint8_t *h, uint32_t n, uint64_t si
     if (n >= 6 && ((h[0] == 0x1F && h[1] == 0x8B) || h[0] == 0x78) && zlib_header(h, n) && zlib_peek(h, n))
         return PK_ZLIB;
     if (camelot_header(h, n, &s) && s >= 16 && s <= ARC_MAX_DECOMPRESSED && (uint64_t)s * 64 >= size &&
-        size <= (uint64_t)s + s / 8 + 64 && camelot_decode(h, n, s, peek, sizeof(peek)) &&
-        be32(peek) == 0x0020AF30u && be32(peek + 4) && be32(peek + 4) <= 0x1000 && be32(peek + 8) >= 12 &&
-        be32(peek + 8) < s)
+        size <= (uint64_t)s + s / 8 + 64 && camelot_decode(h, n, s, peek, sizeof(peek)) && be32(peek) == 0x0020AF30u &&
+        be32(peek + 4) && be32(peek + 4) <= 0x1000 && be32(peek + 8) >= 12 && be32(peek + 8) < s)
         return PK_CAMELOT;
     return PK_NONE;
 }
@@ -1089,7 +1153,7 @@ static void strip_name(const char *name, char *out, size_t outsz)
         bool cam = camelot_ext(out);
         char *dot = strrchr(out, '.');
         if (dot) *dot = '\0';
-        if (cam) {                                    /* a Camelot texture bank is a TPL */
+        if (cam) { /* a Camelot texture bank is a TPL */
             size_t l = strlen(out);
             if (l + 5 < outsz) memcpy(out + l, ".tpl", 5);
         }
@@ -1103,10 +1167,14 @@ static uint8_t *wrap_unpack(const char *name, const uint8_t *buf, uint32_t len, 
     uint32_t skip, plen;
     uint8_t *u;
     switch (pack_kind(name, buf, len, len, true, &skip, &plen)) {
-    case PK_CAMELOT: return camelot_unpack_tpl(buf, len, osz);
-    case PK_ZLIB: return zlib_unpack(buf, len, osz);
-    case PK_CX: return lz_unpack(buf, len, skip, osz);
-    case PK_GFCP: return gfcp_unpack(buf, len, osz);
+    case PK_CAMELOT:
+        return camelot_unpack_tpl(buf, len, osz);
+    case PK_ZLIB:
+        return zlib_unpack(buf, len, osz);
+    case PK_CX:
+        return lz_unpack(buf, len, skip, osz);
+    case PK_GFCP:
+        return gfcp_unpack(buf, len, osz);
     case PK_ALZ1:
         if (!(u = arc_alz1_unpack(buf, len, osz))) g_archive_err = "Corrupt ALZ1 data";
         return u;
@@ -1190,7 +1258,7 @@ archive_t *archive_open_single(uint8_t *data, uint64_t size, const char *fname)
 
 /* ---------------------------------------------------------------- U8 */
 
-#define U8_MAGIC 0x55AA382Du
+#define U8_MAGIC     0x55AA382Du
 #define MAX_U8_NODES 200000u
 
 typedef struct {
@@ -1204,7 +1272,10 @@ static int32_t u8_read(archive_t *a, const tnode *n, uint64_t off, void *buf, ui
     return a->src.read(a->src.ctx, n->a + off, buf, len);
 }
 
-static void u8_destroy(archive_t *a) { free(a->priv); }
+static void u8_destroy(archive_t *a)
+{
+    free(a->priv);
+}
 
 /* Where the U8 data starts: directly, behind an IMET header, or behind an IMD5 header. */
 static bool u8_locate(const src_t *file, uint64_t *base)
@@ -1220,8 +1291,7 @@ static bool u8_locate(const src_t *file, uint64_t *base)
     /* IMET at 0x40 (a disc's opening.bnr): U8 at 0x600;
      * at 0x80 (a channel's 00000000.app): 0x640 */
     for (uint32_t at = 0x40; at <= 0x80; at += 0x40)
-        if (n >= at + 4 && !memcmp(h + at, "IMET", 4) && src_read_full(file, at + 0x5C0, m, 4) &&
-            be32(m) == U8_MAGIC) {
+        if (n >= at + 4 && !memcmp(h + at, "IMET", 4) && src_read_full(file, at + 0x5C0, m, 4) && be32(m) == U8_MAGIC) {
             *base = at + 0x5C0;
             return true;
         }
@@ -1259,7 +1329,7 @@ static archive_t *open_u8(const src_t *file, const char *name)
         free(tab);
         return NULL;
     }
-    uint32_t count = be32(tab + 8);                 /* root node: its size is the node count */
+    uint32_t count = be32(tab + 8); /* root node: its size is the node count */
     if (count < 1 || count > MAX_U8_NODES || (uint64_t)count * 12 > hdr_size) {
         free(tab);
         return NULL;
@@ -1291,7 +1361,8 @@ static archive_t *open_u8(const src_t *file, const char *name)
     bool ok = true;
 
     for (uint32_t i = 1; i < count && ok; i++) {
-        while (sp > 0 && i >= stack[sp].end) sp--;
+        while (sp > 0 && i >= stack[sp].end)
+            sp--;
         const uint8_t *nd = tab + (size_t)i * 12;
         uint32_t name_off = be32(nd) & 0x00FFFFFF;
         bool is_dir = nd[0] != 0;
@@ -1316,9 +1387,9 @@ static archive_t *open_u8(const src_t *file, const char *name)
             }
             /* a folder named "." (many channel contents keep everything in one): its contents go
              * straight into the folder holding it, so opening the archive shows them at once */
-            int idx = !strcmp(name, ".") || !strcmp(name, "..") ?
-                      stack[sp].idx :
-                      tree_add(&a->tree, stack[sp].idx, name, true, 0, 0, 0, 0);
+            int idx = !strcmp(name, ".") || !strcmp(name, "..")
+                          ? stack[sp].idx
+                          : tree_add(&a->tree, stack[sp].idx, name, true, 0, 0, 0, 0);
             if (idx < 0) {
                 ok = false;
                 break;
@@ -1378,8 +1449,7 @@ static archive_t *open_imd5(const src_t *file, const char *name)
     if (!payload) {
         uint8_t ty;
         uint32_t sz, hl;
-        if (psize >= 4 && lz_header(raw + 0x20, psize, &ty, &sz, &hl))
-            payload = lz_unpack(raw + 0x20, psize, 0, &plen);
+        if (psize >= 4 && lz_header(raw + 0x20, psize, &ty, &sz, &hl)) payload = lz_unpack(raw + 0x20, psize, 0, &plen);
     }
 
     if (!payload) {
@@ -1408,54 +1478,53 @@ typedef struct {
 } fmt_t;
 
 static const fmt_t formats[] = {
-    { "content.bin", arc_contentbin_probe, arc_contentbin_open },
-    { "data.bin",    arc_databin_probe,    arc_databin_open },
-    { "WAD",         arc_wad_probe,        arc_wad_open },
-    { "VFF",         arc_vff_probe,        arc_vff_open },
-    { "U8",          probe_u8,             open_u8 },
-    { "IMD5",        probe_imd5,           open_imd5 },
-    { "LZ",          probe_lz,             open_lz },
-    { "Yaz0",        arc_yaz0_probe,       arc_yaz0_open },
-    { "RARC",        arc_rarc_probe,       arc_rarc_open },
-    { "BRRES",       arc_brres_probe,      arc_brres_open },
-    { "ASH0",        arc_ash0_probe,       arc_ash0_open },
-    { "GFA",         arc_gfa_probe,        arc_gfa_open },
-    { "BRSAR",       arc_brsar_probe,      arc_brsar_open },
-    { "BRWAR",       arc_brwar_probe,      arc_brwar_open },
-    { "HAL SSM",     arc_ssm_probe,        arc_ssm_open },
-    { "CCF",         arc_ccf_probe,        arc_ccf_open },
-    { "PAC",         arc_pac_probe,        arc_pac_open },
-    { "NARC",        arc_narc_probe,       arc_narc_open },
-    { "Retro PAK",   arc_retro_probe,      arc_retro_open },
-    { "RST",         arc_rst_probe,        arc_rst_open },
-    { "LZO",         arc_lzop_probe,       arc_lzop_open },
-    { "EPUB",        arc_epub_probe,       arc_epub_open },
-    { "WBFS",        arc_wbfs_probe,       arc_wbfs_open },
-    { "disc image",  arc_disc_probe,       arc_disc_open },
-    { "UDF",         arc_udf_probe,        arc_udf_open },
-    { "ISO 9660",    arc_iso9660_probe,    arc_iso9660_open },
-    { "zip/7z/rar",  arc_zip7zrar_probe,   arc_zip7zrar_open },
-    { "more",        arc_more_probe,       arc_more_open },
-    { "WFS",         arc_wfs_probe,        arc_wfs_open },
-    { "ext",         arc_ext_probe,        arc_ext_open },
-    { "HFS",         arc_hfsc_probe,       arc_hfsc_open },
-    { "HFS+",        arc_hfs_probe,        arc_hfs_open },
-    { "XFS",         arc_xfs_probe,        arc_xfs_open },
-    { "APFS",        arc_apfs_probe,       arc_apfs_open },
-    { "TiVo MFS",    arc_mfs_probe,        arc_mfs_open },
-    { "ZFS",         arc_zfs_probe,        arc_zfs_open },
-    { "BootMii NAND", arc_nand_probe,      arc_nand_open },
-    { "HSD",         arc_hsd_probe,        arc_hsd_open },
-    { "FJG",         arc_fjg_probe,        arc_fjg_open },
-    { "PDF",         arc_pdf_probe,        arc_pdf_open },
-    { "partitions",  arc_disk_probe,       arc_disk_open },
+    {"content.bin", arc_contentbin_probe, arc_contentbin_open},
+    {"data.bin", arc_databin_probe, arc_databin_open},
+    {"WAD", arc_wad_probe, arc_wad_open},
+    {"VFF", arc_vff_probe, arc_vff_open},
+    {"U8", probe_u8, open_u8},
+    {"IMD5", probe_imd5, open_imd5},
+    {"LZ", probe_lz, open_lz},
+    {"Yaz0", arc_yaz0_probe, arc_yaz0_open},
+    {"RARC", arc_rarc_probe, arc_rarc_open},
+    {"BRRES", arc_brres_probe, arc_brres_open},
+    {"ASH0", arc_ash0_probe, arc_ash0_open},
+    {"GFA", arc_gfa_probe, arc_gfa_open},
+    {"BRSAR", arc_brsar_probe, arc_brsar_open},
+    {"BRWAR", arc_brwar_probe, arc_brwar_open},
+    {"HAL SSM", arc_ssm_probe, arc_ssm_open},
+    {"CCF", arc_ccf_probe, arc_ccf_open},
+    {"PAC", arc_pac_probe, arc_pac_open},
+    {"NARC", arc_narc_probe, arc_narc_open},
+    {"Retro PAK", arc_retro_probe, arc_retro_open},
+    {"RST", arc_rst_probe, arc_rst_open},
+    {"LZO", arc_lzop_probe, arc_lzop_open},
+    {"EPUB", arc_epub_probe, arc_epub_open},
+    {"WBFS", arc_wbfs_probe, arc_wbfs_open},
+    {"disc image", arc_disc_probe, arc_disc_open},
+    {"UDF", arc_udf_probe, arc_udf_open},
+    {"ISO 9660", arc_iso9660_probe, arc_iso9660_open},
+    {"zip/7z/rar", arc_zip7zrar_probe, arc_zip7zrar_open},
+    {"more", arc_more_probe, arc_more_open},
+    {"WFS", arc_wfs_probe, arc_wfs_open},
+    {"ext", arc_ext_probe, arc_ext_open},
+    {"HFS", arc_hfsc_probe, arc_hfsc_open},
+    {"HFS+", arc_hfs_probe, arc_hfs_open},
+    {"XFS", arc_xfs_probe, arc_xfs_open},
+    {"APFS", arc_apfs_probe, arc_apfs_open},
+    {"TiVo MFS", arc_mfs_probe, arc_mfs_open},
+    {"ZFS", arc_zfs_probe, arc_zfs_open},
+    {"BootMii NAND", arc_nand_probe, arc_nand_open},
+    {"HSD", arc_hsd_probe, arc_hsd_open},
+    {"FJG", arc_fjg_probe, arc_fjg_open},
+    {"PDF", arc_pdf_probe, arc_pdf_open},
+    {"partitions", arc_disk_probe, arc_disk_open},
 };
 
 bool archive_probe(const src_t *file, const char *name)
 {
     for (size_t i = 0; i < sizeof(formats) / sizeof(formats[0]); i++)
-        if (formats[i].probe(file, name))
-            return true;
+        if (formats[i].probe(file, name)) return true;
     return false;
 }
 
@@ -1469,13 +1538,11 @@ archive_t *archive_open(const src_t *file, const char *name)
     open_depth++;
     archive_t *a = NULL;
     for (size_t i = 0; i < sizeof(formats) / sizeof(formats[0]) && !a; i++) {
-        if (!formats[i].probe(file, name))
-            continue;
+        if (!formats[i].probe(file, name)) continue;
         a = formats[i].open(file, name);
         /* formats that read straight from the file keep it (base == file); the ones that
          * decompress into memory are done with it, so close it now */
-        if (a && a->base.ctx != file->ctx && file->close && file->ctx)
-            file->close(file->ctx);
+        if (a && a->base.ctx != file->ctx && file->close && file->ctx) file->close(file->ctx);
     }
     open_depth--;
     if (!a && !g_archive_err) g_archive_err = "Not a supported archive";

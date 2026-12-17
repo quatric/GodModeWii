@@ -25,8 +25,8 @@ enum { V_SEEPROM = 1, V_DISC, V_KEYS, V_MCARD };
 enum { DISC_NONE, DISC_GC, DISC_WII, DISC_RAW, DISC_DVD };
 
 #define GC_DISC_SIZE 1459978240ULL
-#define SECTOR 2048u
-#define ERR_MAX 100000
+#define SECTOR       2048u
+#define ERR_MAX      100000
 
 static u8 seeprom_data[SEEPROM_SIZE];
 static bool seeprom_ok;
@@ -34,13 +34,13 @@ static bool seeprom_ok;
 static int disc_kind;
 static bool partition_open;
 static bool di_started;
-static u8 *di_buf;          /* 32-byte aligned bounce buffer */
-static u8 *fst;             /* file system table of the disc */
+static u8 *di_buf; /* 32-byte aligned bounce buffer */
+static u8 *fst;    /* file system table of the disc */
 static u32 fst_count;
 static const char *fst_names;
-static int fst_shift;       /* Wii stores offsets divided by 4 */
-static u64 dvd_size;        /* a DVD-Video or data DVD: its size in bytes, from the ISO 9660 volume descriptor */
-static u32 part_raw_off;    /* Wii data partition, to reopen it after a drive reset */
+static int fst_shift;    /* Wii stores offsets divided by 4 */
+static u64 dvd_size;     /* a DVD-Video or data DVD: its size in bytes, from the ISO 9660 volume descriptor */
+static u32 part_raw_off; /* Wii data partition, to reopen it after a drive reset */
 
 /* The motor is stopped when the disc isn't needed: at start-up, once nothing has read it for DISC_IDLE_MS,
  * and when a disc is put in while nobody uses it. The next read spins it up again (a stopped drive needs a
@@ -48,11 +48,14 @@ static u32 part_raw_off;    /* Wii data partition, to reopen it after a drive re
 #define DISC_IDLE_MS 20000
 static volatile bool motor_on;
 static volatile u64 disc_used_at;
-static bool cover_in;       /* a disc was in at the last look */
-static u32 cover_outs;      /* times the drive was seen empty: a DVD has no disc ID to tell a swap by */
+static bool cover_in;  /* a disc was in at the last look */
+static u32 cover_outs; /* times the drive was seen empty: a DVD has no disc ID to tell a swap by */
 static u32 dvd_outs;
 static u64 cover_seen_at;
-static u64 disc_ms(void) { return ticks_to_millisecs(gettime()); }
+static u64 disc_ms(void)
+{
+    return ticks_to_millisecs(gettime());
+}
 static bool spin_up(void);
 static void di_start(void);
 static void disc_forget(void);
@@ -144,13 +147,13 @@ static bool raw_read(u64 off, void *buf, u32 len, bool in_partition)
     return unenc_once(buf, len, (u32)(off >> 2));
 }
 
-static u64 mounted_id;      /* disc ID (first 8 bytes) of the disc that is read in */
+static u64 mounted_id; /* disc ID (first 8 bytes) of the disc that is read in */
 
 /* Spins up the disc that is in the drive, the way libogc's DI_Mount does it (reset, identify,
  * disc ID) but synchronously and a bounded number of times. DI_Mount runs as a chain of callbacks
  * that retries every step 16 times and keeps going after its caller gave up waiting: a second
  * DI_Mount then ran over the first, and the drive reset itself forever. */
-static bool last_reset_ok;           /* the last drive_up reset the drive and it answered */
+static bool last_reset_ok; /* the last drive_up reset the drive and it answered */
 /* soft: one reset (one spin-up) and the disc ID asked for twice, for a disc that may be a DVD-Video, which has no
  * Nintendo disc ID: a second reset only spun it up again for nothing (issue #24). hard: as before, a second reset
  * when the ID doesn't come, for a Nintendo disc that was slow to answer. */
@@ -170,11 +173,14 @@ static bool drive_up_ex(bool hard)
                 disc_used_at = disc_ms();
                 return true;
             }
-        if (!hard) break;               /* the drive answered the reset: it is up, with no Nintendo disc ID */
+        if (!hard) break; /* the drive answered the reset: it is up, with no Nintendo disc ID */
     }
     return false;
 }
-static bool drive_up(void) { return drive_up_ex(true); }
+static bool drive_up(void)
+{
+    return drive_up_ex(true);
+}
 
 static void motor_off(void)
 {
@@ -215,8 +221,7 @@ static void drive_reset(void)
 static bool read_retry(u64 off, void *buf, u32 len, bool in_partition)
 {
     for (int tries = 0; tries < 3; tries++) {
-        if (raw_read(off, buf, len, in_partition))
-            return true;
+        if (raw_read(off, buf, len, in_partition)) return true;
         drive_reset();
     }
     return false;
@@ -224,21 +229,21 @@ static bool read_retry(u64 off, void *buf, u32 len, bool in_partition)
 
 /* ---- the whole disc as sectors, for the disc dumper (discdump.c) ---- */
 
-static bool cold = true;              /* nothing read since the drive was started or reset */
+static bool cold = true; /* nothing read since the drive was started or reset */
 
 bool virt_disc_raw_begin(void)
 {
     if (g_is_vwii || !AHBPROT_DISABLED) return false;
     di_start();
     if (di_fd < 0) return false;
-    g_devs[DEV_DISC].mounted = false;   /* read in again when it is next opened */
+    g_devs[DEV_DISC].mounted = false; /* read in again when it is next opened */
     disc_forget();
     cold = true;
     if (!di_buf) di_buf = memalign(32, DI_BLOCK);
     u32 cover = 0;
     if (!di_buf || DI_GetCoverRegister(&cover) != 0 || !(cover & DVD_COVER_DISC_INSERTED)) return false;
     if (!drive_up_ex(false)) {          /* a DVD-Video has no Nintendo disc ID; the drive still reads it */
-        if (!last_reset_ok) DI_Reset();     /* drive_up_ex already spun it up: another spin-up is for nothing */
+        if (!last_reset_ok) DI_Reset(); /* drive_up_ex already spun it up: another spin-up is for nothing */
         motor_on = true;
     }
     disc_used_at = disc_ms();
@@ -251,10 +256,10 @@ bool virt_disc_raw_begin(void)
  * CleanRip's init_dvd does it (the DI reset line, then an ID read), and if it still won't answer the drive is
  * marked dead and nothing more is sent to it (virt_disc_raw_dead): a new command over a running one crashes the
  * Wii. ARccOS discs make a drive hang on their bad sectors, so after the first hang the next ones give up sooner. */
-#define RR_MAX  (128u * 1024)
+#define RR_MAX      (128u * 1024)
 #define RR_FIRST_MS 10000
 #define RR_NEXT_MS  3000
-#define RR_COLD_MS  30000                /* the first read after the drive was started or reset: a DVD-Video takes its time */
+#define RR_COLD_MS  30000 /* the first read after the drive was started or reset: a DVD-Video takes its time */
 
 static vu32 *const dvd_regs = (vu32 *)0xCD806000;
 static u8 *rr_buf;
@@ -293,7 +298,10 @@ static bool di_recover(void)
     return dvd_wait(15000);
 }
 
-bool virt_disc_raw_dead(void) { return di_dead; }
+bool virt_disc_raw_dead(void)
+{
+    return di_dead;
+}
 
 /* The disc's physical format (its book type) and its BCA, for the drive info's BCA hint. Bit 0 of the result: the
  * format info was read (book gets its book type); bit 1: the drive returned a BCA (64 bytes in bca). */
@@ -354,7 +362,7 @@ static bool reg_read(u32 cmd, u32 a, u32 b, void *buf, u32 len)
     if (di_dead || len > RR_MAX) return false;
     if (!rr_buf) rr_buf = memalign(32, RR_MAX);
     if (!rr_buf) return false;
-    dvd_regs[0] = 0x2E;                 /* clear the transfer-complete / error flags */
+    dvd_regs[0] = 0x2E; /* clear the transfer-complete / error flags */
     dvd_regs[1] = 0;
     dvd_regs[2] = cmd;
     dvd_regs[3] = a;
@@ -362,8 +370,8 @@ static bool reg_read(u32 cmd, u32 a, u32 b, void *buf, u32 len)
     dvd_regs[5] = (u32)rr_buf & 0x1FFFFFFF;
     dvd_regs[6] = len;
     DCInvalidateRange(rr_buf, len);
-    dvd_regs[7] = 3;                    /* DMA, start */
-    if (!dvd_wait(hang_run ? RR_NEXT_MS : cold ? RR_COLD_MS : RR_FIRST_MS)) {          /* the drive hung */
+    dvd_regs[7] = 3;                                                          /* DMA, start */
+    if (!dvd_wait(hang_run ? RR_NEXT_MS : cold ? RR_COLD_MS : RR_FIRST_MS)) { /* the drive hung */
         hang_run++;
         if (!di_recover()) di_dead = true;
         return false;
@@ -379,7 +387,7 @@ static bool reg_read(u32 cmd, u32 a, u32 b, void *buf, u32 len)
 bool virt_disc_raw_read(u32 lba, u32 n, void *buf, bool dvd)
 {
     disc_used_at = disc_ms();
-    if (dvd) return reg_read(0xD0000000, lba, n, buf, n * SECTOR);     /* the DVD read: sectors */
+    if (dvd) return reg_read(0xD0000000, lba, n, buf, n * SECTOR);      /* the DVD read: sectors */
     return reg_read(0xA8000000, lba << 9, n * SECTOR, buf, n * SECTOR); /* unencrypted read: offset / 4, bytes */
 }
 
@@ -390,10 +398,10 @@ u32 virt_disc_raw_error(void)
     if (di_dead) return 0;
     dvd_regs[0] = 0x2E;
     dvd_regs[1] = 0;
-    dvd_regs[2] = 0xE0000000;           /* request error: the code comes back in the immediate buffer */
+    dvd_regs[2] = 0xE0000000; /* request error: the code comes back in the immediate buffer */
     dvd_regs[3] = 0;
     dvd_regs[4] = 0;
-    dvd_regs[7] = 1;                    /* immediate, start */
+    dvd_regs[7] = 1; /* immediate, start */
     if (!dvd_wait(3000)) {
         if (!di_recover()) di_dead = true;
         return 0;
@@ -423,7 +431,7 @@ static void err_add(u64 disc_off, u64 len)
         errs[err_n - 1].len += len;
         return;
     }
-    if (err_n >= ERR_MAX) {                 /* absurdly damaged: keep counting in the last range */
+    if (err_n >= ERR_MAX) { /* absurdly damaged: keep counting in the last range */
         errs[err_n - 1].len = disc_off + len - errs[err_n - 1].disc_off;
         err_overflow = true;
         return;
@@ -461,9 +469,18 @@ void virt_disc_tolerate(bool on, bool (*cancel)(void))
     }
 }
 
-u32 virt_disc_error_count(void) { return err_n; }
-u64 virt_disc_error_bytes(void) { return err_bytes; }
-bool virt_disc_error_overflow(void) { return err_overflow; }
+u32 virt_disc_error_count(void)
+{
+    return err_n;
+}
+u64 virt_disc_error_bytes(void)
+{
+    return err_bytes;
+}
+bool virt_disc_error_overflow(void)
+{
+    return err_overflow;
+}
 
 bool virt_disc_error_get(u32 i, u64 *file_off, u64 *disc_off, u64 *len)
 {
@@ -479,8 +496,7 @@ static s32 disc_read_tolerant(u64 pos, u8 *out, u32 len)
     bool part = disc_kind == DISC_WII;
     u32 done = 0;
     while (done < len) {
-        if (tol_cancel && tol_cancel())
-            return done ? (s32)done : -1;
+        if (tol_cancel && tol_cancel()) return done ? (s32)done : -1;
 
         u64 at = pos + done;
         u64 start = at & ~(u64)(SECTOR - 1);
@@ -509,8 +525,7 @@ static s32 disc_read_tolerant(u64 pos, u8 *out, u32 len)
             int tries = consec_fail > 8 ? 1 : 2;
             for (int t = 0; t < tries && !ok; t++) {
                 ok = raw_read(sa, di_buf + sec, SECTOR, part);
-                if (!ok && (consec_fail < 8 || (consec_fail & 15) == 0))
-                    drive_reset();
+                if (!ok && (consec_fail < 8 || (consec_fail & 15) == 0)) drive_reset();
             }
             if (ok) {
                 consec_fail = 0;
@@ -538,7 +553,7 @@ static s32 dvd_read_bytes(u64 pos, u8 *out, u32 len)
         if (nsec > DI_BLOCK / SECTOR) nsec = DI_BLOCK / SECTOR;
         bool ok = false;
         for (int t = 0; t < 3 && !ok && !virt_disc_raw_dead(); t++) {
-            if (!motor_on) {                    /* stopped when idle: the DVD read needs no more than a reset */
+            if (!motor_on) { /* stopped when idle: the DVD read needs no more than a reset */
                 DI_Reset();
                 cold = true;
                 motor_on = true;
@@ -560,8 +575,7 @@ static s32 disc_read_bytes(u64 pos, void *dst, u32 len)
 {
     u8 *out = dst;
     if (disc_kind == DISC_DVD) return dvd_read_bytes(pos, out, len);
-    if (tol_on)
-        return disc_read_tolerant(pos, out, len);
+    if (tol_on) return disc_read_tolerant(pos, out, len);
     u32 done = 0;
     bool part = disc_kind == DISC_WII;
     while (done < len) {
@@ -572,8 +586,7 @@ static s32 disc_read_bytes(u64 pos, void *dst, u32 len)
         u32 chunk = skew + want;
         if (chunk > DI_BLOCK) chunk = DI_BLOCK;
         u32 rd = (chunk + 31) & ~31u;
-        if (!read_retry(start, di_buf, rd, part))
-            return done ? (s32)done : -1;
+        if (!read_retry(start, di_buf, rd, part)) return done ? (s32)done : -1;
         u32 n = chunk - skew;
         if (n > want) n = want;
         memcpy(out + done, di_buf + skew, n);
@@ -600,8 +613,7 @@ static void disc_forget(void)
 
 static void sys_add(const char *name, u64 off, u64 size)
 {
-    if (sys_n < 5 && size)
-        sysf[sys_n++] = (sysfile){ name, off, size };
+    if (sys_n < 5 && size) sysf[sys_n++] = (sysfile){name, off, size};
 }
 
 /* The parts of the disc that are not files: header, apploader, file table and main.dol. */
@@ -616,13 +628,11 @@ static void sys_setup(const u8 *boot)
     if (!tmp) return;
     if (read_retry(0x2440, tmp, 0x20, wii)) {
         u64 sz = 0x20 + (u64)be32(tmp + 0x14) + be32(tmp + 0x18);
-        if (be32(tmp + 0x14) && sz < 16u * 1024 * 1024)
-            sys_add("apploader.img", 0x2440, sz);
+        if (be32(tmp + 0x14) && sz < 16u * 1024 * 1024) sys_add("apploader.img", 0x2440, sz);
     }
     u64 fst_o = (u64)be32(boot + 0x424) << fst_shift;
     u32 fst_s = be32(boot + 0x428) << fst_shift;
-    if (fst_s >= 12 && fst_s <= FST_MAX && fst_o)
-        sys_add("fst.bin", fst_o, fst_s);
+    if (fst_s >= 12 && fst_s <= FST_MAX && fst_o) sys_add("fst.bin", fst_o, fst_s);
     u64 dol_o = (u64)be32(boot + 0x420) << fst_shift;
     if (dol_o && read_retry(dol_o, tmp, 0x100, wii)) {
         u64 end = 0x100;
@@ -630,30 +640,25 @@ static void sys_setup(const u8 *boot)
             u32 off = be32(tmp + i * 4), len = be32(tmp + 0x90 + i * 4);
             if (off && len && (u64)off + len > end) end = (u64)off + len;
         }
-        if (end < 64u * 1024 * 1024)
-            sys_add("main.dol", dol_o, end);
+        if (end < 64u * 1024 * 1024) sys_add("main.dol", dol_o, end);
     }
     free(tmp);
 }
 
 static bool load_fst(u64 fst_off, u32 fst_size)
 {
-    if (fst_size < 12 || fst_size > FST_MAX)
-        return false;
+    if (fst_size < 12 || fst_size > FST_MAX) return false;
     u32 alloc = (fst_size + 31) & ~31u;
     fst = memalign(32, alloc);
-    if (!fst)
-        return false;
+    if (!fst) return false;
     u32 done = 0;
     while (done < alloc) {
         u32 n = alloc - done > DI_BLOCK ? DI_BLOCK : alloc - done;
-        if (!read_retry(fst_off + done, fst + done, n, disc_kind == DISC_WII))
-            return false;
+        if (!read_retry(fst_off + done, fst + done, n, disc_kind == DISC_WII)) return false;
         done += n;
     }
     fst_count = be32(fst + 8);
-    if (fst_count < 1 || fst_count > fst_size / 12)
-        return false;
+    if (fst_count < 1 || fst_count > fst_size / 12) return false;
     fst_names = (const char *)fst + fst_count * 12;
     /* A damaged table must not send the walkers in circles or past the buffer: every name starts inside
      * the string table (which is made to end in a NUL), every directory ends after itself and in bounds. */
@@ -661,10 +666,8 @@ static bool load_fst(u64 fst_off, u32 fst_size)
     if (names_size) fst[fst_size - 1] = 0;
     for (u32 i = 1; i < fst_count; i++) {
         const u8 *e = fst + i * 12;
-        if ((be32(e) & 0x00FFFFFF) >= names_size)
-            return false;
-        if (e[0] && (be32(e + 8) <= i || be32(e + 8) > fst_count))
-            return false;
+        if ((be32(e) & 0x00FFFFFF) >= names_size) return false;
+        if (e[0] && (be32(e + 8) <= i || be32(e + 8) > fst_count)) return false;
     }
     return true;
 }
@@ -684,7 +687,8 @@ static void di_start(void)
 }
 
 /* A DVD (DVD-Video, a data DVD) in the Wii's drive: its ISO 9660 / UDF bridge volume is offered as disc.iso, which the
- * archive viewer opens like any disc image. The sectors come from the drive's DVD read, as the disc dumper reads them. */
+ * archive viewer opens like any disc image. The sectors come from the drive's DVD read, as the disc dumper reads them.
+ */
 static bool dvd_mount(void)
 {
     if (!di_buf) di_buf = memalign(32, DI_BLOCK);
@@ -716,7 +720,8 @@ static void refresh_disc(void)
         u64 id;
         if (DI_GetCoverRegister(&cover) == 0 && (cover & DVD_COVER_DISC_INSERTED) &&
             (disc_kind == DISC_DVD ? dvd_outs == cover_outs
-                                   : motor_on ? DI_ReadDiscID(&id) == 0 && id == mounted_id : spin_up()))
+             : motor_on            ? DI_ReadDiscID(&id) == 0 && id == mounted_id
+                                   : spin_up()))
             return;
     }
 
@@ -754,10 +759,8 @@ static void refresh_disc(void)
         }
     }
 
-    if (!di_buf)
-        di_buf = memalign(32, DI_BLOCK);
-    if (!di_buf)
-        return;
+    if (!di_buf) di_buf = memalign(32, DI_BLOCK);
+    if (!di_buf) return;
 
     if (!read_retry(0, di_buf, 0x440, false)) {
         motor_off();
@@ -875,11 +878,26 @@ static void refresh_disc(void)
 
 /* ---------------------------------------------------------------- FST walk */
 
-static bool fst_is_dir(u32 i) { return fst[i * 12] != 0; }
-static u32  fst_name_off(u32 i) { return be32(fst + i * 12) & 0x00FFFFFF; }
-static u32  fst_off(u32 i) { return be32(fst + i * 12 + 4); }
-static u32  fst_len(u32 i) { return be32(fst + i * 12 + 8); }
-static const char *fst_name(u32 i) { return fst_names + fst_name_off(i); }
+static bool fst_is_dir(u32 i)
+{
+    return fst[i * 12] != 0;
+}
+static u32 fst_name_off(u32 i)
+{
+    return be32(fst + i * 12) & 0x00FFFFFF;
+}
+static u32 fst_off(u32 i)
+{
+    return be32(fst + i * 12 + 4);
+}
+static u32 fst_len(u32 i)
+{
+    return be32(fst + i * 12 + 8);
+}
+static const char *fst_name(u32 i)
+{
+    return fst_names + fst_name_off(i);
+}
 
 /* Resolves "a/b/c" to an FST index; 0 is the root. */
 static bool fst_find(const char *rel, u32 *index)
@@ -888,15 +906,15 @@ static bool fst_find(const char *rel, u32 *index)
     char part[VFS_NAME_MAX];
     const char *p = rel;
     while (*p) {
-        while (*p == '/') p++;
+        while (*p == '/')
+            p++;
         if (!*p) break;
         size_t l = strcspn(p, "/");
         if (l >= sizeof(part)) return false;
         memcpy(part, p, l);
         part[l] = '\0';
         p += l;
-        if (!fst_is_dir(cur))
-            return false;
+        if (!fst_is_dir(cur)) return false;
         u32 end = cur == 0 ? fst_count : fst_len(cur);
         bool hit = false;
         for (u32 i = cur + 1; i < end;) {
@@ -907,8 +925,7 @@ static bool fst_find(const char *rel, u32 *index)
             }
             i = fst_is_dir(i) ? fst_len(i) : i + 1;
         }
-        if (!hit)
-            return false;
+        if (!hit) return false;
     }
 
     *index = cur;
@@ -918,10 +935,12 @@ static bool fst_find(const char *rel, u32 *index)
 /* sys/ and disc.iso are made up: they are not in the file table */
 static void norm_rel(const char *rel, char *out, size_t sz)
 {
-    while (*rel == '/') rel++;
+    while (*rel == '/')
+        rel++;
     snprintf(out, sz, "%s", rel);
     size_t l = strlen(out);
-    while (l && out[l - 1] == '/') out[--l] = '\0';
+    while (l && out[l - 1] == '/')
+        out[--l] = '\0';
 }
 
 static bool fst_has(const char *name)
@@ -930,28 +949,40 @@ static bool fst_has(const char *name)
     return fst && fst_find(name, &i);
 }
 
-static bool want_sys_dir(void) { return sys_n > 0 && !fst_has("sys"); }
-static bool want_iso(void) { return iso_ok && !fst_has("disc.iso"); }
+static bool want_sys_dir(void)
+{
+    return sys_n > 0 && !fst_has("sys");
+}
+static bool want_iso(void)
+{
+    return iso_ok && !fst_has("disc.iso");
+}
 
 static const sysfile *sys_lookup(const char *norm)
 {
     if (strncasecmp(norm, "sys/", 4) || !want_sys_dir()) return NULL;
     for (int i = 0; i < sys_n; i++)
-        if (!strcasecmp(norm + 4, sysf[i].name))
-            return &sysf[i];
+        if (!strcasecmp(norm + 4, sysf[i].name)) return &sysf[i];
     return NULL;
 }
 
-static u64 iso_size(void) { return disc_kind == DISC_DVD ? dvd_size : GC_DISC_SIZE; }
+static u64 iso_size(void)
+{
+    return disc_kind == DISC_DVD ? dvd_size : GC_DISC_SIZE;
+}
 
 /* ---------------------------------------------------------------- public */
 
 void virt_refresh(int dev)
 {
-    if (dev == DEV_SEEPROM) refresh_seeprom();
-    else if (dev == DEV_DISC) refresh_disc();
-    else if (dev == DEV_MCA || dev == DEV_MCB) mcard_refresh(dev);
-    else if (dev == DEV_KEYS) keys_refresh();
+    if (dev == DEV_SEEPROM)
+        refresh_seeprom();
+    else if (dev == DEV_DISC)
+        refresh_disc();
+    else if (dev == DEV_MCA || dev == DEV_MCB)
+        mcard_refresh(dev);
+    else if (dev == DEV_KEYS)
+        keys_refresh();
 }
 
 bool virt_list(int dev, const char *rel, vfs_entry **out, int *count)
@@ -959,14 +990,11 @@ bool virt_list(int dev, const char *rel, vfs_entry **out, int *count)
     *out = NULL;
     *count = 0;
 
-    if (dev == DEV_KEYS)
-        return keys_list(rel, out, count);
-    if (dev == DEV_MCA || dev == DEV_MCB)
-        return mcard_list(dev, rel, out, count);
+    if (dev == DEV_KEYS) return keys_list(rel, out, count);
+    if (dev == DEV_MCA || dev == DEV_MCB) return mcard_list(dev, rel, out, count);
 
     if (dev == DEV_SEEPROM) {
-        if (!seeprom_ok || *rel)
-            return seeprom_ok && !*rel;
+        if (!seeprom_ok || *rel) return seeprom_ok && !*rel;
         vfs_entry *l = calloc(1, sizeof(vfs_entry));
         if (!l) return false;
         snprintf(l[0].name, sizeof(l[0].name), "seeprom.bin");
@@ -976,8 +1004,7 @@ bool virt_list(int dev, const char *rel, vfs_entry **out, int *count)
         return true;
     }
 
-    if (!g_devs[DEV_DISC].mounted)
-        return false;
+    if (!g_devs[DEV_DISC].mounted) return false;
     char norm[VFS_PATH_MAX];
     norm_rel(rel, norm, sizeof(norm));
     if (!strcasecmp(norm, "sys") && want_sys_dir()) {
@@ -994,10 +1021,8 @@ bool virt_list(int dev, const char *rel, vfs_entry **out, int *count)
 
     u32 dir = 0;
     bool root = !*norm;
-    if (!root && (!fst || !fst_find(rel, &dir) || !fst_is_dir(dir)))
-        return false;
-    if (root && !fst && !want_sys_dir() && !want_iso())
-        return false;
+    if (!root && (!fst || !fst_find(rel, &dir) || !fst_is_dir(dir))) return false;
+    if (root && !fst && !want_sys_dir() && !want_iso()) return false;
     u32 end = !fst ? 0 : (dir == 0 ? fst_count : fst_len(dir));
     u32 n = 0;
     for (u32 i = dir + 1; fst && i < end; i = fst_is_dir(i) ? fst_len(i) : i + 1)
@@ -1027,9 +1052,7 @@ bool virt_list(int dev, const char *rel, vfs_entry **out, int *count)
     for (u32 a = 1; a < k; a++) {
         vfs_entry t = l[a];
         u32 b = a;
-        while (b > 0 &&
-               (l[b - 1].is_dir != t.is_dir ? !l[b - 1].is_dir :
-                                              strcasecmp(l[b - 1].name, t.name) > 0)) {
+        while (b > 0 && (l[b - 1].is_dir != t.is_dir ? !l[b - 1].is_dir : strcasecmp(l[b - 1].name, t.name) > 0)) {
             l[b] = l[b - 1];
             b--;
         }
@@ -1043,10 +1066,8 @@ bool virt_list(int dev, const char *rel, vfs_entry **out, int *count)
 
 bool virt_stat(int dev, const char *rel, bool *is_dir, u64 *size)
 {
-    if (dev == DEV_KEYS)
-        return keys_stat(rel, is_dir, size);
-    if (dev == DEV_MCA || dev == DEV_MCB)
-        return mcard_stat(dev, rel, is_dir, size);
+    if (dev == DEV_KEYS) return keys_stat(rel, is_dir, size);
+    if (dev == DEV_MCA || dev == DEV_MCB) return mcard_stat(dev, rel, is_dir, size);
     if (dev == DEV_SEEPROM) {
         if (!seeprom_ok) return false;
         if (!*rel) {
@@ -1060,8 +1081,7 @@ bool virt_stat(int dev, const char *rel, bool *is_dir, u64 *size)
         return true;
     }
 
-    if (!g_devs[DEV_DISC].mounted)
-        return false;
+    if (!g_devs[DEV_DISC].mounted) return false;
     char norm[VFS_PATH_MAX];
     norm_rel(rel, norm, sizeof(norm));
     if (!*norm) {
@@ -1100,8 +1120,7 @@ bool virt_open(vfs_file *f, int dev, const char *rel)
 {
     bool is_dir;
     u64 size;
-    if (!virt_stat(dev, rel, &is_dir, &size) || is_dir)
-        return false;
+    if (!virt_stat(dev, rel, &is_dir, &size) || is_dir) return false;
     f->dev = dev;
     f->size = size;
     f->pos = 0;
@@ -1138,10 +1157,8 @@ bool virt_open(vfs_file *f, int dev, const char *rel)
 
 s32 virt_read(vfs_file *f, void *buf, u32 len)
 {
-    if (f->pos >= f->size)
-        return 0;
-    if (len > f->size - f->pos)
-        len = (u32)(f->size - f->pos);
+    if (f->pos >= f->size) return 0;
+    if (len > f->size - f->pos) len = (u32)(f->size - f->pos);
     s32 n;
     if (f->vkind == V_MCARD) {
         return mcard_read(f, buf, len);
@@ -1154,8 +1171,7 @@ s32 virt_read(vfs_file *f, void *buf, u32 len)
         err_file_base = f->base;
         n = disc_read_bytes(f->base + f->pos, buf, len);
     }
-    if (n > 0)
-        f->pos += n;
+    if (n > 0) f->pos += n;
     return n;
 }
 
@@ -1208,11 +1224,20 @@ bool virt_disc_ejected(void)
 void virt_disc_peek(void)
 {
     vfs_dev *d = &g_devs[DEV_DISC];
-    if (d->mounted) return;             /* read in already: the idle check stops it */
-    if (g_is_vwii) { set_note(DEV_DISC, "not available in vWii"); return; }
-    if (!AHBPROT_DISABLED) { set_note(DEV_DISC, "needs Homebrew Channel (AHBPROT)"); return; }
+    if (d->mounted) return; /* read in already: the idle check stops it */
+    if (g_is_vwii) {
+        set_note(DEV_DISC, "not available in vWii");
+        return;
+    }
+    if (!AHBPROT_DISABLED) {
+        set_note(DEV_DISC, "needs Homebrew Channel (AHBPROT)");
+        return;
+    }
     di_start();
-    if (di_fd < 0) { set_note(DEV_DISC, "drive unavailable"); return; }
+    if (di_fd < 0) {
+        set_note(DEV_DISC, "drive unavailable");
+        return;
+    }
     u32 cover = 0;
     cover_in = DI_GetCoverRegister(&cover) == 0 && (cover & DVD_COVER_DISC_INSERTED);
     cover_seen_at = disc_ms();
@@ -1221,26 +1246,25 @@ void virt_disc_peek(void)
         return;
     }
     set_note(DEV_DISC, "disc in: open it to read it");
-    motor_off();                        /* left spinning by whatever ran before */
+    motor_off(); /* left spinning by whatever ran before */
 }
 
 void virt_disc_idle(void)
 {
     if (!di_started || di_fd < 0) return;
     u64 t = disc_ms();
-    if (t - disc_used_at < 2000 || t - cover_seen_at < 1000) return;    /* in use, or looked just now */
+    if (t - disc_used_at < 2000 || t - cover_seen_at < 1000) return; /* in use, or looked just now */
     cover_seen_at = t;
     u32 cover = 0;
     if (DI_GetCoverRegister(&cover) != 0) return;
     bool in = cover & DVD_COVER_DISC_INSERTED;
     if (!in) cover_outs++;
-    if (in && !cover_in) {              /* put in just now: the drive spins it up by itself */
+    if (in && !cover_in) { /* put in just now: the drive spins it up by itself */
         motor_on = true;
         disc_used_at = t;
     }
     cover_in = in;
-    if (motor_on && t - disc_used_at >= DISC_IDLE_MS)
-        motor_off();
+    if (motor_on && t - disc_used_at >= DISC_IDLE_MS) motor_off();
 }
 
 #ifdef GMW_AUTOTEST
@@ -1250,7 +1274,8 @@ void virt_disc_autotest(void)
     FILE *lg = fopen("sd:/gmwtest.log", "a");
     if (!lg) return;
     virt_disc_peek();
-    fprintf(lg, "disc peek: mounted %d note \"%s\" motor %d\n", g_devs[DEV_DISC].mounted, g_devs[DEV_DISC].note, motor_on);
+    fprintf(lg, "disc peek: mounted %d note \"%s\" motor %d\n", g_devs[DEV_DISC].mounted, g_devs[DEV_DISC].note,
+            motor_on);
     refresh_disc();
     fprintf(lg, "disc read: mounted %d kind %d note \"%s\" motor %d\n", g_devs[DEV_DISC].mounted, disc_kind,
             g_devs[DEV_DISC].note, motor_on);

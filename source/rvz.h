@@ -13,7 +13,7 @@
 
 typedef struct rvz rvz_t;
 
-bool rvz_probe(const uint8_t head[4]);              /* "RVZ\1" or "WIA\1" */
+bool rvz_probe(const uint8_t head[4]); /* "RVZ\1" or "WIA\1" */
 rvz_t *rvz_open(const src_t *file, const char **err);
 void rvz_close(rvz_t *r);
 

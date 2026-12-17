@@ -19,28 +19,47 @@
 #include "mym.h"
 #include "ash.h"
 
-#define U8_MAGIC 0x55AA382Du
+#define U8_MAGIC    0x55AA382Du
 #define MAX_ARCHIVE (64u * 1024 * 1024)
 
-static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
-static void wr32(uint8_t *p, uint32_t v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
-static void wr16(uint8_t *p, uint32_t v) { p[0] = v >> 8; p[1] = v; }
-static uint32_t align32(uint32_t v) { return (v + 31) & ~31u; }
+static uint32_t rd32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
+}
+static void wr32(uint8_t *p, uint32_t v)
+{
+    p[0] = v >> 24;
+    p[1] = v >> 16;
+    p[2] = v >> 8;
+    p[3] = v;
+}
+static void wr16(uint8_t *p, uint32_t v)
+{
+    p[0] = v >> 8;
+    p[1] = v;
+}
+static uint32_t align32(uint32_t v)
+{
+    return (v + 31) & ~31u;
+}
 
 /* ---------------------------------------------------------------- U8 */
 
 static void u8_paths(u8arc *u)
 {
     if (u->paths)
-        for (int i = 0; i < u->count; i++) free(u->paths[i]);
+        for (int i = 0; i < u->count; i++)
+            free(u->paths[i]);
     free(u->paths);
     u->paths = calloc(u->count ? u->count : 1, sizeof(char *));
     /* stack of the open folders: node index and end index */
     int *stk = malloc(sizeof(int) * (u->count + 1)), sp = 0;
     for (int i = 0; i < u->count && u->paths && stk; i++) {
-        while (sp && (int)u->n[stk[sp - 1]].b <= i) sp--;
+        while (sp && (int)u->n[stk[sp - 1]].b <= i)
+            sp--;
         size_t len = strlen(u->n[i].name) + 1;
-        for (int k = 0; k < sp; k++) len += strlen(u->n[stk[k]].name) + 1;
+        for (int k = 0; k < sp; k++)
+            len += strlen(u->n[stk[k]].name) + 1;
         char *p = malloc(len + 1);
         if (!p) continue;
         p[0] = '\0';
@@ -115,10 +134,12 @@ void u8_free(u8arc *u)
 
 static void trim_path(const char *in, char *out, size_t n)
 {
-    while (*in && (isspace((unsigned char)*in) || *in == '/')) in++;
+    while (*in && (isspace((unsigned char)*in) || *in == '/'))
+        in++;
     snprintf(out, n, "%s", in);
     size_t l = strlen(out);
-    while (l && (isspace((unsigned char)out[l - 1]) || out[l - 1] == '/')) out[--l] = '\0';
+    while (l && (isspace((unsigned char)out[l - 1]) || out[l - 1] == '/'))
+        out[--l] = '\0';
 }
 
 int u8_find(const u8arc *u, const char *path, bool exact)
@@ -183,7 +204,8 @@ static int u8_add_file(u8arc *u, const char *path)
     u->n[at].order = last + 1;
     u->n[at].data = (const uint8_t *)"";
     /* the path table follows the nodes */
-    for (int i = 0; i < u->count; i++) free(u->paths[i]);
+    for (int i = 0; i < u->count; i++)
+        free(u->paths[i]);
     free(u->paths);
     u->paths = NULL;
     u->count++;
@@ -197,13 +219,14 @@ static int by_order(const void *x, const void *y)
     int a = *(const int *)x, b = *(const int *)y;
     uint32_t oa = sort_arc->n[a].order, ob = sort_arc->n[b].order;
     if (oa != ob) return oa < ob ? -1 : 1;
-    return a < b ? -1 : a > b;          /* stable, as Python's sorted() */
+    return a < b ? -1 : a > b; /* stable, as Python's sorted() */
 }
 
 uint8_t *u8_build(const u8arc *u, uint32_t *out_len)
 {
     uint32_t names = 0;
-    for (int i = 0; i < u->count; i++) names += strlen(u->n[i].name) + 1;
+    for (int i = 0; i < u->count; i++)
+        names += strlen(u->n[i].name) + 1;
     uint32_t hsize = u->count * 12 + names, pos = align32(0x20 + hsize);
     int *ids = malloc(sizeof(int) * (u->count ? u->count : 1)), nf = 0;
     uint32_t *placed = calloc(u->count ? u->count : 1, sizeof(uint32_t));
@@ -277,7 +300,8 @@ uint8_t *lz77_unpack(const uint8_t *in, uint32_t len, uint32_t *out_len)
                 uint32_t n = (in[p] >> 4) + 3, d = ((in[p] & 15) << 8 | in[p + 1]) + 1;
                 p += 2;
                 if (d > o) goto bad;
-                for (uint32_t k = 0; k < n && o < size; k++, o++) out[o] = out[o - d];
+                for (uint32_t k = 0; k < n && o < size; k++, o++)
+                    out[o] = out[o - d];
             } else {
                 if (p >= len) goto bad;
                 out[o++] = in[p++];
@@ -291,15 +315,15 @@ bad:
     return NULL;
 }
 
-#define LZ_MIN 3
-#define LZ_MAX 18
-#define LZ_DIST 4096
+#define LZ_MIN       3
+#define LZ_MAX       18
+#define LZ_DIST      4096
 #define LZ_HASH_BITS 15
-#define LZ_CHAIN 256
+#define LZ_CHAIN     256
 /* The chains only reach back LZ_DIST bytes, so a ring of 2 * LZ_DIST links is enough: a link is
  * overwritten LZ_WIN positions later, after it can last be followed. A link per position would take
  * 4 bytes for every byte of input (23 MB for the Wii Menu's health.ash). */
-#define LZ_WIN 8192
+#define LZ_WIN       8192
 
 static uint32_t hash3(const uint8_t *p)
 {
@@ -369,7 +393,8 @@ uint8_t *lz77_pack(const uint8_t *in, uint32_t n, uint32_t *out_len)
                     long dist = pos - cand;
                     if (dist > LZ_DIST) break;
                     int len = 0, limit = ((long)n - pos < LZ_MAX) ? (int)(n - pos) : LZ_MAX;
-                    while (len < limit && src[cand + len] == src[pos + len]) len++;
+                    while (len < limit && src[cand + len] == src[pos + len])
+                        len++;
                     if (len > best_len) {
                         best_len = len;
                         best_dist = (int)dist;
@@ -397,9 +422,12 @@ uint8_t *lz77_pack(const uint8_t *in, uint32_t n, uint32_t *out_len)
 
 /* ---------------------------------------------------------------- TPL */
 
-static const struct { const char *name; int bpp, bw, bh; } FMT[7] = {
-    { "I4", 4, 8, 8 },     { "I8", 8, 8, 4 },     { "IA4", 8, 8, 4 },    { "IA8", 16, 4, 4 },
-    { "RGB565", 16, 4, 4 }, { "RGB5A3", 16, 4, 4 }, { "RGBA8", 32, 4, 4 },
+static const struct {
+    const char *name;
+    int bpp, bw, bh;
+} FMT[7] = {
+    {"I4", 4, 8, 8},      {"I8", 8, 8, 4},      {"IA4", 8, 8, 4},    {"IA8", 16, 4, 4},
+    {"RGB565", 16, 4, 4}, {"RGB5A3", 16, 4, 4}, {"RGBA8", 32, 4, 4},
 };
 
 int tpl_format_by_name(const char *name)
@@ -411,7 +439,10 @@ int tpl_format_by_name(const char *name)
     return -1;
 }
 
-static uint32_t q(uint32_t c, int bits) { return (c * ((1u << bits) - 1) + 127) / 255; }
+static uint32_t q(uint32_t c, int bits)
+{
+    return (c * ((1u << bits) - 1) + 127) / 255;
+}
 
 uint8_t *tpl_encode(const uint8_t *rgba, int w, int h, int fmt, const uint8_t *tmpl, uint32_t tmpl_len,
                     uint32_t *out_len)
@@ -446,8 +477,8 @@ uint8_t *tpl_encode(const uint8_t *rgba, int w, int h, int fmt, const uint8_t *t
         wr32(out + 12, header_off);
         uint8_t *hd = out + header_off;
         wr32(hd + 8, data_off);
-        wr32(hd + 20, 1);               /* min filter */
-        wr32(hd + 24, 1);               /* mag filter */
+        wr32(hd + 20, 1); /* min filter */
+        wr32(hd + 24, 1); /* mag filter */
     }
     wr16(out + header_off, h);
     wr16(out + header_off + 2, w);
@@ -463,7 +494,10 @@ uint8_t *tpl_encode(const uint8_t *rgba, int w, int h, int fmt, const uint8_t *t
                     int px = bx * bw + x, py = by * bh + y;
                     if (px < w && py < h) {
                         const uint8_t *s = rgba + ((size_t)py * w + px) * 4;
-                        r[k] = s[0]; g[k] = s[1]; b[k] = s[2]; a[k] = s[3];
+                        r[k] = s[0];
+                        g[k] = s[1];
+                        b[k] = s[2];
+                        a[k] = s[3];
                     } else {
                         r[k] = g[k] = b[k] = a[k] = 0;
                     }
@@ -471,8 +505,14 @@ uint8_t *tpl_encode(const uint8_t *rgba, int w, int h, int fmt, const uint8_t *t
                 }
             switch (fmt) {
             case 6:
-                for (k = 0; k < 16; k++) { *d++ = a[k]; *d++ = r[k]; }
-                for (k = 0; k < 16; k++) { *d++ = g[k]; *d++ = b[k]; }
+                for (k = 0; k < 16; k++) {
+                    *d++ = a[k];
+                    *d++ = r[k];
+                }
+                for (k = 0; k < 16; k++) {
+                    *d++ = g[k];
+                    *d++ = b[k];
+                }
                 break;
             case 5:
                 for (k = 0; k < 16; k++, d += 2) {
@@ -483,19 +523,24 @@ uint8_t *tpl_encode(const uint8_t *rgba, int w, int h, int fmt, const uint8_t *t
                 }
                 break;
             case 4:
-                for (k = 0; k < 16; k++, d += 2) wr16(d, q(r[k], 5) << 11 | q(g[k], 6) << 5 | q(b[k], 5));
+                for (k = 0; k < 16; k++, d += 2)
+                    wr16(d, q(r[k], 5) << 11 | q(g[k], 6) << 5 | q(b[k], 5));
                 break;
             case 3:
-                for (k = 0; k < 16; k++, d += 2) wr16(d, a[k] << 8 | in[k]);
+                for (k = 0; k < 16; k++, d += 2)
+                    wr16(d, a[k] << 8 | in[k]);
                 break;
             case 2:
-                for (k = 0; k < 32; k++) *d++ = q(a[k], 4) << 4 | q(in[k], 4);
+                for (k = 0; k < 32; k++)
+                    *d++ = q(a[k], 4) << 4 | q(in[k], 4);
                 break;
             case 1:
-                for (k = 0; k < 32; k++) *d++ = in[k];
+                for (k = 0; k < 32; k++)
+                    *d++ = in[k];
                 break;
             case 0:
-                for (k = 0; k < 64; k += 2) *d++ = q(in[k], 4) << 4 | q(in[k + 1], 4);
+                for (k = 0; k < 64; k += 2)
+                    *d++ = q(in[k], 4) << 4 | q(in[k + 1], 4);
                 break;
             }
         }
@@ -506,7 +551,10 @@ uint8_t *tpl_encode(const uint8_t *rgba, int w, int h, int fmt, const uint8_t *t
 
 /* ---------------------------------------------------------------- PNG */
 
-typedef struct { const uint8_t *p; size_t left; } pngmem;
+typedef struct {
+    const uint8_t *p;
+    size_t left;
+} pngmem;
 static void png_mem_read(png_structp png, png_bytep out, png_size_t n)
 {
     pngmem *m = png_get_io_ptr(png);
@@ -529,7 +577,7 @@ static uint8_t *png_rgba(const uint8_t *data, uint32_t len, int *w, int *h)
         png_destroy_read_struct(&png, info ? &info : NULL, NULL);
         return NULL;
     }
-    pngmem m = { data, len };
+    pngmem m = {data, len};
     png_set_read_fn(png, &m, png_mem_read);
     png_read_info(png, info);
     uint32_t pw = png_get_image_width(png, info), ph = png_get_image_height(png, info);
@@ -543,7 +591,8 @@ static uint8_t *png_rgba(const uint8_t *data, uint32_t len, int *w, int *h)
     pix = malloc((size_t)pw * ph * 4);
     rows = malloc(ph * sizeof(png_bytep));
     if (!pix || !rows) png_error(png, "memory");
-    for (uint32_t y = 0; y < ph; y++) rows[y] = pix + (size_t)y * pw * 4;
+    for (uint32_t y = 0; y < ph; y++)
+        rows[y] = pix + (size_t)y * pw * 4;
     png_read_image(png, rows);
     png_destroy_read_struct(&png, &info, NULL);
     free(rows);
@@ -562,8 +611,7 @@ static double cubic(double x)
     return 0;
 }
 
-static void resample_axis(const float *src, float *dst, int sn, int dn, int count, int sstride, int dstride,
-                          int step)
+static void resample_axis(const float *src, float *dst, int sn, int dn, int count, int sstride, int dstride, int step)
 {
     double scale = (double)sn / dn, fs = scale > 1 ? scale : 1, support = 2 * fs;
     for (int o = 0; o < dn; o++) {
@@ -573,10 +621,12 @@ static void resample_axis(const float *src, float *dst, int sn, int dn, int coun
         if (hi > sn) hi = sn;
         double wsum = 0, wt[64];
         int nw = 0;
-        for (int i = lo; i < hi && nw < 64; i++, nw++) wsum += wt[nw] = cubic((i + 0.5 - center) / fs);
+        for (int i = lo; i < hi && nw < 64; i++, nw++)
+            wsum += wt[nw] = cubic((i + 0.5 - center) / fs);
         for (int c = 0; c < count; c++) {
             double acc = 0;
-            for (int k = 0; k < nw; k++) acc += wt[k] * src[(lo + k) * sstride + c * step];
+            for (int k = 0; k < nw; k++)
+                acc += wt[k] * src[(lo + k) * sstride + c * step];
             dst[o * dstride + c * step] = (float)(wsum ? acc / wsum : 0);
         }
     }
@@ -589,12 +639,16 @@ static uint8_t *resize_rgba(const uint8_t *in, int w, int h, int nw, int nh)
           *c = malloc(sizeof(float) * nw * nh * 4);
     uint8_t *out = malloc((size_t)nw * nh * 4);
     if (!a || !b || !c || !out) {
-        free(a); free(b); free(c); free(out);
+        free(a);
+        free(b);
+        free(c);
+        free(out);
         return NULL;
     }
     for (int i = 0; i < w * h; i++) {
         float al = in[i * 4 + 3];
-        for (int k = 0; k < 3; k++) a[i * 4 + k] = in[i * 4 + k] * al / 255.f;
+        for (int k = 0; k < 3; k++)
+            a[i * 4 + k] = in[i * 4 + k] * al / 255.f;
         a[i * 4 + 3] = al;
     }
     /* rows: each row's 4 * w values, x stride 4 */
@@ -611,19 +665,29 @@ static uint8_t *resize_rgba(const uint8_t *in, int w, int h, int nw, int nh)
         }
         out[i * 4 + 3] = (uint8_t)(al + 0.5f);
     }
-    free(a); free(b); free(c);
+    free(a);
+    free(b);
+    free(c);
     return out;
 }
 
 /* ---------------------------------------------------------------- mym.ini */
 
-typedef struct { char key[32]; char *val; } ikv;
-typedef struct { char name[64]; ikv *kv; int nkv; } isec;
+typedef struct {
+    char key[32];
+    char *val;
+} ikv;
+typedef struct {
+    char name[64];
+    ikv *kv;
+    int nkv;
+} isec;
 
 static void ini_free(isec *s, int n)
 {
     for (int i = 0; i < n; i++) {
-        for (int k = 0; k < s[i].nkv; k++) free(s[i].kv[k].val);
+        for (int k = 0; k < s[i].nkv; k++)
+            free(s[i].kv[k].val);
         free(s[i].kv);
     }
     free(s);
@@ -631,9 +695,11 @@ static void ini_free(isec *s, int n)
 
 static char *strip(char *s)
 {
-    while (isspace((unsigned char)*s)) s++;
+    while (isspace((unsigned char)*s))
+        s++;
     size_t l = strlen(s);
-    while (l && isspace((unsigned char)s[l - 1])) s[--l] = '\0';
+    while (l && isspace((unsigned char)s[l - 1]))
+        s[--l] = '\0';
     return s;
 }
 
@@ -675,7 +741,8 @@ static isec *ini_parse(const char *text, uint32_t len, int *count)
         if (!eq) continue;
         *eq = '\0';
         char *k = strip(t), *v = strip(eq + 1);
-        for (char *c = k; *c; c++) *c = tolower((unsigned char)*c);
+        for (char *c = k; *c; c++)
+            *c = tolower((unsigned char)*c);
         isec *sc = &s[cur];
         int at = -1;
         for (int i = 0; i < sc->nkv; i++)
@@ -708,7 +775,8 @@ static void norm(const char *in, char *out, size_t n)
 {
     char tmp[512];
     snprintf(tmp, sizeof(tmp), "%s", in ? in : "");
-    for (char *c = tmp; *c; c++) *c = *c == '\\' ? '/' : tolower((unsigned char)*c);
+    for (char *c = tmp; *c; c++)
+        *c = *c == '\\' ? '/' : tolower((unsigned char)*c);
     trim_path(strip(tmp), out, n);
 }
 
@@ -716,14 +784,13 @@ static void norm(const char *in, char *out, size_t n)
 
 typedef struct {
     char prefix[520];
-    int index;                  /* the container's node in the menu */
-    uint8_t *raw;               /* its unpacked bytes (owned), or NULL when it was a plain U8 */
+    int index;    /* the container's node in the menu */
+    uint8_t *raw; /* its unpacked bytes (owned), or NULL when it was a plain U8 */
     u8arc u;
     bool edited;
 } cont_t;
 
-static void note(mym_result *res, const char *section, const char *fmt, ...)
-    __attribute__((format(printf, 3, 4)));
+static void note(mym_result *res, const char *section, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void note(mym_result *res, const char *section, const char *fmt, ...)
 {
     res->skipped++;
@@ -739,8 +806,7 @@ static void note(mym_result *res, const char *section, const char *fmt, ...)
 }
 
 uint8_t *mym_build(const uint8_t *base_data, uint32_t base_len, mym_fetch_fn fetch, void *fctx,
-                   mym_progress_fn progress, void *pctx, uint32_t *out_len, mym_result *res,
-                   char *err, size_t errsz)
+                   mym_progress_fn progress, void *pctx, uint32_t *out_len, mym_result *res, char *err, size_t errsz)
 {
     memset(res, 0, sizeof(*res));
     u8arc base;
@@ -779,8 +845,10 @@ uint8_t *mym_build(const uint8_t *base_data, uint32_t base_len, mym_fetch_fn fet
         char kind[64], target[512];
         snprintf(kind, sizeof(kind), "%s", s->name);
         size_t kl = strlen(kind);
-        while (kl && isdigit((unsigned char)kind[kl - 1])) kind[--kl] = '\0';
-        for (char *c = kind; *c; c++) *c = tolower((unsigned char)*c);
+        while (kl && isdigit((unsigned char)kind[kl - 1]))
+            kind[--kl] = '\0';
+        for (char *c = kind; *c; c++)
+            *c = tolower((unsigned char)*c);
         norm(ini_get(s, "file"), target, sizeof(target));
 
         if (!strcmp(kind, "cont")) {
@@ -816,7 +884,8 @@ uint8_t *mym_build(const uint8_t *base_data, uint32_t base_len, mym_fetch_fn fet
             }
             char prefix[520];
             snprintf(prefix, sizeof(prefix), "%s", target);
-            for (char *c = prefix; *c; c++) if (*c == '.') *c = '_';
+            for (char *c = prefix; *c; c++)
+                if (*c == '.') *c = '_';
             strncat(prefix, "_out/", sizeof(prefix) - strlen(prefix) - 1);
             int at = -1;
             for (int i = 0; i < nct; i++)
@@ -860,7 +929,7 @@ uint8_t *mym_build(const uint8_t *base_data, uint32_t base_len, mym_fetch_fn fet
 
         int idx = u8_find(arc, inner, false);
         if (idx < 0 && owner && !strcmp(kind, "sdta"))
-            idx = u8_add_file(arc, inner);       /* ThemeMii adds a static file whose folder exists */
+            idx = u8_add_file(arc, inner); /* ThemeMii adds a static file whose folder exists */
         if (idx < 0) {
             note(res, s->name, "%s isn't in this menu", target);
             continue;

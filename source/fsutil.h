@@ -12,17 +12,23 @@
 
 #include "archive.h"
 
-static inline uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
-static inline uint64_t le64(const uint8_t *p) { return (uint64_t)le32(p) | (uint64_t)le32(p + 4) << 32; }
+static inline uint16_t le16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | p[1] << 8);
+}
+static inline uint64_t le64(const uint8_t *p)
+{
+    return (uint64_t)le32(p) | (uint64_t)le32(p + 4) << 32;
+}
 
 #define FSC_CHUNK 4096u
-#define FSC_N 48
+#define FSC_N     48
 
 typedef struct {
     const src_t *src;
-    uint64_t key[FSC_N];        /* chunk number + 1, 0 = empty */
+    uint64_t key[FSC_N]; /* chunk number + 1, 0 = empty */
     uint32_t stamp[FSC_N];
-    uint8_t *data;              /* FSC_N * FSC_CHUNK */
+    uint8_t *data; /* FSC_N * FSC_CHUNK */
     uint32_t tick;
 } fsc_t;
 
@@ -34,14 +40,18 @@ static inline bool fsc_init(fsc_t *c, const src_t *src)
     return c->data != NULL;
 }
 
-static inline void fsc_free(fsc_t *c) { free(c->data); c->data = NULL; }
+static inline void fsc_free(fsc_t *c)
+{
+    free(c->data);
+    c->data = NULL;
+}
 
 /* Reads len bytes at off (zero past the end of the source is an error). */
 static inline bool fsc_read(fsc_t *c, uint64_t off, void *buf, uint32_t len)
 {
     uint8_t *out = buf;
     if (off + len > c->src->size || off + len < off) return false;
-    if (len >= 4 * FSC_CHUNK)                           /* big reads go straight through */
+    if (len >= 4 * FSC_CHUNK) /* big reads go straight through */
         return src_read_full(c->src, off, out, len);
     while (len) {
         uint64_t ch = off / FSC_CHUNK;
@@ -49,7 +59,10 @@ static inline bool fsc_read(fsc_t *c, uint64_t off, void *buf, uint32_t len)
         if (n > len) n = len;
         int slot = -1, oldest = 0;
         for (int i = 0; i < FSC_N; i++) {
-            if (c->key[i] == ch + 1) { slot = i; break; }
+            if (c->key[i] == ch + 1) {
+                slot = i;
+                break;
+            }
             if (c->stamp[i] < c->stamp[oldest]) oldest = i;
         }
         if (slot < 0) {
@@ -81,10 +94,21 @@ static inline size_t fs_utf16_to_utf8(const uint16_t *s, size_t n, char *out, si
             c = 0x10000 + ((c - 0xD800) << 10) + (s[i + 1] - 0xDC00);
             i++;
         }
-        if (c < 0x80) out[o++] = (char)c;
-        else if (c < 0x800) { out[o++] = (char)(0xC0 | c >> 6); out[o++] = (char)(0x80 | (c & 0x3F)); }
-        else if (c < 0x10000) { out[o++] = (char)(0xE0 | c >> 12); out[o++] = (char)(0x80 | (c >> 6 & 0x3F)); out[o++] = (char)(0x80 | (c & 0x3F)); }
-        else { out[o++] = (char)(0xF0 | c >> 18); out[o++] = (char)(0x80 | (c >> 12 & 0x3F)); out[o++] = (char)(0x80 | (c >> 6 & 0x3F)); out[o++] = (char)(0x80 | (c & 0x3F)); }
+        if (c < 0x80)
+            out[o++] = (char)c;
+        else if (c < 0x800) {
+            out[o++] = (char)(0xC0 | c >> 6);
+            out[o++] = (char)(0x80 | (c & 0x3F));
+        } else if (c < 0x10000) {
+            out[o++] = (char)(0xE0 | c >> 12);
+            out[o++] = (char)(0x80 | (c >> 6 & 0x3F));
+            out[o++] = (char)(0x80 | (c & 0x3F));
+        } else {
+            out[o++] = (char)(0xF0 | c >> 18);
+            out[o++] = (char)(0x80 | (c >> 12 & 0x3F));
+            out[o++] = (char)(0x80 | (c >> 6 & 0x3F));
+            out[o++] = (char)(0x80 | (c & 0x3F));
+        }
     }
     out[o] = 0;
     return o;

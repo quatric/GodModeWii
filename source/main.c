@@ -53,16 +53,21 @@ extern void *__myArena1Hi;
  * there green: the arena ends below it. */
 void __SYS_PreInit(void)
 {
-    if (*(u32 *)0x80003110 > 0x81700000)
-        __myArena1Hi = (void *)0x81700000;
+    if (*(u32 *)0x80003110 > 0x81700000) __myArena1Hi = (void *)0x81700000;
 }
 #endif
 
 /* Reset and Power leave, unless they are working the menus (no controller there, or set to always) */
-static void on_reset(void) { if (!input_console_nav()) g_quit_request = true; }
+static void on_reset(void)
+{
+    if (!input_console_nav()) g_quit_request = true;
+}
 static void on_power(void)
 {
-    if (input_console_nav()) { input_console_power(); return; }
+    if (input_console_nav()) {
+        input_console_power();
+        return;
+    }
     g_quit_request = true;
     g_power_request = true;
 }
@@ -89,10 +94,9 @@ static bool detect_vwii(void)
  * then started by title ID, newest first, as USB Loader GX does. */
 static void exit_to_loader(void)
 {
-    static const u64 hbc[] = { 0x000100014F484243ll, 0x000100014C554C5All, 0x00010001AF1BF516ll,
-                               0x000100014A4F4449ll, 0x0001000148415858ll };
-    if (!memcmp((const void *)0x80001804, "STUBHAXX", 8))
-        exit(0);
+    static const u64 hbc[] = {0x000100014F484243ll, 0x000100014C554C5All, 0x00010001AF1BF516ll, 0x000100014A4F4449ll,
+                              0x0001000148415858ll};
+    if (!memcmp((const void *)0x80001804, "STUBHAXX", 8)) exit(0);
     WII_Initialize();
     for (size_t i = 0; i < sizeof(hbc) / sizeof(hbc[0]); i++)
         WII_LaunchTitle(hbc[i]);
@@ -108,8 +112,7 @@ bool update_poll(void)
 {
     if (update_asked || WIIUPDATE_State() == WIIUPDATE_CHECKING) return false;
     update_asked = true;
-    if (!WIIUPDATE_TakeNotice())
-        return false;
+    if (!WIIUPDATE_TakeNotice()) return false;
     char text[300];
     if (WIIUPDATE_CanInstall()) {
         snprintf(text, sizeof text,
@@ -127,10 +130,10 @@ bool update_poll(void)
  * found. True when there is a newer one and the user chose to install it. */
 bool update_manual(void)
 {
-    WIIUPDATE_Wait(30000);                                 /* the start-up check, if it is still running */
+    WIIUPDATE_Wait(30000); /* the start-up check, if it is still running */
     ui_splash("Checking for updates...");
     if (WIIUPDATE_Start("quatric", "GodModeWii", GMW_VERSION) < 0) {
-        app_redraw();                                      /* the boxes sit over the drive list, not the splash */
+        app_redraw(); /* the boxes sit over the drive list, not the splash */
         ui_message("UPDATE", C_RED, "Couldn't start the check.");
         return false;
     }
@@ -141,7 +144,7 @@ bool update_manual(void)
             ui_message("UPDATE", C_YELLOW, "Cancelled.");
             return false;
         }
-    update_asked = true;                                   /* this answer replaces the start-up one */
+    update_asked = true; /* this answer replaces the start-up one */
     app_redraw();
     wiiupdate_state st = WIIUPDATE_State();
     char text[300];
@@ -151,13 +154,16 @@ bool update_manual(void)
         return false;
     }
     if (st != WIIUPDATE_AVAILABLE) {
-        ui_message("UPDATE", C_RED, "Couldn't reach GitHub (no network, or it didn't answer). Check the Wi-Fi and try again.");
+        ui_message("UPDATE", C_RED,
+                   "Couldn't reach GitHub (no network, or it didn't answer). Check the Wi-Fi and try again.");
         return false;
     }
     WIIUPDATE_TakeNotice();
     if (WIIUPDATE_CanInstall()) {
-        snprintf(text, sizeof text, "%s\n\nUpdate now? GodModeWii will download it, install it over this copy and "
-                 "return to the loader.", WIIUPDATE_Message());
+        snprintf(text, sizeof text,
+                 "%s\n\nUpdate now? GodModeWii will download it, install it over this copy and "
+                 "return to the loader.",
+                 WIIUPDATE_Message());
         return ui_confirm("UPDATE AVAILABLE", C_GREEN, text);
     }
     snprintf(text, sizeof text, "%s\n\nDownload it from\n%s", WIIUPDATE_Message(), WIIUPDATE_Url());
@@ -168,22 +174,19 @@ bool update_manual(void)
 /* Download and install the update update_poll found. B cancels the download. Returns true when it is installed. */
 bool install_update(void)
 {
-    if (WIIUPDATE_Install() < 0)
-        return false;
+    if (WIIUPDATE_Install() < 0) return false;
 
     wiiupdate_install_state st, drawn = WIIUPDATE_INSTALL_DONE;
     int shown = -1;
 
-    while ((st = WIIUPDATE_InstallState()) == WIIUPDATE_INSTALL_DOWNLOADING ||
-           st == WIIUPDATE_INSTALL_EXTRACTING) {
+    while ((st = WIIUPDATE_InstallState()) == WIIUPDATE_INSTALL_DOWNLOADING || st == WIIUPDATE_INSTALL_EXTRACTING) {
         int pct = WIIUPDATE_Progress();
         if (pct != shown) {
             char status[96];
             snprintf(status, sizeof status, "%s %s...  %d%%%s",
-                     st == WIIUPDATE_INSTALL_DOWNLOADING ? "Downloading" : "Installing",
-                     WIIUPDATE_Latest(), pct,
+                     st == WIIUPDATE_INSTALL_DOWNLOADING ? "Downloading" : "Installing", WIIUPDATE_Latest(), pct,
                      st == WIIUPDATE_INSTALL_DOWNLOADING ? "   B  Cancel" : "");
-            if (st != drawn) {                  /* the whole splash once per stage, then only the line and the bar */
+            if (st != drawn) { /* the whole splash once per stage, then only the line and the bar */
                 ui_splash(status);
                 drawn = st;
             } else {
@@ -193,8 +196,7 @@ bool install_update(void)
             shown = pct;
         }
         ui_tip_keys();
-        if (DetectInput(IN_DOWN) & WPAD_BUTTON_B)
-            WIIUPDATE_Cancel();
+        if (DetectInput(IN_DOWN) & WPAD_BUTTON_B) WIIUPDATE_Cancel();
     }
 
     WIIUPDATE_Wait(5000);
@@ -202,8 +204,7 @@ bool install_update(void)
 
     char text[200];
     if (st == WIIUPDATE_INSTALL_DONE) {
-        snprintf(text, sizeof text, "GodModeWii %s is installed. Press A to return to the loader.",
-                 WIIUPDATE_Latest());
+        snprintf(text, sizeof text, "GodModeWii %s is installed. Press A to return to the loader.", WIIUPDATE_Latest());
         ui_message("UPDATED", C_GREEN, text);
         return true;
     }
@@ -227,21 +228,20 @@ int main(int argc, char **argv)
     SYS_SetPowerCallback(on_power);
 
     /* Started without HW_AHBPROT off (no <ahb_access/>, a forwarder, another loader): turn it off. */
-    if (!AHBPROT_DISABLED && !g_is_dolphin)
-        ahbprot_disable();
+    if (!AHBPROT_DISABLED && !g_is_dolphin) ahbprot_disable();
 
     /* NAND permissions: the same ISFS patch FSToolBox-Mod applies, and only
      * that one (the hash / identify / setuid patches are not needed here). */
     /* the scan is pointless (and very slow) in an emulator */
-    if (AHBPROT_DISABLED && !g_is_dolphin)
-        g_nand_full = iospatch_isfs() > 0;
+    if (AHBPROT_DISABLED && !g_is_dolphin) g_nand_full = iospatch_isfs() > 0;
 
     input_init();
     wiilight_init();
     WIIUPDATE_SetAppPath(argc > 0 ? argv[0] : NULL);
-    WIIUPDATE_SetUserAgent("GodModeWii/" GMW_VERSION " ( https://github.com/quatric/GodModeWii )");   /* MusicBrainz asks for it */
+    WIIUPDATE_SetUserAgent("GodModeWii/" GMW_VERSION
+                           " ( https://github.com/quatric/GodModeWii )"); /* MusicBrainz asks for it */
 #ifndef GMW_AUTOTEST
-    WIIUPDATE_Start("quatric", "GodModeWii", GMW_VERSION);     /* in the background; see update_poll */
+    WIIUPDATE_Start("quatric", "GodModeWii", GMW_VERSION); /* in the background; see update_poll */
 #endif
 
     ui_splash("Looking for drives...");
@@ -259,7 +259,7 @@ int main(int argc, char **argv)
     wiilight_load_setting();
     colors_load();
     alarm_load();
-    sfx_play(SFX_STARTUP);                          /* the soft tick of B; in TiVo mode, the TiVo Central chime */
+    sfx_play(SFX_STARTUP); /* the soft tick of B; in TiVo mode, the TiVo Central chime */
     wiilight_pattern(WL_DISC_CLOSE);
 
     if (toggled) {
@@ -267,9 +267,10 @@ int main(int argc, char **argv)
         if (!saved)
             ui_message("RISKY MODE", C_RED, "Could not save the setting. Is the SD card writable?");
         else if (risk_forced())
-            ui_message("RISKY MODE FORCED ON", C_RED,
-                       "Dangerous permissions are now ALWAYS enabled, and stay that way every time this program starts. "
-                       "Nothing will ask for a warning or code first.");
+            ui_message(
+                "RISKY MODE FORCED ON", C_RED,
+                "Dangerous permissions are now ALWAYS enabled, and stay that way every time this program starts. "
+                "Nothing will ask for a warning or code first.");
         else
             ui_message("RISKY MODE OFF", C_GREEN,
                        "Dangerous permissions are no longer forced. Risky changes ask for the warning and code again.");
@@ -277,8 +278,7 @@ int main(int argc, char **argv)
     /* already forced on from an earlier start: no dialog again (it was shown when it was turned on) */
 
     /* 1 (Y on other pads) held while starting: straight to the IR remote */
-    if (irremote_shortcut_held())
-        irremote_run(true);
+    if (irremote_shortcut_held()) irremote_run(true);
 
 #ifdef GMW_AUTOTEST
     /* Test builds only: open each path listed in sd:/gmwtest.txt (the viewers dump the screen),
@@ -310,8 +310,7 @@ int main(int argc, char **argv)
             if (!strncmp(line, "@waddump ", 9)) {
                 extern void waddump_autotest(const char *src, const char *out);
                 char src[400], dst[256];
-                if (sscanf(line + 9, "%399s %255s", src, dst) == 2)
-                    waddump_autotest(src, dst);
+                if (sscanf(line + 9, "%399s %255s", src, dst) == 2) waddump_autotest(src, dst);
                 continue;
             }
             /* "@waddumppart <source> <out.wad> <part> <per>": one part of a DLC backup (per 0: one WAD) */
@@ -328,8 +327,7 @@ int main(int argc, char **argv)
                 extern void wadsplit_autotest(const char *wad, const char *dir, int per);
                 char wad[256], dir[256];
                 int per;
-                if (sscanf(line + 10, "%255s %255s %d", wad, dir, &per) == 3)
-                    wadsplit_autotest(wad, dir, per);
+                if (sscanf(line + 10, "%255s %255s %d", wad, dir, &per) == 3) wadsplit_autotest(wad, dir, per);
                 continue;
             }
             if (!strncmp(line, "@wadlayout ", 11)) {
@@ -344,8 +342,7 @@ int main(int argc, char **argv)
             }
             /* "@copy" / "@move <source> <target folder> [skip|overwrite]": a paste, logged */
             if (!strncmp(line, "@copy ", 6) || !strncmp(line, "@move ", 6)) {
-                extern void ops_autotest(const char *src, const char *dst_dir, bool cut,
-                                         const char *policy);
+                extern void ops_autotest(const char *src, const char *dst_dir, bool cut, const char *policy);
                 char src[256], dst[256], pol[16] = "overwrite";
                 if (sscanf(line + 6, "%255s %255s %15s", src, dst, pol) >= 2)
                     ops_autotest(src, dst, line[1] == 'm', pol);
@@ -355,24 +352,21 @@ int main(int argc, char **argv)
             if (!strncmp(line, "@databin ", 9)) {
                 extern void databin_autotest(const char *tid, const char *out);
                 char t[32], dst[256];
-                if (sscanf(line + 9, "%31s %255s", t, dst) == 2)
-                    databin_autotest(t, dst);
+                if (sscanf(line + 9, "%31s %255s", t, dst) == 2) databin_autotest(t, dst);
                 continue;
             }
             /* "@dbimport <data.bin>": a save copied back to the NAND */
             if (!strncmp(line, "@dbimport ", 10)) {
                 extern void databin_import_autotest(const char *path);
                 char src[400];
-                if (sscanf(line + 10, "%399s", src) == 1)
-                    databin_import_autotest(src);
+                if (sscanf(line + 10, "%399s", src) == 1) databin_import_autotest(src);
                 continue;
             }
             /* "@theme install|convert <path>": the Wii Menu theme installer, answering yes */
             if (!strncmp(line, "@theme ", 7)) {
                 extern void theme_autotest(const char *cmd, const char *path);
                 char cmd[16], tp[400];
-                if (sscanf(line + 7, "%15s %399s", cmd, tp) == 2)
-                    theme_autotest(cmd, tp);
+                if (sscanf(line + 7, "%15s %399s", cmd, tp) == 2) theme_autotest(cmd, tp);
                 continue;
             }
             /* "@colors <n>": theme n, then a sample screen saved like a viewer's */
@@ -385,14 +379,30 @@ int main(int argc, char **argv)
                 ui_color(C_WHITE, true);
                 ui_field(0, 0, ui_cols() - 1, " GodModeWii  theme test");
                 ui_reset();
-                ui_goto(2, 2); ui_color(C_CYAN, true); printf("Heading");
-                ui_goto(3, 2); ui_color(C_WHITE, false); printf("normal text");
-                ui_goto(4, 2); ui_bg(C_CYAN); ui_color(C_BLACK, false); printf(" selected row ");
+                ui_goto(2, 2);
+                ui_color(C_CYAN, true);
+                printf("Heading");
+                ui_goto(3, 2);
+                ui_color(C_WHITE, false);
+                printf("normal text");
+                ui_goto(4, 2);
+                ui_bg(C_CYAN);
+                ui_color(C_BLACK, false);
+                printf(" selected row ");
                 ui_reset();
-                ui_goto(5, 2); ui_color(C_GREEN, true); printf("done");
-                ui_goto(6, 2); ui_color(C_YELLOW, true); printf("warning");
-                ui_goto(7, 2); ui_color(C_RED, true); printf("error");
-                ui_goto(8, 0); ui_bg(C_GREEN); ui_color(C_BLACK, false); printf(" green bar ");
+                ui_goto(5, 2);
+                ui_color(C_GREEN, true);
+                printf("done");
+                ui_goto(6, 2);
+                ui_color(C_YELLOW, true);
+                printf("warning");
+                ui_goto(7, 2);
+                ui_color(C_RED, true);
+                printf("error");
+                ui_goto(8, 0);
+                ui_bg(C_GREEN);
+                ui_color(C_BLACK, false);
+                printf(" green bar ");
                 ui_reset();
                 ui_test_dump();
                 continue;
@@ -423,7 +433,8 @@ int main(int argc, char **argv)
                 ui_reset();
                 ui_test_dump();
                 ui_saver_start();
-                for (int i = 0; i < 120; i++) DetectInput(IN_DOWN);
+                for (int i = 0; i < 120; i++)
+                    DetectInput(IN_DOWN);
                 ui_test_dump();
                 ui_saver_input(true);
                 DetectInput(IN_DOWN);
@@ -449,10 +460,13 @@ int main(int argc, char **argv)
             if (!strncmp(line, "@zip ", 5)) {
                 char outp[VFS_PATH_MAX], src[VFS_PATH_MAX], err[VFS_PATH_MAX + 96] = "";
                 if (sscanf(line + 5, "%511s %511s", outp, src) == 2) {
-                    char *pp[1] = { src };
+                    char *pp[1] = {src};
                     bool ok = zip_create(pp, 1, outp, err, sizeof(err));
                     FILE *lf = fopen("sd:/gmwtest.log", "a");
-                    if (lf) { fprintf(lf, "zip: %d %s\n", ok, err); fclose(lf); }
+                    if (lf) {
+                        fprintf(lf, "zip: %d %s\n", ok, err);
+                        fclose(lf);
+                    }
                 }
                 continue;
             }
@@ -462,7 +476,8 @@ int main(int argc, char **argv)
                 FILE *lf = fopen("sd:/gmwtest.log", "a");
                 if (lf) {
                     fprintf(lf, "fav: %d count %d\n", ok, fav_count());
-                    for (int i = 0; i < fav_count(); i++) fprintf(lf, "fav: %s = %s\n", fav_name(i), fav_path(i));
+                    for (int i = 0; i < fav_count(); i++)
+                        fprintf(lf, "fav: %s = %s\n", fav_name(i), fav_path(i));
                     fclose(lf);
                 }
                 continue;
@@ -486,15 +501,21 @@ int main(int argc, char **argv)
             }
             /* "@tivo": TiVo mode on (its dialog saved like a viewer's), a few of its sounds, then off again */
             if (!strcmp(line, "@tivo") || !strcmp(line, "@tivo once")) {
-                FILE *lg = fopen("sd:/gmwtest.log", "a");   /* as loaded at start (it's saved on the card) */
-                if (lg) { fprintf(lg, "tivo at start: %d\n", sfx_tivo()); fclose(lg); }
+                FILE *lg = fopen("sd:/gmwtest.log", "a"); /* as loaded at start (it's saved on the card) */
+                if (lg) {
+                    fprintf(lg, "tivo at start: %d\n", sfx_tivo());
+                    fclose(lg);
+                }
                 for (int k = 0; k < (line[5] ? 1 : 2); k++) {
                     bool saved = sfx_tivo_toggle();
                     ui_tivo_dialog(sfx_tivo(), saved, sfx_enabled());
                     sfx_wait();
                     if (sfx_tivo()) {
-                        static const int ids[] = { SFX_CLICK, SFX_LONGTAP, SFX_PAGEUP, SFX_PAGEDOWN, SFX_UPDOWN };
-                        for (int j = 0; j < 5; j++) { sfx_play(ids[j]); sfx_wait(); }
+                        static const int ids[] = {SFX_CLICK, SFX_LONGTAP, SFX_PAGEUP, SFX_PAGEDOWN, SFX_UPDOWN};
+                        for (int j = 0; j < 5; j++) {
+                            sfx_play(ids[j]);
+                            sfx_wait();
+                        }
                     }
                 }
                 continue;
@@ -559,15 +580,14 @@ int main(int argc, char **argv)
                     vfs_entry *list;
                     int n = -1;
                     bool listed = vfs_list_visible(part, &list, &n);
-                    fprintf(lg, "  list %s: %s (%d)%s%s\n", part, listed ? "ok" : "failed", n,
-                            listed ? "" : " ", listed ? "" : arcfs_error());
+                    fprintf(lg, "  list %s: %s (%d)%s%s\n", part, listed ? "ok" : "failed", n, listed ? "" : " ",
+                            listed ? "" : arcfs_error());
                     if (listed) free(list);
                 }
                 vfs_file vf;
                 bool rd = vfs_open_read(&vf, line);
                 if (rd) vfs_close(&vf);
-                fprintf(lg, "%s: viewer %s, file %s\n", line, ok ? "opened" : "failed",
-                        rd ? "readable" : "unreadable");
+                fprintf(lg, "%s: viewer %s, file %s\n", line, ok ? "opened" : "failed", rd ? "readable" : "unreadable");
                 fclose(lg);
             }
         }
@@ -577,14 +597,15 @@ int main(int argc, char **argv)
         FILE *done = fopen("sd:/gmwtest.done", "w");
         if (done) fclose(done);
         vfs_shutdown();
-        for (;;) VIDEO_WaitVSync();
+        for (;;)
+            VIDEO_WaitVSync();
     }
 #endif
     int mode = app_run();
 
     ui_splash("Unmounting...");
     risk_lock();
-    WIIUPDATE_Cancel();                 /* a check still running is dropped */
+    WIIUPDATE_Cancel(); /* a check still running is dropped */
     /* ...but its thread can be inside a call that doesn't look at the cancel (the network's DHCP set-up, a DNS
      * lookup), and leaving while it waits on IOS can end in a DSI on exit (issue #9, seen in other apps that use
      * libwiiupdate too). Wait for it to end, up to 15 s; B leaves at once. */
@@ -595,7 +616,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < 150; i++) {
             u64 t1 = gettime();
             WIIUPDATE_Wait(100);
-            if (ticks_to_millisecs(diff_ticks(t1, gettime())) < 100) break;     /* it returned early: the thread ended */
+            if (ticks_to_millisecs(diff_ticks(t1, gettime())) < 100) break; /* it returned early: the thread ended */
             if (DetectInput(IN_DOWN) & WPAD_BUTTON_B) break;
         }
         ui_splash("Unmounting...");
@@ -610,12 +631,11 @@ int main(int argc, char **argv)
         break;
     case EXIT_RESTART:
         /* the vWii NandLoader hands control back to the Wii U menu */
-        if (g_is_vwii)
-            WII_LaunchTitle(0x0000000100000200ll);
+        if (g_is_vwii) WII_LaunchTitle(0x0000000100000200ll);
         SYS_ResetSystem(SYS_RESTART, 0, 0);
         break;
     case EXIT_MENU:
-        priiloader_magic(false);        /* the Wii Menu itself, even when Priiloader autoboots something else */
+        priiloader_magic(false); /* the Wii Menu itself, even when Priiloader autoboots something else */
         SYS_ResetSystem(SYS_RETURNTOMENU, 0, 0);
         break;
     case EXIT_PRIILOADER:
@@ -623,11 +643,11 @@ int main(int argc, char **argv)
         SYS_ResetSystem(SYS_RETURNTOMENU, 0, 0);
         break;
     case EXIT_BOOTMII:
-        bootmii_boot();                 /* only comes back if IOS254 wouldn't load */
+        bootmii_boot(); /* only comes back if IOS254 wouldn't load */
         SYS_ResetSystem(SYS_RETURNTOMENU, 0, 0);
         break;
     case EXIT_LAUNCH:
-        launch_go();                    /* only comes back if nothing was loaded */
+        launch_go(); /* only comes back if nothing was loaded */
         SYS_ResetSystem(SYS_RETURNTOMENU, 0, 0);
         break;
     default:

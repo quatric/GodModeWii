@@ -26,7 +26,7 @@ enum { M_NONE, M_PURGE, M_BZIP2, M_LZMA, M_LZMA2, M_ZSTD };
 
 #define SECTOR      0x8000u
 #define SECTOR_DATA 0x7C00u
-#define LIST_MAX    3328u               /* exceptions per list: Dolphin's limit, covers all hashes and padding */
+#define LIST_MAX    3328u /* exceptions per list: Dolphin's limit, covers all hashes and padding */
 #define CHUNK_MAX   (32u << 20)
 
 typedef struct {
@@ -57,9 +57,9 @@ struct rvz {
     group_t *grp;
     uint32_t ngrp;
     ZSTD_DCtx *zd;
-    uint8_t *stored, *tmp, *cache;      /* a group as stored, decompressed, decoded */
+    uint8_t *stored, *tmp, *cache; /* a group as stored, decompressed, decoded */
     uint32_t stored_cap, tmp_cap;
-    uint32_t cached;                    /* group in cache, or ~0 */
+    uint32_t cached; /* group in cache, or ~0 */
     uint32_t cached_len;
 };
 
@@ -72,22 +72,26 @@ typedef struct {
 
 static void junk_advance(junk_t *j)
 {
-    for (int i = 0; i < 32; i++) j->buf[i] ^= j->buf[i + 521 - 32];
-    for (int i = 32; i < 521; i++) j->buf[i] ^= j->buf[i - 32];
+    for (int i = 0; i < 32; i++)
+        j->buf[i] ^= j->buf[i + 521 - 32];
+    for (int i = 32; i < 521; i++)
+        j->buf[i] ^= j->buf[i - 32];
 }
 
 static void junk_seed(junk_t *j, const uint8_t *seed)
 {
-    for (int i = 0; i < 17; i++) j->buf[i] = be32(seed + i * 4);
+    for (int i = 0; i < 17; i++)
+        j->buf[i] = be32(seed + i * 4);
     for (int i = 17; i < 521; i++)
         j->buf[i] = (j->buf[i - 17] << 23) ^ (j->buf[i - 16] >> 9) ^ j->buf[i - 1];
-    for (int i = 0; i < 4; i++) junk_advance(j);
+    for (int i = 0; i < 4; i++)
+        junk_advance(j);
     j->pos = 0;
 }
 
 static void junk_out(junk_t *j, uint8_t *dst, uint32_t n, bool write)
 {
-    static const int shift[4] = { 24, 16, 8, 0 };
+    static const int shift[4] = {24, 16, 8, 0};
     while (n) {
         if (j->pos == 521 * 4) {
             junk_advance(j);
@@ -164,11 +168,10 @@ static void lz_free(ISzAllocPtr p, void *a)
     (void)p;
     free(a);
 }
-static const ISzAlloc LZ_ALLOC = { lz_alloc, lz_free };
+static const ISzAlloc LZ_ALLOC = {lz_alloc, lz_free};
 
 /* in -> out (cap bytes); *got = bytes produced. PURGE expects exactly cap bytes of output. */
-static bool decompress(rvz_t *r, const uint8_t *in, uint32_t n, uint8_t *out, uint32_t cap,
-                       uint32_t *got)
+static bool decompress(rvz_t *r, const uint8_t *in, uint32_t n, uint8_t *out, uint32_t cap, uint32_t *got)
 {
     switch (r->method) {
     case M_NONE:
@@ -176,7 +179,7 @@ static bool decompress(rvz_t *r, const uint8_t *in, uint32_t n, uint8_t *out, ui
         memcpy(out, in, n);
         *got = n;
         return true;
-    case M_PURGE: {                     /* {u32 offset, u32 size, data} segments, then a SHA-1 */
+    case M_PURGE: { /* {u32 offset, u32 size, data} segments, then a SHA-1 */
         if (n < 20) return false;
         memset(out, 0, cap);
         uint32_t p = 0, end = n - 20;
@@ -193,17 +196,16 @@ static bool decompress(rvz_t *r, const uint8_t *in, uint32_t n, uint8_t *out, ui
     }
     case M_BZIP2: {
         unsigned int dl = cap;
-        if (BZ2_bzBuffToBuffDecompress((char *)out, &dl, (char *)in, n, 0, 0) != BZ_OK)
-            return false;
+        if (BZ2_bzBuffToBuffDecompress((char *)out, &dl, (char *)in, n, 0, 0) != BZ_OK) return false;
         *got = dl;
         return true;
     }
-    case M_LZMA: case M_LZMA2: {
+    case M_LZMA:
+    case M_LZMA2: {
         SizeT dl = cap, sl = n;
         ELzmaStatus st;
-        SRes res = r->method == M_LZMA
-            ? LzmaDecode(out, &dl, in, &sl, r->props, 5, LZMA_FINISH_ANY, &st, &LZ_ALLOC)
-            : Lzma2Decode(out, &dl, in, &sl, r->props[0], LZMA_FINISH_ANY, &st, &LZ_ALLOC);
+        SRes res = r->method == M_LZMA ? LzmaDecode(out, &dl, in, &sl, r->props, 5, LZMA_FINISH_ANY, &st, &LZ_ALLOC)
+                                       : Lzma2Decode(out, &dl, in, &sl, r->props[0], LZMA_FINISH_ANY, &st, &LZ_ALLOC);
         if (res != SZ_OK && !(res == SZ_ERROR_INPUT_EOF && dl)) return false;
         *got = (uint32_t)dl;
         return true;
@@ -255,7 +257,7 @@ static bool load_group(rvz_t *r, uint32_t g, uint32_t payload, uint32_t lists, u
     const group_t *e = &r->grp[g];
     uint32_t stored = r->is_rvz ? e->size & 0x7FFFFFFFu : e->size;
     bool compressed = r->is_rvz ? (e->size >> 31) != 0 : r->method != M_NONE;
-    if (!stored) {                      /* all zeros, lists with no exceptions */
+    if (!stored) { /* all zeros, lists with no exceptions */
         memset(r->cache, 0, payload);
         r->cached = g;
         r->cached_len = payload;
@@ -270,9 +272,7 @@ static bool load_group(rvz_t *r, uint32_t g, uint32_t payload, uint32_t lists, u
     if (compressed && r->method != M_PURGE) {
         /* exception lists are compressed along with the data */
         uint32_t cap = body_len + lists * (2 + LIST_MAX * 22) + 64;
-        if (!grow(&r->tmp, &r->tmp_cap, cap) ||
-            !decompress(r, r->stored, stored, r->tmp, cap, &have))
-            return false;
+        if (!grow(&r->tmp, &r->tmp_cap, cap) || !decompress(r, r->stored, stored, r->tmp, cap, &have)) return false;
         if (!skip_lists(r->tmp, have, lists, false, &used)) return false;
         body = r->tmp + used;
         have -= used;
@@ -307,7 +307,7 @@ static bool load_group(rvz_t *r, uint32_t g, uint32_t payload, uint32_t lists, u
 bool rvz_read_raw(rvz_t *r, uint64_t off, uint8_t *buf, uint32_t len)
 {
     while (len) {
-        if (off < 0x80) {               /* the disc header lives in the disc struct */
+        if (off < 0x80) { /* the disc header lives in the disc struct */
             uint32_t n = 0x80 - (uint32_t)off;
             if (n > len) n = len;
             memcpy(buf, r->dhead + off, n);
@@ -326,7 +326,7 @@ bool rvz_read_raw(rvz_t *r, uint64_t off, uint8_t *buf, uint32_t len)
             }
             if (r->raw[i].start > off && r->raw[i].start < next) next = r->raw[i].start;
         }
-        if (!e) {                       /* not raw data: partition data, or past the end */
+        if (!e) { /* not raw data: partition data, or past the end */
             uint64_t n = next - off;
             if (n > len) n = len;
             memset(buf, 0, (size_t)n);
@@ -353,7 +353,10 @@ bool rvz_read_raw(rvz_t *r, uint64_t off, uint8_t *buf, uint32_t len)
     return true;
 }
 
-int rvz_partitions(const rvz_t *r) { return (int)r->npart; }
+int rvz_partitions(const rvz_t *r)
+{
+    return (int)r->npart;
+}
 
 uint64_t rvz_part_disc_offset(const rvz_t *r, int i)
 {
@@ -364,8 +367,7 @@ uint64_t rvz_part_size(const rvz_t *r, int i)
 {
     if (i < 0 || (uint32_t)i >= r->npart) return 0;
     const part_t *p = &r->part[i];
-    uint32_t last =
-        p->pd[1].count ? p->pd[1].first + p->pd[1].count : p->pd[0].first + p->pd[0].count;
+    uint32_t last = p->pd[1].count ? p->pd[1].first + p->pd[1].count : p->pd[0].first + p->pd[0].count;
     return (uint64_t)(last - p->pd[0].first) * SECTOR_DATA;
 }
 
@@ -381,8 +383,7 @@ bool rvz_read_part(rvz_t *r, int i, uint64_t off, uint8_t *buf, uint32_t len)
         uint64_t seg = 0;
         for (int k = 0; k < 2; k++) {
             const pd_t *c = &p->pd[k];
-            uint64_t s = (uint64_t)(c->first - p->pd[0].first) * SECTOR_DATA,
-                     e = s + (uint64_t)c->count * SECTOR_DATA;
+            uint64_t s = (uint64_t)(c->first - p->pd[0].first) * SECTOR_DATA, e = s + (uint64_t)c->count * SECTOR_DATA;
             if (c->count && off >= s && off < e) {
                 d = c;
                 seg = s;
@@ -398,9 +399,7 @@ bool rvz_read_part(rvz_t *r, int i, uint64_t off, uint8_t *buf, uint32_t len)
         uint32_t gi = (uint32_t)(rel / gsz), in = (uint32_t)(rel % gsz);
         uint64_t left = size - (uint64_t)gi * gsz;
         uint32_t payload = left < gsz ? (uint32_t)left : gsz;
-        if (gi >= d->ngroups ||
-            !load_group(r, d->group + gi, payload, lists, seg + (uint64_t)gi * gsz))
-            return false;
+        if (gi >= d->ngroups || !load_group(r, d->group + gi, payload, lists, seg + (uint64_t)gi * gsz)) return false;
 
         uint32_t n = payload - in;
         if (n > len) n = len;
@@ -420,7 +419,10 @@ bool rvz_probe(const uint8_t h[4])
     return (!memcmp(h, "RVZ", 3) || !memcmp(h, "WIA", 3)) && h[3] == 1;
 }
 
-uint64_t rvz_iso_size(const rvz_t *r) { return r->iso_size; }
+uint64_t rvz_iso_size(const rvz_t *r)
+{
+    return r->iso_size;
+}
 
 void rvz_close(rvz_t *r)
 {
@@ -441,8 +443,8 @@ static uint8_t *read_table(rvz_t *r, uint64_t off, uint32_t stored, uint32_t nee
     if (stored > 64u << 20 || need > 64u << 20) return NULL;
     uint8_t *in = malloc(stored ? stored : 1), *out = malloc(need ? need : 1);
     uint32_t got = 0;
-    bool ok = in && out && src_read_full(&r->f, off, in, stored) &&
-              decompress(r, in, stored, out, need, &got) && got >= need;
+    bool ok =
+        in && out && src_read_full(&r->f, off, in, stored) && decompress(r, in, stored, out, need, &got) && got >= need;
     free(in);
     if (!ok) {
         free(out);
@@ -487,15 +489,13 @@ rvz_t *rvz_open(const src_t *f, const char **err)
         goto fail;
     }
 
-    if (r->method > M_ZSTD || (r->is_rvz && r->method == M_PURGE) ||
-        (!r->is_rvz && r->method == M_ZSTD)) {
+    if (r->method > M_ZSTD || (r->is_rvz && r->method == M_PURGE) || (!r->is_rvz && r->method == M_ZSTD)) {
         *err = "This image uses an unknown compression method";
         goto fail;
     }
 
-    bool chunk_ok = r->chunk >= 0x200000 ?
-                    r->chunk % 0x200000 == 0 :
-                    r->is_rvz && r->chunk >= 0x8000 && !(r->chunk & (r->chunk - 1));
+    bool chunk_ok = r->chunk >= 0x200000 ? r->chunk % 0x200000 == 0
+                                         : r->is_rvz && r->chunk >= 0x8000 && !(r->chunk & (r->chunk - 1));
     if (!chunk_ok) {
         *err = "This image's chunk size isn't valid";
         goto fail;
@@ -511,8 +511,7 @@ rvz_t *rvz_open(const src_t *f, const char **err)
         goto fail;
     }
 
-    if (npart > 16 || r->nraw > 100000 || r->ngrp > 10000000 || psize < 0x30 - 16 ||
-        psize > 0x100) {
+    if (npart > 16 || r->nraw > 100000 || r->ngrp > 10000000 || psize < 0x30 - 16 || psize > 0x100) {
         *err = "This image's tables are damaged";
         goto fail;
     }
@@ -532,11 +531,11 @@ rvz_t *rvz_open(const src_t *f, const char **err)
             goto fail;
         }
         for (uint32_t i = 0; i < npart; i++) {
-            uint8_t e[0x30] = { 0 };
+            uint8_t e[0x30] = {0};
             memcpy(e, pt + i * psize, psize < 0x30 ? psize : 0x30);
             for (int k = 0; k < 2; k++) {
                 const uint8_t *q = e + 16 + k * 16;
-                r->part[i].pd[k] = (pd_t){ be32(q), be32(q + 4), be32(q + 8), be32(q + 12) };
+                r->part[i].pd[k] = (pd_t){be32(q), be32(q + 4), be32(q + 8), be32(q + 12)};
             }
         }
         free(pt);

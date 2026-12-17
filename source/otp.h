@@ -12,7 +12,8 @@ typedef struct {
     u8 common_key[16];
     u8 ng_id[4];
     /* the first two bytes of nand_hmac overlap the last two of ng_priv */
-    union {
+    union
+    {
         struct {
             u8 ng_priv[30];
             u8 _pad1[18];
