@@ -32,7 +32,10 @@ void pd_keys(uint32_t id, uint8_t key[32], uint8_t iv[16])
 static uint8_t sbox[256], isbox[256];
 static int tables;
 
-static uint8_t xt(uint8_t x) { return (uint8_t)((x << 1) ^ ((x & 0x80) ? 0x1B : 0)); }
+static uint8_t xt(uint8_t x)
+{
+    return (uint8_t)((x << 1) ^ ((x & 0x80) ? 0x1B : 0));
+}
 
 static uint8_t gmul(uint8_t a, uint8_t b)
 {
@@ -50,8 +53,8 @@ static void make_tables(void)
     if (tables) return;
     uint8_t p = 1, q = 1;
     do {
-        p = p ^ (uint8_t)(p << 1) ^ ((p & 0x80) ? 0x1B : 0);       /* p *= 3 */
-        q ^= q << 1;                                               /* q /= 3 */
+        p = p ^ (uint8_t)(p << 1) ^ ((p & 0x80) ? 0x1B : 0); /* p *= 3 */
+        q ^= q << 1;                                         /* q /= 3 */
         q ^= q << 2;
         q ^= q << 4;
         if (q & 0x80) q ^= 0x09;
@@ -60,7 +63,8 @@ static void make_tables(void)
         sbox[p] = x ^ 0x63;
     } while (p != 1);
     sbox[0] = 0x63;
-    for (int i = 0; i < 256; i++) isbox[sbox[i]] = (uint8_t)i;
+    for (int i = 0; i < 256; i++)
+        isbox[sbox[i]] = (uint8_t)i;
     tables = 1;
 }
 
@@ -80,22 +84,27 @@ static void expand(const uint8_t key[32], uint8_t rk[240])
             t[3] = sbox[a];
             rcon = xt(rcon);
         } else if (i % 8 == 4) {
-            for (int k = 0; k < 4; k++) t[k] = sbox[t[k]];
+            for (int k = 0; k < 4; k++)
+                t[k] = sbox[t[k]];
         }
-        for (int k = 0; k < 4; k++) rk[i * 4 + k] = rk[(i - 8) * 4 + k] ^ t[k];
+        for (int k = 0; k < 4; k++)
+            rk[i * 4 + k] = rk[(i - 8) * 4 + k] ^ t[k];
     }
 }
 
 static void decrypt_block(const uint8_t rk[240], const uint8_t in[16], uint8_t out[16])
 {
     uint8_t s[16];
-    for (int i = 0; i < 16; i++) s[i] = in[i] ^ rk[14 * 16 + i];
+    for (int i = 0; i < 16; i++)
+        s[i] = in[i] ^ rk[14 * 16 + i];
     for (int r = 13; r >= 0; r--) {
         /* InvShiftRows (state is column-major: s[col * 4 + row]) */
         uint8_t t[16];
         for (int c = 0; c < 4; c++)
-            for (int w = 0; w < 4; w++) t[((c + w) & 3) * 4 + w] = s[c * 4 + w];
-        for (int i = 0; i < 16; i++) s[i] = isbox[t[i]] ^ rk[r * 16 + i];
+            for (int w = 0; w < 4; w++)
+                t[((c + w) & 3) * 4 + w] = s[c * 4 + w];
+        for (int i = 0; i < 16; i++)
+            s[i] = isbox[t[i]] ^ rk[r * 16 + i];
         if (r == 0) break;
         for (int c = 0; c < 4; c++) {
             uint8_t *x = s + c * 4, a0 = x[0], a1 = x[1], a2 = x[2], a3 = x[3];
@@ -118,7 +127,8 @@ void pd_aes256_cbc_decrypt(const uint8_t key[32], const uint8_t iv[16], uint8_t 
         uint8_t p[16];
         decrypt_block(rk, buf + o - 16, p);
         const uint8_t *prev = o == 16 ? iv : buf + o - 32;
-        for (int i = 0; i < 16; i++) buf[o - 16 + i] = p[i] ^ prev[i];
+        for (int i = 0; i < 16; i++)
+            buf[o - 16 + i] = p[i] ^ prev[i];
     }
 }
 

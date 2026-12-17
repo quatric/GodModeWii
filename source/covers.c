@@ -20,15 +20,27 @@
 static const char *region(char r)
 {
     switch (r) {
-    case 'E': case 'N': return "US";
-    case 'J': return "JA";
-    case 'K': case 'Q': case 'T': return "KO";
-    case 'D': return "DE";
-    case 'F': return "FR";
-    case 'I': return "IT";
-    case 'S': return "ES";
-    case 'H': return "NL";
-    default: return "EN";
+    case 'E':
+    case 'N':
+        return "US";
+    case 'J':
+        return "JA";
+    case 'K':
+    case 'Q':
+    case 'T':
+        return "KO";
+    case 'D':
+        return "DE";
+    case 'F':
+        return "FR";
+    case 'I':
+        return "IT";
+    case 'S':
+        return "ES";
+    case 'H':
+        return "NL";
+    default:
+        return "EN";
     }
 }
 
@@ -43,10 +55,17 @@ bool covers_show(const char *id6, bool disc)
 {
     const char *T = disc ? "DISC ART" : "COVER";
     char id[7] = "";
-    for (int i = 0; i < 6 && id6[i]; i++) id[i] = id6[i];
-    if (strlen(id) != 6) { ui_message(T, C_YELLOW, "GameTDB's art needs the game's full six-character ID."); return false; }
+    for (int i = 0; i < 6 && id6[i]; i++)
+        id[i] = id6[i];
+    if (strlen(id) != 6) {
+        ui_message(T, C_YELLOW, "GameTDB's art needs the game's full six-character ID.");
+        return false;
+    }
     int dev = cache_dev();
-    if (dev < 0) { ui_message(T, C_RED, "There is no writable SD card or USB drive to keep the picture on."); return false; }
+    if (dev < 0) {
+        ui_message(T, C_RED, "There is no writable SD card or USB drive to keep the picture on.");
+        return false;
+    }
 
     char dir[VFS_PATH_MAX], path[VFS_PATH_MAX + 16];
     snprintf(dir, sizeof(dir), "%sGodModeWii/covers", g_devs[dev].root);
@@ -58,8 +77,11 @@ bool covers_show(const char *id6, bool disc)
     if (stat(path, &st) == 0 && st.st_size > 0) return image_view(path);
 
     ui_splash("Connecting...");
-    if (!ftp_net_start()) { rmdir(dir); return false; }
-    const char *regs[3] = { region(id[3]), "EN", "US" };
+    if (!ftp_net_start()) {
+        rmdir(dir);
+        return false;
+    }
+    const char *regs[3] = {region(id[3]), "EN", "US"};
     for (int i = 0; i < 3; i++) {
         if (i && !strcmp(regs[i], regs[0])) continue;
         char url[160], msg[96];
@@ -69,7 +91,7 @@ bool covers_show(const char *id6, bool disc)
         if (WIIUPDATE_Get(url, "image/png", path, NULL, NULL, 4 << 20, NULL, NULL) == 0) return image_view(path);
     }
     remove(path);
-    rmdir(dir);                                         /* no empty cache folders left behind */
+    rmdir(dir); /* no empty cache folders left behind */
     snprintf(dir, sizeof(dir), "%sGodModeWii/covers", g_devs[dev].root);
     rmdir(dir);
     char msg[200];

@@ -29,8 +29,8 @@
 #include "risk.h"
 
 enum { V_WII, V_GCA, V_GCB, V_DATABIN, V_GCI, V_COUNT };
-static const char *const VIEW_NAME[V_COUNT] = { "Wii saves (NAND)", "Memory card A", "Memory card B",
-                                                 "data.bin files (SD / USB)", ".gci files (SD / USB)" };
+static const char *const VIEW_NAME[V_COUNT] = {"Wii saves (NAND)", "Memory card A", "Memory card B",
+                                               "data.bin files (SD / USB)", ".gci files (SD / USB)"};
 
 typedef struct {
     u64 tid;
@@ -38,8 +38,8 @@ typedef struct {
     char id6[7];
     char title[66], sub[66];
     u64 size;
-    u8 *icon;                       /* first frame, RGBA */
-    int iw;                         /* 48 (Wii) or 32 (GameCube); 0: no icon */
+    u8 *icon; /* first frame, RGBA */
+    int iw;   /* 48 (Wii) or 32 (GameCube); 0: no icon */
 } item_t;
 
 static item_t *items;
@@ -51,14 +51,11 @@ static int n_items, view;
 static void px5a3(u16 v, u8 *o)
 {
     if (v & 0x8000) {
-        o[0] = (u8)(((v >> 10) & 31) * 255 / 31),
-            o[1] = (u8)(((v >> 5) & 31) * 255 / 31),
-            o[2] = (u8)((v & 31) * 255 / 31);
+        o[0] = (u8)(((v >> 10) & 31) * 255 / 31), o[1] = (u8)(((v >> 5) & 31) * 255 / 31),
+        o[2] = (u8)((v & 31) * 255 / 31);
         o[3] = 255;
     } else {
-        o[0] = (u8)(((v >> 8) & 15) * 17),
-            o[1] = (u8)(((v >> 4) & 15) * 17),
-            o[2] = (u8)((v & 15) * 17);
+        o[0] = (u8)(((v >> 8) & 15) * 17), o[1] = (u8)(((v >> 4) & 15) * 17), o[2] = (u8)((v & 15) * 17);
         o[3] = (u8)(((v >> 12) & 7) * 255 / 7);
     }
 }
@@ -69,7 +66,8 @@ static void dec_5a3(const u8 *src, int w, int h, u8 *out)
     for (int ty = 0; ty < h; ty += 4)
         for (int tx = 0; tx < w; tx += 4)
             for (int y = 0; y < 4; y++)
-                for (int x = 0; x < 4; x++, src += 2) px5a3(be16(src), out + ((ty + y) * w + tx + x) * 4);
+                for (int x = 0; x < 4; x++, src += 2)
+                    px5a3(be16(src), out + ((ty + y) * w + tx + x) * 4);
 }
 
 /* 8x4 tiles of 8-bit indices into an RGB5A3 palette */
@@ -78,28 +76,30 @@ static void dec_ci8(const u8 *src, const u8 *pal, int w, int h, u8 *out)
     for (int ty = 0; ty < h; ty += 4)
         for (int tx = 0; tx < w; tx += 8)
             for (int y = 0; y < 4; y++)
-                for (int x = 0; x < 8; x++) px5a3(be16(pal + *src++ * 2), out + ((ty + y) * w + tx + x) * 4);
+                for (int x = 0; x < 8; x++)
+                    px5a3(be16(pal + *src++ * 2), out + ((ty + y) * w + tx + x) * 4);
 }
 
 /* The banner and icon frames of a save: Wii banner.bin or a GameCube .gci (its header and image area). */
 typedef struct {
-    u8 *banner;                     /* RGBA, bw x bh */
+    u8 *banner; /* RGBA, bw x bh */
     int bw, bh;
-    u8 *frame[8];                   /* RGBA, iw x iw */
+    u8 *frame[8]; /* RGBA, iw x iw */
     int delay[8], frames, iw;
 } pics_t;
 
 static void pics_free(pics_t *p)
 {
     free(p->banner);
-    for (int i = 0; i < 8; i++) free(p->frame[i]);
+    for (int i = 0; i < 8; i++)
+        free(p->frame[i]);
     memset(p, 0, sizeof(*p));
 }
 
 static void wii_pics(const u8 *b, u32 size, pics_t *p, bool banner)
 {
     memset(p, 0, sizeof(*p));
-    if (size < 0x60A0 + 0x1200 || be32(b) != 0x5749424E) return;    /* "WIBN" */
+    if (size < 0x60A0 + 0x1200 || be32(b) != 0x5749424E) return; /* "WIBN" */
     p->iw = 48;
     if (banner && (p->banner = malloc(192 * 64 * 4))) {
         dec_5a3(b + 0xA0, 192, 64, p->banner);
@@ -114,7 +114,7 @@ static void wii_pics(const u8 *b, u32 size, pics_t *p, bool banner)
         dec_5a3(b + 0x60A0 + i * 0x1200, 48, 48, p->frame[i]);
         p->delay[i] = d ? d : 1;
         p->frames = i + 1;
-        if (!banner) break;                                         /* the list only needs the first */
+        if (!banner) break; /* the list only needs the first */
     }
 }
 
@@ -134,12 +134,12 @@ static void gc_pics(const u8 *h, const u8 *img, u32 img_len, pics_t *p, bool ban
     if (p->banner) p->bw = 96, p->bh = 32;
     u32 at[8];
     int fmt[8];
-    for (int i = 0; i < 8; i++) {                                   /* where each icon is */
+    for (int i = 0; i < 8; i++) { /* where each icon is */
         fmt[i] = (ifmt >> (2 * i)) & 3;
         at[i] = off;
         off += fmt[i] == 2 ? 2048 : fmt[i] == 1 ? 1024 : fmt[i] == 3 ? 1024 + 512 : 0;
     }
-    u32 shared = off;                                               /* after the icons: the shared palette */
+    u32 shared = off; /* after the icons: the shared palette */
     p->iw = 32;
     for (int i = 0; i < 8; i++) {
         int d = (speed >> (2 * i)) & 3;
@@ -148,8 +148,10 @@ static void gc_pics(const u8 *h, const u8 *img, u32 img_len, pics_t *p, bool ban
         const u8 *pal = fmt[i] == 3 ? img + at[i] + 1024 : img + shared;
         if (need > img_len || (fmt[i] != 2 && (u32)(pal - img) + 512 > img_len)) break;
         if (!(p->frame[i] = malloc(32 * 32 * 4))) break;
-        if (fmt[i] == 2) dec_5a3(img + at[i], 32, 32, p->frame[i]);
-        else dec_ci8(img + at[i], pal, 32, 32, p->frame[i]);
+        if (fmt[i] == 2)
+            dec_5a3(img + at[i], 32, 32, p->frame[i]);
+        else
+            dec_ci8(img + at[i], pal, 32, 32, p->frame[i]);
         p->delay[i] = d ? d : 1;
         p->frames = i + 1;
         if (!banner) break;
@@ -171,7 +173,8 @@ static void text16(char *out, size_t n, const u8 *s, int chars)
 static void text8(char *out, size_t n, const u8 *s, int chars)
 {
     size_t k = 0;
-    for (int i = 0; i < chars && s[i] && k + 1 < n; i++) out[k++] = s[i] >= 0x20 && s[i] < 0x7F ? (char)s[i] : '?';
+    for (int i = 0; i < chars && s[i] && k + 1 < n; i++)
+        out[k++] = s[i] >= 0x20 && s[i] < 0x7F ? (char)s[i] : '?';
     out[k] = 0;
 }
 
@@ -225,7 +228,8 @@ static bool gci_load(const char *path, item_t *it, pics_t *p, bool banner)
 
 static void clear_items(void)
 {
-    for (int i = 0; i < n_items; i++) free(items[i].icon);
+    for (int i = 0; i < n_items; i++)
+        free(items[i].icon);
     free(items);
     items = NULL;
     n_items = 0;
@@ -252,7 +256,7 @@ static void icon_from(item_t *it, pics_t *p)
 
 static void load_wii(void)
 {
-    static const char *const KINDS[] = { "00010000", "00010001", "00010004" };
+    static const char *const KINDS[] = {"00010000", "00010001", "00010004"};
     for (int k = 0; k < 3; k++) {
         char dir[48];
         snprintf(dir, sizeof(dir), "nand:/title/%s", KINDS[k]);
@@ -273,7 +277,8 @@ static void load_wii(void)
             snprintf(it->path, sizeof(it->path), "%s", data);
             it->tid = strtoull(KINDS[k], NULL, 16) << 32 | strtoul(l[i].name, NULL, 16);
             it->size = b;
-            for (int c = 0; c < 4; c++) it->id6[c] = (char)(it->tid >> (24 - 8 * c));
+            for (int c = 0; c < 4; c++)
+                it->id6[c] = (char)(it->tid >> (24 - 8 * c));
 
             /* the save folder's group is the maker code: the rest of the six-character ID */
             u32 uid;
@@ -345,7 +350,8 @@ static void scan_databins(const char *titles)
         }
         snprintf(it->path, sizeof(it->path), "%s", p);
         it->tid = tid;
-        for (int c = 0; c < 4; c++) it->id6[c] = (char)(tid >> (24 - 8 * c));
+        for (int c = 0; c < 4; c++)
+            it->id6[c] = (char)(tid >> (24 - 8 * c));
         text16(it->title, sizeof(it->title), bn + 0x20, 32);
         text16(it->sub, sizeof(it->sub), bn + 0x60, 32);
         pics_t pc;
@@ -381,7 +387,7 @@ static void load_files(bool gci)
             continue;
         }
 
-        static const char *const dirs[] = { "GodModeWii/gci", "gci", "card", "" };   /* "card": GCMM's folder */
+        static const char *const dirs[] = {"GodModeWii/gci", "gci", "card", ""}; /* "card": GCMM's folder */
         for (int k = 0; k < 4; k++) {
             snprintf(d, sizeof(d), "%s%s", root, dirs[k]);
             vfs_entry *l;
@@ -410,10 +416,14 @@ static void load_view(void)
 {
     clear_items();
     ui_splash("Reading the saves...");
-    if (view == V_WII) load_wii();
-    else if (view == V_GCA) load_card(DEV_GCA);
-    else if (view == V_GCB) load_card(DEV_GCB);
-    else load_files(view == V_GCI);
+    if (view == V_WII)
+        load_wii();
+    else if (view == V_GCA)
+        load_card(DEV_GCA);
+    else if (view == V_GCB)
+        load_card(DEV_GCB);
+    else
+        load_files(view == V_GCI);
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -442,7 +452,8 @@ static void draw_list(int cursor, int top, int per_page)
         if (sel) {
             ui_bg(C_CYAN);
             ui_color(C_BLACK, false);
-        } else ui_color(C_WHITE, true);
+        } else
+            ui_color(C_WHITE, true);
         ui_field(r, 8, cols - 9, " %s", it->title);
         if (!sel) ui_color(C_WHITE, false);
         ui_field(r + 1, 8, cols - 9, " %s", it->sub);
@@ -455,7 +466,7 @@ static void draw_list(int cursor, int top, int per_page)
              view == V_WII ? "  - Export all" : "");
     ui_reset();
 
-    for (int i = 0; i < per_page && top + i < n_items; i++) {      /* pictures last: text would draw over them */
+    for (int i = 0; i < per_page && top + i < n_items; i++) { /* pictures last: text would draw over them */
         const item_t *it = &items[top + i];
         if (!it->icon) continue;
         int y = ui_cell_y(3 + i * ROWS_PER);
@@ -472,7 +483,8 @@ static void show_banner(const item_t *it)
         u8 *bn = NULL;
         u32 bl = 0;
         u64 tid;
-        if (view == V_DATABIN) databin_banner(it->path, &tid, &bn, &bl);
+        if (view == V_DATABIN)
+            databin_banner(it->path, &tid, &bn, &bl);
         else {
             char bp[VFS_PATH_MAX + 16];
             snprintf(bp, sizeof(bp), "%s/banner.bin", it->path);
@@ -500,8 +512,8 @@ static void show_banner(const item_t *it)
             ui_field(15, 2, cols - 4, "%s", it->sub);
             ui_color(C_CYAN, false);
             if (it->tid)
-                ui_field(17, 2, cols - 4, "Title %08x-%08x   ID %s   %s", (unsigned)(it->tid >> 32),
-                         (unsigned)it->tid, it->id6, sz);
+                ui_field(17, 2, cols - 4, "Title %08x-%08x   ID %s   %s", (unsigned)(it->tid >> 32), (unsigned)it->tid,
+                         it->id6, sz);
             else
                 ui_field(17, 2, cols - 4, "ID %s   %s", it->id6, sz);
             ui_field(18, 2, cols - 4, "%s", it->path);
@@ -595,8 +607,10 @@ static void export_wii(const item_t *it, bool as_bin)
             ui_message(T, C_RED, err);
             return;
         }
-        snprintf(msg, sizeof(msg), "Saved %s\n\nCopy its private folder to the SD card's root to restore it in Data "
-                 "Management, here or on another Wii.", out);
+        snprintf(msg, sizeof(msg),
+                 "Saved %s\n\nCopy its private folder to the SD card's root to restore it in Data "
+                 "Management, here or on another Wii.",
+                 out);
     } else {
         char dst[VFS_PATH_MAX + 48], tmp[VFS_PATH_MAX + 48];
         snprintf(dst, sizeof(dst), "%s/%08x-%08x %s", base, (unsigned)(it->tid >> 32), (unsigned)it->tid, it->id6);
@@ -608,7 +622,7 @@ static void export_wii(const item_t *it, bool as_bin)
         }
         vfs_mkdir(tmp);
 
-        char *src[1] = { (char *)it->path }, *dd[1] = { dst };
+        char *src[1] = {(char *)it->path}, *dd[1] = {dst};
         if (!ops_copy_each(src, dd, 1, "EXPORTING THE SAVE")) return;
         snprintf(msg, sizeof(msg), "Copied the save's files to\n%s", dst);
     }
@@ -619,8 +633,10 @@ static void export_wii(const item_t *it, bool as_bin)
 static bool delete_wii(const item_t *it)
 {
     char q[300];
-    snprintf(q, sizeof(q), "Delete the save of \"%s\" (%s) from the NAND?\n\nIt is copied to GodModeWii/save-backups/ "
-             "first. The game starts as if it had never been played.", it->title, it->id6);
+    snprintf(q, sizeof(q),
+             "Delete the save of \"%s\" (%s) from the NAND?\n\nIt is copied to GodModeWii/save-backups/ "
+             "first. The game starts as if it had never been played.",
+             it->title, it->id6);
     if (!ui_confirm("DELETE SAVE", C_RED, q) || !risk_ensure_unlocked()) return false;
     char where[VFS_PATH_MAX] = "";
     u32 before = 0;
@@ -640,7 +656,8 @@ static bool delete_wii(const item_t *it)
     }
     free(l);
     bool ok = paths && ops_delete(paths, k);
-    for (int i = 0; i < k; i++) free(paths[i]);
+    for (int i = 0; i < k; i++)
+        free(paths[i]);
     free(paths);
     char msg[VFS_PATH_MAX + 120];
     snprintf(msg, sizeof(msg), "%s\n\nThe backup is in %s",
@@ -651,7 +668,7 @@ static bool delete_wii(const item_t *it)
 
 static bool copy_gci(const item_t *it, const char *dst_dir, const char *title)
 {
-    char *src[1] = { (char *)it->path };
+    char *src[1] = {(char *)it->path};
     bool ok = ops_paste(src, 1, false, dst_dir);
     if (ok) {
         char msg[VFS_PATH_MAX * 2 + 40];
@@ -668,34 +685,50 @@ static bool open_item(int idx)
     const char *acts[8];
     int code[8], n = 0;
     enum { A_LOOK, A_BIN, A_DIR, A_DEL, A_GCI, A_OTHER, A_IMPORT, A_TOCARD };
-    acts[n] = "Look at the banner and icon"; code[n++] = A_LOOK;
+    acts[n] = "Look at the banner and icon";
+    code[n++] = A_LOOK;
     if (view == V_WII) {
-        acts[n] = "Export as a data.bin (Data Management)"; code[n++] = A_BIN;
-        acts[n] = "Export the files (a folder)";            code[n++] = A_DIR;
-        acts[n] = "Delete this save (Risky Mode)";          code[n++] = A_DEL;
+        acts[n] = "Export as a data.bin (Data Management)";
+        code[n++] = A_BIN;
+        acts[n] = "Export the files (a folder)";
+        code[n++] = A_DIR;
+        acts[n] = "Delete this save (Risky Mode)";
+        code[n++] = A_DEL;
     } else if (view == V_GCA || view == V_GCB) {
-        acts[n] = "Export as a .gci (to GodModeWii/gci)";   code[n++] = A_GCI;
-        acts[n] = "Copy to the other memory card";          code[n++] = A_OTHER;
-        acts[n] = "Delete from the card (Risky Mode)";      code[n++] = A_DEL;
+        acts[n] = "Export as a .gci (to GodModeWii/gci)";
+        code[n++] = A_GCI;
+        acts[n] = "Copy to the other memory card";
+        code[n++] = A_OTHER;
+        acts[n] = "Delete from the card (Risky Mode)";
+        code[n++] = A_DEL;
     } else if (view == V_DATABIN) {
-        acts[n] = "Copy to the NAND (replaces the save there)"; code[n++] = A_IMPORT;
+        acts[n] = "Copy to the NAND (replaces the save there)";
+        code[n++] = A_IMPORT;
     } else {
-        acts[n] = "Copy to a memory card";                  code[n++] = A_TOCARD;
+        acts[n] = "Copy to a memory card";
+        code[n++] = A_TOCARD;
     }
     int r = ui_menu(it->title[0] ? it->title : "SAVE", acts, NULL, n, 0);
     if (r < 0) return false;
     switch (code[r]) {
-    case A_LOOK: show_banner(it); return false;
-    case A_BIN: export_wii(it, true); return false;
-    case A_DIR: export_wii(it, false); return false;
+    case A_LOOK:
+        show_banner(it);
+        return false;
+    case A_BIN:
+        export_wii(it, true);
+        return false;
+    case A_DIR:
+        export_wii(it, false);
+        return false;
     case A_DEL:
-        if (view == V_WII) return delete_wii(it);
+        if (view == V_WII)
+            return delete_wii(it);
         else {
             char q[200];
             snprintf(q, sizeof(q), "Delete \"%s\" from the memory card? Export it first if you want to keep it.",
                      it->title);
             if (!ui_confirm("DELETE SAVE", C_RED, q) || !risk_ensure_unlocked()) return false;
-            char *src[1] = { it->path };
+            char *src[1] = {it->path};
             return ops_delete(src, 1);
         }
     case A_GCI: {
@@ -737,7 +770,9 @@ static bool open_item(int idx)
         if (c >= 0) copy_gci(it, g_devs[dv[c]].root, "SAVE COPIED");
         return false;
     }
-    case A_IMPORT: databin_import(it->path); return false;
+    case A_IMPORT:
+        databin_import(it->path);
+        return false;
     }
     return false;
 }

@@ -13,19 +13,22 @@
 #include "fsutil.h"
 #include "zstd.h"
 
-#define UB_MAGIC 0x00bab10cull
-#define BP_SIZE 128
-#define DN_SIZE 512
-#define LABEL_SIZE (256 * 1024)
-#define VDEV_START 0x400000ull
+#define UB_MAGIC     0x00bab10cull
+#define BP_SIZE      128
+#define DN_SIZE      512
+#define LABEL_SIZE   (256 * 1024)
+#define VDEV_START   0x400000ull
 #define MAX_DATASETS 64
-#define BC_N 8
-#define BC_MAX (128 * 1024)
-
-typedef struct { uint8_t *raw; uint32_t len; } dnode_t;       /* a dnode with its extra slots */
+#define BC_N         8
+#define BC_MAX       (128 * 1024)
 
 typedef struct {
-    uint8_t meta[DN_SIZE * 8];  /* the objset's meta dnode (never more than a few slots) */
+    uint8_t *raw;
+    uint32_t len;
+} dnode_t; /* a dnode with its extra slots */
+
+typedef struct {
+    uint8_t meta[DN_SIZE * 8]; /* the objset's meta dnode (never more than a few slots) */
     bool ok;
 } objset_t;
 
@@ -35,8 +38,8 @@ typedef struct {
     uint64_t root_obj;
     uint64_t sa_attrs_obj;
     int sa_mode_id, sa_size_id, sa_symlink_id;
-    int sa_len[64];             /* registered length by attribute id, 0 = variable */
-    uint16_t layouts[64][32];   /* attribute ids of each layout */
+    int sa_len[64];           /* registered length by attribute id, 0 = variable */
+    uint16_t layouts[64][32]; /* attribute ids of each layout */
     int layout_n[64];
     bool sa_loaded, bad;
 } dataset_t;
@@ -58,7 +61,10 @@ typedef struct {
     uint32_t tick;
 } zfs;
 
-static uint64_t le64p(const uint8_t *p) { return le64(p); }
+static uint64_t le64p(const uint8_t *p)
+{
+    return le64(p);
+}
 
 /* ---- label / uberblock ------------------------------------------------------------------- */
 
@@ -68,8 +74,7 @@ static bool find_uberblock(const src_t *f, uint8_t ub[1024])
     uint8_t nv[12];
     if (f->size < 4 * LABEL_SIZE + VDEV_START) return false;
     /* cheap first: the label's nvlist starts with { encoding 0 (XDR), little endian 1 }, version 0, flags 1 */
-    if (!src_read_full(f, 16384, nv, sizeof(nv)) || nv[0] != 0 || nv[1] != 1 || be32(nv + 4) != 0 ||
-        be32(nv + 8) != 1)
+    if (!src_read_full(f, 16384, nv, sizeof(nv)) || nv[0] != 0 || nv[1] != 1 || be32(nv + 4) != 0 || be32(nv + 8) != 1)
         return false;
     if (!src_read_full(f, 128 * 1024, arr, sizeof(arr))) return false;
     uint64_t best = 0;
@@ -99,7 +104,7 @@ static void pool_name(const src_t *f, char *out, size_t outsz)
     static uint8_t nv[16384];
     snprintf(out, outsz, "zpool");
     if (!src_read_full(f, 16384, nv, sizeof(nv))) return;
-    uint32_t pos = 4 + 8;                                        /* header, version, flags */
+    uint32_t pos = 4 + 8; /* header, version, flags */
     while (pos + 16 < sizeof(nv)) {
         uint32_t esz = be32(nv + pos);
         if (esz < 16 || pos + esz > sizeof(nv)) break;
@@ -202,7 +207,8 @@ static bool lz4_block(const uint8_t *s, uint32_t sl, uint8_t *d, uint32_t dl)
         }
         ml += 4;
         if (!off || off > dp || ml > dl - dp) return false;
-        for (uint32_t i = 0; i < ml; i++, dp++) d[dp] = d[dp - off];
+        for (uint32_t i = 0; i < ml; i++, dp++)
+            d[dp] = d[dp - off];
     }
     return dp == dl;
 }
@@ -211,20 +217,25 @@ static bool lz4_block(const uint8_t *s, uint32_t sl, uint8_t *d, uint32_t dl)
 static bool decompress(int comp, const uint8_t *s, uint32_t sl, uint8_t *d, uint32_t dl)
 {
     switch (comp) {
-    case 2:                                                      /* off */
+    case 2: /* off */
         memcpy(d, s, sl < dl ? sl : dl);
         if (sl < dl) memset(d + sl, 0, dl - sl);
         return true;
-    case 1: case 3: return lzjb_dec(s, sl, d, dl);               /* on / lzjb */
-    case 4: memset(d, 0, dl); return true;                       /* empty */
-    case 14: return zle_dec(s, sl, d, dl);
-    case 15: {                                                   /* lz4: u32 BE length first */
+    case 1:
+    case 3:
+        return lzjb_dec(s, sl, d, dl); /* on / lzjb */
+    case 4:
+        memset(d, 0, dl);
+        return true; /* empty */
+    case 14:
+        return zle_dec(s, sl, d, dl);
+    case 15: { /* lz4: u32 BE length first */
         if (sl < 4) return false;
         uint32_t cl = be32(s);
         if (cl > sl - 4) return false;
         return lz4_block(s + 4, cl, d, dl);
     }
-    case 16: {                                                   /* zstd: u32 BE length, u32 version, frame */
+    case 16: { /* zstd: u32 BE length, u32 version, frame */
         if (sl < 8) return false;
         uint32_t cl = be32(s);
         if (cl > sl - 8) return false;
@@ -232,7 +243,7 @@ static bool decompress(int comp, const uint8_t *s, uint32_t sl, uint8_t *d, uint
         return !ZSTD_isError(r);
     }
     default:
-        if (comp >= 5 && comp <= 13) {                           /* gzip 1-9 */
+        if (comp >= 5 && comp <= 13) { /* gzip 1-9 */
             uLongf out = dl;
             if (uncompress(d, &out, s, sl) != Z_OK) return false;
             if (out < dl) memset(d + out, 0, dl - out);
@@ -246,15 +257,15 @@ static bool decompress(int comp, const uint8_t *s, uint32_t sl, uint8_t *d, uint
 
 static bool bp_hole(const uint8_t *bp)
 {
-    if ((le64p(bp + 48) >> 39) & 1) return false;                /* embedded data */
-    return !le64p(bp) && !le64p(bp + 8);                         /* first DVA empty */
+    if ((le64p(bp + 48) >> 39) & 1) return false; /* embedded data */
+    return !le64p(bp) && !le64p(bp + 8);          /* first DVA empty */
 }
 
 /* The block `bp` points at, into out (cap bytes at least lsize); *lsize is its logical size. */
 static bool bp_read(zfs *z, const uint8_t *bp, uint8_t *out, uint32_t cap, uint32_t *lsize, uint32_t hole_size)
 {
     uint64_t prop = le64p(bp + 48);
-    if ((prop >> 39) & 1) {                                      /* embedded */
+    if ((prop >> 39) & 1) { /* embedded */
         uint32_t ls = (uint32_t)(prop & 0x1FFFFFF) + 1, ps = (uint32_t)((prop >> 25) & 0x7F) + 1;
         int comp = (int)((prop >> 32) & 0x7F);
         uint8_t pay[112];
@@ -281,7 +292,7 @@ static bool bp_read(zfs *z, const uint8_t *bp, uint8_t *out, uint32_t cap, uint3
     for (int d = 0; d < 3 && !ok; d++) {
         uint64_t w0 = le64p(bp + d * 16), w1 = le64p(bp + d * 16 + 8);
         if (!w0 && !w1) continue;
-        if ((w0 >> 32) != 0 || (w1 >> 63)) continue;             /* another top-level vdev, or a gang block */
+        if ((w0 >> 32) != 0 || (w1 >> 63)) continue; /* another top-level vdev, or a gang block */
         uint64_t at = ((w1 & 0x7FFFFFFFFFFFFFFFull) << 9) + VDEV_START;
         if (comp == 2 && ps > ls) ps = ls;
         ok = fsc_read(&z->c, at, tmp, ps);
@@ -332,8 +343,14 @@ static const uint8_t *bp_cached(zfs *z, const uint8_t *bp, uint32_t hole_size, u
 
 /* ---- dnodes ------------------------------------------------------------------- */
 
-static const uint8_t *dn_bp(const uint8_t *dn, int i) { return dn + 64 + i * BP_SIZE; }
-static uint32_t dn_datablk(const uint8_t *dn) { return (uint32_t)le16(dn + 8) << 9; }
+static const uint8_t *dn_bp(const uint8_t *dn, int i)
+{
+    return dn + 64 + i * BP_SIZE;
+}
+static uint32_t dn_datablk(const uint8_t *dn)
+{
+    return (uint32_t)le16(dn + 8) << 9;
+}
 
 /* data block `blkid` of an object; the returned pointer is valid until the next call */
 static const uint8_t *dn_block(zfs *z, const uint8_t *dn, uint64_t blkid, uint32_t *len)
@@ -413,7 +430,7 @@ static bool zap_each(zfs *z, const uint8_t *dn, zap_fn fn, void *ctx)
     const uint8_t *b = dn_block(z, dn, 0, &len);
     if (!b || len < 64) return false;
     uint64_t type = le64p(b);
-    if (type == 0x8000000000000003ull) {                        /* micro ZAP */
+    if (type == 0x8000000000000003ull) { /* micro ZAP */
         uint8_t *copy = malloc(len);
         if (!copy) return false;
         memcpy(copy, b, len);
@@ -429,12 +446,13 @@ static bool zap_each(zfs *z, const uint8_t *dn, zap_fn fn, void *ctx)
         return true;
     }
 
-    if (type != 0x8000000000000001ull) return false;            /* fat ZAP: the leaves are the other blocks */
-    uint64_t nblocks = le64p(dn + 16) + 1;                       /* dn_maxblkid */
+    if (type != 0x8000000000000001ull) return false; /* fat ZAP: the leaves are the other blocks */
+    uint64_t nblocks = le64p(dn + 16) + 1;           /* dn_maxblkid */
     uint8_t *leaf = malloc(dbs);
     if (!leaf) return false;
     uint32_t shift = 0;
-    while ((1u << shift) < dbs) shift++;
+    while ((1u << shift) < dbs)
+        shift++;
     uint32_t hash_bytes = 2u << (shift - 5), chunks_at = 48 + hash_bytes;
     uint32_t nchunks = (dbs - chunks_at) / 24;
 
@@ -453,7 +471,7 @@ static bool zap_each(zfs *z, const uint8_t *dn, zap_fn fn, void *ctx)
 
             char name[257];
             uint32_t got = 0;
-            for (uint32_t ch = nchunk, guard = 0; ch < nchunks && got < nname && guard++ < 64; ) {
+            for (uint32_t ch = nchunk, guard = 0; ch < nchunks && got < nname && guard++ < 64;) {
                 const uint8_t *a = leaf + chunks_at + ch * 24;
                 uint32_t n = nname - got > 21 ? 21 : nname - got;
                 memcpy(name + got, a + 1, n);
@@ -466,7 +484,7 @@ static bool zap_each(zfs *z, const uint8_t *dn, zap_fn fn, void *ctx)
             uint8_t val[1024 * 8 > 4096 ? 4096 : 1024 * 8];
             uint32_t vbytes = nval * intlen, vgot = 0;
             if (vbytes > sizeof(val)) continue;
-            for (uint32_t ch = vchunk, guard = 0; ch < nchunks && vgot < vbytes && guard++ < 512; ) {
+            for (uint32_t ch = vchunk, guard = 0; ch < nchunks && vgot < vbytes && guard++ < 512;) {
                 const uint8_t *a = leaf + chunks_at + ch * 24;
                 uint32_t n = vbytes - vgot > 21 ? 21 : vbytes - vgot;
                 memcpy(val + vgot, a + 1, n);
@@ -488,8 +506,11 @@ static bool zap_each(zfs *z, const uint8_t *dn, zap_fn fn, void *ctx)
 static uint64_t zap_int(const uint8_t *val, uint32_t intlen, bool be)
 {
     uint64_t v = 0;
-    if (be) for (uint32_t i = 0; i < intlen; i++) v = v << 8 | val[i];
-    else v = le64p(val);
+    if (be)
+        for (uint32_t i = 0; i < intlen; i++)
+            v = v << 8 | val[i];
+    else
+        v = le64p(val);
     return v;
 }
 
@@ -513,7 +534,7 @@ static bool zap_lookup(zfs *z, const objset_t *os, uint64_t obj, const char *nam
 {
     uint8_t dn[DN_SIZE * 4];
     if (!get_dnode(z, os, obj, dn, sizeof(dn))) return false;
-    zfind_t f = { name, 0, false };
+    zfind_t f = {name, 0, false};
     if (!zap_each(z, dn, zfind_cb, &f) || !f.found) return false;
     *out = f.value;
     return true;
@@ -524,7 +545,10 @@ static bool zap_lookup(zfs *z, const objset_t *os, uint64_t obj, const char *nam
 static const uint8_t *bonus(const uint8_t *dn, uint32_t *len)
 {
     uint32_t nbp = dn[3];
-    if (nbp > 3) { *len = 0; return dn + 64; }
+    if (nbp > 3) {
+        *len = 0;
+        return dn + 64;
+    }
     uint32_t off = 64 + nbp * BP_SIZE;
     uint32_t maxl = DN_SIZE - off;
     uint32_t bl = le16(dn + 10);
@@ -532,9 +556,18 @@ static const uint8_t *bonus(const uint8_t *dn, uint32_t *len)
     return dn + off;
 }
 
-typedef struct { zfs *z; const char *prefix; } childctx;
-typedef struct { char name[128]; uint64_t dir_obj; } childent;
-typedef struct { childent *e; int n, cap; } childlist;
+typedef struct {
+    zfs *z;
+    const char *prefix;
+} childctx;
+typedef struct {
+    char name[128];
+    uint64_t dir_obj;
+} childent;
+typedef struct {
+    childent *e;
+    int n, cap;
+} childlist;
 
 static bool child_cb(void *ctx, const char *name, const uint8_t *val, uint32_t intlen, uint32_t numints, bool be)
 {
@@ -578,7 +611,7 @@ static void add_dataset(zfs *z, const char *path, uint64_t dir_obj, int depth)
     }
     if (childzap) {
         uint8_t cdn[DN_SIZE * 4];
-        childlist l = { 0 };
+        childlist l = {0};
         if (get_dnode(z, &z->mos, childzap, cdn, sizeof(cdn))) zap_each(z, cdn, child_cb, &l);
         for (int i = 0; i < l.n; i++) {
             char sub[256];
@@ -589,7 +622,9 @@ static void add_dataset(zfs *z, const char *path, uint64_t dir_obj, int depth)
     }
 }
 
-typedef struct { dataset_t *d; } sactx;
+typedef struct {
+    dataset_t *d;
+} sactx;
 
 static bool reg_cb(void *ctx, const char *name, const uint8_t *val, uint32_t intlen, uint32_t numints, bool be)
 {
@@ -599,9 +634,12 @@ static bool reg_cb(void *ctx, const char *name, const uint8_t *val, uint32_t int
     int id = (int)(v & 0xFFFF), len = (int)((v >> 24) & 0xFFFF);
     if (id >= 64) return true;
     d->sa_len[id] = len;
-    if (!strcmp(name, "ZPL_MODE")) d->sa_mode_id = id + 1;
-    else if (!strcmp(name, "ZPL_SIZE")) d->sa_size_id = id + 1;
-    else if (!strcmp(name, "ZPL_SYMLINK")) d->sa_symlink_id = id + 1;
+    if (!strcmp(name, "ZPL_MODE"))
+        d->sa_mode_id = id + 1;
+    else if (!strcmp(name, "ZPL_SIZE"))
+        d->sa_size_id = id + 1;
+    else if (!strcmp(name, "ZPL_SYMLINK"))
+        d->sa_symlink_id = id + 1;
     return true;
 }
 
@@ -721,7 +759,7 @@ static bool zfs_expand(archive_t *a, int node)
     dataset_t *d = &z->ds[ds];
     uint8_t dn[DN_SIZE * 4];
     if (!get_dnode(z, &d->os, n->a, dn, sizeof(dn))) return false;
-    dirctx c = { a, z, d, node, ds };
+    dirctx c = {a, z, d, node, ds};
     return zap_each(z, dn, dir_cb, &c);
 }
 
@@ -743,7 +781,8 @@ static void zfs_destroy(archive_t *a)
     zfs *z = a->priv;
     if (!z) return;
     fsc_free(&z->c);
-    for (int i = 0; i < BC_N; i++) free(z->bc[i].data);
+    for (int i = 0; i < BC_N; i++)
+        free(z->bc[i].data);
     free(z->ds);
     free(z);
 }
@@ -790,7 +829,8 @@ archive_t *arc_zfs_open(const src_t *file, const char *name)
     if (!a) {
         g_archive_err = err;
         fsc_free(&z->c);
-        for (int i = 0; i < BC_N; i++) free(z->bc[i].data);
+        for (int i = 0; i < BC_N; i++)
+            free(z->bc[i].data);
         free(z->ds);
         free(z);
         return NULL;

@@ -9,13 +9,16 @@
 
 #include "archive.h"
 
-#define SEC 2048u
-#define MAX_ENTRIES 20000
+#define SEC           2048u
+#define MAX_ENTRIES   20000
 #define MAX_DIR_BYTES (4u * 1024 * 1024)
 
 /* The user data of a disc image kept as raw sectors (.bin / .img of a CD: 2352 bytes with a sync, header and ECC
  * around each 2048; 2336 without the sync) is made to look like plain 2048 byte sectors. */
-typedef struct { src_t base; uint32_t stride, hdr; } rawsec_t;
+typedef struct {
+    src_t base;
+    uint32_t stride, hdr;
+} rawsec_t;
 
 static int32_t rawsec_read(void *ctx, uint64_t off, void *buf, uint32_t len)
 {
@@ -31,17 +34,24 @@ static int32_t rawsec_read(void *ctx, uint64_t off, void *buf, uint32_t len)
     return (int32_t)done;
 }
 
-static void rawsec_close(void *ctx) { free(ctx); }
+static void rawsec_close(void *ctx)
+{
+    free(ctx);
+}
 
 /* Which layout holds a volume descriptor ("CD001" for ISO 9660, "BEA01" for UDF only discs) at sector 16 */
 static bool optical_layout(const src_t *f, uint32_t *stride, uint32_t *hdr)
 {
-    static const uint32_t lay[][2] = { { SEC, 0 }, { 2352, 16 }, { 2352, 24 }, { 2336, 8 } };
+    static const uint32_t lay[][2] = {{SEC, 0}, {2352, 16}, {2352, 24}, {2336, 8}};
     uint8_t h[5];
     for (int i = 0; i < 4; i++) {
         if (f->size <= 18ull * lay[i][0]) continue;
         if (!src_read_full(f, 16ull * lay[i][0] + lay[i][1] + 1, h, 5)) continue;
-        if (!memcmp(h, "CD001", 5) || !memcmp(h, "BEA01", 5)) { *stride = lay[i][0]; *hdr = lay[i][1]; return true; }
+        if (!memcmp(h, "CD001", 5) || !memcmp(h, "BEA01", 5)) {
+            *stride = lay[i][0];
+            *hdr = lay[i][1];
+            return true;
+        }
     }
     return false;
 }
@@ -75,7 +85,10 @@ static bool find_root(const src_t *f, uint8_t rec[34], bool *joliet)
     for (uint32_t s = 16; s < 16 + 32; s++) {
         if (!src_read_full(f, (uint64_t)s * SEC, d, SEC) || memcmp(d + 1, "CD001", 5)) break;
         if (d[0] == 255) break;
-        if (d[0] == 1 && !have) { memcpy(rec, d + 156, 34); have = true; }
+        if (d[0] == 1 && !have) {
+            memcpy(rec, d + 156, 34);
+            have = true;
+        }
         if (d[0] == 2 && d[88] == '%' && d[89] == '/' && (d[90] == '@' || d[90] == 'C' || d[90] == 'E')) {
             memcpy(rec, d + 156, 34);
             *joliet = have = true;
@@ -93,12 +106,20 @@ static void rec_name(const uint8_t *r, bool joliet, char *out, size_t outsz)
     if (joliet) {
         for (uint32_t i = 0; i + 1 < n && o + 4 < outsz; i += 2) {
             uint32_t c = id[i] << 8 | id[i + 1];
-            if (c < 0x80) out[o++] = (char)c;
-            else if (c < 0x800) { out[o++] = (char)(0xC0 | c >> 6); out[o++] = (char)(0x80 | (c & 0x3F)); }
-            else { out[o++] = (char)(0xE0 | c >> 12); out[o++] = (char)(0x80 | (c >> 6 & 0x3F)); out[o++] = (char)(0x80 | (c & 0x3F)); }
+            if (c < 0x80)
+                out[o++] = (char)c;
+            else if (c < 0x800) {
+                out[o++] = (char)(0xC0 | c >> 6);
+                out[o++] = (char)(0x80 | (c & 0x3F));
+            } else {
+                out[o++] = (char)(0xE0 | c >> 12);
+                out[o++] = (char)(0x80 | (c >> 6 & 0x3F));
+                out[o++] = (char)(0x80 | (c & 0x3F));
+            }
         }
     } else {
-        for (uint32_t i = 0; i < n && o + 1 < outsz; i++) out[o++] = (char)id[i];
+        for (uint32_t i = 0; i < n && o + 1 < outsz; i++)
+            out[o++] = (char)id[i];
     }
     out[o] = 0;
     char *semi = strrchr(out, ';');
@@ -113,22 +134,34 @@ static bool walk(archive_t *a, bool joliet, uint32_t lba, uint32_t size, int par
     if (depth > 16 || size > MAX_DIR_BYTES) return true;
     uint8_t *dir = malloc(size ? size : 1);
     if (!dir) return false;
-    if (!size || !src_read_full(&a->src, (uint64_t)lba * SEC, dir, size)) { free(dir); return true; }
+    if (!size || !src_read_full(&a->src, (uint64_t)lba * SEC, dir, size)) {
+        free(dir);
+        return true;
+    }
     bool ok = true;
     for (uint32_t off = 0; ok && off + 34 <= size;) {
         const uint8_t *r = dir + off;
-        if (!r[0]) { off = (off / SEC + 1) * SEC; continue; }          /* records don't cross sectors */
+        if (!r[0]) {
+            off = (off / SEC + 1) * SEC;
+            continue;
+        } /* records don't cross sectors */
         if (r[0] < 34 || off + r[0] > size || 33u + r[32] > r[0]) break;
         off += r[0];
-        if (r[32] == 1 && r[33] <= 1) continue;                         /* . and .. */
+        if (r[32] == 1 && r[33] <= 1) continue; /* . and .. */
         char name[260];
         rec_name(r, joliet, name, sizeof(name));
         if (!name[0]) continue;
         uint32_t elba = le32(r + 2), esize = le32(r + 10);
         bool isdir = r[25] & 2;
-        if (++*entries > MAX_ENTRIES) { ok = false; break; }
+        if (++*entries > MAX_ENTRIES) {
+            ok = false;
+            break;
+        }
         int idx = tree_add(&a->tree, parent, name, isdir, isdir ? 0 : esize, elba, 0, 0);
-        if (idx < 0) { ok = false; break; }
+        if (idx < 0) {
+            ok = false;
+            break;
+        }
         if (isdir) ok = walk(a, joliet, elba, esize, idx, depth + 1, entries);
     }
     free(dir);
@@ -142,7 +175,10 @@ static int32_t iso_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
     return src_read_full(&a->src, n->a * SEC + off, buf, len) ? (int32_t)len : -1;
 }
 
-static void iso_destroy(archive_t *a) { free(a->priv); }
+static void iso_destroy(archive_t *a)
+{
+    free(a->priv);
+}
 
 bool arc_iso9660_probe(const src_t *file, const char *name)
 {
@@ -174,7 +210,7 @@ archive_t *arc_iso9660_open(const src_t *file, const char *name)
     int entries = 0;
     if (!walk(a, joliet, le32(rec + 2), le32(rec + 10), 0, 0, &entries)) {
         memset(&a->base, 0, sizeof(a->base));
-        if (s.ctx == file->ctx) memset(&a->src, 0, sizeof(a->src));     /* a raw sector view is closed with a */
+        if (s.ctx == file->ctx) memset(&a->src, 0, sizeof(a->src)); /* a raw sector view is closed with a */
         archive_close(a);
         return NULL;
     }

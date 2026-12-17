@@ -33,19 +33,22 @@
 
 #include "seqsynth.h"
 
-#define MAX_TRACKS  16
-#define MAX_VOICES  40
-#define MAX_WAVES   4096
-#define MAX_FILE    (24u << 20)
-#define CALL_DEPTH  4
-#define ENV_MIN     (-904.0f)           /* dB x 10: -90.4 dB is silence */
-#define MS_FRAMES   (SEQ_RATE / 1000)   /* the envelope and the sequencer step every millisecond */
+#define MAX_TRACKS 16
+#define MAX_VOICES 40
+#define MAX_WAVES  4096
+#define MAX_FILE   (24u << 20)
+#define CALL_DEPTH 4
+#define ENV_MIN    (-904.0f)         /* dB x 10: -90.4 dB is silence */
+#define MS_FRAMES  (SEQ_RATE / 1000) /* the envelope and the sequencer step every millisecond */
 
 static uint32_t be32(const uint8_t *p)
 {
     return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
 }
-static uint16_t be16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
+static uint16_t be16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] << 8 | p[1]);
+}
 
 typedef struct {
     const uint8_t *b;
@@ -55,39 +58,38 @@ static uint32_t bu32(const blk_t *k, uint64_t off)
 {
     return off + 4 <= k->n ? be32(k->b + off) : 0xFFFFFFFFu;
 }
-static uint8_t bu8(const blk_t *k, uint64_t off) { return off < k->n ? k->b[off] : 0; }
+static uint8_t bu8(const blk_t *k, uint64_t off)
+{
+    return off < k->n ? k->b[off] : 0;
+}
 
 /* ---------------------------------------------------------------- envelopes (VGMTrans) */
 
 static const float attack_table[128] = {
-    0.9992175f, 0.9984326f, 0.9976452f, 0.9968553f, 0.9960629f, 0.9952679f, 0.9944704f, 0.9936704f,
-    0.9928677f, 0.9920625f, 0.9912546f, 0.9904441f, 0.9896309f, 0.9888151f, 0.9879965f, 0.9871752f,
-    0.9863512f, 0.9855244f, 0.9846949f, 0.9838625f, 0.9830273f, 0.9821893f, 0.9813483f, 0.9805045f,
-    0.9796578f, 0.9788081f, 0.9779555f, 0.9770999f, 0.9762413f, 0.9753797f, 0.9745150f, 0.9736472f,
-    0.9727763f, 0.9719023f, 0.9710251f, 0.9701448f, 0.9692612f, 0.9683744f, 0.9674844f, 0.9665910f,
-    0.9656944f, 0.9647944f, 0.9638910f, 0.9629842f, 0.9620740f, 0.9611604f, 0.9602433f, 0.9593226f,
-    0.9583984f, 0.9574706f, 0.9565392f, 0.9556042f, 0.9546655f, 0.9537231f, 0.9527769f, 0.9518270f,
-    0.9508732f, 0.9499157f, 0.9489542f, 0.9479888f, 0.9470195f, 0.9460462f, 0.9450689f, 0.9440875f,
-    0.9431020f, 0.9421124f, 0.9411186f, 0.9401206f, 0.9391184f, 0.9381118f, 0.9371009f, 0.9360856f,
-    0.9350659f, 0.9340417f, 0.9330131f, 0.9319798f, 0.9309420f, 0.9298995f, 0.9288523f, 0.9278004f,
-    0.9267436f, 0.9256821f, 0.9246156f, 0.9235442f, 0.9224678f, 0.9213864f, 0.9202998f, 0.9192081f,
-    0.9181112f, 0.9170091f, 0.9159016f, 0.9147887f, 0.9136703f, 0.9125465f, 0.9114171f, 0.9102821f,
-    0.9091414f, 0.9079949f, 0.9068427f, 0.9056845f, 0.9045204f, 0.9033502f, 0.9021740f, 0.9009916f,
-    0.8998029f, 0.8986080f, 0.8974066f, 0.8961988f, 0.8949844f, 0.8900599f, 0.8824622f, 0.8759247f,
-    0.8691861f, 0.8636406f, 0.8535788f, 0.8430189f, 0.8286135f, 0.8149099f, 0.8002172f, 0.7780663f,
-    0.7554750f, 0.7242125f, 0.6828239f, 0.6329169f, 0.5592135f, 0.4551411f, 0.3298770f, 0.0000000f
-};
+    0.9992175f, 0.9984326f, 0.9976452f, 0.9968553f, 0.9960629f, 0.9952679f, 0.9944704f, 0.9936704f, 0.9928677f,
+    0.9920625f, 0.9912546f, 0.9904441f, 0.9896309f, 0.9888151f, 0.9879965f, 0.9871752f, 0.9863512f, 0.9855244f,
+    0.9846949f, 0.9838625f, 0.9830273f, 0.9821893f, 0.9813483f, 0.9805045f, 0.9796578f, 0.9788081f, 0.9779555f,
+    0.9770999f, 0.9762413f, 0.9753797f, 0.9745150f, 0.9736472f, 0.9727763f, 0.9719023f, 0.9710251f, 0.9701448f,
+    0.9692612f, 0.9683744f, 0.9674844f, 0.9665910f, 0.9656944f, 0.9647944f, 0.9638910f, 0.9629842f, 0.9620740f,
+    0.9611604f, 0.9602433f, 0.9593226f, 0.9583984f, 0.9574706f, 0.9565392f, 0.9556042f, 0.9546655f, 0.9537231f,
+    0.9527769f, 0.9518270f, 0.9508732f, 0.9499157f, 0.9489542f, 0.9479888f, 0.9470195f, 0.9460462f, 0.9450689f,
+    0.9440875f, 0.9431020f, 0.9421124f, 0.9411186f, 0.9401206f, 0.9391184f, 0.9381118f, 0.9371009f, 0.9360856f,
+    0.9350659f, 0.9340417f, 0.9330131f, 0.9319798f, 0.9309420f, 0.9298995f, 0.9288523f, 0.9278004f, 0.9267436f,
+    0.9256821f, 0.9246156f, 0.9235442f, 0.9224678f, 0.9213864f, 0.9202998f, 0.9192081f, 0.9181112f, 0.9170091f,
+    0.9159016f, 0.9147887f, 0.9136703f, 0.9125465f, 0.9114171f, 0.9102821f, 0.9091414f, 0.9079949f, 0.9068427f,
+    0.9056845f, 0.9045204f, 0.9033502f, 0.9021740f, 0.9009916f, 0.8998029f, 0.8986080f, 0.8974066f, 0.8961988f,
+    0.8949844f, 0.8900599f, 0.8824622f, 0.8759247f, 0.8691861f, 0.8636406f, 0.8535788f, 0.8430189f, 0.8286135f,
+    0.8149099f, 0.8002172f, 0.7780663f, 0.7554750f, 0.7242125f, 0.6828239f, 0.6329169f, 0.5592135f, 0.4551411f,
+    0.3298770f, 0.0000000f};
 
 static const int16_t sustain_table[128] = {
-    -723, -722, -721, -651, -601, -562, -530, -503, -480, -460, -442, -425, -410, -396, -383, -371,
-    -360, -349, -339, -330, -321, -313, -305, -297, -289, -282, -276, -269, -263, -257, -251, -245,
-    -239, -234, -229, -224, -219, -214, -210, -205, -201, -196, -192, -188, -184, -180, -176, -173,
-    -169, -165, -162, -158, -155, -152, -149, -145, -142, -139, -136, -133, -130, -127, -125, -122,
-    -119, -116, -114, -111, -109, -106, -103, -101,  -99,  -96,  -94,  -91,  -89,  -87,  -85,  -82,
-     -80,  -78,  -76,  -74,  -72,  -70,  -68,  -66,  -64,  -62,  -60,  -58,  -56,  -54,  -52,  -50,
-     -49,  -47,  -45,  -43,  -42,  -40,  -38,  -36,  -35,  -33,  -31,  -30,  -28,  -27,  -25,  -23,
-     -22,  -20,  -19,  -17,  -16,  -14,  -13,  -11,  -10,   -8,   -7,   -6,   -4,   -3,   -1,    0
-};
+    -723, -722, -721, -651, -601, -562, -530, -503, -480, -460, -442, -425, -410, -396, -383, -371, -360, -349, -339,
+    -330, -321, -313, -305, -297, -289, -282, -276, -269, -263, -257, -251, -245, -239, -234, -229, -224, -219, -214,
+    -210, -205, -201, -196, -192, -188, -184, -180, -176, -173, -169, -165, -162, -158, -155, -152, -149, -145, -142,
+    -139, -136, -133, -130, -127, -125, -122, -119, -116, -114, -111, -109, -106, -103, -101, -99,  -96,  -94,  -91,
+    -89,  -87,  -85,  -82,  -80,  -78,  -76,  -74,  -72,  -70,  -68,  -66,  -64,  -62,  -60,  -58,  -56,  -54,  -52,
+    -50,  -49,  -47,  -45,  -43,  -42,  -40,  -38,  -36,  -35,  -33,  -31,  -30,  -28,  -27,  -25,  -23,  -22,  -20,
+    -19,  -17,  -16,  -14,  -13,  -11,  -10,  -8,   -7,   -6,   -4,   -3,   -1,   0};
 
 /* dB x 10 lost per millisecond while decaying / releasing */
 static float falling_rate(uint8_t t)
@@ -101,7 +103,7 @@ static float falling_rate(uint8_t t)
 /* ---------------------------------------------------------------- state */
 
 typedef struct {
-    int16_t *pcm;                       /* decoded, channel 0; NULL until first used */
+    int16_t *pcm; /* decoded, channel 0; NULL until first used */
     uint32_t n, loop_start, rate;
     bool loop, bad;
 } wave_t;
@@ -112,14 +114,14 @@ typedef struct {
     bool on;
     int track;
     const wave_t *w;
-    double pos, step;                   /* in source samples */
-    float base_ratio;                   /* wave rate / output rate * tuning */
+    double pos, step; /* in source samples */
+    float base_ratio; /* wave rate / output rate * tuning */
     int key, orig_key;
-    float env, att, dec, sus, rel;      /* envelope in dB x 10 and its parameters */
+    float env, att, dec, sus, rel; /* envelope in dB x 10 and its parameters */
     int phase;
-    int32_t len;                        /* ticks left; < 0: until released */
-    float gain;                         /* velocity and region volume */
-    int rpan;                           /* region pan offset */
+    int32_t len; /* ticks left; < 0: until released */
+    float gain;  /* velocity and region volume */
+    int rpan;    /* region pan offset */
     uint32_t age;
 } voice_t;
 
@@ -134,9 +136,9 @@ typedef struct {
     } stack[CALL_DEPTH];
     int sp;
     int prg, vol, vol2, pan, transpose, bend, range;
-    int fxa;                            /* aux A send, 0..127 */
+    int fxa; /* aux A send, 0..127 */
     bool note_wait, tie, mono, cmp, mute;
-    int att, dec, sus, rel;             /* -1: the region's */
+    int att, dec, sus, rel; /* -1: the region's */
     int16_t var[16];
     int tie_voice;
 } track_t;
@@ -144,14 +146,14 @@ typedef struct {
 /* AXFX standard reverb (see the header comment): line lengths at 32 kHz, ×1.5 for 48 kHz. */
 #define RV_COMBS 2
 #define RV_APS   2
-#define RV_TIME  2.0f                   /* seconds to -60 dB */
-#define RV_COLOR 0.6f                   /* the allpasses' gain */
-#define RV_DAMP  0.5f                   /* low-pass weight is 1 - damping, at most 0.95 */
+#define RV_TIME  2.0f /* seconds to -60 dB */
+#define RV_COLOR 0.6f /* the allpasses' gain */
+#define RV_DAMP  0.5f /* low-pass weight is 1 - damping, at most 0.95 */
 #define RV_WET   0.35f
-static const int rv_len[RV_COMBS + RV_APS] = { 1789 * 3 / 2, 1999 * 3 / 2, 433 * 3 / 2, 149 * 3 / 2 };
+static const int rv_len[RV_COMBS + RV_APS] = {1789 * 3 / 2, 1999 * 3 / 2, 433 * 3 / 2, 149 * 3 / 2};
 
 typedef struct {
-    float *line[2][RV_COMBS + RV_APS];  /* per channel: combs then allpasses */
+    float *line[2][RV_COMBS + RV_APS]; /* per channel: combs then allpasses */
     int pos[RV_COMBS + RV_APS];
     float comb_coef[RV_COMBS], lpf[2], lpf_coef;
 } reverb_t;
@@ -165,7 +167,8 @@ static reverb_t *reverb_new(void)
             r->line[c][i] = calloc(rv_len[i], sizeof(float));
             if (!r->line[c][i]) {
                 for (int cc = 0; cc < 2; cc++)
-                    for (int j = 0; j < RV_COMBS + RV_APS; j++) free(r->line[cc][j]);
+                    for (int j = 0; j < RV_COMBS + RV_APS; j++)
+                        free(r->line[cc][j]);
                 free(r);
                 return NULL;
             }
@@ -180,7 +183,8 @@ static void reverb_free(reverb_t *r)
 {
     if (!r) return;
     for (int c = 0; c < 2; c++)
-        for (int i = 0; i < RV_COMBS + RV_APS; i++) free(r->line[c][i]);
+        for (int i = 0; i < RV_COMBS + RV_APS; i++)
+            free(r->line[c][i]);
     free(r);
 }
 
@@ -210,33 +214,33 @@ static void reverb_run(reverb_t *r, const float in[2], float out[2])
 }
 
 struct seq {
-    reverb_t *rv;                       /* made when a track first sends to aux A */
+    reverb_t *rv; /* made when a track first sends to aux A */
     /* files */
-    uint8_t *rseq, *rbnk, *wdat;        /* RSEQ, RBNK, wave data (RWAR or raw) */
+    uint8_t *rseq, *rbnk, *wdat; /* RSEQ, RBNK, wave data (RWAR or raw) */
     uint32_t rseq_n, rbnk_n, wdat_n;
-    uint32_t code, code_n;              /* RSEQ command stream: offset, size */
-    uint32_t inst, inst_n;              /* RBNK DATA contents */
-    uint32_t wtab, wtab_n;              /* RBNK WAVE contents, 0 when the waves are an RWAR */
+    uint32_t code, code_n; /* RSEQ command stream: offset, size */
+    uint32_t inst, inst_n; /* RBNK DATA contents */
+    uint32_t wtab, wtab_n; /* RBNK WAVE contents, 0 when the waves are an RWAR */
     wave_t *waves;
     uint32_t nwaves;
     char bank[64];
     /* playback */
     track_t t[MAX_TRACKS];
     voice_t v[MAX_VOICES];
-    uint32_t muted, seen;               /* tracks the listener turned off; tracks that have run */
-    float level[MAX_TRACKS];            /* loudest note per track, for the player's meters */
+    uint32_t muted, seen;    /* tracks the listener turned off; tracks that have run */
+    float level[MAX_TRACKS]; /* loudest note per track, for the player's meters */
     int16_t lvar[16];
     int tempo, timebase, main_vol;
     float sound_vol;
-    double ticks;                       /* fractional ticks owed */
-    uint32_t sub;                       /* frames into the current millisecond */
+    double ticks; /* fractional ticks owed */
+    uint32_t sub; /* frames into the current millisecond */
     uint64_t frames;
     uint32_t age, rng;
     bool repeat, once, ended;
-    int loops;                          /* backward jumps of the loop track */
+    int loops; /* backward jumps of the loop track */
     int loop_track;
     float fade, fade_step;
-    uint32_t label;                     /* where the sequence starts */
+    uint32_t label; /* where the sequence starts */
 };
 
 static int16_t g_var[16];
@@ -276,8 +280,8 @@ static bool rsar_load(rsar_t *r, seq_read_fn rd, void *ctx, uint64_t size)
     r->sb = grab(rd, ctx, size, so, ss);
     r->ib = grab(rd, ctx, size, io, is);
     if (!r->sb || !r->ib || memcmp(r->sb, "SYMB", 4) || memcmp(r->ib, "INFO", 4)) return false;
-    r->sy = (blk_t){ r->sb + 8, ss - 8 };
-    r->in = (blk_t){ r->ib + 8, is - 8 };
+    r->sy = (blk_t){r->sb + 8, ss - 8};
+    r->in = (blk_t){r->ib + 8, is - 8};
     r->stab = bu32(&r->in, 0x04);
     r->scnt = bu32(&r->in, r->stab);
     r->btab = bu32(&r->in, 0x0C);
@@ -304,8 +308,7 @@ static const char *rsar_name(const rsar_t *r, uint32_t id)
 }
 
 /* Where file `fid` is: its data and its wave data, as absolute offsets and sizes. */
-static bool rsar_file(const rsar_t *r, uint32_t fid, uint64_t *d, uint32_t *dn, uint64_t *w,
-                      uint32_t *wn)
+static bool rsar_file(const rsar_t *r, uint32_t fid, uint64_t *d, uint32_t *dn, uint64_t *w, uint32_t *wn)
 {
     if (fid >= r->fcnt) return false;
     const blk_t *in = &r->in;
@@ -332,9 +335,7 @@ static bool same_name(const char *a, const char *clean)
 {
     for (; *a && *clean; a++, clean++) {
         char c = *a;
-        if (c == '/' || c == '|' || c == '\\' || (unsigned char)c < 0x20 ||
-            (unsigned char)c == 0x7F)
-            c = '_';
+        if (c == '/' || c == '|' || c == '\\' || (unsigned char)c < 0x20 || (unsigned char)c == 0x7F) c = '_';
         if (c != *clean) return false;
     }
     return !*a && !*clean;
@@ -342,12 +343,14 @@ static bool same_name(const char *a, const char *clean)
 
 /* ---------------------------------------------------------------- waves */
 
-static uint32_t nib2smp(uint32_t n) { return n / 16 * 14 + (n % 16 > 2 ? n % 16 - 2 : 0); }
+static uint32_t nib2smp(uint32_t n)
+{
+    return n / 16 * 14 + (n % 16 > 2 ? n % 16 - 2 : 0);
+}
 
 /* Decodes channel 0 of a wave described by WaveInfo `wi` (n bytes available from it) whose
  * samples start at `data`. */
-static void decode_wave(wave_t *w, const uint8_t *wi, uint32_t wn, const uint8_t *base,
-                        uint32_t base_n, uint32_t data)
+static void decode_wave(wave_t *w, const uint8_t *wi, uint32_t wn, const uint8_t *base, uint32_t base_n, uint32_t data)
 {
     w->bad = true;
     if (wn < 0x18) return;
@@ -362,7 +365,7 @@ static void decode_wave(wave_t *w, const uint8_t *wi, uint32_t wn, const uint8_t
     uint32_t start = data + be32(wi + ci);
     uint32_t n = fmt == 2 ? nib2smp(le) : le;
     w->loop_start = fmt == 2 ? nib2smp(ls) : ls;
-    if (fmt == 2) n++;                  /* the end address is the last sample's */
+    if (fmt == 2) n++; /* the end address is the last sample's */
     if (!n || n > (8u << 20) || start > base_n) return;
 
     int16_t *o = malloc((n + 2) * sizeof(int16_t));
@@ -377,7 +380,8 @@ static void decode_wave(wave_t *w, const uint8_t *wi, uint32_t wn, const uint8_t
             return;
         }
         int16_t coef[16];
-        for (int k = 0; k < 16; k++) coef[k] = (int16_t)be16(wi + ai + k * 2);
+        for (int k = 0; k < 16; k++)
+            coef[k] = (int16_t)be16(wi + ai + k * 2);
         int32_t h1 = (int16_t)be16(wi + ai + 0x24), h2 = (int16_t)be16(wi + ai + 0x26);
         for (uint32_t f = 0; i < n && f * 8 + 8 <= avail; f++) {
             const uint8_t *fr = p + f * 8;
@@ -396,9 +400,11 @@ static void decode_wave(wave_t *w, const uint8_t *wi, uint32_t wn, const uint8_t
             }
         }
     } else if (fmt == 1) {
-        for (; i < n && i * 2 + 2 <= avail; i++) o[i] = (int16_t)be16(p + i * 2);
+        for (; i < n && i * 2 + 2 <= avail; i++)
+            o[i] = (int16_t)be16(p + i * 2);
     } else {
-        for (; i < n && i < avail; i++) o[i] = (int16_t)((int8_t)p[i] * 256);
+        for (; i < n && i < avail; i++)
+            o[i] = (int16_t)((int8_t)p[i] * 256);
     }
 
     if (!i) {
@@ -420,15 +426,15 @@ static const wave_t *get_wave(seq_t *s, uint32_t idx)
     if (w->pcm) return w;
     if (w->bad) return NULL;
     w->bad = true;
-    if (s->wtab) {                      /* infos in the bank, samples in the group's wave data */
-        blk_t k = { s->rbnk + s->wtab, s->wtab_n };
+    if (s->wtab) { /* infos in the bank, samples in the group's wave data */
+        blk_t k = {s->rbnk + s->wtab, s->wtab_n};
         uint32_t o = bu32(&k, 8 + idx * 8ull);
         if (o == 0xFFFFFFFFu || o + 0x18 > k.n || !s->wdat) return NULL;
         const uint8_t *wi = k.b + o;
         decode_wave(w, wi, k.n - o, s->wdat, s->wdat_n, be32(wi + 0x14));
-    } else {                            /* an RWAR of RWAVs */
+    } else { /* an RWAR of RWAVs */
         if (!s->wdat || s->wdat_n < 0x20 || memcmp(s->wdat, "RWAR", 4)) return NULL;
-        blk_t k = { s->wdat, s->wdat_n };
+        blk_t k = {s->wdat, s->wdat_n};
         uint32_t tabl = bu32(&k, 0x10), dat = bu32(&k, 0x18);
         uint32_t off = bu32(&k, tabl + 12 + idx * 12ull + 4);
         uint64_t rw = (uint64_t)dat + off;
@@ -447,22 +453,21 @@ static const wave_t *get_wave(seq_t *s, uint32_t idx)
 /* One level of an RBNK region table: the reference to take for value v. */
 static int32_t sub_ref(const seq_t *s, uint32_t ref, int v)
 {
-    blk_t k = { s->rbnk + s->inst, s->inst_n };
+    blk_t k = {s->rbnk + s->inst, s->inst_n};
     if (ref + 8 > k.n) return -1;
     int type = k.b[ref + 1];
     uint32_t off = bu32(&k, ref + 4ull);
-    if (type == 1) return (int32_t)ref;                     /* direct */
+    if (type == 1) return (int32_t)ref; /* direct */
     if (off >= k.n) return -1;
     /* range: highest key / velocity of each */
     if (type == 2) {
         int n = k.b[off];
         uint32_t refs = (off + 1 + n + 3) & ~3u;
         for (int i = 0; i < n && off + 1 + i < k.n; i++)
-            if (v <= k.b[off + 1 + i])
-                return refs + i * 8ull + 8 <= k.n ? (int32_t)(refs + i * 8) : -1;
+            if (v <= k.b[off + 1 + i]) return refs + i * 8ull + 8 <= k.n ? (int32_t)(refs + i * 8) : -1;
         return -1;
     }
-    if (type == 3) {                                        /* index: min, max */
+    if (type == 3) { /* index: min, max */
         int lo = k.b[off], hi = bu8(&k, off + 1ull);
         if (v < lo || v > hi) return -1;
         uint32_t r = off + 4 + (uint32_t)(v - lo) * 8;
@@ -474,7 +479,7 @@ static int32_t sub_ref(const seq_t *s, uint32_t ref, int v)
 /* The region for program / key / velocity: its offset in the instrument data, or -1. */
 static int32_t find_region(const seq_t *s, int prg, int key, int vel)
 {
-    blk_t k = { s->rbnk + s->inst, s->inst_n };
+    blk_t k = {s->rbnk + s->inst, s->inst_n};
     uint32_t cnt = bu32(&k, 0);
     if (prg < 0 || (uint32_t)prg >= cnt || 4 + prg * 8ull + 8 > k.n) return -1;
     int32_t r = sub_ref(s, 4 + prg * 8, key);
@@ -489,7 +494,8 @@ static int32_t find_region(const seq_t *s, int prg, int key, int vel)
 static void free_files(seq_t *s)
 {
     if (s->waves)
-        for (uint32_t i = 0; i < s->nwaves; i++) free(s->waves[i].pcm);
+        for (uint32_t i = 0; i < s->nwaves; i++)
+            free(s->waves[i].pcm);
     free(s->waves);
     free(s->rseq);
     free(s->rbnk);
@@ -522,7 +528,8 @@ static void track_reset(track_t *t, uint32_t pc)
  * still sounding ring on. */
 static void seq_restart(seq_t *s)
 {
-    for (int i = 0; i < MAX_TRACKS; i++) s->t[i].on = false;
+    for (int i = 0; i < MAX_TRACKS; i++)
+        s->t[i].on = false;
     track_reset(&s->t[0], s->label);
     memset(s->lvar, 0, sizeof(s->lvar));
     s->tempo = 120;
@@ -548,7 +555,7 @@ seq_t *seq_open(seq_read_fn rd, void *ctx, uint64_t size, const char *name, cons
     uint32_t se = 0xFFFFFFFFu;
     for (uint32_t i = 0; i < r.scnt; i++) {
         uint32_t e = bu32(in, r.stab + 8 + i * 8ull);
-        if (bu8(in, e + 0x16ull) != 1) continue;            /* sequences only */
+        if (bu8(in, e + 0x16ull) != 1) continue; /* sequences only */
         const char *n = rsar_name(&r, bu32(in, e));
         char def[24];
         if (!n) {
@@ -644,7 +651,10 @@ fail:
 
 /* ---------------------------------------------------------------- voices */
 
-static float db_to_gain(float db10) { return db10 <= ENV_MIN ? 0 : powf(10.0f, db10 / 200.0f); }
+static float db_to_gain(float db10)
+{
+    return db10 <= ENV_MIN ? 0 : powf(10.0f, db10 / 200.0f);
+}
 
 static void release_voice(voice_t *v)
 {
@@ -668,7 +678,7 @@ static void note_on(seq_t *s, int ti, int key, int vel, int32_t len)
 
     if (t->tie && t->tie_voice >= 0 && s->v[t->tie_voice].on && s->v[t->tie_voice].track == ti &&
         s->v[t->tie_voice].phase < ENV_RELEASE) {
-        voice_t *v = &s->v[t->tie_voice];       /* tied: the sounding note moves to the new key */
+        voice_t *v = &s->v[t->tie_voice]; /* tied: the sounding note moves to the new key */
         v->key = key;
         v->len = -1;
         set_pitch(s, v);
@@ -712,10 +722,11 @@ static void note_on(seq_t *s, int ti, int key, int vel, int32_t len)
     v->w = w;
     v->key = key;
     v->orig_key = r[0x0C];
-    union {
+    union
+    {
         uint32_t u;
         float f;
-    } tune = { be32(r + 0x10) };
+    } tune = {be32(r + 0x10)};
     float tf = tune.f > 0.01f && tune.f < 100.0f ? tune.f : 1.0f;
     v->base_ratio = (float)w->rate / SEQ_RATE * tf;
 
@@ -826,10 +837,14 @@ static int32_t arg(seq_t *s, track_t *t, int kind, int prefix)
         return v ? *v : 0;
     }
     switch (kind) {
-    case A_U8:  return cb(s, t);
-    case A_S8:  return (int8_t)cb(s, t);
-    case A_S16: return s16(s, t);
-    default:    return (int32_t)varlen(s, t);
+    case A_U8:
+        return cb(s, t);
+    case A_S8:
+        return (int8_t)cb(s, t);
+    case A_S16:
+        return s16(s, t);
+    default:
+        return (int32_t)varlen(s, t);
     }
 }
 
@@ -840,7 +855,7 @@ static void jump(seq_t *s, int ti, uint32_t to)
         t->on = false;
         return;
     }
-    if (to < t->pc) {                   /* backwards: a loop. The first track that loops counts. */
+    if (to < t->pc) { /* backwards: a loop. The first track that loops counts. */
         if (s->loop_track < 0) s->loop_track = ti;
         if (s->loop_track == ti && ++s->loops >= 2 && s->once && !s->repeat && s->fade_step == 0)
             s->fade_step = 1.0f / (4 * SEQ_RATE);
@@ -857,8 +872,10 @@ static void run_track(seq_t *s, int ti)
         bool doit = true;
 
         while (c == 0xA0 || c == 0xA1 || c == 0xA2 || c == 0xA3 || c == 0xA4 || c == 0xA5) {
-            if (c == 0xA2) doit = t->cmp;
-            else if (c <= 0xA1) prefix = c;
+            if (c == 0xA2)
+                doit = t->cmp;
+            else if (c <= 0xA1)
+                prefix = c;
             /* 0xA3 - 0xA5 (time, ramp versions of a command) are read as the plain command */
             c = cb(s, t);
         }
@@ -876,8 +893,16 @@ static void run_track(seq_t *s, int ti)
         }
 
         switch (c) {
-        case 0x80: { int32_t w = arg(s, t, A_VAR, prefix); if (doit) t->wait = w; break; }
-        case 0x81: { int32_t p = arg(s, t, A_VAR, prefix); if (doit) t->prg = p & 0xFFFF; break; }
+        case 0x80: {
+            int32_t w = arg(s, t, A_VAR, prefix);
+            if (doit) t->wait = w;
+            break;
+        }
+        case 0x81: {
+            int32_t p = arg(s, t, A_VAR, prefix);
+            if (doit) t->prg = p & 0xFFFF;
+            break;
+        }
         case 0x88: {
             int n = cb(s, t);
             uint32_t to = u24(s, t);
@@ -902,12 +927,36 @@ static void run_track(seq_t *s, int ti)
             }
             break;
         }
-        case 0xB0: { int v = arg(s, t, A_U8, prefix); if (doit && v) s->timebase = v; break; }
-        case 0xB2: { int v = arg(s, t, A_U8, prefix); if (doit) t->mono = v != 0; break; }
-        case 0xC0: { int v = arg(s, t, A_U8, prefix); if (doit) t->pan = v; break; }
-        case 0xC1: { int v = arg(s, t, A_U8, prefix); if (doit) t->vol = v; break; }
-        case 0xC2: { int v = arg(s, t, A_U8, prefix); if (doit) s->main_vol = v; break; }
-        case 0xC3: { int v = arg(s, t, A_S8, prefix); if (doit) t->transpose = v; break; }
+        case 0xB0: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit && v) s->timebase = v;
+            break;
+        }
+        case 0xB2: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->mono = v != 0;
+            break;
+        }
+        case 0xC0: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->pan = v;
+            break;
+        }
+        case 0xC1: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->vol = v;
+            break;
+        }
+        case 0xC2: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) s->main_vol = v;
+            break;
+        }
+        case 0xC3: {
+            int v = arg(s, t, A_S8, prefix);
+            if (doit) t->transpose = v;
+            break;
+        }
         case 0xC4: {
             int v = arg(s, t, A_S8, prefix);
             if (doit) {
@@ -917,21 +966,44 @@ static void run_track(seq_t *s, int ti)
             }
             break;
         }
-        case 0xC5: { int v = arg(s, t, A_U8, prefix); if (doit) t->range = v; break; }
-        case 0xC7: { int v = arg(s, t, A_U8, prefix); if (doit) t->note_wait = v != 0; break; }
+        case 0xC5: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->range = v;
+            break;
+        }
+        case 0xC7: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->note_wait = v != 0;
+            break;
+        }
         case 0xC8: {
             int v = arg(s, t, A_U8, prefix);
             if (doit) {
                 t->tie = v != 0;
-                if (!t->tie && t->tie_voice >= 0 && s->v[t->tie_voice].track == ti)
-                    release_voice(&s->v[t->tie_voice]);
+                if (!t->tie && t->tie_voice >= 0 && s->v[t->tie_voice].track == ti) release_voice(&s->v[t->tie_voice]);
             }
             break;
         }
-        case 0xD0: { int v = arg(s, t, A_U8, prefix); if (doit) t->att = v; break; }
-        case 0xD1: { int v = arg(s, t, A_U8, prefix); if (doit) t->dec = v; break; }
-        case 0xD2: { int v = arg(s, t, A_U8, prefix); if (doit) t->sus = v; break; }
-        case 0xD3: { int v = arg(s, t, A_U8, prefix); if (doit) t->rel = v; break; }
+        case 0xD0: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->att = v;
+            break;
+        }
+        case 0xD1: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->dec = v;
+            break;
+        }
+        case 0xD2: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->sus = v;
+            break;
+        }
+        case 0xD3: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->rel = v;
+            break;
+        }
         case 0xD4: {
             int n = arg(s, t, A_U8, prefix);
             if (doit && t->sp < CALL_DEPTH) {
@@ -942,7 +1014,11 @@ static void run_track(seq_t *s, int ti)
             }
             break;
         }
-        case 0xD5: { int v = arg(s, t, A_U8, prefix); if (doit) t->vol2 = v; break; }
+        case 0xD5: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->vol2 = v;
+            break;
+        }
         case 0xD9: {
             int v = arg(s, t, A_U8, prefix);
             if (doit) {
@@ -951,9 +1027,20 @@ static void run_track(seq_t *s, int ti)
             }
             break;
         }
-        case 0xDD: { int v = arg(s, t, A_U8, prefix); if (doit) t->mute = v != 0; break; }
-        case 0xE0: case 0xE3: arg(s, t, A_S16, prefix); break;
-        case 0xE1: { int v = arg(s, t, A_S16, prefix); if (doit && v > 0) s->tempo = v; break; }
+        case 0xDD: {
+            int v = arg(s, t, A_U8, prefix);
+            if (doit) t->mute = v != 0;
+            break;
+        }
+        case 0xE0:
+        case 0xE3:
+            arg(s, t, A_S16, prefix);
+            break;
+        case 0xE1: {
+            int v = arg(s, t, A_S16, prefix);
+            if (doit && v > 0) s->tempo = v;
+            break;
+        }
         case 0xF0: {
             int x = cb(s, t);
             if (x >= 0x80 && x <= 0x95) {
@@ -962,39 +1049,75 @@ static void run_track(seq_t *s, int ti)
                 int16_t *v = var_ref(s, t, vi);
                 if (!doit || !v) break;
                 switch (x) {
-                case 0x80: *v = (int16_t)val; break;
-                case 0x81: *v = (int16_t)(*v + val); break;
-                case 0x82: *v = (int16_t)(*v - val); break;
-                case 0x83: *v = (int16_t)(*v * val); break;
-                case 0x84: if (val) *v = (int16_t)(*v / val); break;
-                case 0x85: *v = (int16_t)(val >= 0 ? *v << val : *v >> -val); break;
+                case 0x80:
+                    *v = (int16_t)val;
+                    break;
+                case 0x81:
+                    *v = (int16_t)(*v + val);
+                    break;
+                case 0x82:
+                    *v = (int16_t)(*v - val);
+                    break;
+                case 0x83:
+                    *v = (int16_t)(*v * val);
+                    break;
+                case 0x84:
+                    if (val) *v = (int16_t)(*v / val);
+                    break;
+                case 0x85:
+                    *v = (int16_t)(val >= 0 ? *v << val : *v >> -val);
+                    break;
                 case 0x86:
                     *v = (int16_t)(val > 0 ? (int32_t)(rnd(s) % (uint32_t)(val + 1)) : 0);
                     break;
-                case 0x87: *v = (int16_t)(*v & val); break;
-                case 0x88: *v = (int16_t)(*v | val); break;
-                case 0x89: *v = (int16_t)(*v ^ val); break;
-                case 0x8A: *v = (int16_t)~val; break;
-                case 0x8B: if (val) *v = (int16_t)(*v % val); break;
-                case 0x90: t->cmp = *v == val; break;
-                case 0x91: t->cmp = *v >= val; break;
-                case 0x92: t->cmp = *v > val; break;
-                case 0x93: t->cmp = *v <= val; break;
-                case 0x94: t->cmp = *v < val; break;
-                case 0x95: t->cmp = *v != val; break;
+                case 0x87:
+                    *v = (int16_t)(*v & val);
+                    break;
+                case 0x88:
+                    *v = (int16_t)(*v | val);
+                    break;
+                case 0x89:
+                    *v = (int16_t)(*v ^ val);
+                    break;
+                case 0x8A:
+                    *v = (int16_t)~val;
+                    break;
+                case 0x8B:
+                    if (val) *v = (int16_t)(*v % val);
+                    break;
+                case 0x90:
+                    t->cmp = *v == val;
+                    break;
+                case 0x91:
+                    t->cmp = *v >= val;
+                    break;
+                case 0x92:
+                    t->cmp = *v > val;
+                    break;
+                case 0x93:
+                    t->cmp = *v <= val;
+                    break;
+                case 0x94:
+                    t->cmp = *v < val;
+                    break;
+                case 0x95:
+                    t->cmp = *v != val;
+                    break;
                 }
             } else if ((x & 0xF0) == 0xE0) {
                 cb(s, t);
                 cb(s, t);
             } else
-                t->on = false;          /* unknown: stop rather than misread */
+                t->on = false; /* unknown: stop rather than misread */
             break;
         }
-        case 0xFC:                      /* loop end */
+        case 0xFC: /* loop end */
             if (doit && t->sp && t->stack[t->sp - 1].loop) {
                 if (t->stack[t->sp - 1].count == 0 || --t->stack[t->sp - 1].count > 0) {
-                    if (t->stack[t->sp - 1].count == 0) jump(s, ti, t->stack[t->sp - 1].ret);
-                    else t->pc = t->stack[t->sp - 1].ret;
+                    if (t->stack[t->sp - 1].count == 0)
+                        jump(s, ti, t->stack[t->sp - 1].ret);
+                    else
+                        t->pc = t->stack[t->sp - 1].ret;
                 } else
                     t->sp--;
             }
@@ -1013,14 +1136,15 @@ static void run_track(seq_t *s, int ti)
             if (doit) {
                 t->on = false;
                 for (int i = 0; i < MAX_VOICES; i++)
-                    if (s->v[i].on && s->v[i].track == ti && s->v[i].len < 0)
-                        release_voice(&s->v[i]);
+                    if (s->v[i].on && s->v[i].track == ti && s->v[i].len < 0) release_voice(&s->v[i]);
             }
             break;
         default:
             /* settings without an effect here */
-            if (c >= 0xB0 && c <= 0xDF) arg(s, t, A_U8, prefix);
-            else t->on = false;
+            if (c >= 0xB0 && c <= 0xDF)
+                arg(s, t, A_U8, prefix);
+            else
+                t->on = false;
             break;
         }
     }
@@ -1045,7 +1169,7 @@ static void tick(seq_t *s)
 void seq_set_once(seq_t *s, bool once)
 {
     s->once = once;
-    if (!once && !s->ended) {           /* a fade that had started stops */
+    if (!once && !s->ended) { /* a fade that had started stops */
         s->fade_step = 0;
         s->fade = 1;
     }
@@ -1054,7 +1178,8 @@ void seq_set_once(seq_t *s, bool once)
 void seq_set_repeat(seq_t *s, bool repeat)
 {
     s->repeat = repeat;
-    if (repeat && s->ended) seq_restart(s);     /* it had finished: from the top */
+    if (repeat && s->ended)
+        seq_restart(s); /* it had finished: from the top */
     else if (repeat) {
         s->fade_step = 0;
         s->fade = 1;
@@ -1074,7 +1199,8 @@ uint32_t seq_render(seq_t *s, int16_t *out, uint32_t frames)
             }
 
             bool any = false;
-            for (int i = 0; i < MAX_TRACKS; i++) any |= s->t[i].on;
+            for (int i = 0; i < MAX_TRACKS; i++)
+                any |= s->t[i].on;
             /* repeat: a sequence with no loop of its own (most jingles and sound effects) starts
              * again once all its tracks have finished */
             if (!any && s->repeat) {
@@ -1098,7 +1224,8 @@ uint32_t seq_render(seq_t *s, int16_t *out, uint32_t frames)
         memset(aux, 0, n * 2 * sizeof(float));
         float master = s->sound_vol * (s->main_vol / 127.0f) * (s->main_vol / 127.0f) * 0.5f;
 
-        for (int i = 0; i < MAX_TRACKS; i++) if (s->t[i].on) s->seen |= 1u << i;
+        for (int i = 0; i < MAX_TRACKS; i++)
+            if (s->t[i].on) s->seen |= 1u << i;
         for (int i = 0; i < MAX_VOICES; i++) {
             voice_t *v = &s->v[i];
             if (!v->on) continue;
@@ -1170,31 +1297,46 @@ uint32_t seq_render(seq_t *s, int16_t *out, uint32_t frames)
     return done;
 }
 
-const char *seq_bank_name(const seq_t *s) { return s->bank; }
-uint64_t seq_frames(const seq_t *s) { return s->frames; }
-int seq_tempo(const seq_t *s) { return s->tempo; }
+const char *seq_bank_name(const seq_t *s)
+{
+    return s->bank;
+}
+uint64_t seq_frames(const seq_t *s)
+{
+    return s->frames;
+}
+int seq_tempo(const seq_t *s)
+{
+    return s->tempo;
+}
 
 int seq_tracks(const seq_t *s)
 {
     int n = 0;
-    for (int i = 0; i < MAX_TRACKS; i++) n += s->t[i].on;
+    for (int i = 0; i < MAX_TRACKS; i++)
+        n += s->t[i].on;
     return n;
 }
 
 int seq_voices(const seq_t *s)
 {
     int n = 0;
-    for (int i = 0; i < MAX_VOICES; i++) n += s->v[i].on;
+    for (int i = 0; i < MAX_VOICES; i++)
+        n += s->v[i].on;
     return n;
 }
 
-void seq_set_muted(seq_t *s, uint32_t mask) { s->muted = mask; }
+void seq_set_muted(seq_t *s, uint32_t mask)
+{
+    s->muted = mask;
+}
 
 int seq_track(seq_t *s, int i, int *prg, int *notes, float *level)
 {
     if (i < 0 || i >= MAX_TRACKS) return 0;
     int n = 0;
-    for (int k = 0; k < MAX_VOICES; k++) n += s->v[k].on && s->v[k].track == i;
+    for (int k = 0; k < MAX_VOICES; k++)
+        n += s->v[k].on && s->v[k].track == i;
     if (prg) *prg = s->t[i].prg;
     if (notes) *notes = n;
     if (level) {

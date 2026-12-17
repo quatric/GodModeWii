@@ -30,7 +30,8 @@ static int parse_hex(const char *s, u8 *out, int max)
         if (*s == ' ' || *s == ',') continue;
         int v = hexval((unsigned char)*s);
         if (v < 0 || n >= max) return 0;
-        if (half < 0) half = v;
+        if (half < 0)
+            half = v;
         else {
             out[n++] = (u8)(half << 4 | v);
             half = -1;
@@ -48,10 +49,15 @@ bool viewfind_ask(viewfind_t *q, bool hex_ok, bool *next)
     if (q->len) {
         snprintf(nx, sizeof(nx), "Find next: %s%s", q->hex ? "" : "\"", q->typed);
         if (!q->hex) strncat(nx, "\"", sizeof(nx) - strlen(nx) - 1);
-        items[n] = nx; code[n++] = 0;
+        items[n] = nx;
+        code[n++] = 0;
     }
-    items[n] = "Search for text (any case)"; code[n++] = 1;
-    if (hex_ok) { items[n] = "Search for hex bytes (like DE AD BE EF)"; code[n++] = 2; }
+    items[n] = "Search for text (any case)";
+    code[n++] = 1;
+    if (hex_ok) {
+        items[n] = "Search for hex bytes (like DE AD BE EF)";
+        code[n++] = 2;
+    }
     int r = ui_menu("SEARCH", items, NULL, n, 0);
     if (r < 0) return false;
     if (code[r] == 0) {

@@ -12,14 +12,14 @@
 #include <stdint.h>
 
 #define CDM_TRACKS 99
-#define CDM_ID_LEN 29                                   /* 28 characters and the NUL */
+#define CDM_ID_LEN 29 /* 28 characters and the NUL */
 
 typedef struct cdm_names {
     char album[128], artist[128];
-    char title[CDM_TRACKS][128];                        /* by track number - 1, UTF-8 */
-    char performer[CDM_TRACKS][96];                     /* only where it differs from the album's artist */
-    char source[16];                                    /* "MusicBrainz", "CD-TEXT" or "" */
-    char release[40];                                   /* the MusicBrainz release ID */
+    char title[CDM_TRACKS][128];    /* by track number - 1, UTF-8 */
+    char performer[CDM_TRACKS][96]; /* only where it differs from the album's artist */
+    char source[16];                /* "MusicBrainz", "CD-TEXT" or "" */
+    char release[40];               /* the MusicBrainz release ID */
 } cdm_names;
 
 /* The audio session of a disc: tracks first..last, each starting at lba[i] (i = track - first), and the lead-out

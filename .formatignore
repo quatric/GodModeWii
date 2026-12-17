@@ -1,0 +1,12 @@
+# Paths (directories or files) that the C formatter must leave alone.
+# Third-party code is kept byte-for-byte as shipped upstream.
+source/unarr
+source/zstd
+source/drlibs
+source/tsf
+source/mobiclip
+source/ajpg
+source/miikit
+source/lzmasdk
+appboot/source/elf_abi.h
+libmilkdrop/projectm

@@ -11,20 +11,20 @@
 
 #include "fsutil.h"
 
-#define NX_MAGIC 0x4253584Eu       /* "NXSB" */
-#define APSB_MAGIC 0x42535041u     /* "APSB" */
+#define NX_MAGIC   0x4253584Eu /* "NXSB" */
+#define APSB_MAGIC 0x42535041u /* "APSB" */
 
-#define T_INODE 3
-#define T_DREC  9
-#define T_EXTENT 8
+#define T_INODE    3
+#define T_DREC     9
+#define T_EXTENT   8
 
-#define BT_ROOT 1
-#define BT_LEAF 2
-#define BT_FIXED 4
+#define BT_ROOT    1
+#define BT_LEAF    2
+#define BT_FIXED   4
 
 typedef struct {
-    uint64_t omap_tree;         /* physical */
-    uint64_t root_oid;          /* virtual */
+    uint64_t omap_tree; /* physical */
+    uint64_t root_oid;  /* virtual */
     uint64_t xid;
     uint32_t incompat;
     bool encrypted;
@@ -34,10 +34,10 @@ typedef struct {
 typedef struct {
     fsc_t c;
     uint32_t bs;
-    uint64_t xid;               /* of the container superblock */
+    uint64_t xid; /* of the container superblock */
     apvol *vols;
     int nvols;
-    uint8_t *blk;               /* scratch for lookups that must not recurse into the same buffer */
+    uint8_t *blk; /* scratch for lookups that must not recurse into the same buffer */
 } apfs;
 
 static bool ap_block(apfs *f, uint64_t blk, uint8_t *buf)
@@ -85,11 +85,15 @@ static bool btn_entry(const btn *n, uint32_t i, const uint8_t **k, uint32_t *kl,
     const uint8_t *toc = n->node + 56 + le16(n->node + 40);
     uint32_t ko, kn, vo, vn;
     if (n->flags & BT_FIXED) {
-        ko = le16(toc + i * 4); vo = le16(toc + i * 4 + 2);
-        kn = fixed_k; vn = fixed_v;
+        ko = le16(toc + i * 4);
+        vo = le16(toc + i * 4 + 2);
+        kn = fixed_k;
+        vn = fixed_v;
     } else {
-        ko = le16(toc + i * 8); kn = le16(toc + i * 8 + 2);
-        vo = le16(toc + i * 8 + 4); vn = le16(toc + i * 8 + 6);
+        ko = le16(toc + i * 8);
+        kn = le16(toc + i * 8 + 2);
+        vo = le16(toc + i * 8 + 4);
+        vn = le16(toc + i * 8 + 6);
     }
     if (n->keys_at + ko + kn > n->bs || vo == 0xFFFF || vo > n->vals_end || n->vals_end - vo + vn > n->bs) return false;
     *k = n->node + n->keys_at + ko;
@@ -191,8 +195,7 @@ static bool fs_walk(apfs *f, const apvol *vol, uint64_t vol_omap_tree, uint64_t 
                 if (i + 1 < n.nkeys) {
                     const uint8_t *k2, *v2;
                     uint32_t kl2, vl2;
-                    if (btn_entry(&n, i + 1, &k2, &kl2, &v2, &vl2, fk, fv) && kl2 >= 8 &&
-                        cmp_prefix(k2, w) < 0)
+                    if (btn_entry(&n, i + 1, &k2, &kl2, &v2, &vl2, fk, fv) && kl2 >= 8 && cmp_prefix(k2, w) < 0)
                         continue;
                 }
                 if (vl < 8) continue;
@@ -225,14 +228,15 @@ typedef struct {
 
 static bool inode_rec(void *ctx, const uint8_t *k, uint32_t kl, const uint8_t *v, uint32_t vl)
 {
-    (void)k; (void)kl;
+    (void)k;
+    (void)kl;
     inode_t *in = ctx;
     if (vl < 92) return true;
     in->found = true;
     in->parent = le64(v);
     in->private_id = le64(v + 8);
     in->mode = le16(v + 80);
-    in->size = le64(v + 84);                                /* uncompressed size, replaced by the dstream below */
+    in->size = le64(v + 84); /* uncompressed size, replaced by the dstream below */
     /* extended fields: the data stream carries the real size */
     if (vl >= 96) {
         uint32_t nx = le16(v + 92), used = le16(v + 94);
@@ -252,7 +256,7 @@ static bool inode_rec(void *ctx, const uint8_t *k, uint32_t kl, const uint8_t *v
 static bool ap_inode(apctx *c, uint64_t id, inode_t *out)
 {
     memset(out, 0, sizeof(*out));
-    want_t w = { id, T_INODE };
+    want_t w = {id, T_INODE};
     ap_walk(c, &w, inode_rec, out);
     return out->found;
 }
@@ -313,20 +317,25 @@ static bool apfs_expand(archive_t *a, int node)
 {
     apfs *f = a->priv;
     tnode *n = &a->tree.n[node];
-    if (node == 0) return true;                                 /* the volumes were added when the archive was opened */
+    if (node == 0) return true; /* the volumes were added when the archive was opened */
     int vi = (int)n->c;
     if (vi < 0 || vi >= f->nvols || f->vols[vi].encrypted) return true;
     apctx c;
     uint64_t t;
     if (!volume_ctx(f, vi, &c, &t)) return false;
-    dirctx d = { a, &c, node, vi, 0 };
-    want_t w = { n->a, T_DREC };
+    dirctx d = {a, &c, node, vi, 0};
+    want_t w = {n->a, T_DREC};
     ap_walk(&c, &w, drec_rec, &d);
     return true;
 }
 
-typedef struct { uint64_t logical, len, phys; } ap_ext_t;
-typedef struct { ap_ext_t *e; uint32_t n, cap; } ap_exts;
+typedef struct {
+    uint64_t logical, len, phys;
+} ap_ext_t;
+typedef struct {
+    ap_ext_t *e;
+    uint32_t n, cap;
+} ap_exts;
 
 static bool extent_rec(void *ctx, const uint8_t *k, uint32_t kl, const uint8_t *v, uint32_t vl)
 {
@@ -339,7 +348,7 @@ static bool extent_rec(void *ctx, const uint8_t *k, uint32_t kl, const uint8_t *
         x->e = ne;
         x->cap = nc;
     }
-    x->e[x->n++] = (ap_ext_t){ le64(k + 8), le64(v) & 0x00FFFFFFFFFFFFFFull, le64(v + 8) };
+    x->e[x->n++] = (ap_ext_t){le64(k + 8), le64(v) & 0x00FFFFFFFFFFFFFFull, le64(v + 8)};
     return true;
 }
 
@@ -352,11 +361,11 @@ static int32_t apfs_read(archive_t *a, const tnode *n, uint64_t off, void *buf, 
     apctx c;
     uint64_t t;
     if (vi < 0 || vi >= f->nvols || !volume_ctx(f, vi, &c, &t)) return -1;
-    ap_exts x = { 0 };
-    want_t w = { n->b, T_EXTENT };
+    ap_exts x = {0};
+    want_t w = {n->b, T_EXTENT};
     ap_walk(&c, &w, extent_rec, &x);
     uint8_t *out = buf;
-    memset(out, 0, len);                                        /* holes and unmapped ranges read as zero */
+    memset(out, 0, len); /* holes and unmapped ranges read as zero */
     for (uint32_t i = 0; i < x.n; i++) {
         uint64_t lo = x.e[i].logical, hi = lo + x.e[i].len;
         if (hi <= off || lo >= off + len || !x.e[i].phys) continue;
@@ -438,7 +447,7 @@ archive_t *arc_apfs_open(const src_t *file, const char *name)
             apvol *v = &f->vols[f->nvols];
             v->xid = le64(vb + 16);
             v->incompat = (uint32_t)le64(vb + 56);
-            v->encrypted = !(le64(vb + 264) & 1);               /* APFS_FS_UNENCRYPTED */
+            v->encrypted = !(le64(vb + 264) & 1); /* APFS_FS_UNENCRYPTED */
             v->root_oid = le64(vb + 136);
             uint64_t vomap = le64(vb + 128);
             if (!ap_block(f, vomap, ob)) continue;

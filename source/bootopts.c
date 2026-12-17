@@ -17,15 +17,18 @@
 #include "bootopts.h"
 #include "vfs.h"
 
-#define SM_TID   0x0000000100000002ull
-#define IOS254   0x00000001000000FEull
+#define SM_TID 0x0000000100000002ull
+#define IOS254 0x00000001000000FEull
 
 static u8 *stored_tmd(u64 tid, u32 *size)
 {
     u32 sz = 0;
     if (ES_GetStoredTMDSize(tid, &sz) < 0 || !sz || sz > MAX_SIGNED_TMD_SIZE) return NULL;
     u8 *b = memalign(32, (sz + 31) & ~31);
-    if (b && ES_GetStoredTMD(tid, (signed_blob *)b, sz) < 0) { free(b); b = NULL; }
+    if (b && ES_GetStoredTMD(tid, (signed_blob *)b, sz) < 0) {
+        free(b);
+        b = NULL;
+    }
     *size = sz;
     return b;
 }
@@ -38,7 +41,7 @@ bool bootmii_ios_present(void)
     if (!t) return false;
     u16 ver = t[0x1DC] << 8 | t[0x1DD];
     free(t);
-    return ver != 0xFF00;                       /* 65280: the stub */
+    return ver != 0xFF00; /* 65280: the stub */
 }
 
 bool priiloader_present(void)
@@ -65,7 +68,8 @@ void priiloader_magic(bool menu)
 {
     volatile u8 *p = (volatile u8 *)0x8132FFFB;
     const char *w = menu ? "Daco" : "Pune";
-    for (int i = 0; i < 4; i++) p[i] = (u8)w[i];
+    for (int i = 0; i < 4; i++)
+        p[i] = (u8)w[i];
     DCFlushRange((void *)((u32)p & ~31), 64);
 }
 

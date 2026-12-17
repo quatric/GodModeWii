@@ -34,8 +34,8 @@ void input_reader_live(bool on);
 
 /* Non-blocking check used by long operations to allow cancelling. */
 bool input_cancel_held(void);
-/* Waits (up to about 3 s) for B to be let go. Call it after a prompt that B answered "No", or the same press still counts as
- * "hold B to stop" and the prompt opens again at once. */
+/* Waits (up to about 3 s) for B to be let go. Call it after a prompt that B answered "No", or the same press still
+ * counts as "hold B to stop" and the prompt opens again at once. */
 void input_wait_cancel_release(void);
 /* The system menu button for the hints: "Start" with only GameCube pads plugged in, "HOME/Start" with others too. */
 const char *input_home_name(void);
@@ -50,9 +50,9 @@ void input_stick_dpad(bool on);
 /* The console's Power / Reset / Eject buttons as a controller (see input.c): mode 0 auto (no controller
  * connected), 1 always, 2 off; saved on the SD card. */
 void input_console_load(void);
-int  input_console_mode(void);
+int input_console_mode(void);
 void input_console_set_mode(int mode);
-bool input_console_nav(void);           /* Power / Reset are for the menus now, not for leaving */
-void input_console_power(void);         /* from the power button callback */
+bool input_console_nav(void);   /* Power / Reset are for the menus now, not for leaving */
+void input_console_power(void); /* from the power button callback */
 
 #endif

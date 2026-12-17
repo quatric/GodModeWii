@@ -53,12 +53,12 @@
 #include "otp.h"
 #include "input.h"
 
-#define TID(hi, lo)   (((u64)(hi) << 32) | (u32)(lo))
-#define TID_HI(t)     ((u32)((t) >> 32))
-#define TID_LO(t)     ((u32)(t))
+#define TID(hi, lo)    (((u64)(hi) << 32) | (u32)(lo))
+#define TID_HI(t)      ((u32)((t) >> 32))
+#define TID_LO(t)      ((u32)(t))
 
-#define CHUNK 0x4000                    /* ES content data block, as in YAWM */
-#define META_MAX (1024 * 1024)
+#define CHUNK          0x4000 /* ES content data block, as in YAWM */
+#define META_MAX       (1024 * 1024)
 
 /* Offsets inside a signed ticket / TMD with an RSA-2048 signature. */
 #define W_TIK_KEY      0x1BF
@@ -79,30 +79,40 @@
 static const char *wad_strerror(int ec)
 {
     switch (ec) {
-    case 0:     return "Success";
-    case -106:  return "Not found";
-    case -996:  return "Read error";
-    case -999:  return "Blocked to protect the console";
-    case -1010: return "Wii system memory full";
-    case -1017: return "Invalid argument";
-    case -1022: return "Content hash mismatch";
-    case -1035: return "Newer version already installed";
-    case -1036: return "Needed IOS missing";
-    case -2011: return "Signature check failed (no trucha patch? launch from the Homebrew Channel)";
-    case ES_EINVAL: return "Invalid WAD";
-    default:    return "Unknown error";
+    case 0:
+        return "Success";
+    case -106:
+        return "Not found";
+    case -996:
+        return "Read error";
+    case -999:
+        return "Blocked to protect the console";
+    case -1010:
+        return "Wii system memory full";
+    case -1017:
+        return "Invalid argument";
+    case -1022:
+        return "Content hash mismatch";
+    case -1035:
+        return "Newer version already installed";
+    case -1036:
+        return "Needed IOS missing";
+    case -2011:
+        return "Signature check failed (no trucha patch? launch from the Homebrew Channel)";
+    case ES_EINVAL:
+        return "Invalid WAD";
+    default:
+        return "Unknown error";
     }
 }
 
 static bool read_at(vfs_file *f, u64 off, void *buf, u32 len)
 {
-    if (!vfs_seek(f, off))
-        return false;
+    if (!vfs_seek(f, off)) return false;
     u8 *p = buf;
     while (len) {
         s32 r = vfs_read(f, p, len);
-        if (r <= 0)
-            return false;
+        if (r <= 0) return false;
         p += r;
         len -= r;
     }
@@ -111,8 +121,7 @@ static bool read_at(vfs_file *f, u64 off, void *buf, u32 len)
 
 static void *read_blob(vfs_file *f, u64 off, u32 len)
 {
-    if (!len || len > META_MAX)
-        return NULL;
+    if (!len || len > META_MAX) return NULL;
     void *b = memalign(32, (len + 31) & ~31u);
     if (b && !read_at(f, off, b, len)) {
         free(b);
@@ -121,14 +130,16 @@ static void *read_blob(vfs_file *f, u64 off, u32 len)
     return b;
 }
 
-static u32 round64(u32 v) { return (v + 63) & ~63u; }
+static u32 round64(u32 v)
+{
+    return (v + 63) & ~63u;
+}
 
 /* Signed TMD of an installed title, or NULL. */
 static u8 *stored_tmd(u64 tid, u32 *len)
 {
     u32 sz = 0;
-    if (ES_GetStoredTMDSize(tid, &sz) < 0 || !sz || sz > META_MAX)
-        return NULL;
+    if (ES_GetStoredTMDSize(tid, &sz) < 0 || !sz || sz > META_MAX) return NULL;
     u8 *t = memalign(32, (sz + 31) & ~31u);
     if (t && ES_GetStoredTMD(tid, (signed_blob *)t, sz) < 0) {
         free(t);
@@ -149,8 +160,7 @@ static u64 title_ios(u64 tid)
 {
     u32 len;
     u8 *t = stored_tmd(tid, &len);
-    if (!t)
-        return 0;
+    if (!t) return 0;
     u64 ios = be64(t + W_TMD_SYSVER);
     free(t);
     return ios;
@@ -159,9 +169,8 @@ static u64 title_ios(u64 tid)
 static bool tmd_is_stub_ios(const u8 *tmd)
 {
     const u8 *c = tmd + W_TMD_CONTENTS;
-    return be64(tmd + W_TMD_SYSVER) >> 32 == 0 && be16(tmd + W_TMD_NCONT) == 3 &&
-           be16(c + 0x06) == 0x0001 && be16(c + 0x24 + 0x06) == 0x8001 &&
-           be16(c + 0x48 + 0x06) == 0x8001;
+    return be64(tmd + W_TMD_SYSVER) >> 32 == 0 && be16(tmd + W_TMD_NCONT) == 3 && be16(c + 0x06) == 0x0001 &&
+           be16(c + 0x24 + 0x06) == 0x8001 && be16(c + 0x48 + 0x06) == 0x8001;
 }
 
 /* YAWM's stub detection for an installed IOS. */
@@ -169,12 +178,10 @@ bool ios_is_stub(u8 ios)
 {
     u32 boot2 = 0;
     ES_GetBoot2Version(&boot2);
-    if (boot2 >= 5 && (ios == 202 || ios == 222 || ios == 223 || ios == 224))
-        return true;
+    if (boot2 >= 5 && (ios == 202 || ios == 222 || ios == 223 || ios == 224)) return true;
     u32 len;
     u8 *t = stored_tmd(TID(1, ios), &len);
-    if (!t)
-        return true;                    /* missing counts as unusable */
+    if (!t) return true; /* missing counts as unusable */
     u8 low = (u8)be16(t + W_TMD_VERSION);
     bool stub = false;
     if (boot2 >= 5 && (ios == 249 || ios == 250) && low < 18)
@@ -195,9 +202,8 @@ static bool has_korean_key(void)
         free(ee);
         return false;
     }
-    u8 data[16] = { 0x56, 0x52, 0x6f, 0x63, 0xa1, 0x2c, 0xd1, 0x32,
-                    0x07, 0x99, 0x82, 0x3b, 0x1b, 0x08, 0x17, 0xd0 };
-    u8 iv[16] = { 0 };
+    u8 data[16] = {0x56, 0x52, 0x6f, 0x63, 0xa1, 0x2c, 0xd1, 0x32, 0x07, 0x99, 0x82, 0x3b, 0x1b, 0x08, 0x17, 0xd0};
+    u8 iv[16] = {0};
     aes128_t c;
     aes128_init_dec(&c, ee + 0x74);
     aes128_cbc_decrypt(&c, iv, data, data, 16);
@@ -219,8 +225,7 @@ static bool fakesign_ticket(u8 *tik)
         sha1_init(&s);
         sha1_update(&s, tik + W_TIK_BODY, W_TIK_BODY_LEN);
         sha1_final(&s, h);
-        if (!h[0])
-            return true;
+        if (!h[0]) return true;
     }
     return false;
 }
@@ -237,8 +242,7 @@ static bool fakesign_tmd(u8 *tmd, u32 len)
         tmd[W_TMD_CONTENTS - 1] = (u8)fill;
         u8 h[20];
         sha1_digest(tmd + 0x140, body - 0x140, h);
-        if (!h[0])
-            return true;
+        if (!h[0]) return true;
     }
     return false;
 }
@@ -278,7 +282,8 @@ static bool dev_to_retail(u8 **certs, u32 *certs_len, u8 *tik, u8 *tmd, u32 tmd_
     aes128_cbc_decrypt(&c, iv, tik + W_TIK_KEY, key, 16);
     memset(iv, 0, 16);
     memcpy(iv, tik + W_TIK_TID, 8);
-    for (int i = 0; i < 16; i++) key[i] ^= iv[i];        /* CBC encrypt of one block */
+    for (int i = 0; i < 16; i++)
+        key[i] ^= iv[i]; /* CBC encrypt of one block */
     aes128_ecb_encrypt(wk, key, tik + W_TIK_KEY);
     memset(&c, 0, sizeof(c));
     memset(key, 0, 16);
@@ -300,8 +305,7 @@ static bool dev_to_retail(u8 **certs, u32 *certs_len, u8 *tik, u8 *tmd, u32 tmd_
 static bool fix_ticket(u8 *tik)
 {
     u8 idx = tik[W_TIK_CKIDX];
-    if (idx <= 1)
-        return false;
+    if (idx <= 1) return false;
     bool vwii = idx == 2;
     tik[W_TIK_CKIDX] = 0;
     if (vwii) {
@@ -312,7 +316,7 @@ static bool fix_ticket(u8 *tik)
             aes128_t c;
             aes128_init_dec(&c, vk);
             aes128_cbc_decrypt(&c, iv, tik + W_TIK_KEY, key, 16);
-            for (int i = 0; i < 16; i++)            /* CBC encrypt of a single block */
+            for (int i = 0; i < 16; i++) /* CBC encrypt of a single block */
                 key[i] ^= iv[i];
             aes128_ecb_encrypt(wk, key, tik + W_TIK_KEY);
             memset(&c, 0, sizeof(c));
@@ -331,8 +335,7 @@ static bool cios_base60(vfs_file *f, const u8 *tik, const u8 *tmd, u64 data_off)
 {
     u8 ck[16], tk[16], iv[16];
     int idx = tik[W_TIK_CKIDX];
-    if (!arc_common_key(idx, ck))
-        return false;
+    if (!arc_common_key(idx, ck)) return false;
     memset(iv, 0, 16);
     memcpy(iv, tik + W_TIK_TID, 8);
     aes128_t c;
@@ -366,12 +369,10 @@ u8 *load_content_map(u32 *count)
 {
     *count = 0;
     s32 fd = ISFS_Open("/shared1/content.map", ISFS_OPEN_READ);
-    if (fd < 0)
-        return NULL;
+    if (fd < 0) return NULL;
     static fstats st ATTRIBUTE_ALIGN(32);
     u8 *buf = NULL;
-    if (ISFS_GetFileStats(fd, &st) >= 0 && st.file_length && st.file_length % 28 == 0 &&
-        st.file_length < META_MAX) {
+    if (ISFS_GetFileStats(fd, &st) >= 0 && st.file_length && st.file_length % 28 == 0 && st.file_length < META_MAX) {
         buf = memalign(32, (st.file_length + 31) & ~31u);
         if (buf && ISFS_Read(fd, buf, st.file_length) != (s32)st.file_length) {
             free(buf);
@@ -385,11 +386,9 @@ u8 *load_content_map(u32 *count)
 
 static bool shared_present(const u8 *rec, const u8 *map, u32 count)
 {
-    if (!map || !(be16(rec + 6) & 0x8000))
-        return false;
+    if (!map || !(be16(rec + 6) & 0x8000)) return false;
     for (u32 i = 0; i < count; i++)
-        if (!memcmp(map + i * 28 + 8, rec + 0x10, 20))
-            return true;
+        if (!memcmp(map + i * 28 + 8, rec + 0x10, 20)) return true;
     return false;
 }
 
@@ -415,11 +414,9 @@ static bool mkdirs(const char *dir)
 
 static int backup_device(void)
 {
-    if (g_devs[DEV_SD].mounted && !vfs_is_readonly("sd:/"))
-        return DEV_SD;
+    if (g_devs[DEV_SD].mounted && !vfs_is_readonly("sd:/")) return DEV_SD;
     for (int d = DEV_USB0; d <= DEV_USB7; d++)
-        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root))
-            return d;
+        if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) return d;
     return -1;
 }
 
@@ -431,26 +428,20 @@ int wad_backup_save(u64 tid, char *where, size_t wsz, u32 *files_before)
     snprintf(data, sizeof(data), "nand:/title/%08x/%08x/data", TID_HI(tid), TID_LO(tid));
     *files_before = 0;
     bool is_dir;
-    if (!vfs_stat(data, &is_dir, NULL) || !is_dir)
-        return 0;
+    if (!vfs_stat(data, &is_dir, NULL) || !is_dir) return 0;
     u64 bytes;
     count_tree(data, files_before, &bytes);
-    if (!*files_before)
-        return 0;
+    if (!*files_before) return 0;
 
     int dev = backup_device();
-    if (dev < 0)
-        return -1;
+    if (dev < 0) return -1;
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
-    snprintf(where, wsz, "%sGodModeWii/save-backups/%08x-%08x-%04d%02d%02d-%02d%02d%02d",
-             g_devs[dev].root, TID_HI(tid), TID_LO(tid), tm->tm_year + 1900, tm->tm_mon + 1,
-             tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
-    if (!mkdirs(where))
-        return -1;
+    snprintf(where, wsz, "%sGodModeWii/save-backups/%08x-%08x-%04d%02d%02d-%02d%02d%02d", g_devs[dev].root, TID_HI(tid),
+             TID_LO(tid), tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    if (!mkdirs(where)) return -1;
     char *src = data;
-    if (!ops_paste(&src, 1, false, where))
-        return -1;
+    if (!ops_paste(&src, 1, false, where)) return -1;
     char copy[VFS_PATH_MAX];
     snprintf(copy, sizeof(copy), "%s/data", where);
     u32 got;
@@ -515,11 +506,9 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
 
     hb = read_blob(&f, 0, 0x20);
     if (!hb) goto out;
-    wadhdr h = { be32(hb),        be32(hb + 8),    be32(hb + 0xC),
-                 be32(hb + 0x10), be32(hb + 0x14), be32(hb + 0x18) };
+    wadhdr h = {be32(hb), be32(hb + 8), be32(hb + 0xC), be32(hb + 0x10), be32(hb + 0x14), be32(hb + 0x18)};
     if (h.hdr_len != 0x20 || be16(hb + 4) != 0x4973 || be16(hb + 6) != 0) {
-        snprintf(msg, msz,
-                 "This isn't an installable WAD (only \"Is\" type WADs are; boot2 \"ib\" WADs are not).");
+        snprintf(msg, msz, "This isn't an installable WAD (only \"Is\" type WADs are; boot2 \"ib\" WADs are not).");
         ret = ES_EINVAL;
         goto out;
     }
@@ -537,8 +526,8 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
     off += round64(h.tmd_len);
 
     u64 data_off = off;
-    if (!certs || !tik || !tmd || (h.crl_len && !crl) || h.tik_len < 0x2A4 ||
-        h.tmd_len < W_TMD_CONTENTS || be32(tik) != 0x00010001 || be32(tmd) != 0x00010001) {
+    if (!certs || !tik || !tmd || (h.crl_len && !crl) || h.tik_len < 0x2A4 || h.tmd_len < W_TMD_CONTENTS ||
+        be32(tik) != 0x00010001 || be32(tmd) != 0x00010001) {
         snprintf(msg, msz, "The WAD is damaged or uses an unsupported signature type.");
         ret = ES_EINVAL;
         goto out;
@@ -582,7 +571,8 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
 
     if (arc_key_is_dev(tik + 0x140)) {
         if (!dev_to_retail(&certs, &h.certs_len, tik, tmd, h.tmd_len)) {
-            snprintf(msg, msz, "This WAD is for development consoles (RVT), and this Wii's certificates "
+            snprintf(msg, msz,
+                     "This WAD is for development consoles (RVT), and this Wii's certificates "
                      "(/sys/cert.sys) couldn't be read to convert it.");
             ret = -999;
             goto out;
@@ -600,12 +590,11 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
     /* SD card DLC: the songs are <index>.bin files on the card, but the game finds them through the title
      * on the NAND, which ES only keeps with its content 0: that one goes on the NAND, the rest stay off. */
     bool dlc_sd = sd_mode && TID_HI(tid) == 0x00010005;
-    if (sysver >> 32 == 0) {                                /* an IOS */
+    if (sysver >> 32 == 0) { /* an IOS */
         if (vwii_title != g_is_vwii) {
             snprintf(msg, msz,
-                     g_is_vwii ?
-                         "This is a Wii IOS. Installing it on vWii could brick the console." :
-                         "This is a vWii IOS. Installing it on a Wii could brick the console.");
+                     g_is_vwii ? "This is a Wii IOS. Installing it on vWii could brick the console."
+                               : "This is a vWii IOS. Installing it on a Wii could brick the console.");
             ret = -999;
             goto out;
         }
@@ -617,8 +606,8 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
                 ret = -999;
                 goto out;
             }
-            if (!g_is_vwii && (tid == TID(1, 70) || tid == TID(1, 80)) &&
-                !cios_base60(&f, tik, tmd, data_off) && has_korean_key()) {
+            if (!g_is_vwii && (tid == TID(1, 70) || tid == TID(1, 80)) && !cios_base60(&f, tik, tmd, data_off) &&
+                has_korean_key()) {
                 snprintf(
                     msg, msz,
                     "Installing this Wii Menu IOS will brick a Wii with the Korean key. Remove it with KoreanKii first.");
@@ -627,19 +616,17 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
             }
         }
 
-        static const u32 eula_rgn[2] = { 0x48414B00, 0x48414C00 };
-        static const char regions[4] = { 'E', 'P', 'J', 'K' };
+        static const u32 eula_rgn[2] = {0x48414B00, 0x48414C00};
+        static const char regions[4] = {'E', 'P', 'J', 'K'};
         for (int k = 0; k < 2; k++)
             for (int r = 0; r < 4; r++)
-                if (tid == title_ios(TID(0x10008, eula_rgn[k] | (u8)regions[r])) &&
-                    tmd_is_stub_ios(tmd)) {
-                    snprintf(msg, msz, "This would stub the IOS the %s needs.",
-                             k ? "region select" : "EULA");
+                if (tid == title_ios(TID(0x10008, eula_rgn[k] | (u8)regions[r])) && tmd_is_stub_ios(tmd)) {
+                    snprintf(msg, msz, "This would stub the IOS the %s needs.", k ? "region select" : "EULA");
                     ret = -999;
                     goto out;
                 }
 
-        static const u32 hbc[5] = { 0x48415858, 0x4A4F4449, 0xAF1BF516, 0x4C554C5A, 0x4F484243 };
+        static const u32 hbc[5] = {0x48415858, 0x4A4F4449, 0xAF1BF516, 0x4C554C5A, 0x4F484243};
         for (int k = 0; k < 5; k++)
             if (tid == title_ios(TID(0x10001, hbc[k])) && tmd_is_stub_ios(tmd)) {
                 snprintf(msg, msz, "This would stub the Homebrew Channel's IOS.");
@@ -647,8 +634,7 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
                 goto out;
             }
     } else if (TID_HI(sysver) == 1 && TID_LO(sysver) < 256 && ios_is_stub((u8)TID_LO(sysver))) {
-        snprintf(msg, msz,
-                 "This title needs IOS%u, which is a stub or missing. Install IOS%u first.",
+        snprintf(msg, msz, "This title needs IOS%u, which is a stub or missing. Install IOS%u first.",
                  (unsigned)TID_LO(sysver), (unsigned)TID_LO(sysver));
         ret = -1036;
         goto out;
@@ -661,9 +647,9 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
             ret = -996;
             goto out;
         }
-        src_t s = { vsrc_read, vsrc_close, &f, f.size };
-        w2b_io_t lio = { .ctx = (void *)name, .progress = scan_progress };
-        w2b_result_t lr = { 0 };
+        src_t s = {vsrc_read, vsrc_close, &f, f.size};
+        w2b_io_t lio = {.ctx = (void *)name, .progress = scan_progress};
+        w2b_result_t lr = {0};
         progress(name, "Looking for the contents...", 0, 1);
         if (w2b_layout(&s, lay, &lio, &lr) < 0 || lay->ncont != ncont) {
             if (!strcmp(lr.err, "Canceled")) {
@@ -683,11 +669,11 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
         u8 *map0 = load_content_map(&map_n0);
         for (int i = 0; i < ncont; i++) {
             const u8 *rec = tmd + W_TMD_CONTENTS + i * 0x24;
-            if (lay->off[i] != W2B_ABSENT || (be16(rec + 6) & 0x4000) || shared_present(rec, map0, map_n0))
-                continue;
+            if (lay->off[i] != W2B_ABSENT || (be16(rec + 6) & 0x4000) || shared_present(rec, map0, map_n0)) continue;
             snprintf(msg, msz,
                      "This WAD doesn't hold content %08x (index %u), which the title needs. Only DLC contents can "
-                     "be left out of a WAD.", (unsigned)be32(rec), (unsigned)be16(rec + 4));
+                     "be left out of a WAD.",
+                     (unsigned)be32(rec), (unsigned)be16(rec + 4));
             free(map0);
             ret = ES_EINVAL;
             goto out;
@@ -729,8 +715,7 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
             total += round64((u32)be64(tmd + W_TMD_CONTENTS + i * 0x24 + 8));
 
     progress(name, "Installing ticket...", 0, total);
-    ret = ES_AddTicket((signed_blob *)tik, h.tik_len, (signed_blob *)certs, h.certs_len,
-                       (signed_blob *)crl, h.crl_len);
+    ret = ES_AddTicket((signed_blob *)tik, h.tik_len, (signed_blob *)certs, h.certs_len, (signed_blob *)crl, h.crl_len);
     if (ret < 0) goto out;
     if (sd_mode && !dlc_sd) {
         /* the TMD, with no contents: a title on the SD card. A title already on the NAND keeps
@@ -755,8 +740,8 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
         goto out;
     }
     progress(name, "Installing title...", 0, total);
-    ret = ES_AddTitleStart((signed_blob *)tmd, h.tmd_len, (signed_blob *)certs, h.certs_len,
-                           (signed_blob *)crl, h.crl_len);
+    ret = ES_AddTitleStart((signed_blob *)tmd, h.tmd_len, (signed_blob *)certs, h.certs_len, (signed_blob *)crl,
+                           h.crl_len);
     if (ret < 0) goto out;
     started = true;
 
@@ -778,9 +763,9 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
             goto out;
         }
         u32 len = round64((u32)raw_sz);
-        if (lay->off[i] == W2B_ABSENT)               /* left out of this WAD */
+        if (lay->off[i] == W2B_ABSENT) /* left out of this WAD */
             continue;
-        if (dlc_sd && be16(rec + 4) != 0)            /* on the SD card instead */
+        if (dlc_sd && be16(rec + 4) != 0) /* on the SD card instead */
             continue;
         u64 pos = lay->off[i];
         if (shared_present(rec, map, map_n)) {
@@ -789,8 +774,7 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
         }
 
         char what[64];
-        snprintf(what, sizeof(what), "Installing content %d of %d (%08x)...", i + 1, ncont,
-                 (unsigned)cid);
+        snprintf(what, sizeof(what), "Installing content %d of %d (%08x)...", i + 1, ncont, (unsigned)cid);
         progress(name, what, done, total);
         s32 cfd = ES_AddContentStart(tid, cid);
         if (cfd < 0) {
@@ -812,8 +796,7 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
             idx += n;
             pos += n;
             done += n;
-            if ((idx & 0x3FFFF) == 0)
-                progress(name, what, done, total);
+            if ((idx & 0x3FFFF) == 0) progress(name, what, done, total);
         }
         ret = ES_AddContentFinish(cfd);
         if (ret < 0) goto out;
@@ -833,27 +816,25 @@ static int install_one(const char *path, char *msg, size_t msz, char *note, size
         snprintf(data, sizeof(data), "nand:/title/%08x/%08x/data", TID_HI(tid), TID_LO(tid));
         count_tree(data, &after, &bytes);
         if (after != files_before)
-            snprintf(note, nsz, "Warning: the save data had %u file(s) before and %u now.%s%s",
-                     (unsigned)files_before, (unsigned)after, backup[0] ? " The backup is in " : "",
-                     backup);
+            snprintf(note, nsz, "Warning: the save data had %u file(s) before and %u now.%s%s", (unsigned)files_before,
+                     (unsigned)after, backup[0] ? " The backup is in " : "", backup);
         else if (backup[0])
-            snprintf(note, nsz, "Save data kept (%u file(s)). A backup is in %s",
-                     (unsigned)files_before, backup);
+            snprintf(note, nsz, "Save data kept (%u file(s)). A backup is in %s", (unsigned)files_before, backup);
     }
     if (dlc_sd)
         snprintf(msg, msz, "Ticket, TMD and content 0 put on the NAND (%08x-%08x v%u); the songs are on the SD card.",
                  TID_HI(tid), TID_LO(tid), (unsigned)version);
     else if (lay->present < ncont)
-        snprintf(msg, msz, "Installed %08x-%08x v%u: the %u of its %d contents in this WAD (DLC contents already on "
-                 "the NAND are kept).", TID_HI(tid), TID_LO(tid), (unsigned)version, (unsigned)lay->present, ncont);
+        snprintf(msg, msz,
+                 "Installed %08x-%08x v%u: the %u of its %d contents in this WAD (DLC contents already on "
+                 "the NAND are kept).",
+                 TID_HI(tid), TID_LO(tid), (unsigned)version, (unsigned)lay->present, ncont);
     else
         snprintf(msg, msz, "Installed %08x-%08x v%u.", TID_HI(tid), TID_LO(tid), (unsigned)version);
 
 out:
-    if (started)
-        ES_AddTitleCancel();
-    if (ret < 0 && !msg[0])
-        snprintf(msg, msz, "%s (%d).", wad_strerror(ret), ret);
+    if (started) ES_AddTitleCancel();
+    if (ret < 0 && !msg[0]) snprintf(msg, msz, "%s (%d).", wad_strerror(ret), ret);
     free(hb);
     free(certs);
     free(crl);
@@ -869,7 +850,10 @@ out:
 /* "Delete WADs after installing" (the 2 menu): on while this file exists, like the other settings. */
 #define DELWAD_FLAG GMW_DIR "/delete_wads"
 
-bool wad_delete_after(void) { return access(DELWAD_FLAG, F_OK) == 0; }
+bool wad_delete_after(void)
+{
+    return access(DELWAD_FLAG, F_OK) == 0;
+}
 
 void wad_set_delete_after(bool on)
 {
@@ -893,8 +877,7 @@ int wad_install_paths(char **paths, int n)
 {
     int wads = 0;
     for (int i = 0; i < n; i++)
-        if (ftype_detect(paths[i]) == FT_WAD)
-            wads++;
+        if (ftype_detect(paths[i]) == FT_WAD) wads++;
     if (!wads) {
         ui_message("INSTALL WAD", C_YELLOW, "Select one or more .wad files to install.");
         return 0;
@@ -914,18 +897,15 @@ int wad_install_paths(char **paths, int n)
                  "a title is already installed. Don't turn the console off while installing.",
                  wads);
     }
-    if (!ui_confirm("INSTALL WAD", C_YELLOW, q))
-        return 0;
-    if (!risk_ensure_unlocked())
-        return 0;
+    if (!ui_confirm("INSTALL WAD", C_YELLOW, q)) return 0;
+    if (!risk_ensure_unlocked()) return 0;
 
     int ok = 0, done = 0;
     bool backed_up = false, warned = false;
     char report[1200] = "";
     size_t rl = 0;
     for (int i = 0; i < n; i++) {
-        if (ftype_detect(paths[i]) != FT_WAD)
-            continue;
+        if (ftype_detect(paths[i]) != FT_WAD) continue;
         char msg[200], note[300];
         int r = install_one(paths[i], msg, sizeof(msg), note, sizeof(note), false);
         done++;
@@ -937,8 +917,7 @@ int wad_install_paths(char **paths, int n)
         if (note[0] == 'W') warned = true;
         if (wads == 1) {
             char text[600];
-            snprintf(text, sizeof(text), "%s\n\n%s%s%s", vfs_basename(paths[i]), msg,
-                     note[0] ? "\n\n" : "", note);
+            snprintf(text, sizeof(text), "%s\n\n%s%s%s", vfs_basename(paths[i]), msg, note[0] ? "\n\n" : "", note);
             if (r == 0 && note[0] == 'S') {
                 /* installed, and only a save backup to report: no A press needed */
                 ui_splash(text);
@@ -949,9 +928,8 @@ int wad_install_paths(char **paths, int n)
             return ok;
         }
         if (rl < sizeof(report) - 1)
-            rl += snprintf(report + rl, sizeof(report) - rl, "%s %s: %s%s%s\n",
-                           r == 0 ? "OK  " : "FAIL", vfs_basename(paths[i]), msg,
-                           note[0] == 'W' ? " " : "", note[0] == 'W' ? note : "");
+            rl += snprintf(report + rl, sizeof(report) - rl, "%s %s: %s%s%s\n", r == 0 ? "OK  " : "FAIL",
+                           vfs_basename(paths[i]), msg, note[0] == 'W' ? " " : "", note[0] == 'W' ? note : "");
         if (rl >= sizeof(report)) rl = sizeof(report) - 1;
     }
     char title[48];
@@ -972,8 +950,7 @@ int wad_install_one(const char *path, char *msg, size_t msz)
     }
     char note[300] = "";
     int r = install_one(path, msg, msz, note, sizeof(note), false);
-    if (note[0])
-        snprintf(msg + strlen(msg), msz - strlen(msg), "\n\n%s", note);
+    if (note[0]) snprintf(msg + strlen(msg), msz - strlen(msg), "\n\n%s", note);
     return r;
 }
 
@@ -1023,9 +1000,16 @@ static int32_t vsrc_read(void *ctx, uint64_t off, void *buf, uint32_t len)
     return (int32_t)done;
 }
 
-static void vsrc_close(void *ctx) { (void)ctx; }
+static void vsrc_close(void *ctx)
+{
+    (void)ctx;
+}
 
-static bool vio_mkdirs(void *ctx, const char *dir) { (void)ctx; return mkdirs(dir); }
+static bool vio_mkdirs(void *ctx, const char *dir)
+{
+    (void)ctx;
+    return mkdirs(dir);
+}
 
 static void *vio_open(void *ctx, const char *path)
 {
@@ -1061,7 +1045,11 @@ static bool vio_close(void *ctx, void *fh)
     return ok;
 }
 
-static void vio_remove(void *ctx, const char *path) { (void)ctx; vfs_remove(path, false); }
+static void vio_remove(void *ctx, const char *path)
+{
+    (void)ctx;
+    vfs_remove(path, false);
+}
 
 static bool vio_progress(void *ctx, const char *what, uint64_t done, uint64_t total)
 {
@@ -1080,14 +1068,14 @@ static bool vio_progress(void *ctx, const char *what, uint64_t done, uint64_t to
 int wad_install_sd(char **paths, int n)
 {
     int wads = 0, dlcs = 0;
-    const char *one = NULL;             /* the first WAD: not always paths[0] */
+    const char *one = NULL; /* the first WAD: not always paths[0] */
     for (int i = 0; i < n; i++)
         if (ftype_detect(paths[i]) == FT_WAD) {
             wads++;
             if (!one) one = paths[i];
             vfs_file f;
             if (vfs_open_read(&f, paths[i])) {
-                src_t s = { vsrc_read, vsrc_close, &f, f.size };
+                src_t s = {vsrc_read, vsrc_close, &f, f.size};
                 uint64_t tid;
                 if (w2b_peek(&s, &tid) && (tid >> 32) == 0x00010005) dlcs++;
                 vfs_close(&f);
@@ -1133,10 +1121,10 @@ int wad_install_sd(char **paths, int n)
         memset(&keys, 0, sizeof(keys));
         return 0;
     }
-    w2b_opts_t opt = { false, 0 };
+    w2b_opts_t opt = {false, 0};
     if (dlcs) {
-        const char *items[] = { "This console's key (newer games, or any game through a cIOS)",
-                                "Null key (older games through the Disc Channel, like Rock Band 2)" };
+        const char *items[] = {"This console's key (newer games, or any game through a cIOS)",
+                               "Null key (older games through the Disc Channel, like Rock Band 2)"};
         int r = ui_menu("ENCRYPT THE DLC WITH", items, NULL, 2, 0);
         if (r < 0) {
             memset(&keys, 0, sizeof(keys));
@@ -1157,8 +1145,8 @@ int wad_install_sd(char **paths, int n)
         int rc = -1, r2 = -1;
         vfs_file f;
         if (vfs_open_read(&f, paths[i])) {
-            src_t s = { vsrc_read, vsrc_close, &f, f.size };
-            w2b_io_t io = { (void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, vio_progress };
+            src_t s = {vsrc_read, vsrc_close, &f, f.size};
+            w2b_io_t io = {(void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, vio_progress};
             progress(name, "Converting for the SD card...", 0, 1);
             rc = w2b_convert(&s, vfs_dev_root(DEV_SD), &keys, &opt, &io, &res);
             vfs_close(&f);
@@ -1178,15 +1166,20 @@ int wad_install_sd(char **paths, int n)
                 ok++;
                 drop_wad(paths[i]);
             }
-            snprintf(line, sizeof(line), "%s: %s %s. %s", name, res.dlc ? "DLC written to" : "Written to",
-                     res.path, msg);
+            snprintf(line, sizeof(line), "%s: %s %s. %s", name, res.dlc ? "DLC written to" : "Written to", res.path,
+                     msg);
         }
         if (wads == 1) {
             memset(&keys, 0, sizeof(keys));
             vfs_update_space(DEV_SD);
             /* on the card but its ticket isn't on the NAND: not a plain success */
-            ui_message(rc ? "INSTALL TO SD FAILED" : r2 ? "ON THE SD CARD, TICKET NOT INSTALLED" : "INSTALLED TO SD",
-                       rc ? C_RED : r2 ? C_YELLOW : C_GREEN, line);
+            ui_message(rc   ? "INSTALL TO SD FAILED"
+                       : r2 ? "ON THE SD CARD, TICKET NOT INSTALLED"
+                            : "INSTALLED TO SD",
+                       rc   ? C_RED
+                       : r2 ? C_YELLOW
+                            : C_GREEN,
+                       line);
             return ok;
         }
         if (rl < sizeof(report) - 1)
@@ -1219,10 +1212,10 @@ int wad_sd_convert(const char *wadpath, char *cbin, size_t cn, char *bogus, size
         snprintf(err, en, "Can't open %s.", vfs_basename(wadpath));
         return -1;
     }
-    src_t s = { vsrc_read, vsrc_close, &f, f.size };
+    src_t s = {vsrc_read, vsrc_close, &f, f.size};
     const char *name = vfs_basename(wadpath);
-    w2b_io_t io = { (void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, vio_progress };
-    w2b_opts_t opt = { false, 0 };
+    w2b_io_t io = {(void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, vio_progress};
+    w2b_opts_t opt = {false, 0};
     w2b_result_t res;
     progress(name, "Converting for the SD card...", 0, 1);
     int rc = w2b_convert(&s, vfs_dev_root(DEV_SD), &keys, &opt, &io, &res);
@@ -1253,7 +1246,7 @@ bool wad_is_dlc(const char *path)
     uint64_t tid = 0;
     bool ok = false;
     if (ftype_detect(path) == FT_WAD && vfs_open_read(&f, path)) {
-        src_t s = { vsrc_read, vsrc_close, &f, f.size };
+        src_t s = {vsrc_read, vsrc_close, &f, f.size};
         ok = w2b_peek(&s, &tid) && (tid >> 32) == 0x00010005;
         vfs_close(&f);
     }
@@ -1312,12 +1305,12 @@ int wad_split_paths(char **paths, int n)
         vfs_file f;
         if (vfs_open_read(&f, paths[i])) {
             vfs_unbuffered(&f);
-            src_t s = { vsrc_read, vsrc_close, &f, f.size };
+            src_t s = {vsrc_read, vsrc_close, &f, f.size};
             uint64_t tid = 0;
             w2b_peek(&s, &tid);
             char base[24];
             snprintf(base, sizeof(base), "%016llx", (unsigned long long)tid);
-            w2b_io_t io = { (void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, split_progress };
+            w2b_io_t io = {(void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, split_progress};
             progress(name, "Looking for the contents...", 0, 1);
             made = w2b_split(&s, dir, base, 1, &io, &res);
             vfs_close(&f);
@@ -1356,11 +1349,13 @@ static bool emu_load(const char *path, u8 **out, u32 *len, u32 extra)
     *out = NULL;
     *len = 0;
     vfs_file f;
-    if (!vfs_open_read(&f, path)) return true;                  /* not there yet: empty */
+    if (!vfs_open_read(&f, path)) return true; /* not there yet: empty */
     bool ok = f.size < META_MAX * 8;
     u8 *b = ok ? memalign(32, (size_t)((f.size + extra + 31) & ~31ull)) : NULL;
-    if (b && f.size) ok = read_at(&f, 0, b, (u32)f.size);
-    else ok = b != NULL;
+    if (b && f.size)
+        ok = read_at(&f, 0, b, (u32)f.size);
+    else
+        ok = b != NULL;
     u32 n = (u32)f.size;
     vfs_close(&f);
     if (!ok) {
@@ -1406,9 +1401,8 @@ static bool emu_uid(const char *root, u64 tid)
     if (!b && !(b = memalign(32, 32))) return false;
     u32 uid = 0x1000 + len / 12;
     memset(b + len, 0, 12);
-    b[len] = (u8)(tid >> 56), b[len + 1] = (u8)(tid >> 48), b[len + 2] = (u8)(tid >> 40),
-    b[len + 3] = (u8)(tid >> 32), b[len + 4] = (u8)(tid >> 24), b[len + 5] = (u8)(tid >> 16),
-    b[len + 6] = (u8)(tid >> 8), b[len + 7] = (u8)tid;
+    b[len] = (u8)(tid >> 56), b[len + 1] = (u8)(tid >> 48), b[len + 2] = (u8)(tid >> 40), b[len + 3] = (u8)(tid >> 32),
+    b[len + 4] = (u8)(tid >> 24), b[len + 5] = (u8)(tid >> 16), b[len + 6] = (u8)(tid >> 8), b[len + 7] = (u8)tid;
     b[len + 10] = (u8)(uid >> 8);
     b[len + 11] = (u8)uid;
     bool ok = emu_save(path, b, len + 12);
@@ -1435,7 +1429,7 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
 
     hb = read_blob(&f, 0, 0x20);
     if (!hb) goto out;
-    wadhdr h = { be32(hb), be32(hb + 8), be32(hb + 0xC), be32(hb + 0x10), be32(hb + 0x14), be32(hb + 0x18) };
+    wadhdr h = {be32(hb), be32(hb + 8), be32(hb + 0xC), be32(hb + 0x10), be32(hb + 0x14), be32(hb + 0x18)};
     if (h.hdr_len != 0x20 || be16(hb + 4) != 0x4973 || be16(hb + 6) != 0) {
         snprintf(msg, msz, "This isn't an installable WAD (only \"Is\" type WADs are).");
         goto out;
@@ -1490,9 +1484,9 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
     lay = malloc(sizeof(*lay));
     if (!lay) goto out;
     {
-        src_t s = { vsrc_read, vsrc_close, &f, f.size };
-        w2b_io_t lio = { .ctx = (void *)name, .progress = scan_progress };
-        w2b_result_t lr = { 0 };
+        src_t s = {vsrc_read, vsrc_close, &f, f.size};
+        w2b_io_t lio = {.ctx = (void *)name, .progress = scan_progress};
+        w2b_result_t lr = {0};
         progress(name, "Looking for the contents...", 0, 1);
         if (w2b_layout(&s, lay, &lio, &lr) < 0 || lay->ncont != ncont) {
             if (!strcmp(lr.err, "Canceled")) {
@@ -1511,8 +1505,10 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
     for (int i = 0; i < ncont; i++) {
         const u8 *rec = tmd + W_TMD_CONTENTS + i * 0x24;
         if (lay->off[i] == W2B_ABSENT && !(be16(rec + 6) & 0x4000)) {
-            snprintf(msg, msz, "This WAD doesn't hold content %08x, which the title needs. Only DLC contents can "
-                     "be left out of a WAD.", (unsigned)be32(rec));
+            snprintf(msg, msz,
+                     "This WAD doesn't hold content %08x, which the title needs. Only DLC contents can "
+                     "be left out of a WAD.",
+                     (unsigned)be32(rec));
             goto out;
         }
     }
@@ -1521,7 +1517,7 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
     snprintf(dir, sizeof(dir), "%stitle/%08x/%08x/content", root, TID_HI(tid), TID_LO(tid));
     snprintf(file, sizeof(file), "%stitle/%08x/%08x/data", root, TID_HI(tid), TID_LO(tid));
     bool ok = mkdirs(dir) && mkdirs(file);
-    static const char *const base[] = { "sys", "shared1", "import", "tmp", "ticket", "meta" };
+    static const char *const base[] = {"sys", "shared1", "import", "tmp", "ticket", "meta"};
     for (int i = 0; ok && i < 6; i++) {
         snprintf(file, sizeof(file), "%s%s", root, base[i]);
         ok = mkdirs(file);
@@ -1566,7 +1562,7 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
                 sn[8] = 0;
                 snprintf(file, sizeof(file), "%sshared1/%s.app", root, sn);
                 bool is_dir;
-                if (vfs_stat(file, &is_dir, NULL)) {            /* already there */
+                if (vfs_stat(file, &is_dir, NULL)) { /* already there */
                     done += len;
                     continue;
                 }
@@ -1601,7 +1597,7 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
         u32 left = size;
         for (u32 idx = 0; good && idx < len;) {
             u32 n = len - idx > CHUNK ? CHUNK : len - idx;
-            u32 data16 = (size + 15) & ~15u;                    /* the 16-byte blocks that hold data */
+            u32 data16 = (size + 15) & ~15u; /* the 16-byte blocks that hold data */
             u32 dn = idx >= data16 ? 0 : data16 - idx < n ? data16 - idx : n;
             good = read_at(&f, pos, buf, n);
             u8 next[16];
@@ -1625,8 +1621,10 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
         if (!good || left || memcmp(dg, rec + 0x10, 20)) {
             vfs_remove(file, false);
             partial[0] = '\0';
-            snprintf(msg, msz, good && !left ? "Content %08x doesn't match its hash in the TMD." :
-                     "Writing content %08x failed. Is the drive full?", (unsigned)cid);
+            snprintf(msg, msz,
+                     good && !left ? "Content %08x doesn't match its hash in the TMD."
+                                   : "Writing content %08x failed. Is the drive full?",
+                     (unsigned)cid);
             goto out;
         }
         partial[0] = '\0';
@@ -1643,11 +1641,10 @@ static int emu_install_one(const char *path, const char *root, char *msg, size_t
     if (!emu_save(file, tik, h.tik_len)) goto out;
     if (!emu_uid(root, tid)) goto out;
     if (lay->present < ncont)
-        snprintf(msg, msz, "Installed %08x-%08x v%u: the %u of its %d contents in this WAD.", TID_HI(tid),
-                 TID_LO(tid), (unsigned)be16(tmd + W_TMD_VERSION), (unsigned)lay->present, ncont);
+        snprintf(msg, msz, "Installed %08x-%08x v%u: the %u of its %d contents in this WAD.", TID_HI(tid), TID_LO(tid),
+                 (unsigned)be16(tmd + W_TMD_VERSION), (unsigned)lay->present, ncont);
     else
-        snprintf(msg, msz, "Installed %08x-%08x v%u.", TID_HI(tid), TID_LO(tid),
-                 (unsigned)be16(tmd + W_TMD_VERSION));
+        snprintf(msg, msz, "Installed %08x-%08x v%u.", TID_HI(tid), TID_LO(tid), (unsigned)be16(tmd + W_TMD_VERSION));
     ret = 0;
 
 out:
@@ -1678,7 +1675,7 @@ static bool pick_emunand(char *root, size_t rsz)
         if (!g_devs[d].mounted || vfs_is_virtual(d) || vfs_is_readonly(g_devs[d].root)) continue;
         bool is_dir;
         char p[VFS_PATH_MAX];
-        static const char *const known[] = { "emunand", "nand" };
+        static const char *const known[] = {"emunand", "nand"};
         for (int k = 0; k < 2 && n < MAXC; k++) {
             snprintf(p, sizeof(p), "%s%s", g_devs[d].root, known[k]);
             if (vfs_stat(p, &is_dir, NULL) && is_dir) snprintf(cand[n++], VFS_PATH_MAX, "%s/", p);
@@ -1746,7 +1743,7 @@ int wad_install_emunand(char **paths, int n)
         if (rl < sizeof(report) - 1)
             rl += snprintf(report + rl, sizeof(report) - rl, "%s %s\n", rc ? "FAIL" : "OK  ", line);
         if (rl >= sizeof(report)) rl = sizeof(report) - 1;
-        if (rc == -998) break;                                  /* canceled */
+        if (rc == -998) break; /* canceled */
     }
     int dev = vfs_dev_of(root);
     if (dev >= 0) vfs_update_space(dev);
@@ -1780,9 +1777,9 @@ void wad2bin_autotest(const char *wad, const char *keyfile, bool null_key)
         memcpy(k.device_cert, raw + 50, 0x180);
         vfs_file f;
         if (vfs_open_read(&f, wad)) {
-            src_t s = { vsrc_read, vsrc_close, &f, f.size };
-            w2b_io_t io = { (void *)"test", vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, NULL };
-            w2b_opts_t opt = { null_key, 0 };
+            src_t s = {vsrc_read, vsrc_close, &f, f.size};
+            w2b_io_t io = {(void *)"test", vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, NULL};
+            w2b_opts_t opt = {null_key, 0};
             rc = w2b_convert(&s, "sd:/", &k, &opt, &io, &res);
             vfs_close(&f);
         }
@@ -1802,12 +1799,12 @@ void wadsplit_autotest(const char *wad, const char *dir, int per)
     int made = -1;
     vfs_file f;
     if (vfs_open_read(&f, wad)) {
-        src_t s = { vsrc_read, vsrc_close, &f, f.size };
+        src_t s = {vsrc_read, vsrc_close, &f, f.size};
         uint64_t tid = 0;
         w2b_peek(&s, &tid);
         char base[24];
         snprintf(base, sizeof(base), "%016llx", (unsigned long long)tid);
-        w2b_io_t io = { (void *)"test", vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, NULL };
+        w2b_io_t io = {(void *)"test", vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, NULL};
         made = w2b_split(&s, dir, base, per, &io, &res);
         vfs_close(&f);
     }
@@ -1827,7 +1824,7 @@ void wadlayout_autotest(const char *wad)
     int got = -1;
     vfs_file f;
     if (L && vfs_open_read(&f, wad)) {
-        src_t s = { vsrc_read, vsrc_close, &f, f.size };
+        src_t s = {vsrc_read, vsrc_close, &f, f.size};
         got = w2b_layout(&s, L, NULL, &res);
         vfs_close(&f);
     }

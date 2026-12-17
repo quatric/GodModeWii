@@ -26,18 +26,27 @@
 #define ICON_SZ    0x1200u
 #define BK_SIZE    0x80u
 #define FHDR_SIZE  0x80u
-#define CERTS_SIZE 0x3C0u                /* Bk header + signature + device and AP certificates */
+#define CERTS_SIZE 0x3C0u /* Bk header + signature + device and AP certificates */
 #define FILE_MAGIC 0x03ADF17Eu
 #define NAME_MAX_  0x40
 #define CHUNK      0x10000u
 #define MAX_FILES  2048
 
-static const u8 MD5_BLANKER[16] = { 0x0E, 0x65, 0x37, 0x81, 0x99, 0xBE, 0x45, 0x17,
-                                    0xAB, 0x06, 0xEC, 0x22, 0x45, 0x1A, 0x57, 0x93 };
+static const u8 MD5_BLANKER[16] = {0x0E, 0x65, 0x37, 0x81, 0x99, 0xBE, 0x45, 0x17,
+                                   0xAB, 0x06, 0xEC, 0x22, 0x45, 0x1A, 0x57, 0x93};
 
-static u32 a64(u32 v) { return (v + 63) & ~63u; }
-static void wb32(u8 *p, u32 v) { p[0] = (u8)(v >> 24), p[1] = (u8)(v >> 16), p[2] = (u8)(v >> 8), p[3] = (u8)v; }
-static void wb64(u8 *p, u64 v) { wb32(p, (u32)(v >> 32)), wb32(p + 4, (u32)v); }
+static u32 a64(u32 v)
+{
+    return (v + 63) & ~63u;
+}
+static void wb32(u8 *p, u32 v)
+{
+    p[0] = (u8)(v >> 24), p[1] = (u8)(v >> 16), p[2] = (u8)(v >> 8), p[3] = (u8)v;
+}
+static void wb64(u8 *p, u64 v)
+{
+    wb32(p, (u32)(v >> 32)), wb32(p + 4, (u32)v);
+}
 
 static void seterr(char *err, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void seterr(char *err, size_t n, const char *fmt, ...)
@@ -56,7 +65,7 @@ void databin_dir(u64 tid, char *out, size_t n)
 }
 
 typedef struct {
-    char rel[NAME_MAX_ + 1];            /* below the data folder */
+    char rel[NAME_MAX_ + 1]; /* below the data folder */
     bool dir;
     u32 size;
     u8 mode;
@@ -65,7 +74,7 @@ typedef struct {
 typedef struct {
     item_t *it;
     int n, cap;
-    u32 bytes;                          /* the files part: headers and padded contents */
+    u32 bytes; /* the files part: headers and padded contents */
     bool too_long;
 } list_t;
 
@@ -78,7 +87,7 @@ static u8 nand_mode(const char *path)
     u8 attr, op, gp, ot;
     if (np && ISFS_GetAttr(np, &uid, &gid, &attr, &op, &gp, &ot) >= 0)
         return (u8)((op & 3) << 4 | (gp & 3) << 2 | (ot & 3));
-    return 0x3C;                                        /* read / write for the owner and group */
+    return 0x3C; /* read / write for the owner and group */
 }
 
 static bool scan(list_t *l, const char *root, const char *rel)
@@ -101,7 +110,10 @@ static bool scan(list_t *l, const char *root, const char *rel)
         if (l->n == l->cap) {
             int nc = l->cap ? l->cap * 2 : 32;
             item_t *ni = nc <= MAX_FILES ? realloc(l->it, (size_t)nc * sizeof(item_t)) : NULL;
-            if (!ni) { ok = false; break; }
+            if (!ni) {
+                ok = false;
+                break;
+            }
             l->it = ni;
             l->cap = nc;
         }
@@ -122,8 +134,8 @@ static bool scan(list_t *l, const char *root, const char *rel)
 
 typedef struct {
     vfs_file f;
-    u8 *buf;                            /* CHUNK + 64, 32-byte aligned */
-    sha1_t sum;                         /* of everything after the header */
+    u8 *buf;    /* CHUNK + 64, 32-byte aligned */
+    sha1_t sum; /* of everything after the header */
     bool hashing, failed;
 } out_t;
 
@@ -152,7 +164,10 @@ static u8 *read_all(const char *path, u32 *len, u32 max)
             if (r <= 0) break;
             got += (u32)r;
         }
-        if (buf && got != n) { free(buf); buf = NULL; }
+        if (buf && got != n) {
+            free(buf);
+            buf = NULL;
+        }
         if (buf) *len = n;
     }
     vfs_close(&f);
@@ -162,7 +177,7 @@ static u8 *read_all(const char *path, u32 *len, u32 max)
 int databin_export(u64 tid, const char *data_dir, const char *out_path, const w2b_keys_t *k, char *err, size_t en)
 {
     int ret = -1;
-    list_t l = { 0 };
+    list_t l = {0};
     u8 *hdr = NULL, *bn = NULL, *rbuf = NULL;
     bool opened = false;
     out_t o;
@@ -182,8 +197,9 @@ int databin_export(u64 tid, const char *data_dir, const char *out_path, const w2
         goto out;
     }
     if (!scan(&l, data_dir, "")) {
-        seterr(err, en, l.too_long ? "A file name is longer than data.bin allows (64 characters)"
-                                   : "Couldn't list the save's files");
+        seterr(err, en,
+               l.too_long ? "A file name is longer than data.bin allows (64 characters)"
+                          : "Couldn't list the save's files");
         goto out;
     }
 
@@ -202,7 +218,7 @@ int databin_export(u64 tid, const char *data_dir, const char *out_path, const w2
     hdr[12] = nand_mode(path);
     memcpy(hdr + 14, MD5_BLANKER, 16);
     memcpy(hdr + 0x20, bn, blen);
-    hdr[0x20 + 7] &= ~1;                                /* clear the "no copy" flag, as Dolphin does */
+    hdr[0x20 + 7] &= ~1; /* clear the "no copy" flag, as Dolphin does */
     u8 h[16];
     md5(hdr, HDR_SIZE, h);
     memcpy(hdr + 14, h, 16);
@@ -242,7 +258,7 @@ int databin_export(u64 tid, const char *data_dir, const char *out_path, const w2
         fh[8] = it->mode;
         fh[10] = it->dir ? 2 : 1;
         memcpy(fh + 11, it->rel, strlen(it->rel));
-        memcpy(fh + 0x50, ARC_SD_IV, 16);               /* each file's IV, kept in its header */
+        memcpy(fh + 0x50, ARC_SD_IV, 16); /* each file's IV, kept in its header */
         put(&o, fh, sizeof(fh));
         if (it->dir) continue;
 
@@ -263,9 +279,12 @@ int databin_export(u64 tid, const char *data_dir, const char *out_path, const w2
                 if (r <= 0) break;
                 got += (u32)r;
             }
-            if (got != n) { rd = false; break; }
+            if (got != n) {
+                rd = false;
+                break;
+            }
             left -= n;
-            u32 p = left ? n : a64(n);                  /* the last piece is padded to 64 bytes */
+            u32 p = left ? n : a64(n); /* the last piece is padded to 64 bytes */
             memset(rbuf + n, 0, p - n);
             aes128_cbc_encrypt(&sd, iv, rbuf, rbuf, p);
             put(&o, rbuf, p);
@@ -328,7 +347,8 @@ void databin_autotest(const char *tid_s, const char *outp)
     w2b_keys_t k;
     memset(&k, 0, sizeof(k));
     k.console_id = 0x0BADC0DE;
-    for (int i = 0; i < 30; i++) k.ng_priv[i] = (u8)(0x11 * (i + 1));
+    for (int i = 0; i < 30; i++)
+        k.ng_priv[i] = (u8)(0x11 * (i + 1));
     k.ng_priv[0] = 0x01;
     wb32(k.device_cert, 0x00010002);
     snprintf((char *)k.device_cert + 0x80, 0x40, "Root-CA00000001-MS00000002");
@@ -400,7 +420,7 @@ static bool empty_dir(const char *dir)
 
 static void set_owner(const char *path, u32 uid, u16 gid, u8 mode)
 {
-    ISFS_SetAttr(path + 5, uid, gid, 0, (mode >> 4) & 3, (mode >> 2) & 3, mode & 3);   /* past "nand:" */
+    ISFS_SetAttr(path + 5, uid, gid, 0, (mode >> 4) & 3, (mode >> 2) & 3, mode & 3); /* past "nand:" */
 }
 
 typedef struct {
@@ -408,7 +428,7 @@ typedef struct {
     u32 banner_size;
     u8 banner_mode;
     u32 nfiles, files_size;
-    char name[64];                      /* the banner's title, for the question */
+    char name[64]; /* the banner's title, for the question */
 } dbinfo_t;
 
 static bool parse_header(vfs_file *f, u8 *hdr, dbinfo_t *d, char *err, size_t en)
@@ -478,8 +498,8 @@ bool databin_banner(const char *path, u64 *tid, u8 **banner, u32 *size)
 }
 
 /* Writes the banner and every file under `data` (emptied first). */
-static bool import_files(vfs_file *f, const u8 *hdr, const dbinfo_t *d, const char *data, u32 uid, u16 gid,
-                         char *err, size_t en)
+static bool import_files(vfs_file *f, const u8 *hdr, const dbinfo_t *d, const char *data, u32 uid, u16 gid, char *err,
+                         size_t en)
 {
     u8 *buf = memalign(32, CHUNK + 64);
     if (!buf) {
@@ -555,7 +575,7 @@ static bool import_files(vfs_file *f, const u8 *hdr, const dbinfo_t *d, const ch
             pos += p;
             left -= n;
         }
-        pos = pos - ((size + 15) & ~15u) + a64(size);   /* each file is padded to 64 bytes */
+        pos = pos - ((size + 15) & ~15u) + a64(size); /* each file is padded to 64 bytes */
         if (!vfs_close_checked(&o) || !good) {
             seterr(err, en, "Couldn't copy %s to the NAND (read error, or the NAND is full)", name);
             goto out;
@@ -641,7 +661,10 @@ static bool disc_title_create(u64 tid, u32 *uid, char *err, size_t en)
         if (len % 12 == 0 && len <= 256 * 1024 && (b = memalign(32, len + 32)) && vfs_read(&f, b, len) == (s32)len) {
             for (u32 o = 0; o + 12 <= len; o += 12) {
                 u32 u = (u32)(b[o + 10] << 8 | b[o + 11]);
-                if (be64(b + o) == tid) { *uid = u; have = true; }
+                if (be64(b + o) == tid) {
+                    *uid = u;
+                    have = true;
+                }
                 if (u > max_uid) max_uid = u;
             }
         } else {
@@ -650,12 +673,22 @@ static bool disc_title_create(u64 tid, u32 *uid, char *err, size_t en)
         }
         vfs_close(&f);
     }
-    if (!b) { seterr(err, en, "Couldn't read sys/uid.sys"); return false; }
+    if (!b) {
+        seterr(err, en, "Couldn't read sys/uid.sys");
+        return false;
+    }
     if (!have) {
-        FILE *bk = fopen("sd:/GodModeWii/uid.sys.bak", "wb");     /* before the only NAND file changed outside the save */
-        if (bk) { fwrite(b, 1, len, bk); fclose(bk); }
-        if (max_uid >= 0xFFFF) { free(b); seterr(err, en, "sys/uid.sys is full"); return false; }
-        u8 *rec = b + len;                                       /* room was left after the file */
+        FILE *bk = fopen("sd:/GodModeWii/uid.sys.bak", "wb"); /* before the only NAND file changed outside the save */
+        if (bk) {
+            fwrite(b, 1, len, bk);
+            fclose(bk);
+        }
+        if (max_uid >= 0xFFFF) {
+            free(b);
+            seterr(err, en, "sys/uid.sys is full");
+            return false;
+        }
+        u8 *rec = b + len; /* room was left after the file */
         memset(rec, 0, 12);
         wb64(rec, tid);
         rec[10] = (u8)((max_uid + 1) >> 8);
@@ -665,7 +698,11 @@ static bool disc_title_create(u64 tid, u32 *uid, char *err, size_t en)
         bool ok = fd >= 0 && w && ISFS_Seek(fd, 0, SEEK_END) >= 0 && (memcpy(w, rec, 12), ISFS_Write(fd, w, 12) == 12);
         if (fd >= 0) ISFS_Close(fd);
         free(w);
-        if (!ok) { free(b); seterr(err, en, "Couldn't add the game to sys/uid.sys"); return false; }
+        if (!ok) {
+            free(b);
+            seterr(err, en, "Couldn't add the game to sys/uid.sys");
+            return false;
+        }
         *uid = max_uid + 1;
     }
     free(b);
@@ -673,13 +710,16 @@ static bool disc_title_create(u64 tid, u32 *uid, char *err, size_t en)
     snprintf(tdir, sizeof(tdir), "/title/%08x/%08x", (unsigned)(tid >> 32), (unsigned)tid);
     u32 ou = 0;
     u16 og = 0;
-    u8 m[4] = { 0, 3, 3, 1 };
+    u8 m[4] = {0, 3, 3, 1};
     like_existing("/title/00010000", "", &ou, &og, m);
     if (ISFS_CreateDir(tdir, m[0], m[1], m[2], m[3]) < 0) {
         bool is_dir;
         char np[56];
         snprintf(np, sizeof(np), "nand:%s", tdir);
-        if (!vfs_stat(np, &is_dir, NULL) || !is_dir) { seterr(err, en, "Couldn't make %s", tdir); return false; }
+        if (!vfs_stat(np, &is_dir, NULL) || !is_dir) {
+            seterr(err, en, "Couldn't make %s", tdir);
+            return false;
+        }
     }
     ISFS_SetAttr(tdir, ou, og, m[0], m[1], m[2], m[3]);
     return true;
@@ -713,9 +753,9 @@ static bool make_save_dir(const char *data, u32 uid, u16 gid)
 {
     u32 ou;
     u16 og;
-    u8 m[4] = { 0, 3, 3, 0 };           /* the modes another title's data folder has here, when there is one */
+    u8 m[4] = {0, 3, 3, 0}; /* the modes another title's data folder has here, when there is one */
     char kind[24];
-    snprintf(kind, sizeof(kind), "%.15s", data + 5);            /* "/title/0001000x" */
+    snprintf(kind, sizeof(kind), "%.15s", data + 5); /* "/title/0001000x" */
     like_existing(kind, "/data", &ou, &og, m);
     if (ISFS_CreateDir(data + 5, m[0], m[1], m[2], m[3]) < 0) {
         bool is_dir;
@@ -748,7 +788,7 @@ void databin_import(const char *path)
     if (!save_owner(d.tid, data, &uid, &gid, &missing) && (u32)(d.tid >> 32) == 0x00010000) {
         /* a disc game never started here: no need to start it first, its folders are made like ES makes them */
         if (!disc_maker(d.tid, &gid)) {
-            const char *opts[] = { "Use maker code 01 (Nintendo)", "Cancel (put the game's disc in, then import again)" };
+            const char *opts[] = {"Use maker code 01 (Nintendo)", "Cancel (put the game's disc in, then import again)"};
             if (ui_menu("THE GAME'S MAKER CODE?", opts, NULL, 2, 0) != 0) goto done;
             gid = 0x3031;
         }
@@ -756,7 +796,8 @@ void databin_import(const char *path)
     } else if (!save_owner(d.tid, data, &uid, &gid, &missing)) {
         seterr(err, sizeof(err),
                "Title %08x-%08x isn't installed on this Wii, so it has nowhere to keep a save. Install it first "
-               "(it doesn't need to be started).", (unsigned)(d.tid >> 32), (unsigned)d.tid);
+               "(it doesn't need to be started).",
+               (unsigned)(d.tid >> 32), (unsigned)d.tid);
         goto fail;
     }
 
@@ -767,11 +808,12 @@ void databin_import(const char *path)
              "%s",
              d.name[0] ? "\"" : "", d.name, d.name[0] ? "\"\n" : "", (unsigned)(d.tid >> 32), (unsigned)d.tid, id,
              (unsigned)d.nfiles,
-             new_disc_title ? "This game has never been started on this Wii: its folders on the NAND are made for it, as the "
-                              "Wii does the first time the disc boots (a new line in sys/uid.sys, copied to the SD card first)."
+             new_disc_title
+                 ? "This game has never been started on this Wii: its folders on the NAND are made for it, as the "
+                   "Wii does the first time the disc boots (a new line in sys/uid.sys, copied to the SD card first)."
              : missing ? "The game or channel hasn't been started yet: its save folder is made for it."
-                     : "The save that is there now is replaced. It is copied to GodModeWii/save-backups/ on the SD "
-                       "card or a USB drive first.");
+                       : "The save that is there now is replaced. It is copied to GodModeWii/save-backups/ on the SD "
+                         "card or a USB drive first.");
     if (!ui_confirm("IMPORT SAVE", C_YELLOW, q)) goto done;
     if (!risk_ensure_unlocked()) goto done;
 
@@ -785,7 +827,8 @@ void databin_import(const char *path)
     ui_splash("Backing up the save that is there...");
     int b = wad_backup_save(d.tid, where, sizeof(where), &before);
     if (b < 0) {
-        seterr(err, sizeof(err), "Couldn't back up the save that is there (no writable SD card or USB drive?), so "
+        seterr(err, sizeof(err),
+               "Couldn't back up the save that is there (no writable SD card or USB drive?), so "
                "nothing was changed.");
         goto fail;
     }

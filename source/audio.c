@@ -42,11 +42,11 @@
 #include "midisynth.h"
 #include "ftype.h"
 
-#define MAXCH      16
-#define OUT_FRAMES 4096                     /* frames per ASND buffer */
-#define FIFO_FRAMES (65536 + OUT_FRAMES)
-#define MAX_BLOCK  0x20000                  /* bytes per channel per block */
-#define PLANAR_BYTES 0x2000                 /* virtual block for one-wave-per-channel formats */
+#define MAXCH        16
+#define OUT_FRAMES   4096 /* frames per ASND buffer */
+#define FIFO_FRAMES  (65536 + OUT_FRAMES)
+#define MAX_BLOCK    0x20000 /* bytes per channel per block */
+#define PLANAR_BYTES 0x2000  /* virtual block for one-wave-per-channel formats */
 
 enum { CO_ADPCM, CO_PCM16, CO_PCM8, CO_AFC, CO_PCM16_IL };
 enum { L_INTERLEAVED, L_PLANAR, L_AST };
@@ -61,11 +61,11 @@ typedef struct {
     u32 loop_start;
 
     int layout;
-    u64 data;                   /* interleaved: first block; planar: unused */
+    u64 data; /* interleaved: first block; planar: unused */
     u32 bs, nblocks, spb, last_used, last_samples, last_pad;
-    u64 choff[MAXCH];           /* planar: each channel's data */
-    u64 *ast_off;               /* AST: each block's data (after BLCK header) */
-    u32 *ast_size, *ast_first;  /* AST: per-channel bytes, first sample */
+    u64 choff[MAXCH];          /* planar: each channel's data */
+    u64 *ast_off;              /* AST: each block's data (after BLCK header) */
+    u32 *ast_size, *ast_first; /* AST: per-channel bytes, first sample */
 
     s16 coef[MAXCH][16];
     s32 h1[MAXCH], h2[MAXCH];
@@ -73,7 +73,10 @@ typedef struct {
 
 /* ---------------------------------------------------------------- reading */
 
-static u16 rd16(const snd_t *s, const u8 *p) { return s->le ? (u16)(p[0] | p[1] << 8) : be16(p); }
+static u16 rd16(const snd_t *s, const u8 *p)
+{
+    return s->le ? (u16)(p[0] | p[1] << 8) : be16(p);
+}
 static u32 rd32(const snd_t *s, const u8 *p)
 {
     return s->le ? (u32)(p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24) : be32(p);
@@ -116,7 +119,10 @@ static u32 adpcm_bytes(u32 samples)
 {
     return samples / 14 * 8 + (samples % 14 ? (samples % 14 + 1) / 2 + 1 : 0);
 }
-static u32 nibbles_to_samples(u32 n) { return n / 16 * 14 + (n % 16 > 2 ? n % 16 - 2 : 0); }
+static u32 nibbles_to_samples(u32 n)
+{
+    return n / 16 * 14 + (n % 16 > 2 ? n % 16 - 2 : 0);
+}
 
 static void load_coefs(snd_t *s, int ch, const u8 *p)
 {
@@ -141,8 +147,10 @@ static bool open_stm(snd_t *s, u8 *h, u32 hlen, bool nw4c)
         for (u32 i = 0; i < nsec && 0x14 + i * 12 + 12 <= hs && 0x14 + i * 12 + 12 <= hlen; i++) {
             const u8 *e = h + 0x14 + i * 12;
             u16 id = rd16(s, e);
-            if (id == 0x4000) pos = rd32(s, e + 4);
-            else if (id == 0x4002) start = rd32(s, e + 4) + 0x20;
+            if (id == 0x4000)
+                pos = rd32(s, e + 4);
+            else if (id == 0x4002)
+                start = rd32(s, e + 4) + 0x20;
         }
         s->fmt = !memcmp(h, "CSTM", 4) ? "BCSTM" : "BFSTM";
         if (!pos || !start) return false;
@@ -233,8 +241,10 @@ static bool open_wav(snd_t *s, u8 *h, u32 hlen)
         u32 n = rd16(s, h + 0x10);
         for (u32 i = 0; i < n && 0x14 + i * 12 + 12 <= hlen; i++) {
             const u8 *e = h + 0x14 + i * 12;
-            if (rd16(s, e) == 0x7000) info = rd32(s, e + 4);
-            else if (rd16(s, e) == 0x7001) data = rd32(s, e + 4);
+            if (rd16(s, e) == 0x7000)
+                info = rd32(s, e + 4);
+            else if (rd16(s, e) == 0x7001)
+                data = rd32(s, e + 4);
         }
     }
     if (!info || !data) return false;
@@ -277,7 +287,7 @@ static bool open_wav(snd_t *s, u8 *h, u32 hlen)
         s->total = rd32(s, w + 12);
         s->nch = rd32(s, w + 0x14);
         if (!s->nch || s->nch > MAXCH) goto out;
-        u32 anchor = 0x14;                      /* relative to w */
+        u32 anchor = 0x14; /* relative to w */
         for (int ch = 0; ch < s->nch; ch++) {
             if (8 + anchor + 4 + 8 * ch + 8 > size) goto out;
             u64 ci = (u64)anchor + rd32(s, w + anchor + 4 + 8 * ch + 4);
@@ -374,7 +384,7 @@ static bool open_dsp(snd_t *s)
     load_coefs(s, 0, h + 0x1C);
     free(h);
 
-    if (declared > 1 && declared <= MAXCH && fpb) {        /* interleaved multi-channel DSP */
+    if (declared > 1 && declared <= MAXCH && fpb) { /* interleaved multi-channel DSP */
         for (int ch = 1; ch < declared; ch++) {
             u8 *x = grab(s, ch * 0x60, 0x60);
             if (!x || be32(x) != samples || be32(x + 8) != rate) {
@@ -449,15 +459,13 @@ static bool open_ast(snd_t *s, const u8 *h)
 
     u64 pos = 0x40;
     u8 *bh = memalign(32, 32);
-    while (bh && s->ast_off && s->ast_size && s->ast_first && pos + 0x20 <= s->f.size &&
-           first < s->total) {
+    while (bh && s->ast_off && s->ast_size && s->ast_first && pos + 0x20 <= s->f.size && first < s->total) {
         if (!read_at(&s->f, pos, bh, 8) || memcmp(bh, "BLCK", 4)) break;
         u32 sz = be32(bh + 4);
         if (!sz || sz > MAX_BLOCK) break;
         if (n == cap) {
             cap *= 2;
-            void *a = realloc(s->ast_off, cap * sizeof(u64)),
-                 *b = realloc(s->ast_size, cap * sizeof(u32)),
+            void *a = realloc(s->ast_off, cap * sizeof(u64)), *b = realloc(s->ast_size, cap * sizeof(u32)),
                  *c = realloc(s->ast_first, cap * sizeof(u32));
             if (a) s->ast_off = a;
             if (b) s->ast_size = b;
@@ -514,8 +522,7 @@ static bool open_hps(snd_t *s, const u8 *h, u32 hlen)
         if (!bs || per * s->nch != bs || per > MAX_BLOCK || pos + 0x20 + bs > s->f.size) break;
         if (n == cap) {
             cap *= 2;
-            void *a = realloc(s->ast_off, cap * sizeof(u64)),
-                 *b = realloc(s->ast_size, cap * sizeof(u32)),
+            void *a = realloc(s->ast_off, cap * sizeof(u64)), *b = realloc(s->ast_size, cap * sizeof(u32)),
                  *c = realloc(s->ast_first, cap * sizeof(u32));
             if (a) s->ast_off = a;
             if (b) s->ast_size = b;
@@ -587,8 +594,10 @@ static bool snd_open(snd_t *s, const char *path)
     u8 *h = grab(s, 0, hlen);
     bool ok = false;
     if (!h) goto done;
-    if (!memcmp(h, "RSTM", 4)) ok = open_stm(s, h, hlen, false);
-    else if (!memcmp(h, "CSTM", 4) || !memcmp(h, "FSTM", 4)) ok = open_stm(s, h, hlen, true);
+    if (!memcmp(h, "RSTM", 4))
+        ok = open_stm(s, h, hlen, false);
+    else if (!memcmp(h, "CSTM", 4) || !memcmp(h, "FSTM", 4))
+        ok = open_stm(s, h, hlen, true);
     else if (!memcmp(h, "RWAV", 4) || !memcmp(h, "CWAV", 4) || !memcmp(h, "FWAV", 4)) {
         s->layout = L_PLANAR;
         ok = open_wav(s, h, hlen);
@@ -616,8 +625,10 @@ done:
     free(h);
 
     if (ok && s->layout == L_PLANAR) {
-        u32 per = s->codec == CO_ADPCM ? PLANAR_BYTES / 8 * 14 : s->codec == CO_PCM8 ? PLANAR_BYTES
-                : s->codec == CO_PCM16_IL ? PLANAR_BYTES / 4 : PLANAR_BYTES / 2;
+        u32 per = s->codec == CO_ADPCM      ? PLANAR_BYTES / 8 * 14
+                  : s->codec == CO_PCM8     ? PLANAR_BYTES
+                  : s->codec == CO_PCM16_IL ? PLANAR_BYTES / 4
+                                            : PLANAR_BYTES / 2;
         s->spb = per;
         s->nblocks = (s->total + per - 1) / per;
     }
@@ -641,8 +652,9 @@ static u32 block_samples(const snd_t *s, u32 b)
     if (s->layout == L_INTERLEAVED)
         n = b + 1 == s->nblocks ? s->last_samples : s->spb;
     else if (s->layout == L_AST)
-        n = s->codec == CO_AFC ? s->ast_size[b] / 9 * 16
-          : s->codec == CO_ADPCM ? nibbles_to_samples(s->ast_size[b] * 2) : s->ast_size[b] / 2;
+        n = s->codec == CO_AFC     ? s->ast_size[b] / 9 * 16
+            : s->codec == CO_ADPCM ? nibbles_to_samples(s->ast_size[b] * 2)
+                                   : s->ast_size[b] / 2;
     else
         n = s->spb;
     u32 first = block_first(s, b);
@@ -674,11 +686,13 @@ static void block_chan(const snd_t *s, u32 b, int ch, u64 *off, u32 *len)
         *len = s->codec == CO_ADPCM ? adpcm_bytes(n) : s->codec == CO_PCM8 ? n : n * 2;
         break;
     }
-    if (*off + *len > s->f.size)
-        *len = *off < s->f.size ? (u32)(s->f.size - *off) : 0;
+    if (*off + *len > s->f.size) *len = *off < s->f.size ? (u32)(s->f.size - *off) : 0;
 }
 
-static inline s16 clamp16(s32 v) { return v > 32767 ? 32767 : v < -32768 ? -32768 : (s16)v; }
+static inline s16 clamp16(s32 v)
+{
+    return v > 32767 ? 32767 : v < -32768 ? -32768 : (s16)v;
+}
 
 static void dec_adpcm(snd_t *s, int ch, const u8 *in, u32 len, s16 *out, u32 n)
 {
@@ -701,14 +715,15 @@ static void dec_adpcm(snd_t *s, int ch, const u8 *in, u32 len, s16 *out, u32 n)
             out[k++] = smp;
         }
     }
-    while (k < n) out[k++] = 0;
+    while (k < n)
+        out[k++] = 0;
     s->h1[ch] = h1;
     s->h2[ch] = h2;
 }
 
 static const s16 AFC_COEF[2][16] = {
-    { 0, 2048, 0, 1024, 4096, 3584, 3072, 4608, 4200, 4800, 5120, 2048, 1024, -1024, -1024, -2048 },
-    { 0, 0, 2048, 1024, -2048, -1536, -1024, -2560, -2248, -2300, -3072, -2048, -1024, 1024, 0, 0 },
+    {0, 2048, 0, 1024, 4096, 3584, 3072, 4608, 4200, 4800, 5120, 2048, 1024, -1024, -1024, -2048},
+    {0, 0, 2048, 1024, -2048, -1536, -1024, -2560, -2248, -2300, -3072, -2048, -1024, 1024, 0, 0},
 };
 
 static void dec_afc(snd_t *s, int ch, const u8 *in, u32 len, s16 *out, u32 n)
@@ -728,7 +743,8 @@ static void dec_afc(snd_t *s, int ch, const u8 *in, u32 len, s16 *out, u32 n)
             out[k++] = smp;
         }
     }
-    while (k < n) out[k++] = 0;
+    while (k < n)
+        out[k++] = 0;
     s->h1[ch] = h1;
     s->h2[ch] = h2;
 }
@@ -764,8 +780,12 @@ static u32 decode_block(snd_t *s, u32 b, u8 *raw, s16 *planar[3], int chans[2])
             continue;
         }
         switch (s->codec) {
-        case CO_ADPCM: dec_adpcm(s, ch, raw, len, dst, n); break;
-        case CO_AFC:   dec_afc(s, ch, raw, len, dst, n); break;
+        case CO_ADPCM:
+            dec_adpcm(s, ch, raw, len, dst, n);
+            break;
+        case CO_AFC:
+            dec_afc(s, ch, raw, len, dst, n);
+            break;
         case CO_PCM8:
             for (u32 i = 0; i < n; i++)
                 dst[i] = i < len ? (s16)((s8)raw[i] << 8) : 0;
@@ -775,8 +795,7 @@ static u32 decode_block(snd_t *s, u32 b, u8 *raw, s16 *planar[3], int chans[2])
                 dst[i] = i * 2 + 1 < len ? (s16)rd16(s, raw + i * 2) : 0;
             break;
         }
-        if (ch == chans[0] && chans[1] == chans[0])
-            memcpy(planar[1], dst, n * 2);
+        if (ch == chans[0] && chans[1] == chans[0]) memcpy(planar[1], dst, n * 2);
     }
 
     return n;
@@ -790,8 +809,7 @@ static void fmt_time(char *o, size_t n, u32 samples, int rate)
     snprintf(o, n, "%u:%02u", (unsigned)(t / 60), (unsigned)(t % 60));
 }
 
-static void draw(const snd_t *s, const char *name, u32 played, bool paused, bool loop, int pair,
-                 bool full)
+static void draw(const snd_t *s, const char *name, u32 played, bool paused, bool loop, int pair, bool full)
 {
     int cols = ui_cols(), rows = ui_rows();
 
@@ -805,8 +823,10 @@ static void draw(const snd_t *s, const char *name, u32 played, bool paused, bool
     ui_fill(1, 0, cols - 1, '-');
     ui_color(C_WHITE, true);
 
-    const char *codec = s->codec == CO_ADPCM ? "DSP-ADPCM" : s->codec == CO_AFC ? "AFC ADPCM"
-                      : s->codec == CO_PCM8 ? "PCM8" : "PCM16";
+    const char *codec = s->codec == CO_ADPCM  ? "DSP-ADPCM"
+                        : s->codec == CO_AFC  ? "AFC ADPCM"
+                        : s->codec == CO_PCM8 ? "PCM8"
+                                              : "PCM16";
     ui_field(3, 2, cols - 4, "Format:    %s (%s)", s->fmt, codec);
     ui_field(4, 2, cols - 4, "Channels:  %d   Sample rate: %d Hz", s->nch, s->rate);
     if (s->nch > 2)
@@ -818,16 +838,16 @@ static void draw(const snd_t *s, const char *name, u32 played, bool paused, bool
     fmt_time(t2, sizeof(t2), s->total, s->rate);
     fmt_time(t3, sizeof(t3), s->loop_start, s->rate);
     ui_field(7, 2, cols - 4, "%s  %s / %s   %s", paused ? "PAUSED " : "PLAYING", t1, t2,
-             s->loop ? (loop ? "" : "(loop off)") : loop ? "(looping)" : "");
-    if (s->loop)
-        ui_field(8, 2, cols - 4, "Loops back to %s", t3);
+             s->loop ? (loop ? "" : "(loop off)")
+             : loop  ? "(looping)"
+                     : "");
+    if (s->loop) ui_field(8, 2, cols - 4, "Loops back to %s", t3);
 
     int pct = s->total ? (int)((u64)(played % (s->total + 1)) * 100 / s->total) : 0;
     ui_bar(10, 2, cols - 6, pct, C_GREEN);
 
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2, "A Pause  B Stop  1 Loop%s",
-             s->nch > 2 ? "  +/- Channels" : "");
+    ui_field(rows - 2, 1, cols - 2, "A Pause  B Stop  1 Loop%s", s->nch > 2 ? "  +/- Channels" : "");
     ui_reset();
 }
 
@@ -853,23 +873,22 @@ static void draw(const snd_t *s, const char *name, u32 played, bool paused, bool
 static struct {
     s16 *buf[OQ_BUFS];
     s32 voice;
-    volatile u32 filled, queued;    /* buffers filled by the player / handed to ASND */
+    volatile u32 filled, queued; /* buffers filled by the player / handed to ASND */
     /* callbacks since the last hand-off that had nothing to hand over */
     volatile u32 idle;
     bool started;
-    int drain;                      /* 0 playing, 1 tail flushed, 2 silence queued behind it */
-    u32 rate, part;                 /* source rate; frames already in the buffer being filled */
+    int drain;      /* 0 playing, 1 tail flushed, 2 silence queued behind it */
+    u32 rate, part; /* source rate; frames already in the buffer being filled */
     /* resampler */
-    float *coef;                    /* (RS_PHASES + 1) x RS_TAPS */
-    s16 *in;                        /* source frames, stereo */
-    u32 in_n, ipos, fpos;           /* frames in `in`; read position, 32.32 fixed point */
+    float *coef;          /* (RS_PHASES + 1) x RS_TAPS */
+    s16 *in;              /* source frames, stereo */
+    u32 in_n, ipos, fpos; /* frames in `in`; read position, 32.32 fixed point */
     u32 step_i, step_f;
 } oq;
 
 static void oq_cb(s32 voice)
 {
-    if (oq.queued < oq.filled &&
-        ASND_AddVoice(voice, oq.buf[oq.queued % OQ_BUFS], OUT_FRAMES * 4) == SND_OK) {
+    if (oq.queued < oq.filled && ASND_AddVoice(voice, oq.buf[oq.queued % OQ_BUFS], OUT_FRAMES * 4) == SND_OK) {
         oq.queued++;
         oq.idle = 0;
     } else
@@ -891,18 +910,17 @@ static bool rs_init(u32 rate)
 {
     oq.in = malloc(RS_INCAP * 4);
     if (!oq.in) return false;
-    memset(oq.in, 0, (RS_HALF - 1) * 4);       /* silence before the first sample */
+    memset(oq.in, 0, (RS_HALF - 1) * 4); /* silence before the first sample */
     oq.in_n = oq.ipos = RS_HALF - 1;
     u64 step = ((u64)rate << 32) / OUT_RATE;
     oq.step_i = (u32)(step >> 32);
     oq.step_f = (u32)step;
-    if (rate == OUT_RATE) return true;          /* copied straight through */
+    if (rate == OUT_RATE) return true; /* copied straight through */
 
     oq.coef = malloc((RS_PHASES + 1) * RS_TAPS * sizeof(float));
     if (!oq.coef) return false;
     /* cut-off as a fraction of the source's Nyquist frequency: below the lower of the two rates */
-    double fc = 0.91 * (rate > OUT_RATE ? (double)OUT_RATE / rate : 1.0), beta = 8.0,
-           ib = bessel_i0(beta);
+    double fc = 0.91 * (rate > OUT_RATE ? (double)OUT_RATE / rate : 1.0), beta = 8.0, ib = bessel_i0(beta);
     for (int p = 0; p <= RS_PHASES; p++) {
         float *c = oq.coef + p * RS_TAPS;
         double sum = 0, frac = (double)p / RS_PHASES;
@@ -913,7 +931,8 @@ static bool rs_init(u32 rate)
             c[k] = (float)(h * w);
             sum += c[k];
         }
-        for (int k = 0; k < RS_TAPS; k++) c[k] = (float)(c[k] / sum);
+        for (int k = 0; k < RS_TAPS; k++)
+            c[k] = (float)(c[k] / sum);
     }
     return true;
 }
@@ -925,7 +944,7 @@ static bool oq_open(u32 rate)
     for (int i = 0; i < OQ_BUFS; i++)
         if (!(oq.buf[i] = memalign(32, OUT_FRAMES * 4))) return false;
     if (!rs_init(oq.rate)) return false;
-    sfx_asnd_acquire();                         /* shared with the interface sounds */
+    sfx_asnd_acquire(); /* shared with the interface sounds */
     oq.voice = ASND_GetFirstUnusedVoice();
     return true;
 }
@@ -933,14 +952,18 @@ static bool oq_open(u32 rate)
 static void oq_close(void)
 {
     if (oq.started) ASND_StopVoice(oq.voice);
-    for (int i = 0; i < OQ_BUFS; i++) free(oq.buf[i]);
+    for (int i = 0; i < OQ_BUFS; i++)
+        free(oq.buf[i]);
     free(oq.coef);
     free(oq.in);
     memset(&oq, 0, sizeof(oq));
 }
 
 /* Room for one more output buffer. */
-static bool oq_space(void) { return oq.filled + 3 < oq.queued + OQ_BUFS; }
+static bool oq_space(void)
+{
+    return oq.filled + 3 < oq.queued + OQ_BUFS;
+}
 
 /* Most source frames one oq_write may take: they never make more than one buffer's worth. */
 static u32 oq_chunk(void)
@@ -958,8 +981,7 @@ static void oq_flush_buffer(void)
     _CPU_ISR_Disable(level);
     oq.filled++;
     if (!oq.started) {
-        ASND_SetVoice(oq.voice, VOICE_STEREO_16BIT, OUT_RATE, 0, b, OUT_FRAMES * 4, 255, 255,
-                      oq_cb);
+        ASND_SetVoice(oq.voice, VOICE_STEREO_16BIT, OUT_RATE, 0, b, OUT_FRAMES * 4, 255, 255, oq_cb);
         oq.queued = oq.filled;
         oq.started = true;
     }
@@ -985,19 +1007,23 @@ static void oq_out(s16 l, s16 r)
  * Check oq_space() first. */
 static void oq_write(const s16 *src, u32 n)
 {
-    if (src) memcpy(oq.in + oq.in_n * 2, src, n * 4);
-    else memset(oq.in + oq.in_n * 2, 0, n * 4);
+    if (src)
+        memcpy(oq.in + oq.in_n * 2, src, n * 4);
+    else
+        memset(oq.in + oq.in_n * 2, 0, n * 4);
     oq.in_n += n;
 
-    if (!oq.coef) {                              /* 48 kHz already */
-        for (; oq.ipos < oq.in_n; oq.ipos++) oq_out(oq.in[oq.ipos * 2], oq.in[oq.ipos * 2 + 1]);
+    if (!oq.coef) { /* 48 kHz already */
+        for (; oq.ipos < oq.in_n; oq.ipos++)
+            oq_out(oq.in[oq.ipos * 2], oq.in[oq.ipos * 2 + 1]);
     } else {
         float c[RS_TAPS];
         while (oq.ipos + RS_HALF < oq.in_n) {
-            u32 ph = oq.fpos >> 24;                  /* 256 phases */
+            u32 ph = oq.fpos >> 24; /* 256 phases */
             float f = (float)(oq.fpos & 0xFFFFFF) * (1.0f / 16777216.0f);
             const float *c0 = oq.coef + ph * RS_TAPS, *c1 = c0 + RS_TAPS;
-            for (int k = 0; k < RS_TAPS; k++) c[k] = c0[k] + f * (c1[k] - c0[k]);
+            for (int k = 0; k < RS_TAPS; k++)
+                c[k] = c0[k] + f * (c1[k] - c0[k]);
             const s16 *x = oq.in + (oq.ipos - (RS_HALF - 1)) * 2;
             float l = 0, r = 0;
             for (int k = 0; k < RS_TAPS; k++) {
@@ -1032,7 +1058,7 @@ static bool oq_drained(void)
         return false;
     }
     if (oq.drain == 1) {
-        oq_flush_buffer();                      /* part is 0: all silence */
+        oq_flush_buffer(); /* part is 0: all silence */
         oq.drain = 2;
         return false;
     }
@@ -1055,7 +1081,10 @@ static void oq_reset(void)
     _CPU_ISR_Restore(level);
 }
 
-static void oq_pause(bool on) { if (oq.started) ASND_PauseVoice(oq.voice, on); }
+static void oq_pause(bool on)
+{
+    if (oq.started) ASND_PauseVoice(oq.voice, on);
+}
 
 /* Source frames already heard, roughly: everything before the buffer now playing. */
 static u64 oq_played(u64 submitted)
@@ -1067,21 +1096,19 @@ static u64 oq_played(u64 submitted)
 static bool play(const char *path)
 {
     snd_t s;
-    if (!snd_open(&s, path))
-        return false;
+    if (!snd_open(&s, path)) return false;
 
     u8 *raw = memalign(32, MAX_BLOCK + 32);
     u32 maxn = 0;
     for (u32 b = 0; b < s.nblocks; b++) {
         u32 n = block_samples(&s, b);
         if (n > maxn) maxn = n;
-        if (s.layout != L_AST) break;           /* fixed size: the first block is the largest */
+        if (s.layout != L_AST) break; /* fixed size: the first block is the largest */
     }
     if (s.layout == L_INTERLEAVED && s.last_samples > maxn) maxn = s.last_samples;
-    s16 *pl[3] = { malloc(maxn * 2 + 64), malloc(maxn * 2 + 64), malloc(maxn * 2 + 64) };
+    s16 *pl[3] = {malloc(maxn * 2 + 64), malloc(maxn * 2 + 64), malloc(maxn * 2 + 64)};
     s16 *fifo = malloc(FIFO_FRAMES * 4);
-    if (!raw || !pl[0] || !pl[1] || !pl[2] || !fifo || maxn > FIFO_FRAMES - OUT_FRAMES ||
-        !oq_open(s.rate)) {
+    if (!raw || !pl[0] || !pl[1] || !pl[2] || !fifo || maxn > FIFO_FRAMES - OUT_FRAMES || !oq_open(s.rate)) {
         oq_close();
         free(raw);
         free(pl[0]);
@@ -1095,15 +1122,14 @@ static bool play(const char *path)
 
     u32 block = 0, fifo_n = 0, skip = 0, decoded_to = 0, submitted = 0;
     bool loop = s.loop, paused = false, ended = false;
-    int pair = 0, chans[2] = { 0, s.nch > 1 ? 1 : 0 };
+    int pair = 0, chans[2] = {0, s.nch > 1 ? 1 : 0};
     u32 loop_block = 0;
     s32 loop_h1[MAXCH], loop_h2[MAXCH], start_h1[MAXCH], start_h2[MAXCH];
     memcpy(start_h1, s.h1, sizeof(start_h1));
     memcpy(start_h2, s.h2, sizeof(start_h2));
     bool have_loop_state = false;
     if (s.loop)
-        for (loop_block = 0;
-             loop_block + 1 < s.nblocks && block_first(&s, loop_block + 1) <= s.loop_start;
+        for (loop_block = 0; loop_block + 1 < s.nblocks && block_first(&s, loop_block + 1) <= s.loop_start;
              loop_block++)
             ;
     int frame = 0;
@@ -1122,7 +1148,7 @@ static bool play(const char *path)
                     decoded_to = block_first(&s, block);
                     continue;
                 }
-                if (loop && !s.loop) {        /* no loop point: repeat starts it over */
+                if (loop && !s.loop) { /* no loop point: repeat starts it over */
                     block = 0;
                     memcpy(s.h1, start_h1, sizeof(start_h1));
                     memcpy(s.h2, start_h2, sizeof(start_h2));
@@ -1163,20 +1189,17 @@ static bool play(const char *path)
             memmove(fifo, fifo + take * 2, (fifo_n - take) * 4);
             fifo_n -= take;
             submitted += take;
-            continue;               /* fill the next buffer straight away */
+            continue; /* fill the next buffer straight away */
         }
-        if (ended && !fifo_n && oq_drained())
-            break;
+        if (ended && !fifo_n && oq_drained()) break;
 
         u32 p = DetectInput(IN_DOWN);
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
-            break;
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         if (p & WPAD_BUTTON_A) {
             paused = !paused;
             oq_pause(paused);
         }
-        if (p & WPAD_BUTTON_1)
-            /* the loop on / off, or repeat for streams without one */
+        if (p & WPAD_BUTTON_1) /* the loop on / off, or repeat for streams without one */
             loop = !loop;
         if ((p & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS)) && s.nch > 2) {
             int pairs = (s.nch + 1) / 2;
@@ -1187,8 +1210,7 @@ static bool play(const char *path)
         if (p || ++frame % 15 == 0) {
             u32 played = (u32)oq_played(submitted);
             if (s.loop && loop && played > s.total)
-                played = s.loop_start +
-                         (played - s.total) % (s.total - s.loop_start ? s.total - s.loop_start : 1);
+                played = s.loop_start + (played - s.total) % (s.total - s.loop_start ? s.total - s.loop_start : 1);
             else if (!s.loop && loop && s.total)
                 played %= s.total;
             draw(&s, name, played > s.total ? s.total : played, paused, loop, pair, !drawn);
@@ -1199,9 +1221,9 @@ static bool play(const char *path)
         if (frame == 300) {
             FILE *lf = fopen("sd:/gmwtest.log", "a");
             if (lf) {
-                fprintf(lf, "stream %s: %s ch %d rate %d total %u loop %d at %u blocks %u decoded %u\n", name,
-                        s.fmt, s.nch, s.rate, (unsigned)s.total, (int)s.loop, (unsigned)s.loop_start,
-                        (unsigned)s.nblocks, (unsigned)decoded_to);
+                fprintf(lf, "stream %s: %s ch %d rate %d total %u loop %d at %u blocks %u decoded %u\n", name, s.fmt,
+                        s.nch, s.rate, (unsigned)s.total, (int)s.loop, (unsigned)s.loop_start, (unsigned)s.nblocks,
+                        (unsigned)decoded_to);
                 fclose(lf);
             }
             if (ui_test_dump()) break;
@@ -1224,18 +1246,18 @@ static bool play(const char *path)
 /* An audio CD played as a CD player: its tracks in order, with the names from MusicBrainz / CD-TEXT. */
 enum { CD_OFF, CD_ALL, CD_ONE };
 typedef struct {
-    int n, cur;                         /* tracks; the one playing (an index into file / number) */
+    int n, cur; /* tracks; the one playing (an index into file / number) */
     char root[16];
     const char *file[CDM_TRACKS];
     int number[CDM_TRACKS];
     const cdm_names *names;
     const char *label;
-    int repeat;                         /* CD_OFF, CD_ALL, CD_ONE */
+    int repeat; /* CD_OFF, CD_ALL, CD_ONE */
     bool shuffle;
-    int order[CDM_TRACKS], pos;         /* the play order, and where cur is in it */
+    int order[CDM_TRACKS], pos; /* the play order, and where cur is in it */
 } cdplay_t;
 
-static int viz_mode;                    /* the visualizer (Up / Down), kept from file to file */
+static int viz_mode; /* the visualizer (Up / Down), kept from file to file */
 
 /* what playing one file ended with */
 enum { PG_NONE = -1, PG_STOP, PG_END, PG_NEXT, PG_PREV };
@@ -1249,8 +1271,10 @@ static void draw_cd(const cdplay_t *cd, int top, int cols, int rows)
     ui_field(top + 1, 2, cols - 4, "Track:     %d of %d%s%s", cd->cur + 1, cd->n, title[0] ? "  " : "", title);
     ui_field(top + 2, 2, cols - 4, "%s%s", perf[0] ? "Artist:    " : "", perf);
     ui_field(top + 3, 2, cols - 4, "Repeat:    %-3s   Shuffle: %-3s   Names: %s",
-             cd->repeat == CD_ONE ? "one" : cd->repeat == CD_ALL ? "all" : "off", cd->shuffle ? "on" : "off",
-             nm->source[0] ? nm->source : "none");
+             cd->repeat == CD_ONE   ? "one"
+             : cd->repeat == CD_ALL ? "all"
+                                    : "off",
+             cd->shuffle ? "on" : "off", nm->source[0] ? nm->source : "none");
     /* the track list, the playing one in the middle when it can be (unless a visualizer is there) */
     int first = top + 8, last = rows - 4, shown = last - first + 1;
     if (shown < 1 || viz_mode) return;
@@ -1271,17 +1295,18 @@ static void draw_cd(const cdplay_t *cd, int top, int cols, int rows)
     ui_color(C_WHITE, true);
 }
 
-static void draw_gen(const gen_info *in, const char *name, u64 played, bool paused, bool repeat,
-                     int pair, bool full, const cdplay_t *cd)
+static void draw_gen(const gen_info *in, const char *name, u64 played, bool paused, bool repeat, int pair, bool full,
+                     const cdplay_t *cd)
 {
-
     int cols = ui_cols(), rows = ui_rows();
     /* later redraws overwrite in place: clearing makes the screen flicker */
     if (full) ui_clear();
     ui_bg(C_BLUE);
     ui_color(C_WHITE, true);
-    if (cd) ui_field(0, 0, cols - 1, " CD  %s", cd->label[0] ? cd->label : "Audio CD");
-    else ui_field(0, 0, cols - 1, " AUDIO  %s", name);
+    if (cd)
+        ui_field(0, 0, cols - 1, " CD  %s", cd->label[0] ? cd->label : "Audio CD");
+    else
+        ui_field(0, 0, cols - 1, " AUDIO  %s", name);
     ui_reset();
     ui_color(C_WHITE, false);
     ui_fill(1, 0, cols - 1, '-');
@@ -1290,8 +1315,8 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
     if (cd) {
         draw_cd(cd, 2, cols, rows);
     } else {
-        ui_field(3, 2, cols - 4, "Format:    %s (%s%s%s)", in->format, in->codec,
-                 in->detail[0] ? ", " : "", in->detail);
+        ui_field(3, 2, cols - 4, "Format:    %s (%s%s%s)", in->format, in->codec, in->detail[0] ? ", " : "",
+                 in->detail);
         ui_field(4, 2, cols - 4, "Channels:  %d   Sample rate: %d Hz", in->channels, in->rate);
     }
     if (in->channels > 2 && !cd)
@@ -1300,8 +1325,10 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
 
     char t1[16], t2[16];
     fmt_time(t1, sizeof(t1), (u32)played, in->rate);
-    if (in->total) fmt_time(t2, sizeof(t2), (u32)in->total, in->rate);
-    else snprintf(t2, sizeof(t2), "--:--");
+    if (in->total)
+        fmt_time(t2, sizeof(t2), (u32)in->total, in->rate);
+    else
+        snprintf(t2, sizeof(t2), "--:--");
     ui_field(7, 2, cols - 4, "%s  %s / %s   %s", paused ? "PAUSED " : "PLAYING", t1, t2,
              repeat && !cd ? "(looping)" : "");
 
@@ -1320,8 +1347,7 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
         int k = snprintf(keys, sizeof(keys), "%s Loop", input_btn_name(WPAD_BUTTON_1));
         if (in->channels > 2)
             k += snprintf(keys + k, sizeof(keys) - k, "  %s Channels", input_btn_name(WPAD_BUTTON_MINUS));
-        if (viz_mode)
-            k += snprintf(keys + k, sizeof(keys) - k, "  %s Full screen", input_btn_name(WPAD_BUTTON_PLUS));
+        if (viz_mode) k += snprintf(keys + k, sizeof(keys) - k, "  %s Full screen", input_btn_name(WPAD_BUTTON_PLUS));
         if (viz_mode == VIZ_MILKDROP)
             snprintf(keys + k, sizeof(keys) - k, "  %s Next preset", input_btn_name(WPAD_BUTTON_2));
         ui_field(rows - 2, 1, cols - 2, "%s", keys);
@@ -1357,8 +1383,8 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
     int hold_steps = 0;
     bool can_seek = true;
     bool repeat = cd && cd->repeat == CD_ONE, paused = false, ended = false;
-    int pair = 0, chans[2] = { 0, nch > 1 ? 1 : 0 }, frame = 0, vframe = 0;
-    bool full = false;                  /* the visualizer on the whole screen, with no text */
+    int pair = 0, chans[2] = {0, nch > 1 ? 1 : 0}, frame = 0, vframe = 0;
+    bool full = false; /* the visualizer on the whole screen, with no text */
     const char *name = vfs_basename(path);
     draw_gen(in, name, 0, false, repeat, pair, true, cd);
 #ifdef GMW_AUTOTEST
@@ -1396,7 +1422,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
             memmove(fifo, fifo + take * 2, (fifo_n - take) * 4);
             fifo_n -= take;
             submitted += take;
-            continue;               /* fill the next buffer straight away */
+            continue; /* fill the next buffer straight away */
         }
         if (ended && !fifo_n && oq_drained()) {
             result = PG_END;
@@ -1404,14 +1430,15 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         }
 
         u32 p = DetectInput(IN_DOWN);
-        bool leave_full = full && (p & (WPAD_BUTTON_B | WPAD_BUTTON_PLUS));    /* B goes back, it doesn't stop */
+        bool leave_full = full && (p & (WPAD_BUTTON_B | WPAD_BUTTON_PLUS)); /* B goes back, it doesn't stop */
         if (leave_full) p &= ~(WPAD_BUTTON_B | WPAD_BUTTON_PLUS);
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
-            break;
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         if (p & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) {
             viz_mode = (viz_mode + (p & WPAD_BUTTON_DOWN ? 1 : VIZ_MODES - 1)) % VIZ_MODES;
-            if (full && !viz_mode) leave_full = true;
-            else if (full) ui_wipe();
+            if (full && !viz_mode)
+                leave_full = true;
+            else if (full)
+                ui_wipe();
             else {
                 u64 played = pos_base + oq_played(submitted);
                 if (in->total) played %= in->total + 1;
@@ -1420,9 +1447,9 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         }
         if (leave_full) {
             full = false;
-            ui_wipe();                      /* the picture filled the margins the text screen never redraws */
+            ui_wipe(); /* the picture filled the margins the text screen never redraws */
             ptr_overlay(true);
-            p |= 1;                         /* redraw */
+            p |= 1; /* redraw */
             draw_gen(in, name, 0, paused, repeat, pair, true, cd);
         } else if (!full && !cd && viz_mode && (p & WPAD_BUTTON_PLUS)) {
             full = true;
@@ -1447,7 +1474,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
             pos_base = 0;
             ended = false;
             since_rewind = 1;
-            p |= 1;                         /* redraw */
+            p |= 1; /* redraw */
         }
 
         if (p & WPAD_BUTTON_A) {
@@ -1460,21 +1487,24 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         u32 held = INPUT_ButtonsHeld();
         int dir = (held & WPAD_BUTTON_RIGHT) ? 1 : (held & WPAD_BUTTON_LEFT) ? -1 : 0;
         if (!dir) {
-            if (hold_steps > 1) sfx_play(SFX_SLOWDOWN);    /* TiVo mode: back to play after a scrub */
+            if (hold_steps > 1) sfx_play(SFX_SLOWDOWN); /* TiVo mode: back to play after a scrub */
             hold_steps = 0;
         } else if (can_seek) {
             u64 now = ticks_to_millisecs(gettime());
             bool first = (p & (WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT)) != 0;
-            if (first || (hold_steps > 0 && now - last_seek >= 140) ||
-                (hold_steps == 0 && now - last_seek >= 400)) {
+            if (first || (hold_steps > 0 && now - last_seek >= 140) || (hold_steps == 0 && now - last_seek >= 400)) {
                 last_seek = now;
                 int secs = first ? 5 : hold_steps < 8 ? 3 : 10;
                 hold_steps = first ? 1 : hold_steps + 1;
                 /* TiVo mode: its fast-forward clicks, one higher each time the scrub picks up speed */
-                if (hold_steps == 1)       sfx_play(SFX_SPEED1);
-                else if (hold_steps == 2)  sfx_play(SFX_SPEED2);
-                else if (hold_steps == 8)  sfx_play(SFX_SPEED3);
-                else if (hold_steps == 20) sfx_play(SFX_SPEED4);
+                if (hold_steps == 1)
+                    sfx_play(SFX_SPEED1);
+                else if (hold_steps == 2)
+                    sfx_play(SFX_SPEED2);
+                else if (hold_steps == 8)
+                    sfx_play(SFX_SPEED3);
+                else if (hold_steps == 20)
+                    sfx_play(SFX_SPEED4);
                 u64 cur = pos_base + oq_played(submitted);
                 if (in->total) cur %= in->total + 1;
                 s64 target = (s64)cur + (s64)dir * secs * in->rate;
@@ -1487,16 +1517,16 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
                     pos_base = (u64)target;
                     ended = false;
                     since_rewind = 1;
-                    p |= 1;                     /* redraw */
+                    p |= 1; /* redraw */
                 } else if (!in->total && dir > 0) {
                     /* a seek past the end of an MP3 (its length isn't known) just fails: leave it */
                 } else {
-                    can_seek = false;           /* this file can't seek (a module) */
+                    can_seek = false; /* this file can't seek (a module) */
                 }
             }
         }
         if ((p & WPAD_BUTTON_1) && cd) {
-            cd->repeat = (cd->repeat + 1) % 3;      /* off -> all -> one */
+            cd->repeat = (cd->repeat + 1) % 3; /* off -> all -> one */
             repeat = cd->repeat == CD_ONE;
         } else if (p & WPAD_BUTTON_1)
             repeat = !repeat;
@@ -1504,8 +1534,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
             cd->shuffle = !cd->shuffle;
             cd_order(cd);
         }
-        if ((p & WPAD_BUTTON_2) && !cd && viz_mode == VIZ_MILKDROP)
-            viz_next_preset();
+        if ((p & WPAD_BUTTON_2) && !cd && viz_mode == VIZ_MILKDROP) viz_next_preset();
         if ((p & WPAD_BUTTON_MINUS) && nch > 2 && !cd) {
             int pairs = (nch + 1) / 2;
             pair = (pair + 1) % pairs;
@@ -1517,9 +1546,11 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
             if (in->total) played %= in->total + 1;
             draw_gen(in, name, played, paused, repeat, pair, false, cd);
         }
-        if (viz_mode && (++vframe & 1)) {   /* about 30 times a second */
-            if (full) viz_draw_full(viz_mode, oq_played(submitted), in->rate);
-            else viz_draw(viz_mode, cd ? 10 : 12, ui_rows() - 3, 2, ui_cols() - 2, oq_played(submitted), in->rate);
+        if (viz_mode && (++vframe & 1)) { /* about 30 times a second */
+            if (full)
+                viz_draw_full(viz_mode, oq_played(submitted), in->rate);
+            else
+                viz_draw(viz_mode, cd ? 10 : 12, ui_rows() - 3, 2, ui_cols() - 2, oq_played(submitted), in->rate);
         }
     }
     if (full) ptr_overlay(true);
@@ -1528,8 +1559,8 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
     {
         FILE *lf = fopen("sd:/gmwtest.log", "a");
         if (lf) {
-            fprintf(lf, "audio %s: decoded %llu submitted %llu rate %u ms %llu\n", name,
-                    (unsigned long long)decoded, (unsigned long long)submitted, (unsigned)in->rate,
+            fprintf(lf, "audio %s: decoded %llu submitted %llu rate %u ms %llu\n", name, (unsigned long long)decoded,
+                    (unsigned long long)submitted, (unsigned)in->rate,
                     (unsigned long long)diff_msec(t_start, gettime()));
             fclose(lf);
         }
@@ -1553,7 +1584,8 @@ static bool play_gen(const char *path)
 /* The play order: the disc's, or shuffled with the playing track first. */
 static void cd_order(cdplay_t *cd)
 {
-    for (int i = 0; i < cd->n; i++) cd->order[i] = i;
+    for (int i = 0; i < cd->n; i++)
+        cd->order[i] = i;
     if (cd->shuffle) {
         u32 seed = (u32)gettime();
         for (int i = cd->n - 1; i > 0; i--) {
@@ -1569,7 +1601,8 @@ static void cd_order(cdplay_t *cd)
                 break;
             }
     }
-    for (cd->pos = 0; cd->pos < cd->n && cd->order[cd->pos] != cd->cur; cd->pos++) {}
+    for (cd->pos = 0; cd->pos < cd->n && cd->order[cd->pos] != cd->cur; cd->pos++) {
+    }
 }
 
 /* A track of an audio CD in a USB drive plays the disc from there on, as a CD player does. False if the file
@@ -1583,7 +1616,7 @@ static bool play_cd(const char *path)
     if (!a || !cdda_disc(a, &names, &label)) return false;
     const char *root = g_devs[dev].root, *base = vfs_basename(path);
     size_t rl = strlen(root);
-    if (strncmp(path, root, rl) || strchr(path + rl, '/')) return false;   /* only the disc's own tracks */
+    if (strncmp(path, root, rl) || strchr(path + rl, '/')) return false; /* only the disc's own tracks */
     cdplay_t *cd = calloc(1, sizeof(*cd));
     if (!cd) return false;
     snprintf(cd->root, sizeof(cd->root), "%s", root);
@@ -1612,9 +1645,9 @@ static bool play_cd(const char *path)
             cd->pos = (cd->pos + cd->n - 1) % cd->n;
         } else if (++cd->pos >= cd->n) {
             cd->pos = 0;
-            if (r == PG_END && cd->repeat == CD_OFF) break;     /* the end of the disc */
-            if (cd->shuffle) {                                  /* round again, in a new order */
-                cd_order(cd);                                   /* (the one just played first: skip it) */
+            if (r == PG_END && cd->repeat == CD_OFF) break; /* the end of the disc */
+            if (cd->shuffle) {                              /* round again, in a new order */
+                cd_order(cd);                               /* (the one just played first: skip it) */
                 cd->pos = cd->n > 1 ? 1 : 0;
             }
         }
@@ -1640,7 +1673,7 @@ static bool seq_rd(void *ctx, uint64_t off, void *buf, uint32_t len)
     u8 *d = buf;
     while (len) {
         u32 n = len > 0x10000 ? 0x10000 : len;
-        s32 r = vfs_read(&q->f, q->bounce, n);   /* vfs_read wants an aligned buffer */
+        s32 r = vfs_read(&q->f, q->bounce, n); /* vfs_read wants an aligned buffer */
         if (r <= 0) return false;
         memcpy(d, q->bounce, r);
         d += r;
@@ -1650,10 +1683,9 @@ static bool seq_rd(void *ctx, uint64_t off, void *buf, uint32_t len)
 }
 
 enum { SEQ_LOOP, SEQ_REPEAT, SEQ_ONCE };
-static const char *const SEQ_MODE[] = { "(loop)", "(looping)", "(once, then fade)" };
+static const char *const SEQ_MODE[] = {"(loop)", "(looping)", "(once, then fade)"};
 
-static void draw_seq(seq_t *sq, const char *name, bool paused, int mode, bool full, int sel,
-                     u32 muted)
+static void draw_seq(seq_t *sq, const char *name, bool paused, int mode, bool full, int sel, u32 muted)
 {
     int cols = ui_cols(), rows = ui_rows();
     if (full) ui_clear();
@@ -1667,8 +1699,8 @@ static void draw_seq(seq_t *sq, const char *name, bool paused, int mode, bool fu
 
     ui_field(3, 2, cols - 4, "Format:    RSEQ sequence (synthesized at 48 kHz)");
     ui_field(4, 2, cols - 4, "Bank:      %s", seq_bank_name(sq));
-    ui_field(5, 2, cols - 4, "Tempo:     %d BPM   Tracks: %d   Notes: %2d", seq_tempo(sq),
-             seq_tracks(sq), seq_voices(sq));
+    ui_field(5, 2, cols - 4, "Tempo:     %d BPM   Tracks: %d   Notes: %2d", seq_tempo(sq), seq_tracks(sq),
+             seq_voices(sq));
 
     char t1[16];
     fmt_time(t1, sizeof(t1), (u32)(seq_frames(sq) / SEQ_RATE), 1);
@@ -1686,24 +1718,25 @@ static void draw_seq(seq_t *sq, const char *name, bool paused, int mode, bool fu
         int m = st ? (int)(sqrtf(lv * 4) * 16) : 0;
         if (m > 16) m = 16;
         if (off) m = 0;
-        for (int k = 0; k < 16; k++) meter[k] = k < m ? '#' : '.';
+        for (int k = 0; k < 16; k++)
+            meter[k] = k < m ? '#' : '.';
         meter[16] = 0;
         if (i == sel) ui_bg(C_CYAN);
-        if (i == sel) ui_color(C_BLACK, false);   /* the selection's own text colour, in every theme */
-        else ui_color(off ? C_RED : !st ? C_BLUE : C_WHITE, off || st == 1);
-        if (st)
-            ui_field(top + i, 2, cols - 4, "%c Track %2d  [%s]  program %3d  %-8s  %2d notes  %s",
-                     i == sel ? '>' : ' ', i, off ? "off" : " on", prg,
-                     st == 1 ? "playing" : "done", notes, meter);
+        if (i == sel)
+            ui_color(C_BLACK, false); /* the selection's own text colour, in every theme */
         else
-            ui_field(top + i, 2, cols - 4, "%c Track %2d  [%s]  not started", i == sel ? '>' : ' ',
-                     i, off ? "off" : " on");
+            ui_color(off ? C_RED : !st ? C_BLUE : C_WHITE, off || st == 1);
+        if (st)
+            ui_field(top + i, 2, cols - 4, "%c Track %2d  [%s]  program %3d  %-8s  %2d notes  %s", i == sel ? '>' : ' ',
+                     i, off ? "off" : " on", prg, st == 1 ? "playing" : "done", notes, meter);
+        else
+            ui_field(top + i, 2, cols - 4, "%c Track %2d  [%s]  not started", i == sel ? '>' : ' ', i,
+                     off ? "off" : " on");
         ui_reset();
     }
 
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2,
-             "Up/Down Track  A On/Off  2 Solo  - All on  + Pause  1 Loop mode  B Stop");
+    ui_field(rows - 2, 1, cols - 2, "Up/Down Track  A On/Off  2 Solo  - All on  + Pause  1 Loop mode  B Stop");
     ui_reset();
 }
 
@@ -1712,7 +1745,8 @@ static bool play_seq(const char *path)
 {
     if (!arc_name_has_ext(path, ".seq")) return false;
     const char *bar = NULL;
-    for (const char *q = path; (q = strstr(q, "|/")); q += 2) bar = q;
+    for (const char *q = path; (q = strstr(q, "|/")); q += 2)
+        bar = q;
     if (!bar) return false;
     char outer[VFS_PATH_MAX], name[256];
     snprintf(outer, sizeof(outer), "%.*s", (int)(bar - path), path);
@@ -1720,7 +1754,7 @@ static bool play_seq(const char *path)
     name[strlen(name) - 4] = 0;
 
     ui_splash("Loading sequence and its bank...");
-    seq_src q = { .bounce = memalign(32, 0x10000) };
+    seq_src q = {.bounce = memalign(32, 0x10000)};
     if (!q.bounce || !vfs_open_read(&q.f, outer)) {
         free(q.bounce);
         return false;
@@ -1748,7 +1782,7 @@ static bool play_seq(const char *path)
     }
 
     bool paused = false, ended = false;
-    int mode = SEQ_LOOP;                            /* loops for ever, as in the game */
+    int mode = SEQ_LOOP; /* loops for ever, as in the game */
     int frame = 0, sel = 0;
     u32 muted = 0;
     const char *shown = vfs_basename(path);
@@ -1771,16 +1805,16 @@ static bool play_seq(const char *path)
             paused = !paused;
             oq_pause(paused);
         }
-        if (p & WPAD_BUTTON_1) {                    /* loop -> repeat -> once -> loop */
+        if (p & WPAD_BUTTON_1) { /* loop -> repeat -> once -> loop */
             mode = (mode + 1) % 3;
             seq_set_once(sq, mode == SEQ_ONCE);
             seq_set_repeat(sq, mode == SEQ_REPEAT);
-            if (mode == SEQ_REPEAT) ended = false;  /* one that had finished starts again */
+            if (mode == SEQ_REPEAT) ended = false; /* one that had finished starts again */
         }
         if (p & WPAD_BUTTON_UP) sel = (sel + SEQ_MAX_TRACKS - 1) % SEQ_MAX_TRACKS;
         if (p & WPAD_BUTTON_DOWN) sel = (sel + 1) % SEQ_MAX_TRACKS;
         if (p & WPAD_BUTTON_A) muted ^= 1u << sel;
-        if (p & WPAD_BUTTON_2)                      /* solo the track; again: everything back on */
+        if (p & WPAD_BUTTON_2) /* solo the track; again: everything back on */
             muted = muted == (0xFFFFu & ~(1u << sel)) ? 0 : 0xFFFFu & ~(1u << sel);
         if (p & WPAD_BUTTON_MINUS) muted = 0;
         if (p & (WPAD_BUTTON_A | WPAD_BUTTON_2 | WPAD_BUTTON_MINUS)) seq_set_muted(sq, muted);
@@ -1788,7 +1822,7 @@ static bool play_seq(const char *path)
 #ifdef GMW_AUTOTEST
         /* test builds: a picture of the player after 5 s */
         if (frame == 300) {
-            muted = 2;                              /* with track 1 turned off and track 2 picked */
+            muted = 2; /* with track 1 turned off and track 2 picked */
             sel = 2;
             seq_set_muted(sq, muted);
             draw_seq(sq, shown, paused, mode, false, sel, muted);
@@ -1807,7 +1841,7 @@ static bool play_seq(const char *path)
 
 /* Standard MIDI files (and RIFF RMID), played by TinySoundFont with the soundfont of the same name
  * next to the file (x.mid + x.sf2) or else the built-in General MIDI one. */
-#define MIDI_RATE 32000                     /* the synth's rate; the output resamples to 48 kHz */
+#define MIDI_RATE 32000 /* the synth's rate; the output resamples to 48 kHz */
 #define MIDI_MAX  (8u << 20)
 
 static u8 *slurp(const char *path, u32 max, u32 *len)
@@ -1838,19 +1872,20 @@ typedef struct {
     tsf *f;
     tml_message *song, *at;
     u32 len_ms;
-    u64 frames;                             /* rendered */
-    int tempo;                              /* BPM */
+    u64 frames; /* rendered */
+    int tempo;  /* BPM */
     int notes[16];
     float level[16];
     u8 cc7[16], cc39[16];
-    u16 used;                               /* channels that have played a note */
+    u16 used; /* channels that have played a note */
     u32 muted;
     char font[64];
 } midi_t;
 
 static void midi_mute_apply(midi_t *m, int ch)
 {
-    if (m->muted >> ch & 1) tsf_channel_set_volume(m->f, ch, 0);
+    if (m->muted >> ch & 1)
+        tsf_channel_set_volume(m->f, ch, 0);
     else {
         /* back to what the song set (its expression is kept by the synth) */
         tsf_channel_midi_control(m->f, ch, 7, m->cc7[ch]);
@@ -1862,7 +1897,7 @@ static void midi_start(midi_t *m)
 {
     tsf_reset(m->f);
     for (int ch = 0; ch < 16; ch++) {
-        tsf_channel_set_presetnumber(m->f, ch, 0, ch == 9);    /* channel 10: drums */
+        tsf_channel_set_presetnumber(m->f, ch, 0, ch == 9); /* channel 10: drums */
         m->cc7[ch] = 127;
         m->cc39[ch] = 127;
         m->notes[ch] = 0;
@@ -1874,9 +1909,18 @@ static void midi_start(midi_t *m)
 }
 
 #ifdef GMW_AUTOTEST
-#define MLOG(...) do { FILE *lf_ = fopen("sd:/gmwtest.log", "a"); if (lf_) { fprintf(lf_, __VA_ARGS__); fclose(lf_); } } while (0)
+#define MLOG(...)                                                                                                      \
+    do {                                                                                                               \
+        FILE *lf_ = fopen("sd:/gmwtest.log", "a");                                                                     \
+        if (lf_) {                                                                                                     \
+            fprintf(lf_, __VA_ARGS__);                                                                                 \
+            fclose(lf_);                                                                                               \
+        }                                                                                                              \
+    } while (0)
 #else
-#define MLOG(...) do { } while (0)
+#define MLOG(...)                                                                                                      \
+    do {                                                                                                               \
+    } while (0)
 #endif
 
 /* Everything due by `ms`. */
@@ -1915,7 +1959,7 @@ static void midi_events(midi_t *m, u32 ms)
                 m->cc7[ch] = 100;
                 m->cc39[ch] = 0;
             }
-            if (c == 120 || c == 123) m->notes[ch] = 0;          /* all sound / notes off */
+            if (c == 120 || c == 123) m->notes[ch] = 0; /* all sound / notes off */
             tsf_channel_midi_control(m->f, ch, c, v);
             if ((m->muted >> ch & 1) && (c == 7 || c == 39 || c == 11 || c == 43 || c == 121))
                 tsf_channel_set_volume(m->f, ch, 0);
@@ -1956,14 +2000,12 @@ static void draw_midi(midi_t *m, const char *name, bool paused, bool repeat, boo
 
     ui_field(3, 2, cols - 4, "Format:    MIDI (TinySoundFont, %d kHz)", MIDI_RATE / 1000);
     ui_field(4, 2, cols - 4, "Soundfont: %s", m->font);
-    ui_field(5, 2, cols - 4, "Tempo:     %d BPM   Notes: %2d", m->tempo,
-             tsf_active_voice_count(m->f));
+    ui_field(5, 2, cols - 4, "Tempo:     %d BPM   Notes: %2d", m->tempo, tsf_active_voice_count(m->f));
 
     char t1[16], t2[16];
     fmt_time(t1, sizeof(t1), (u32)(m->frames / MIDI_RATE), 1);
     fmt_time(t2, sizeof(t2), m->len_ms / 1000, 1);
-    ui_field(6, 2, cols - 4, "%s  %s / %s   %s", paused ? "PAUSED " : "PLAYING", t1, t2,
-             repeat ? "(looping)" : "");
+    ui_field(6, 2, cols - 4, "%s  %s / %s   %s", paused ? "PAUSED " : "PLAYING", t1, t2, repeat ? "(looping)" : "");
 
     int top = 8, n = 16;
     if (top + n > rows - 3) n = rows - 3 - top;
@@ -1974,23 +2016,24 @@ static void draw_midi(midi_t *m, const char *name, bool paused, bool repeat, boo
         char meter[20], pname[24];
         int mt = off || !used ? 0 : (int)(m->level[ch] * 16);
         if (mt > 16) mt = 16;
-        for (int k = 0; k < 16; k++) meter[k] = k < mt ? '#' : '.';
+        for (int k = 0; k < 16; k++)
+            meter[k] = k < mt ? '#' : '.';
         meter[16] = 0;
         m->level[ch] *= 0.7f;
         ui_ascii(pname, sizeof(pname), pn ? pn : "");
         if (ch == sel) ui_bg(C_CYAN);
-        if (ch == sel) ui_color(C_BLACK, false);
-        else ui_color(off ? C_RED : !used ? C_BLUE : C_WHITE, off || used);
-        ui_field(top + ch, 2, cols - 4, "%c Ch %2d  [%s]  %3d %-20.20s %2d notes  %s",
-                 ch == sel ? '>' : ' ', ch + 1, off ? "off" : " on",
-                 tsf_channel_get_preset_number(m->f, ch), ch == 9 ? "(drums)" : pname, m->notes[ch],
-                 used ? meter : "");
+        if (ch == sel)
+            ui_color(C_BLACK, false);
+        else
+            ui_color(off ? C_RED : !used ? C_BLUE : C_WHITE, off || used);
+        ui_field(top + ch, 2, cols - 4, "%c Ch %2d  [%s]  %3d %-20.20s %2d notes  %s", ch == sel ? '>' : ' ', ch + 1,
+                 off ? "off" : " on", tsf_channel_get_preset_number(m->f, ch), ch == 9 ? "(drums)" : pname,
+                 m->notes[ch], used ? meter : "");
         ui_reset();
     }
 
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2,
-             "Up/Down Ch  A On/Off  2 Solo  - All on  + Pause  1 Loop  B Stop");
+    ui_field(rows - 2, 1, cols - 2, "Up/Down Ch  A On/Off  2 Solo  - All on  + Pause  1 Loop  B Stop");
     ui_reset();
 }
 
@@ -2003,9 +2046,10 @@ static bool play_midi(const char *path)
     MLOG("midi: open %s -> %p\n", path, (void *)b);
     if (!b) return false;
     u32 o = 0;
-    while (o + 4 <= n && o < 64 && memcmp(b + o, "MThd", 4)) o++;  /* RIFF RMID: the SMF inside */
+    while (o + 4 <= n && o < 64 && memcmp(b + o, "MThd", 4))
+        o++; /* RIFF RMID: the SMF inside */
     if (o + 4 > n || o >= 64) o = 0;
-    midi_t m = { 0 };
+    midi_t m = {0};
     m.song = tml_load_memory(b + o, (int)(n - o));
     free(b);
     MLOG("midi: %u bytes, song %p\n", (unsigned)n, (void *)m.song);
@@ -2067,7 +2111,7 @@ static bool play_midi(const char *path)
 
     bool paused = false, repeat = false, ended = false;
     int frame = 0, sel = 0;
-    u64 tail = 0;                           /* frames rendered after the last event */
+    u64 tail = 0; /* frames rendered after the last event */
     const char *shown = vfs_basename(path);
     draw_midi(&m, shown, paused, repeat, true, sel);
 
@@ -2103,8 +2147,7 @@ static bool play_midi(const char *path)
 
         u32 was = m.muted;
         if (p & WPAD_BUTTON_A) m.muted ^= 1u << sel;
-        if (p & WPAD_BUTTON_2)
-            m.muted = m.muted == (0xFFFFu & ~(1u << sel)) ? 0 : 0xFFFFu & ~(1u << sel);
+        if (p & WPAD_BUTTON_2) m.muted = m.muted == (0xFFFFu & ~(1u << sel)) ? 0 : 0xFFFFu & ~(1u << sel);
         if (p & WPAD_BUTTON_MINUS) m.muted = 0;
 
         for (int ch = 0; ch < 16; ch++)

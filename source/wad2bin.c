@@ -39,25 +39,50 @@
 
 #define CHUNK 0x10000u
 
-static const uint8_t MD5_BLANKER[16] = { 0x0E, 0x65, 0x37, 0x81, 0x99, 0xBE, 0x45, 0x17,
-                                         0xAB, 0x06, 0xEC, 0x22, 0x45, 0x1A, 0x57, 0x93 };
+static const uint8_t MD5_BLANKER[16] = {0x0E, 0x65, 0x37, 0x81, 0x99, 0xBE, 0x45, 0x17,
+                                        0xAB, 0x06, 0xEC, 0x22, 0x45, 0x1A, 0x57, 0x93};
 
-static uint32_t rb32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
-static uint16_t rb16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
-static uint64_t rb64(const uint8_t *p) { return (uint64_t)rb32(p) << 32 | rb32(p + 4); }
-static void wb32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 24), p[1] = (uint8_t)(v >> 16), p[2] = (uint8_t)(v >> 8), p[3] = (uint8_t)v; }
-static void wb16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v >> 8), p[1] = (uint8_t)v; }
-static void wb64(uint8_t *p, uint64_t v) { wb32(p, (uint32_t)(v >> 32)), wb32(p + 4, (uint32_t)v); }
-static uint64_t a64(uint64_t v) { return (v + 63) & ~(uint64_t)63; }
+static uint32_t rb32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+static uint16_t rb16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] << 8 | p[1]);
+}
+static uint64_t rb64(const uint8_t *p)
+{
+    return (uint64_t)rb32(p) << 32 | rb32(p + 4);
+}
+static void wb32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24), p[1] = (uint8_t)(v >> 16), p[2] = (uint8_t)(v >> 8), p[3] = (uint8_t)v;
+}
+static void wb16(uint8_t *p, uint16_t v)
+{
+    p[0] = (uint8_t)(v >> 8), p[1] = (uint8_t)v;
+}
+static void wb64(uint8_t *p, uint64_t v)
+{
+    wb32(p, (uint32_t)(v >> 32)), wb32(p + 4, (uint32_t)v);
+}
+static uint64_t a64(uint64_t v)
+{
+    return (v + 63) & ~(uint64_t)63;
+}
 
 /* signed blob: where the body starts after the signature */
 static uint32_t sig_len(uint32_t type)
 {
     switch (type) {
-    case 0x00010000: return 0x240;      /* RSA-4096 */
-    case 0x00010001: return 0x140;      /* RSA-2048 */
-    case 0x00010002: return 0x80;       /* ECDSA */
-    default: return 0;
+    case 0x00010000:
+        return 0x240; /* RSA-4096 */
+    case 0x00010001:
+        return 0x140; /* RSA-2048 */
+    case 0x00010002:
+        return 0x80; /* ECDSA */
+    default:
+        return 0;
     }
 }
 
@@ -83,7 +108,10 @@ static void fakesign(const uint8_t *body, uint32_t n, uint8_t *field)
     }
 }
 
-static void err(w2b_result_t *r, const char *m) { snprintf(r->err, sizeof(r->err), "%s", m); }
+static void err(w2b_result_t *r, const char *m)
+{
+    snprintf(r->err, sizeof(r->err), "%s", m);
+}
 
 void w2b_tid_ascii(uint64_t tid, char out[5])
 {
@@ -97,10 +125,11 @@ void w2b_tid_ascii(uint64_t tid, char out[5])
 /* DLCs whose game has another ID than the DLC's own in upper case (wad2bin's list of DLCs that load from
  * the SD card, region byte left out): Rock Band 3's sZJ..sZM belong to SZB, Guitar Hero: World Tour's
  * sYO to SXA, Guitar Hero 5's sXF..sXH to SXE. */
-static const struct { uint32_t dlc, game; } PARENTS[] = {
-    { 0x735A4A00, 0x535A4200 }, { 0x735A4B00, 0x535A4200 }, { 0x735A4C00, 0x535A4200 }, { 0x735A4D00, 0x535A4200 },
-    { 0x73594F00, 0x53584100 },
-    { 0x73584600, 0x53584500 }, { 0x73584700, 0x53584500 }, { 0x73584800, 0x53584500 },
+static const struct {
+    uint32_t dlc, game;
+} PARENTS[] = {
+    {0x735A4A00, 0x535A4200}, {0x735A4B00, 0x535A4200}, {0x735A4C00, 0x535A4200}, {0x735A4D00, 0x535A4200},
+    {0x73594F00, 0x53584100}, {0x73584600, 0x53584500}, {0x73584700, 0x53584500}, {0x73584800, 0x53584500},
 };
 
 uint64_t w2b_parent_tid(uint64_t dlc_tid)
@@ -109,7 +138,7 @@ uint64_t w2b_parent_tid(uint64_t dlc_tid)
     for (size_t i = 0; i < sizeof(PARENTS) / sizeof(PARENTS[0]); i++)
         if ((lo & 0xFFFFFF00u) == PARENTS[i].dlc) return (uint64_t)0x00010000 << 32 | PARENTS[i].game | (lo & 0xFF);
     uint8_t c = (uint8_t)(lo >> 24);
-    if (c >= 'a' && c <= 'z') c -= 32;                  /* sZAE -> SZAE */
+    if (c >= 'a' && c <= 'z') c -= 32; /* sZAE -> SZAE */
     return (uint64_t)0x00010000 << 32 | ((uint32_t)c << 24) | (lo & 0xFFFFFF);
 }
 
@@ -120,7 +149,7 @@ typedef struct {
     uint32_t cert_sz, tik_sz, tmd_sz, data_sz;
     uint64_t cert_off, tik_off, tmd_off, data_off;
     uint8_t *cert, *tik, *tmd;
-    uint32_t tmd_body;                  /* where the TMD's fields start */
+    uint32_t tmd_body; /* where the TMD's fields start */
     uint16_t ncont;
     uint64_t tid;
     aes128_t title_key;
@@ -193,7 +222,7 @@ static bool wad_open(wad_t *w, const src_t *f, w2b_result_t *r)
         err(r, "The ticket and the TMD are for different titles");
         return false;
     }
-    uint8_t ck[16], tk[16], iv[16] = { 0 };
+    uint8_t ck[16], tk[16], iv[16] = {0};
     /* a bogus index (0x35, 0xF6, ... seen in the wild) means the regular key; a dev ticket the dev key */
     int idx = arc_key_index(w->tik + tb, w->tik[tb + 0xB1]);
     if (!arc_common_key(idx, ck)) {
@@ -209,7 +238,10 @@ static bool wad_open(wad_t *w, const src_t *f, w2b_result_t *r)
     return true;
 }
 
-static const uint8_t *rec(const wad_t *w, int i) { return w->tmd + w->tmd_body + 0xA4 + (size_t)i * 0x24; }
+static const uint8_t *rec(const wad_t *w, int i)
+{
+    return w->tmd + w->tmd_body + 0xA4 + (size_t)i * 0x24;
+}
 
 static void content_iv(const uint8_t *record, uint8_t iv[16])
 {
@@ -246,7 +278,7 @@ static int hash_at(const wad_t *w, int i, uint64_t off, uint8_t *buf, const w2b_
     const uint8_t *rc = rec(w, i);
     uint64_t size = rb64(rc + 8), need = (size + 15) & ~(uint64_t)15;
     if (off + size > w->f->size) return 0;
-    if (off + need > w->f->size) need = w->f->size - off;          /* can't decrypt a partial block */
+    if (off + need > w->f->size) need = w->f->size - off; /* can't decrypt a partial block */
     if (need & 15) return 0;
     uint8_t iv[16], sum[20];
     content_iv(rc, iv);
@@ -280,13 +312,15 @@ static int hash_at(const wad_t *w, int i, uint64_t off, uint8_t *buf, const w2b_
 static int find_contents(const wad_t *w, uint64_t *off, const w2b_io_t *io, w2b_result_t *r)
 {
     int n = w->ncont, present = 0;
-    for (int i = 0; i < n; i++) off[i] = W2B_ABSENT;
+    for (int i = 0; i < n; i++)
+        off[i] = W2B_ABSENT;
     uint64_t end = data_end(w), pos = w->data_off, total = end - w->data_off;
     uint8_t *buf = NULL;
     for (int i = 0; i < n && pos < end;) {
         uint64_t s = 0;
-        for (int k = i; k < n; k++) s += k == n - 1 ? rb64(rec(w, k) + 8) : a64(rb64(rec(w, k) + 8));
-        if (pos + s <= end) {                               /* everything from here on, back to back */
+        for (int k = i; k < n; k++)
+            s += k == n - 1 ? rb64(rec(w, k) + 8) : a64(rb64(rec(w, k) + 8));
+        if (pos + s <= end) { /* everything from here on, back to back */
             for (int k = i; k < n; k++, present++) {
                 off[k] = pos;
                 pos += a64(rb64(rec(w, k) + 8));
@@ -303,7 +337,7 @@ static int find_contents(const wad_t *w, uint64_t *off, const w2b_io_t *io, w2b_
             for (int k = j; k < n; k++) {
                 uint64_t sz = rb64(rec(w, k) + 8);
                 if (pos + s + sz > end) break;
-                if (end - (pos + s + sz) < 64) {            /* j..k ends where the data does */
+                if (end - (pos + s + sz) < 64) { /* j..k ends where the data does */
                     tries++;
                     int a = hash_at(w, j, pos, buf, io, total, r);
                     int b = a > 0 && k != j ? hash_at(w, k, pos + s, buf, io, total, r) : a;
@@ -365,7 +399,7 @@ typedef struct {
     const w2b_io_t *io;
     void *fh;
     char path[320];
-    sha1_t *hash;                       /* the signed area, as it is written */
+    sha1_t *hash; /* the signed area, as it is written */
     bool ok;
 } out_t;
 
@@ -385,7 +419,7 @@ static void o_put(out_t *o, const void *p, uint32_t n, bool hashed)
     if (hashed && o->hash) sha1_update(o->hash, p, n);
     if (!o->io->write(o->io->ctx, o->fh, p, n)) o->ok = false;
 }
-static bool o_close(out_t *o, bool keep)                /* removes the file unless keep and all went well */
+static bool o_close(out_t *o, bool keep) /* removes the file unless keep and all went well */
 {
     bool ok = o->fh && o->io->close(o->io->ctx, o->fh) && o->ok && keep;
     if (o->fh && !ok) o->io->remove(o->io->ctx, o->path);
@@ -485,7 +519,8 @@ static const uint8_t *u8_icon(const uint8_t *b, uint32_t n, uint32_t base, uint3
         if (name_off >= strs_end || !memchr(u + name_off, 0, strs_end - name_off)) return NULL;
         const char *nm = (const char *)u + name_off;
         bool dir = nd[0] == 1;
-        if (dir && !meta_end && !strcmp(nm, "meta") && rb32(nd + 4) == 0) meta_end = rb32(nd + 8);
+        if (dir && !meta_end && !strcmp(nm, "meta") && rb32(nd + 4) == 0)
+            meta_end = rb32(nd + 8);
         else if (!dir && meta_end && i < meta_end && !strcmp(nm, "icon.bin")) {
             uint32_t o = rb32(nd + 4), l = rb32(nd + 8);
             if (!l || (uint64_t)o + l > avail) return NULL;
@@ -512,8 +547,7 @@ static const uint8_t *find_icon(const uint8_t *b, uint32_t n, uint32_t *len)
 
 /* The banner (opening.bnr) and its icon.bin: the content with index 0 first, then every other one, for
  * packers that keep it elsewhere; the first content holding meta/icon.bin wins. */
-static uint8_t *load_banner(const wad_t *w, uint32_t *len, const uint8_t **icon, uint32_t *ilen,
-                            w2b_result_t *r)
+static uint8_t *load_banner(const wad_t *w, uint32_t *len, const uint8_t **icon, uint32_t *ilen, w2b_result_t *r)
 {
     bool bad = false;
     for (int pass = 0; pass < 2; pass++) {
@@ -529,8 +563,8 @@ static uint8_t *load_banner(const wad_t *w, uint32_t *len, const uint8_t **icon,
             off += a64(rb64(rc + 8));
         }
     }
-    err(r, bad ? "The banner doesn't match its TMD hash: the WAD is damaged" :
-                 "This WAD has no banner with a meta/icon.bin, so it can't run from the SD card");
+    err(r, bad ? "The banner doesn't match its TMD hash: the WAD is damaged"
+               : "This WAD has no banner with a meta/icon.bin, so it can't run from the SD card");
     return NULL;
 }
 
@@ -541,7 +575,7 @@ bool w2b_ap_sign(const w2b_keys_t *k, const uint8_t digest[20], uint8_t r[30], u
     const uint8_t *dev = k->device_cert;
     uint8_t ap_priv[30], seed[20];
     {
-        sha1_t c;                                         /* an AP key of its own, made from the NG key */
+        sha1_t c; /* an AP key of its own, made from the NG key */
         sha1_init(&c);
         sha1_update(&c, "GodModeWii AP key", 17);
         sha1_update(&c, k->ng_priv, 30);
@@ -572,8 +606,7 @@ bool w2b_ap_sign(const w2b_keys_t *k, const uint8_t digest[20], uint8_t r[30], u
 
 /* ---------------------------------------------------------------- channels: content.bin */
 
-static int make_content_bin(const wad_t *w, const char *root, const w2b_keys_t *k, const w2b_io_t *io,
-                            w2b_result_t *r)
+static int make_content_bin(const wad_t *w, const char *root, const w2b_keys_t *k, const w2b_io_t *io, w2b_result_t *r)
 {
     uint32_t blen = 0, ilen = 0;
     const uint8_t *icon = NULL;
@@ -587,7 +620,7 @@ static int make_content_bin(const wad_t *w, const char *root, const w2b_keys_t *
     memset(a, 0, sizeof(a));
     if (blen >= 0x640 && rb32(banner + 0x80) == 0x494D4554)
         memcpy(a + 0x40, banner + 0x40, 0x600);
-    else if (blen >= 0x600 && rb32(banner + 0x40) == 0x494D4554)     /* no build tag in front */
+    else if (blen >= 0x600 && rb32(banner + 0x40) == 0x494D4554) /* no build tag in front */
         memcpy(a + 0x40, banner, 0x600);
     wb64(a, w->tid);
     wb32(a + 8, ilen);
@@ -602,7 +635,7 @@ static int make_content_bin(const wad_t *w, const char *root, const w2b_keys_t *
     memcpy(b, icon, ilen);
     free(banner);
     md5(b, ipad, a + 0x1C);
-    wb32(a + 0x2C, 0x57444645);                          /* the three references every wad2bin file has */
+    wb32(a + 0x2C, 0x57444645); /* the three references every wad2bin file has */
     wb64(a + 0x30, 0x0001000157424D45ull);
     wb64(a + 0x38, 0x000100014E414A4Eull);
     uint8_t hh[16];
@@ -619,7 +652,7 @@ static int make_content_bin(const wad_t *w, const char *root, const w2b_keys_t *
 
     /* Part C */
     uint64_t data = 0;
-    uint8_t bk[0x80] = { 0 };
+    uint8_t bk[0x80] = {0};
     for (int i = 0; i < w->ncont; i++) {
         data += a64(rb64(rec(w, i) + 8));
         if (i < 0x200) bk[0x20 + i / 8] |= (uint8_t)(1u << (i & 7));
@@ -690,7 +723,7 @@ static int make_content_bin(const wad_t *w, const char *root, const w2b_keys_t *
     free(buf);
 
     /* Part F */
-    uint8_t digest[20], f[0x340] = { 0 };
+    uint8_t digest[20], f[0x340] = {0};
     sha1_final(&signed_area, digest);
     memcpy(f + 0x40, k->device_cert, 0x180);
     if (!w2b_ap_sign(k, digest, f + 2, f + 0x22, f + 0x1C0)) {
@@ -716,7 +749,7 @@ static int make_dlc_bins(const wad_t *w, const char *root, const w2b_keys_t *k, 
     static const uint8_t null_key[16];
     uint64_t parent = opt && opt->parent_tid ? opt->parent_tid : w2b_parent_tid(w->tid);
     char dir[256], tid4[5];
-    w2b_tid_ascii(w->tid, tid4);                          /* the folder is the DLC's own; the parent goes in the header */
+    w2b_tid_ascii(w->tid, tid4); /* the folder is the DLC's own; the parent goes in the header */
     snprintf(dir, sizeof(dir), "%sprivate/wii/data/%s", root, tid4);
     if (!io->mkdirs(io->ctx, dir)) {
         err(r, "Couldn't create the folder on the SD card");
@@ -734,8 +767,10 @@ static int make_dlc_bins(const wad_t *w, const char *root, const w2b_keys_t *k, 
     int found = at ? find_contents(w, at, io, r) : -1;
     if (found <= 0) {
         free(tp), free(buf), free(at);
-        if (!found) err(r, "None of the DLC's contents are in this WAD");
-        else if (!r->err[0]) err(r, "Out of memory");
+        if (!found)
+            err(r, "None of the DLC's contents are in this WAD");
+        else if (!r->err[0])
+            err(r, "Out of memory");
         return -1;
     }
     uint64_t done = 0, total = 0;
@@ -746,8 +781,8 @@ static int make_dlc_bins(const wad_t *w, const char *root, const w2b_keys_t *k, 
         const uint8_t *rc = rec(w, i);
         uint64_t size = rb64(rc + 8), off = at[i];
         uint16_t index = rb16(rc + 4);
-        if (off == W2B_ABSENT) continue;                  /* not in this WAD */
-        uint8_t bk[0x80] = { 0 };
+        if (off == W2B_ABSENT) continue; /* not in this WAD */
+        uint8_t bk[0x80] = {0};
         wb32(bk, 0x70);
         wb16(bk + 4, 0x426B);
         wb16(bk + 6, 1);
@@ -777,7 +812,8 @@ static int make_dlc_bins(const wad_t *w, const char *root, const w2b_keys_t *k, 
         if (!match) {
             o_close(&o, false);
             free(tp), free(buf), free(at);
-            snprintf(r->err, sizeof(r->err), "Content %u doesn't match its TMD hash: the WAD is damaged", (unsigned)index);
+            snprintf(r->err, sizeof(r->err), "Content %u doesn't match its TMD hash: the WAD is damaged",
+                     (unsigned)index);
             return -1;
         }
         if (!o_close(&o, true)) {
@@ -805,8 +841,8 @@ bool w2b_portable_ticket(uint8_t *tik, uint32_t len, uint32_t console_id)
     uint32_t owner = rb32(tik + tb + 0x98);
     if (!zero_sig(tik, tb) && (!owner || owner == console_id)) return false;
     memset(tik + 4, 0, tb - 0x3C - 4);
-    memset(tik + tb + 0x40, 0, 0x3C);                     /* ECDH data */
-    wb32(tik + tb + 0x98, 0);                             /* console ID */
+    memset(tik + tb + 0x40, 0, 0x3C); /* ECDH data */
+    wb32(tik + tb + 0x98, 0);         /* console ID */
     fakesign(tik + tb, len - tb, tik + tb + 0x122);
     return true;
 }
@@ -828,7 +864,7 @@ static void make_bogus(const wad_t *w, const char *root, uint32_t console_id, co
     snprintf(dir, sizeof(dir), "%swad", root);
     snprintf(path, sizeof(path), "%s/%016llx_bogus.wad", dir, (unsigned long long)w->tid);
     if (!io->mkdirs(io->ctx, dir)) return;
-    uint8_t h[0x40] = { 0 };
+    uint8_t h[0x40] = {0};
     wb32(h, 0x20);
     wb16(h + 4, 0x4973);
     wb32(h + 8, w->cert_sz);
@@ -842,8 +878,8 @@ static void make_bogus(const wad_t *w, const char *root, uint32_t console_id, co
         o_close(&o, false);
         return;
     }
-    const uint8_t *parts[3] = { w->cert, tik, w->tmd };
-    uint32_t sizes[3] = { w->cert_sz, w->tik_sz, w->tmd_sz };
+    const uint8_t *parts[3] = {w->cert, tik, w->tmd};
+    uint32_t sizes[3] = {w->cert_sz, w->tik_sz, w->tmd_sz};
     static const uint8_t zeros[64];
     for (int i = 0; i < 3; i++) {
         o_put(&o, parts[i], sizes[i], false);
@@ -853,8 +889,8 @@ static void make_bogus(const wad_t *w, const char *root, uint32_t console_id, co
     if (o_close(&o, true)) snprintf(r->bogus, sizeof(r->bogus), "%s", path);
 }
 
-int w2b_convert(const src_t *wad, const char *root, const w2b_keys_t *keys, const w2b_opts_t *opt,
-                const w2b_io_t *io, w2b_result_t *r)
+int w2b_convert(const src_t *wad, const char *root, const w2b_keys_t *keys, const w2b_opts_t *opt, const w2b_io_t *io,
+                w2b_result_t *r)
 {
     memset(r, 0, sizeof(*r));
     wad_t w;
@@ -886,7 +922,7 @@ static bool copy_raw(const wad_t *w, int i, uint64_t off, out_t *o, uint8_t *buf
     for (uint64_t pos = 0; pos < padded; pos += CHUNK) {
         uint32_t n = (uint32_t)(padded - pos < CHUNK ? padded - pos : CHUNK);
         uint32_t have = n;
-        if (off + pos + n > w->f->size) {                 /* the last content of a WAD cut short at its end */
+        if (off + pos + n > w->f->size) { /* the last content of a WAD cut short at its end */
             have = (uint32_t)(w->f->size - (off + pos));
             if (have & 15 || have < (uint32_t)(((size - pos) + 15) & ~(uint64_t)15)) {
                 err(r, "Couldn't read the WAD (is it complete?)");
@@ -917,7 +953,8 @@ static bool copy_raw(const wad_t *w, int i, uint64_t off, out_t *o, uint8_t *buf
     }
     sha1_final(&c, sum);
     if (memcmp(sum, rc + 0x10, 20)) {
-        snprintf(r->err, sizeof(r->err), "Content %u doesn't match its TMD hash: the WAD is damaged", (unsigned)rb16(rc + 4));
+        snprintf(r->err, sizeof(r->err), "Content %u doesn't match its TMD hash: the WAD is damaged",
+                 (unsigned)rb16(rc + 4));
         return false;
     }
     return true;
@@ -970,17 +1007,18 @@ int w2b_split(const src_t *wad, const char *dir, const char *base, int per, cons
     total += (uint64_t)parts * a64(rb64(rec(&w, 0) + 8));
 
     made = 0;
-    int next = 1;                                       /* the next record to place */
+    int next = 1; /* the next record to place */
     for (int part = 1; part <= parts; part++) {
         int pick[W2B_MAX_CONTENTS], np = 0;
         pick[np++] = 0;
         for (; next < w.ncont && np <= per; next++)
             if (at[next] != W2B_ABSENT) pick[np++] = next;
         uint64_t data = 0;
-        for (int k = 0; k < np; k++) data += a64(rb64(rec(&w, pick[k]) + 8));
+        for (int k = 0; k < np; k++)
+            data += a64(rb64(rec(&w, pick[k]) + 8));
         char path[320];
         snprintf(path, sizeof(path), "%s/%s_split_%d.wad", dir, base, part);
-        uint8_t h[0x40] = { 0 };
+        uint8_t h[0x40] = {0};
         wb32(h, 0x20);
         wb16(h + 4, 0x4973);
         wb32(h + 8, w.cert_sz);
@@ -999,7 +1037,7 @@ int w2b_split(const src_t *wad, const char *dir, const char *base, int per, cons
         o_put(&o, zeros, (uint32_t)(a64(w.cert_sz) - w.cert_sz), false);
         o_put(&o, tik, w.tik_sz, false);
         o_put(&o, zeros, (uint32_t)(a64(w.tik_sz) - w.tik_sz), false);
-        o_put(&o, tp, (uint32_t)a64(w.tmd_sz), false);    /* the TMD as it is: still signed */
+        o_put(&o, tp, (uint32_t)a64(w.tmd_sz), false); /* the TMD as it is: still signed */
         for (int k = 0; k < np; k++)
             if (!copy_raw(&w, pick[k], at[pick[k]], &o, buf, dec, io, &done, total, r)) {
                 o_close(&o, false);

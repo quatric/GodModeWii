@@ -8,15 +8,14 @@
  * Table driven; the tables are built on first use. */
 
 typedef struct {
-    uint32_t dk[44];    /* decryption round keys */
+    uint32_t dk[44]; /* decryption round keys */
 } aes128_t;
 
 void aes128_init_dec(aes128_t *ctx, const uint8_t key[16]);
 
 /* CBC decrypt len bytes (multiple of 16). in and out may be the same buffer.
  * iv is not modified. */
-void aes128_cbc_decrypt(const aes128_t *ctx, const uint8_t iv[16], const uint8_t *in, uint8_t *out,
-                        size_t len);
+void aes128_cbc_decrypt(const aes128_t *ctx, const uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len);
 
 /* AES-128 encryption (CBC), for writing content.bin. */
 typedef struct {

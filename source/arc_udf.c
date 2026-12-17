@@ -1,7 +1,8 @@
 /*
  * UDF (ECMA-167 / OSTA) volumes, read-only: DVD-Video and DVD-ROM discs, UDF bridge discs, and their .iso images.
  * 2048 byte blocks, physical and sparable partitions and the UDF 2.5 metadata partition (Blu-ray data discs). The
- * virtual partition (VAT) of write-once media and the sparing table are not read. A file with more extents than fit in its File Entry shows only the first ones.
+ * virtual partition (VAT) of write-once media and the sparing table are not read. A file with more extents than fit in
+ * its File Entry shows only the first ones.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,23 +10,29 @@
 
 #include "archive.h"
 
-#define SEC 2048u
-#define MAX_ENTRIES 20000
+#define SEC           2048u
+#define MAX_ENTRIES   20000
 #define MAX_DIR_BYTES (4u * 1024 * 1024)
 
-#define MAXMAP 8
+#define MAXMAP        8
 
 /* Partition maps of the logical volume, by partition reference number: a physical (or sparable: remapped bad
  * blocks are not followed) partition, or a UDF 2.5 metadata partition, whose blocks are the bytes of a file
  * (the Metadata File) kept in a physical one. */
 typedef struct {
-    int n, kind[MAXMAP];                 /* 0 unsupported (virtual / VAT), 1 physical, 2 metadata */
-    uint32_t start[MAXMAP];              /* physical: first sector; metadata: the Metadata File's entry, in .under */
+    int n, kind[MAXMAP];    /* 0 unsupported (virtual / VAT), 1 physical, 2 metadata */
+    uint32_t start[MAXMAP]; /* physical: first sector; metadata: the Metadata File's entry, in .under */
     int under[MAXMAP];
 } udfpriv;
 
-static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
-static uint64_t le64(const uint8_t *p) { return le32(p) | (uint64_t)le32(p + 4) << 32; }
+static uint16_t le16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | p[1] << 8);
+}
+static uint64_t le64(const uint8_t *p)
+{
+    return le32(p) | (uint64_t)le32(p + 4) << 32;
+}
 
 static int32_t udf_file_read_d(archive_t *a, int pref, uint32_t icb, uint64_t off, void *buf, uint32_t len, int depth);
 
@@ -35,7 +42,9 @@ static bool blk_read_d(archive_t *a, int pref, uint32_t lbn, uint64_t off, void 
     udfpriv *p = a->priv;
     if (pref < 0 || pref >= p->n || depth > 2) return false;
     if (p->kind[pref] == 1) return src_read_full(&a->src, (uint64_t)(p->start[pref] + lbn) * SEC + off, buf, len);
-    if (p->kind[pref] == 2) return udf_file_read_d(a, p->under[pref], p->start[pref], (uint64_t)lbn * SEC + off, buf, len, depth + 1) == (int32_t)len;
+    if (p->kind[pref] == 2)
+        return udf_file_read_d(a, p->under[pref], p->start[pref], (uint64_t)lbn * SEC + off, buf, len, depth + 1) ==
+               (int32_t)len;
     return false;
 }
 static bool blk_read(archive_t *a, int pref, uint32_t lbn, uint64_t off, void *buf, uint32_t len)
@@ -58,7 +67,7 @@ static int32_t udf_file_read_d(archive_t *a, int pref, uint32_t icb, uint64_t of
     if (len > size - off) len = (uint32_t)(size - off);
     if (ad_off > SEC) return -1;
     if (ad_len > SEC - ad_off) ad_len = SEC - ad_off;
-    if (type == 3) {                                                     /* the data is in the entry */
+    if (type == 3) { /* the data is in the entry */
         if (off + len > ad_len) len = off < ad_len ? (uint32_t)(ad_len - off) : 0;
         memcpy(buf, e + ad_off + off, len);
         return (int32_t)len;
@@ -70,18 +79,18 @@ static int32_t udf_file_read_d(archive_t *a, int pref, uint32_t icb, uint64_t of
     int spref = pref >= 0 && pref < p->n && p->kind[pref] == 2 ? p->under[pref] : pref;
     uint8_t *d = buf;
     uint32_t done = 0;
-    uint64_t pos = 0;                                                    /* file offset where the extent starts */
+    uint64_t pos = 0; /* file offset where the extent starts */
     for (uint32_t i = 0; i + step <= ad_len && done < len; i += step) {
         uint32_t xl = le32(e + ad_off + i), xt = xl >> 30, lba = le32(e + ad_off + i + 4);
         int xp = type == 1 ? le16(e + ad_off + i + 8) : spref;
         xl &= 0x3FFFFFFF;
-        if (xt == 3) break;                                              /* continuation: not followed */
+        if (xt == 3) break; /* continuation: not followed */
         if (pos + xl > off + done) {
             uint32_t in = (uint32_t)(off + done - pos), n = xl - in < len - done ? xl - in : len - done;
             if (xt == 0) {
                 if (!blk_read_d(a, xp, lba, in, d + done, n, depth + 1)) return done ? (int32_t)done : -1;
             } else {
-                memset(d + done, 0, n);                                  /* allocated but never written */
+                memset(d + done, 0, n); /* allocated but never written */
             }
             done += n;
         }
@@ -107,15 +116,26 @@ static void fid_name(const uint8_t *s, uint32_t n, char *out, size_t outsz)
     if (n && s[0] == 16) {
         for (uint32_t i = 1; i + 1 < n && o + 4 < outsz; i += 2) {
             uint32_t c = s[i] << 8 | s[i + 1];
-            if (c < 0x80) out[o++] = (char)c;
-            else if (c < 0x800) { out[o++] = (char)(0xC0 | c >> 6); out[o++] = (char)(0x80 | (c & 0x3F)); }
-            else { out[o++] = (char)(0xE0 | c >> 12); out[o++] = (char)(0x80 | (c >> 6 & 0x3F)); out[o++] = (char)(0x80 | (c & 0x3F)); }
+            if (c < 0x80)
+                out[o++] = (char)c;
+            else if (c < 0x800) {
+                out[o++] = (char)(0xC0 | c >> 6);
+                out[o++] = (char)(0x80 | (c & 0x3F));
+            } else {
+                out[o++] = (char)(0xE0 | c >> 12);
+                out[o++] = (char)(0x80 | (c >> 6 & 0x3F));
+                out[o++] = (char)(0x80 | (c & 0x3F));
+            }
         }
     } else {
         for (uint32_t i = 1; i < n && o + 2 < outsz; i++) {
             uint8_t c = s[i];
-            if (c < 0x80) out[o++] = (char)c;
-            else { out[o++] = (char)(0xC0 | c >> 6); out[o++] = (char)(0x80 | (c & 0x3F)); }     /* Latin-1 */
+            if (c < 0x80)
+                out[o++] = (char)c;
+            else {
+                out[o++] = (char)(0xC0 | c >> 6);
+                out[o++] = (char)(0x80 | (c & 0x3F));
+            } /* Latin-1 */
         }
     }
     out[o] = 0;
@@ -132,13 +152,16 @@ static bool walk(archive_t *a, int pref, uint32_t icb, int parent, int depth, in
     uint8_t *dir = malloc((size_t)size);
     if (!dir) return false;
     bool ok = true;
-    if (udf_file_read(a, pref, icb, 0, dir, (uint32_t)size) != (int32_t)size) { free(dir); return true; }
+    if (udf_file_read(a, pref, icb, 0, dir, (uint32_t)size) != (int32_t)size) {
+        free(dir);
+        return true;
+    }
     for (uint32_t off = 0; ok && off + 38 <= size;) {
         const uint8_t *f = dir + off;
         uint32_t fi = f[19], iu = le16(f + 36), tot = (38 + iu + fi + 3) & ~3u;
         if (le16(f) != 257 || off + tot > size) break;
         off += tot;
-        if (f[18] & (4 | 8)) continue;                                   /* deleted, parent */
+        if (f[18] & (4 | 8)) continue; /* deleted, parent */
         char name[300];
         fid_name(f + 38 + iu, fi, name, sizeof(name));
         if (!name[0]) continue;
@@ -150,16 +173,25 @@ static bool walk(archive_t *a, int pref, uint32_t icb, int parent, int depth, in
             uint8_t fe[SEC];
             if (blk_read(a, fp, lbn, 0, fe, SEC) && (le16(fe) == 261 || le16(fe) == 266)) fsize = le64(fe + 56);
         }
-        if (++*entries > MAX_ENTRIES) { ok = false; break; }
+        if (++*entries > MAX_ENTRIES) {
+            ok = false;
+            break;
+        }
         int idx = tree_add(&a->tree, parent, name, isdir, fsize, lbn, 0, (uint32_t)fp);
-        if (idx < 0) { ok = false; break; }
+        if (idx < 0) {
+            ok = false;
+            break;
+        }
         if (isdir) ok = walk(a, fp, lbn, idx, depth + 1, entries);
     }
     free(dir);
     return ok;
 }
 
-static void udf_destroy(archive_t *a) { free(a->priv); }
+static void udf_destroy(archive_t *a)
+{
+    free(a->priv);
+}
 
 /* The partitions and the root directory's ICB out of the volume descriptor sequence */
 static bool find_root(archive_t *a, udfpriv *p, int *root_pref, uint32_t *root_icb)
@@ -174,11 +206,16 @@ static bool find_root(archive_t *a, udfpriv *p, int *root_pref, uint32_t *root_i
     for (uint32_t i = 0; i < vlen / SEC && i < 64; i++) {
         if (!src_read_full(s, (uint64_t)(vloc + i) * SEC, d, SEC)) return false;
         uint16_t t = le16(d);
-        if (t == 5 && np < MAXMAP) { pnum[np] = le16(d + 22); pstart[np++] = le32(d + 188); }
-        else if (t == 6 && !have_lv) { memcpy(lv, d, SEC); have_lv = true; }
-        else if (t == 8) break;
+        if (t == 5 && np < MAXMAP) {
+            pnum[np] = le16(d + 22);
+            pstart[np++] = le32(d + 188);
+        } else if (t == 6 && !have_lv) {
+            memcpy(lv, d, SEC);
+            have_lv = true;
+        } else if (t == 8)
+            break;
     }
-    if (!have_lv || le32(lv + 212) != SEC || !np) return false;          /* 2048 byte blocks only */
+    if (!have_lv || le32(lv + 212) != SEC || !np) return false; /* 2048 byte blocks only */
     fsd_lbn = le32(lv + 252);
     fsd_pref = le16(lv + 256);
     uint32_t nmaps = le32(lv + 268), o = 440;
@@ -188,17 +225,20 @@ static bool find_root(archive_t *a, udfpriv *p, int *root_pref, uint32_t *root_i
         if (ml < 6 || o + ml > SEC) return false;
         int part = -1;
         uint32_t want = mp[0] == 1 ? le16(mp + 4) : ml >= 40 ? le16(mp + 38) : 0xFFFFFFFF;
-        for (uint32_t k = 0; k < np; k++) if (pnum[k] == want) part = (int)k;
+        for (uint32_t k = 0; k < np; k++)
+            if (pnum[k] == want) part = (int)k;
         p->n = (int)m + 1;
-        if (part >= 0 && mp[0] == 1) { p->kind[m] = 1; p->start[m] = pstart[part]; }
-        else if (part >= 0 && mp[0] == 2 && ml >= 64 && !memcmp(mp + 5, "*UDF Sparable Partition", 23)) {
-            p->kind[m] = 1;                                              /* sparing table not consulted */
+        if (part >= 0 && mp[0] == 1) {
+            p->kind[m] = 1;
+            p->start[m] = pstart[part];
+        } else if (part >= 0 && mp[0] == 2 && ml >= 64 && !memcmp(mp + 5, "*UDF Sparable Partition", 23)) {
+            p->kind[m] = 1; /* sparing table not consulted */
             p->start[m] = pstart[part];
         } else if (part >= 0 && mp[0] == 2 && ml >= 48 && !memcmp(mp + 5, "*UDF Metadata Partition", 23)) {
             p->kind[m] = 2;
-            p->start[m] = le32(mp + 40);                                 /* the Metadata File's entry */
+            p->start[m] = le32(mp + 40); /* the Metadata File's entry */
             p->under[m] = -1;
-            for (uint32_t k = 0; k < m; k++)                             /* its physical partition's map */
+            for (uint32_t k = 0; k < m; k++) /* its physical partition's map */
                 if (p->kind[k] == 1 && p->start[k] == pstart[part]) p->under[m] = (int)k;
             if (p->under[m] < 0) p->kind[m] = 0;
         }
@@ -245,7 +285,7 @@ archive_t *arc_udf_open(const src_t *file, const char *name)
     int entries = 0;
     if (!find_root(a, p, &rp, &root) || !walk(a, rp, root, 0, 0, &entries)) {
         memset(&a->base, 0, sizeof(a->base));
-        if (s.ctx == file->ctx) memset(&a->src, 0, sizeof(a->src));     /* a raw sector view is closed with a */
+        if (s.ctx == file->ctx) memset(&a->src, 0, sizeof(a->src)); /* a raw sector view is closed with a */
         archive_close(a);
         return NULL;
     }

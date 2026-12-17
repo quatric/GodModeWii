@@ -20,16 +20,28 @@ typedef struct {
     int inf;
 } pt;
 
-static void zero(el a) { memset(a, 0, sizeof(el)); }
-static void cpy(el d, const el s) { memcpy(d, s, sizeof(el)); }
+static void zero(el a)
+{
+    memset(a, 0, sizeof(el));
+}
+static void cpy(el d, const el s)
+{
+    memcpy(d, s, sizeof(el));
+}
 static int is_zero(const el a)
 {
     for (int i = 0; i < 8; i++)
         if (a[i]) return 0;
     return 1;
 }
-static int eq(const el a, const el b) { return !memcmp(a, b, sizeof(el)); }
-static int bit(const el a, int i) { return (a[i >> 5] >> (i & 31)) & 1; }
+static int eq(const el a, const el b)
+{
+    return !memcmp(a, b, sizeof(el));
+}
+static int bit(const el a, int i)
+{
+    return (a[i >> 5] >> (i & 31)) & 1;
+}
 static int deg(const el a)
 {
     for (int i = 7; i >= 0; i--)
@@ -39,15 +51,15 @@ static int deg(const el a)
     return -1;
 }
 
-static void from_bytes(el a, const uint8_t *p, int n)    /* n big-endian bytes */
+static void from_bytes(el a, const uint8_t *p, int n) /* n big-endian bytes */
 {
     zero(a);
     for (int i = 0; i < n; i++) {
-        int k = n - 1 - i;                                  /* byte k counted from the low end */
+        int k = n - 1 - i; /* byte k counted from the low end */
         a[k >> 2] |= (uint32_t)p[i] << ((k & 3) * 8);
     }
 }
-static void to_bytes(const el a, uint8_t *p)             /* 30 bytes */
+static void to_bytes(const el a, uint8_t *p) /* 30 bytes */
 {
     for (int i = 0; i < 30; i++) {
         int k = 29 - i;
@@ -89,12 +101,14 @@ static void init(void)
 
 static void f_add(el r, const el a, const el b)
 {
-    for (int i = 0; i < 8; i++) r[i] = a[i] ^ b[i];
+    for (int i = 0; i < 8; i++)
+        r[i] = a[i] ^ b[i];
 }
 
 static void shl1(el a)
 {
-    for (int i = 7; i > 0; i--) a[i] = (a[i] << 1) | (a[i - 1] >> 31);
+    for (int i = 7; i > 0; i--)
+        a[i] = (a[i] << 1) | (a[i - 1] >> 31);
     a[0] <<= 1;
 }
 
@@ -157,15 +171,15 @@ static void p_dbl(pt *r, const pt *p)
     el l, t, x3, y3;
     f_inv(t, p->x);
     f_mul(l, p->y, t);
-    f_add(l, l, p->x);                  /* l = x + y/x */
+    f_add(l, l, p->x); /* l = x + y/x */
     f_mul(x3, l, l);
     f_add(x3, x3, l);
-    x3[0] ^= 1;                         /* + a */
+    x3[0] ^= 1; /* + a */
     f_mul(y3, p->x, p->x);
     cpy(t, l);
     t[0] ^= 1;
     f_mul(t, t, x3);
-    f_add(y3, y3, t);                   /* y3 = x^2 + (l + 1) x3 */
+    f_add(y3, y3, t); /* y3 = x^2 + (l + 1) x3 */
     cpy(r->x, x3);
     cpy(r->y, y3);
     r->inf = 0;
@@ -182,15 +196,17 @@ static void p_add(pt *r, const pt *p, const pt *q)
         return;
     }
     if (eq(p->x, q->x)) {
-        if (eq(p->y, q->y)) p_dbl(r, p);
-        else r->inf = 1;                /* q = -p */
+        if (eq(p->y, q->y))
+            p_dbl(r, p);
+        else
+            r->inf = 1; /* q = -p */
         return;
     }
     el l, t, x3, y3;
     f_add(t, p->x, q->x);
     f_inv(t, t);
     f_add(l, p->y, q->y);
-    f_mul(l, l, t);                     /* l = (y1 + y2) / (x1 + x2) */
+    f_mul(l, l, t); /* l = (y1 + y2) / (x1 + x2) */
     f_mul(x3, l, l);
     f_add(x3, x3, l);
     f_add(x3, x3, p->x);
@@ -207,7 +223,7 @@ static void p_add(pt *r, const pt *p, const pt *q)
 
 static void p_mul(pt *r, const el k, const pt *p)
 {
-    pt acc = { .inf = 1 };
+    pt acc = {.inf = 1};
     for (int i = 255; i >= 0; i--) {
         p_dbl(&acc, &acc);
         if (bit(k, i)) p_add(&acc, &acc, p);
@@ -232,7 +248,7 @@ static void n_sub(el r, const el a, const el b)
         borrow = (d >> 63) & 1;
     }
 }
-static void n_add(el r, const el a, const el b)       /* a, b < n: r = a + b mod n */
+static void n_add(el r, const el a, const el b) /* a, b < n: r = a + b mod n */
 {
     uint64_t c = 0;
     for (int i = 0; i < 8; i++) {
@@ -242,7 +258,7 @@ static void n_add(el r, const el a, const el b)       /* a, b < n: r = a + b mod
     }
     if (n_cmp(r, N) >= 0) n_sub(r, r, N);
 }
-static void n_mod(el r, const el a)                   /* any 256-bit a */
+static void n_mod(el r, const el a) /* any 256-bit a */
 {
     el t;
     zero(t);
@@ -253,7 +269,7 @@ static void n_mod(el r, const el a)                   /* any 256-bit a */
     }
     cpy(r, t);
 }
-static void n_mul(el r, const el a, const el b)       /* a, b < n */
+static void n_mul(el r, const el a, const el b) /* a, b < n */
 {
     el t;
     zero(t);
@@ -263,7 +279,7 @@ static void n_mul(el r, const el a, const el b)       /* a, b < n */
     }
     cpy(r, t);
 }
-static void n_inv(el r, const el a)                   /* a^(n-2) mod n; n is prime */
+static void n_inv(el r, const el a) /* a^(n-2) mod n; n is prime */
 {
     el e, t, acc;
     zero(e);
@@ -286,7 +302,7 @@ void ecc233_public_key(const uint8_t priv[30], uint8_t pub[60])
     init();
     el d;
     from_bytes(d, priv, 30);
-    pt g = { .inf = 0 }, q;
+    pt g = {.inf = 0}, q;
     cpy(g.x, GX);
     cpy(g.y, GY);
     p_mul(&q, d, &g);
@@ -301,7 +317,7 @@ void ecc233_sign(const uint8_t priv[30], const uint8_t hash[20], uint8_t r_out[3
     from_bytes(d, priv, 30);
     n_mod(d, d);
     from_bytes(z, hash, 20);
-    pt g = { .inf = 0 }, p;
+    pt g = {.inf = 0}, p;
     cpy(g.x, GX);
     cpy(g.y, GY);
     for (uint8_t ctr = 0;; ctr += 2) {
@@ -324,7 +340,7 @@ void ecc233_sign(const uint8_t priv[30], const uint8_t hash[20], uint8_t r_out[3
         n_mod(r, p.x);
         if (is_zero(r)) continue;
         n_mul(t, r, d);
-        n_add(t, t, z);                         /* z < 2^160 < n */
+        n_add(t, t, z); /* z < 2^160 < n */
         n_inv(s, k);
         n_mul(s, s, t);
         if (is_zero(s)) continue;
@@ -347,7 +363,7 @@ bool ecc233_verify(const uint8_t pub[60], const uint8_t hash[20], const uint8_t 
     n_inv(w, s);
     n_mul(u1, z, w);
     n_mul(u2, r, w);
-    pt g = { .inf = 0 }, q = { .inf = 0 }, a, b, x;
+    pt g = {.inf = 0}, q = {.inf = 0}, a, b, x;
     cpy(g.x, GX);
     cpy(g.y, GY);
     from_bytes(q.x, pub, 30);

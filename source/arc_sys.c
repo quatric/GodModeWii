@@ -16,13 +16,13 @@
 
 #include "archive.h"
 
-#define HSD_BASE 0x20
+#define HSD_BASE  0x20
 #define MAX_ITEMS 20000
 
 typedef struct {
     uint8_t *data;
     uint32_t size, reloc_off, n_reloc, n_root, n_ref;
-    uint32_t *targets;          /* sorted relocation destinations, to bound each blob */
+    uint32_t *targets; /* sorted relocation destinations, to bound each blob */
     uint32_t n_targets;
 } hsd;
 
@@ -31,8 +31,7 @@ static bool hsd_header(const uint8_t *d, uint64_t size, uint32_t *reloc_off, uin
 {
     if (size < 0x40 || size > ARC_MAX_DECOMPRESSED) return false;
     uint32_t fsize = be32(d), ro = be32(d + 4) + HSD_BASE, nr = be32(d + 8), nroot = be32(d + 12), nref = be32(d + 16);
-    if (fsize != size || ro < HSD_BASE || ro > size || nroot < 1 || nroot > 0x10000 || nref > 0x10000 ||
-        nr > 0x400000)
+    if (fsize != size || ro < HSD_BASE || ro > size || nroot < 1 || nroot > 0x10000 || nref > 0x10000 || nr > 0x400000)
         return false;
     if ((uint64_t)ro + 4ull * nr + 8ull * ((uint64_t)nroot + nref) > size) return false;
     for (int i = 0x14; i < 0x18; i++)
@@ -55,8 +54,7 @@ bool arc_hsd_probe(const src_t *file, const char *name)
     if (!hsd_header(h, file->size, &a, &b, &c, &d)) {
         /* hsd_header looks at the table bounds only, which the header-only read can't see: check them by size */
         uint32_t ro = be32(h + 4) + HSD_BASE, nr = be32(h + 8), nroot = be32(h + 12), nref = be32(h + 16);
-        if (ro < HSD_BASE || ro > file->size || nroot < 1 || nroot > 0x10000 || nref > 0x10000 ||
-            nr > 0x400000)
+        if (ro < HSD_BASE || ro > file->size || nroot < 1 || nroot > 0x10000 || nref > 0x10000 || nr > 0x400000)
             return false;
         if ((uint64_t)ro + 4ull * nr + 8ull * ((uint64_t)nroot + nref) > file->size) return false;
         for (int i = 0x14; i < 0x18; i++)
@@ -71,7 +69,9 @@ static int cmp_u32(const void *a, const void *b)
     return x < y ? -1 : x > y;
 }
 
-typedef struct { uint32_t loc, dst; } reloc_t;
+typedef struct {
+    uint32_t loc, dst;
+} reloc_t;
 
 static int cmp_loc(const void *a, const void *b)
 {
@@ -89,7 +89,10 @@ static uint32_t reloc_at(const reloc_t *rl, uint32_t n, uint32_t l)
     uint32_t lo = 0, hi = n;
     while (lo < hi) {
         uint32_t mid = (lo + hi) / 2;
-        if (rl[mid].loc < l) lo = mid + 1; else hi = mid;
+        if (rl[mid].loc < l)
+            lo = mid + 1;
+        else
+            hi = mid;
     }
     return lo < n && rl[lo].loc == l ? rl[lo].dst : 0;
 }
@@ -100,7 +103,10 @@ static uint32_t find_dst(const reloc_t *byd, uint32_t n, uint32_t t)
     uint32_t lo = 0, hi = n;
     while (lo < hi) {
         uint32_t mid = (lo + hi) / 2;
-        if (byd[mid].dst < t) lo = mid + 1; else hi = mid;
+        if (byd[mid].dst < t)
+            lo = mid + 1;
+        else
+            hi = mid;
     }
     return lo;
 }
@@ -111,7 +117,10 @@ static uint32_t blob_size(const hsd *h, uint32_t off)
     uint32_t lo = 0, hi = h->n_targets;
     while (lo < hi) {
         uint32_t mid = (lo + hi) / 2;
-        if (h->targets[mid] <= off) lo = mid + 1; else hi = mid;
+        if (h->targets[mid] <= off)
+            lo = mid + 1;
+        else
+            hi = mid;
     }
     uint32_t end = lo < h->n_targets ? h->targets[lo] : h->reloc_off;
     return end > off ? end - off : 0;
@@ -121,14 +130,47 @@ static uint32_t gx_size(uint32_t fmt, uint32_t w, uint32_t hh)
 {
     uint32_t bw, bh, bpp;
     switch (fmt) {
-    case 0: case 14: bw = 8; bh = 8; bpp = 4; break;
-    case 1: case 2: bw = 8; bh = 4; bpp = 8; break;
-    case 3: case 4: case 5: bw = 4; bh = 4; bpp = 16; break;
-    case 6: bw = 4; bh = 4; bpp = 32; break;
-    case 8: bw = 8; bh = 8; bpp = 4; break;
-    case 9: bw = 8; bh = 4; bpp = 8; break;
-    case 10: bw = 4; bh = 4; bpp = 16; break;
-    default: return 0;
+    case 0:
+    case 14:
+        bw = 8;
+        bh = 8;
+        bpp = 4;
+        break;
+    case 1:
+    case 2:
+        bw = 8;
+        bh = 4;
+        bpp = 8;
+        break;
+    case 3:
+    case 4:
+    case 5:
+        bw = 4;
+        bh = 4;
+        bpp = 16;
+        break;
+    case 6:
+        bw = 4;
+        bh = 4;
+        bpp = 32;
+        break;
+    case 8:
+        bw = 8;
+        bh = 8;
+        bpp = 4;
+        break;
+    case 9:
+        bw = 8;
+        bh = 4;
+        bpp = 8;
+        break;
+    case 10:
+        bw = 4;
+        bh = 4;
+        bpp = 16;
+        break;
+    default:
+        return 0;
     }
     return ((w + bw - 1) / bw) * ((hh + bh - 1) / bh) * bw * bh * bpp / 8;
 }
@@ -145,27 +187,36 @@ static int32_t hsd_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
     if (off >= n->size) return 0;
     if (len > n->size - off) len = (uint32_t)(n->size - off);
     uint8_t *out = buf;
-    if (n->c & 0x100) {                                          /* a texture: build the TPL header, then the pixels */
+    if (n->c & 0x100) { /* a texture: build the TPL header, then the pixels */
         uint8_t tpl[TPL_HDR];
         memset(tpl, 0, sizeof(tpl));
-        tpl[0] = 0x00; tpl[1] = 0x20; tpl[2] = 0xAF; tpl[3] = 0x30;
-        tpl[7] = 1;                                              /* one image */
-        tpl[11] = 0x0C;                                          /* image table at 0x0C */
-        tpl[15] = 0x14;                                          /* image header at 0x14 */
+        tpl[0] = 0x00;
+        tpl[1] = 0x20;
+        tpl[2] = 0xAF;
+        tpl[3] = 0x30;
+        tpl[7] = 1;     /* one image */
+        tpl[11] = 0x0C; /* image table at 0x0C */
+        tpl[15] = 0x14; /* image header at 0x14 */
         uint32_t w = (uint32_t)(n->b >> 16 & 0xFFFF), hh = (uint32_t)(n->b & 0xFFFF), fmt = n->c & 0xFF;
-        tpl[0x14] = (uint8_t)(hh >> 8); tpl[0x15] = (uint8_t)hh;
-        tpl[0x16] = (uint8_t)(w >> 8); tpl[0x17] = (uint8_t)w;
+        tpl[0x14] = (uint8_t)(hh >> 8);
+        tpl[0x15] = (uint8_t)hh;
+        tpl[0x16] = (uint8_t)(w >> 8);
+        tpl[0x17] = (uint8_t)w;
         tpl[0x1B] = (uint8_t)fmt;
-        tpl[0x1F] = TPL_HDR;                                     /* data offset */
-        tpl[0x23] = 1; tpl[0x27] = 1;                            /* wrap: repeat */
+        tpl[0x1F] = TPL_HDR; /* data offset */
+        tpl[0x23] = 1;
+        tpl[0x27] = 1; /* wrap: repeat */
         uint32_t ncol = n->c >> 16, pix = gx_size(fmt, w, hh), palat = (uint32_t)(n->b >> 32);
         if (ncol) {
-            tpl[0x13] = 0x38;                                    /* palette header */
-            tpl[0x38] = (uint8_t)(ncol >> 8); tpl[0x39] = (uint8_t)ncol;
+            tpl[0x13] = 0x38; /* palette header */
+            tpl[0x38] = (uint8_t)(ncol >> 8);
+            tpl[0x39] = (uint8_t)ncol;
             tpl[0x3F] = (uint8_t)(n->c >> 12 & 3);
             uint32_t pd = TPL_HDR + pix;
-            tpl[0x40] = (uint8_t)(pd >> 24); tpl[0x41] = (uint8_t)(pd >> 16);
-            tpl[0x42] = (uint8_t)(pd >> 8); tpl[0x43] = (uint8_t)pd;
+            tpl[0x40] = (uint8_t)(pd >> 24);
+            tpl[0x41] = (uint8_t)(pd >> 16);
+            tpl[0x42] = (uint8_t)(pd >> 8);
+            tpl[0x43] = (uint8_t)pd;
         }
         for (uint32_t done = 0; done < len;) {
             uint64_t at = off + done;
@@ -298,7 +349,8 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
     /* HSD_Image: { pixel pointer, u16 width, u16 height, u32 format, u32 mipmaps, f32, f32 } at a relocated
      * location. TV no Tomo packs the format into the high byte, with the mipmap count after it. */
     reloc_t *rl = malloc((nrel ? nrel : 1) * sizeof(*rl)), *byd = malloc((nrel ? nrel : 1) * sizeof(*byd));
-    for (uint32_t i = 0; rl && byd && i < nrel; i++) rl[i] = byd[i] = (reloc_t){ loc[i], dest[i] };
+    for (uint32_t i = 0; rl && byd && i < nrel; i++)
+        rl[i] = byd[i] = (reloc_t){loc[i], dest[i]};
     if (rl && byd) {
         qsort(rl, nrel, sizeof(*rl), cmp_loc);
         qsort(byd, nrel, sizeof(*byd), cmp_dst);
@@ -327,7 +379,7 @@ archive_t *arc_hsd_open(const src_t *file, const char *name)
                 uint32_t f = be32(d + tl + 4), c = be16(d + tl + 0x0C);
                 if (f <= 2 && c && c <= 16384 && (uint64_t)pd + 2 * c <= h->reloc_off) palat = pd, ncol = c, pf = f;
             }
-            if (!ncol) continue;                             /* no palette: can't be shown */
+            if (!ncol) continue; /* no palette: can't be shown */
         }
         if (texdir < 0) texdir = tree_add(&a->tree, 0, "textures", true, 0, 0, 0, 0);
         char nm[40];
@@ -408,9 +460,11 @@ archive_t *arc_fjg_open(const src_t *file, const char *name)
         uint32_t nx = i + 1 < c ? be32((uint8_t *)&offs[i + 1]) : (uint32_t)file->size;
         uint32_t sz = nx > o && nx <= file->size ? nx - o : (uint32_t)file->size - o, a1, a2, a3, a4;
         const char *ext = ".bin";
-        if (be32(hh) == 0x0020AF30u) ext = ".tpl";
-        else if (!memcmp(hh, "FJG", 4)) ext = ".fjg";
-        else if (be32(hh) <= sz && hsd_header(hh, be32(hh), &a1, &a2, &a3, &a4)) {   /* reads only the header */
+        if (be32(hh) == 0x0020AF30u)
+            ext = ".tpl";
+        else if (!memcmp(hh, "FJG", 4))
+            ext = ".fjg";
+        else if (be32(hh) <= sz && hsd_header(hh, be32(hh), &a1, &a2, &a3, &a4)) { /* reads only the header */
             sz = be32(hh);
             ext = ".dat";
         }

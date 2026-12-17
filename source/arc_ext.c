@@ -10,7 +10,7 @@
 
 #include "fsutil.h"
 
-#define EXT_MAGIC 0xEF53
+#define EXT_MAGIC       0xEF53
 
 #define INC_COMPRESSION 0x0001u
 #define INC_META_BG     0x0010u
@@ -19,15 +19,15 @@
 #define INC_ENCRYPT     0x10000u
 #define INC_UNSUPPORTED (INC_COMPRESSION)
 
-#define FL_EXTENTS 0x80000u
-#define FL_INLINE  0x10000000u
+#define FL_EXTENTS      0x80000u
+#define FL_INLINE       0x10000000u
 
 typedef struct {
     fsc_t c;
     uint32_t bs, ipg, bpg, isz, first_data, dsz, incompat;
     uint64_t blocks, groups;
-    uint8_t *gd;                /* group descriptors, as read */
-    uint32_t ino_cached;        /* inode in `ino` */
+    uint8_t *gd;         /* group descriptors, as read */
+    uint32_t ino_cached; /* inode in `ino` */
     uint8_t ino[512];
 } extfs;
 
@@ -50,7 +50,10 @@ bool arc_ext_probe(const src_t *file, const char *name)
 static bool ext_inode(extfs *x, uint32_t n, uint8_t *out)
 {
     if (!n) return false;
-    if (x->ino_cached == n) { memcpy(out, x->ino, x->isz); return true; }
+    if (x->ino_cached == n) {
+        memcpy(out, x->ino, x->isz);
+        return true;
+    }
     uint64_t grp = (n - 1) / x->ipg, idx = (n - 1) % x->ipg;
     if (grp >= x->groups) return false;
     const uint8_t *g = x->gd + grp * x->dsz;
@@ -100,7 +103,7 @@ static bool ext_map(extfs *x, const uint8_t *in, uint64_t lblk, uint64_t *phys, 
                         return true;
                     }
                 }
-                return true;                                    /* a hole */
+                return true; /* a hole */
             }
             const uint8_t *pick = NULL;
             for (uint32_t i = 0; i < entries; i++) {
@@ -118,18 +121,29 @@ static bool ext_map(extfs *x, const uint8_t *in, uint64_t lblk, uint64_t *phys, 
     uint32_t per = x->bs / 4;
     uint8_t blk[4096];
     if (x->bs > sizeof(blk)) return false;
-    if (lblk < 12) { *phys = le32(iblock + lblk * 4); return true; }
+    if (lblk < 12) {
+        *phys = le32(iblock + lblk * 4);
+        return true;
+    }
     lblk -= 12;
     int level;
     uint64_t span = per;
-    if (lblk < per) level = 1;
-    else if ((lblk -= per) < (uint64_t)per * per) { level = 2; span = (uint64_t)per * per; }
-    else { lblk -= (uint64_t)per * per; level = 3; span = (uint64_t)per * per * per; }
+    if (lblk < per)
+        level = 1;
+    else if ((lblk -= per) < (uint64_t)per * per) {
+        level = 2;
+        span = (uint64_t)per * per;
+    } else {
+        lblk -= (uint64_t)per * per;
+        level = 3;
+        span = (uint64_t)per * per * per;
+    }
     if (lblk >= span) return true;
     uint64_t cur = le32(iblock + (11 + level) * 4);
     for (int l = level; l >= 1 && cur; l--) {
         uint64_t div = 1;
-        for (int k = 1; k < l; k++) div *= per;
+        for (int k = 1; k < l; k++)
+            div *= per;
         uint32_t idx = (uint32_t)((lblk / div) % per);
         uint8_t w[4];
         if (!fsc_read(&x->c, cur * x->bs + idx * 4, w, 4)) return false;
@@ -144,11 +158,14 @@ static int32_t ext_data(extfs *x, const uint8_t *in, uint64_t size, uint64_t off
 {
     if (off >= size) return 0;
     if (len > size - off) len = (uint32_t)(size - off);
-    bool fast_link = (le16(in) & 0xF000) == 0xA000 && size < 60 && !le32(in + 0x1C);   /* the target sits in i_block */
-    if ((le32(in + 0x20) & FL_INLINE) || fast_link) {            /* inline data: the 60 bytes of i_block */
+    bool fast_link = (le16(in) & 0xF000) == 0xA000 && size < 60 && !le32(in + 0x1C); /* the target sits in i_block */
+    if ((le32(in + 0x20) & FL_INLINE) || fast_link) { /* inline data: the 60 bytes of i_block */
         uint8_t tmp[60];
         memcpy(tmp, in + 0x28, 60);
-        if (off >= 60) { memset(buf, 0, len); return (int32_t)len; }
+        if (off >= 60) {
+            memset(buf, 0, len);
+            return (int32_t)len;
+        }
         uint32_t n = 60 - (uint32_t)off;
         if (n > len) n = len;
         memcpy(buf, tmp + off, n);
@@ -163,8 +180,10 @@ static int32_t ext_data(extfs *x, const uint8_t *in, uint64_t size, uint64_t off
         if (!ext_map(x, in, lblk, &phys, &run)) return done ? (int32_t)done : -1;
         uint32_t n = run * x->bs - skew;
         if (n > len - done) n = len - done;
-        if (!phys) memset(buf + done, 0, n);
-        else if (!fsc_read(&x->c, phys * x->bs + skew, buf + done, n)) return done ? (int32_t)done : -1;
+        if (!phys)
+            memset(buf + done, 0, n);
+        else if (!fsc_read(&x->c, phys * x->bs + skew, buf + done, n))
+            return done ? (int32_t)done : -1;
         done += n;
     }
     return (int32_t)done;
@@ -184,7 +203,7 @@ static void ext_add(archive_t *a, int parent, uint32_t ino, const uint8_t *nm, s
     uint8_t in[512];
     if (!ext_inode(x, ino, in)) return;
     uint16_t type = le16(in) & 0xF000;
-    if (type != 0x4000 && type != 0x8000 && type != 0xA000) return;      /* devices, pipes, sockets */
+    if (type != 0x4000 && type != 0x8000 && type != 0xA000) return; /* devices, pipes, sockets */
     char name[256];
     fs_name(name, sizeof(name), nm, nl, "unnamed");
     uint64_t size = ext_isize(in);
@@ -247,7 +266,10 @@ archive_t *arc_ext_open(const src_t *file, const char *name)
     uint8_t sb[1024];
     if (!ext_probe_sb(file, sb)) return NULL;
     uint32_t incompat = le32(sb + 0x60);
-    if (incompat & INC_UNSUPPORTED) { g_archive_err = "Compressed ext volumes are not supported"; return NULL; }
+    if (incompat & INC_UNSUPPORTED) {
+        g_archive_err = "Compressed ext volumes are not supported";
+        return NULL;
+    }
     extfs *x = calloc(1, sizeof(*x));
     if (!x) return NULL;
     x->incompat = incompat;
@@ -256,15 +278,30 @@ archive_t *arc_ext_open(const src_t *file, const char *name)
     x->ipg = le32(sb + 0x28);
     x->first_data = le32(sb + 0x14);
     x->isz = le32(sb + 0x4C) >= 1 ? le16(sb + 0x58) : 128;
-    if (x->isz < 128 || x->isz > 512 || x->bs > 4096) { free(x); g_archive_err = "Unsupported ext block or inode size"; return NULL; }
+    if (x->isz < 128 || x->isz > 512 || x->bs > 4096) {
+        free(x);
+        g_archive_err = "Unsupported ext block or inode size";
+        return NULL;
+    }
     x->dsz = (incompat & INC_64BIT) ? le16(sb + 0xFE) : 32;
     if (x->dsz < 32 || x->dsz > 128) x->dsz = 32;
     x->blocks = le32(sb + 4);
     if (incompat & INC_64BIT) x->blocks |= (uint64_t)le32(sb + 0x150) << 32;
-    if (x->blocks <= x->first_data) { free(x); g_archive_err = "Bad ext superblock"; return NULL; }
+    if (x->blocks <= x->first_data) {
+        free(x);
+        g_archive_err = "Bad ext superblock";
+        return NULL;
+    }
     x->groups = (x->blocks - x->first_data + x->bpg - 1) / x->bpg;
-    if (!x->groups || x->groups > 1u << 22) { free(x); g_archive_err = "Bad ext superblock"; return NULL; }
-    if (!fsc_init(&x->c, file)) { free(x); return NULL; }
+    if (!x->groups || x->groups > 1u << 22) {
+        free(x);
+        g_archive_err = "Bad ext superblock";
+        return NULL;
+    }
+    if (!fsc_init(&x->c, file)) {
+        free(x);
+        return NULL;
+    }
     uint64_t gdsz = x->groups * x->dsz;
     x->gd = malloc(gdsz);
     uint64_t gdoff = (uint64_t)(x->first_data + 1) * x->bs;
@@ -286,6 +323,6 @@ archive_t *arc_ext_open(const src_t *file, const char *name)
     a->expand = ext_expand;
     a->base = *file;
     a->src = a->base;
-    a->tree.n[0].a = 2;                                          /* the root directory */
+    a->tree.n[0].a = 2; /* the root directory */
     return a;
 }

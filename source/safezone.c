@@ -16,17 +16,17 @@
 #include "pointer.h"
 #include "ui.h"
 
-#define T "SAFE ZONE TEST"
-#define PAGES 3
-#define THICK 4                                     /* outline thickness in pixels: even, so a block stays on the pixel pairs */
+#define T      "SAFE ZONE TEST"
+#define PAGES  3
+#define THICK  4 /* outline thickness in pixels: even, so a block stays on the pixel pairs */
 
-#define RED 0xFF2020
+#define RED    0xFF2020
 #define YELLOW 0xFFE020
-#define GREEN 0x20E020
-#define CYAN 0x20D8FF
-#define WHITE 0xFFFFFF
-#define BLACK 0x000000
-#define GREY 0x585858
+#define GREEN  0x20E020
+#define CYAN   0x20D8FF
+#define WHITE  0xFFFFFF
+#define BLACK  0x000000
+#define GREY   0x585858
 
 static void rgb_yuv(unsigned rgb, int *y, int *u, int *v)
 {
@@ -43,8 +43,14 @@ static void block(int x, int y, int w, int h, unsigned rgb)
     int fw, fh;
     unsigned char *fb = ui_framebuffer(&fw, &fh);
     if (!fb) return;
-    if (x < 0) { w += x; x = 0; }
-    if (y < 0) { h += y; y = 0; }
+    if (x < 0) {
+        w += x;
+        x = 0;
+    }
+    if (y < 0) {
+        h += y;
+        y = 0;
+    }
     if (x + w > fw) w = fw - x;
     if (y + h > fh) h = fh - y;
     x &= ~1;
@@ -55,7 +61,8 @@ static void block(int x, int y, int w, int h, unsigned rgb)
     unsigned word = (unsigned)yy << 24 | (unsigned)u << 16 | (unsigned)yy << 8 | (unsigned)v;
     for (int r = 0; r < h; r++) {
         unsigned *row = (unsigned *)(fb + (y + r) * fw * 2) + x / 2;
-        for (int i = 0; i < w / 2; i++) row[i] = word;
+        for (int i = 0; i < w / 2; i++)
+            row[i] = word;
     }
 }
 
@@ -83,10 +90,14 @@ static void corner_marks(void)
     int fw, fh;
     ui_framebuffer(&fw, &fh);
     const int L = 40;
-    block(0, 0, L, THICK, WHITE);               block(0, 0, THICK, L, WHITE);
-    block(fw - L, 0, L, THICK, WHITE);          block(fw - THICK, 0, THICK, L, WHITE);
-    block(0, fh - THICK, L, THICK, WHITE);      block(0, fh - L, THICK, L, WHITE);
-    block(fw - L, fh - THICK, L, THICK, WHITE); block(fw - THICK, fh - L, THICK, L, WHITE);
+    block(0, 0, L, THICK, WHITE);
+    block(0, 0, THICK, L, WHITE);
+    block(fw - L, 0, L, THICK, WHITE);
+    block(fw - THICK, 0, THICK, L, WHITE);
+    block(0, fh - THICK, L, THICK, WHITE);
+    block(0, fh - L, THICK, L, WHITE);
+    block(fw - L, fh - THICK, L, THICK, WHITE);
+    block(fw - THICK, fh - L, THICK, L, WHITE);
 }
 
 static void centre_cross(unsigned rgb)
@@ -165,15 +176,24 @@ void safezone_run(void)
         if (draw) {
             ptr_hide();
             ui_clear();
-            if (page == 0) page_areas();
-            else if (page == 1) page_grid();
-            else page_white();
+            if (page == 0)
+                page_areas();
+            else if (page == 1)
+                page_grid();
+            else
+                page_white();
             draw = false;
         }
         u32 p = input_pressed() | ptr_ui_buttons();
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
-        if (p & (WPAD_BUTTON_A | WPAD_BUTTON_RIGHT)) { page = (page + 1) % PAGES; draw = true; }
-        if (p & WPAD_BUTTON_LEFT) { page = (page + PAGES - 1) % PAGES; draw = true; }
+        if (p & (WPAD_BUTTON_A | WPAD_BUTTON_RIGHT)) {
+            page = (page + 1) % PAGES;
+            draw = true;
+        }
+        if (p & WPAD_BUTTON_LEFT) {
+            page = (page + PAGES - 1) % PAGES;
+            draw = true;
+        }
     }
     ui_wipe();
 }

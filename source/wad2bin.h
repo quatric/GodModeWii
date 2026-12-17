@@ -14,14 +14,14 @@
 
 typedef struct {
     uint32_t console_id;
-    uint8_t ng_priv[30];                /* the OTP's ECC private key */
+    uint8_t ng_priv[30]; /* the OTP's ECC private key */
     uint8_t prng_key[16];
-    uint8_t device_cert[0x180];         /* ES_GetDeviceCert */
+    uint8_t device_cert[0x180]; /* ES_GetDeviceCert */
 } w2b_keys_t;
 
 typedef struct {
-    bool dlc_null_key;                  /* DLC only: encrypt with a null key (older games via the Disc Channel) */
-    uint64_t parent_tid;                /* DLC only: the game it belongs to; 0 = w2b_parent_tid */
+    bool dlc_null_key;   /* DLC only: encrypt with a null key (older games via the Disc Channel) */
+    uint64_t parent_tid; /* DLC only: the game it belongs to; 0 = w2b_parent_tid */
 } w2b_opts_t;
 
 /* Where the files go. mkdirs makes a folder and its parents; open creates / truncates a file;
@@ -39,15 +39,15 @@ typedef struct {
 typedef struct {
     uint64_t tid;
     bool dlc;
-    int files;                          /* .bin files written */
-    char path[320];                     /* content.bin, or the DLC's folder */
-    char bogus[320];                    /* the ticket + TMD WAD ("" if it couldn't be written) */
-    int missing;                        /* DLC: contents the TMD lists that weren't in the WAD */
+    int files;       /* .bin files written */
+    char path[320];  /* content.bin, or the DLC's folder */
+    char bogus[320]; /* the ticket + TMD WAD ("" if it couldn't be written) */
+    int missing;     /* DLC: contents the TMD lists that weren't in the WAD */
     char err[160];
 } w2b_result_t;
 
 #define W2B_MAX_CONTENTS 512
-#define W2B_ABSENT UINT64_MAX
+#define W2B_ABSENT       UINT64_MAX
 
 /* Which of the TMD's contents an installable WAD holds, and where. A DLC WAD may leave contents out:
  * one with pieces missing, or a "small" WAD from dlc-wad-splitter (the whole signed TMD, content 0 and
@@ -55,7 +55,7 @@ typedef struct {
 typedef struct {
     uint64_t tid;
     uint16_t ncont, present;
-    uint64_t off[W2B_MAX_CONTENTS];     /* file offset of each content record, or W2B_ABSENT */
+    uint64_t off[W2B_MAX_CONTENTS]; /* file offset of each content record, or W2B_ABSENT */
 } w2b_layout_t;
 
 /* How many contents the WAD holds (L filled in), or -1 with r->err. io may be NULL; only its progress
@@ -70,8 +70,8 @@ int w2b_split(const src_t *wad, const char *dir, const char *base, int per, cons
 
 /* root is the card's root with its slash ("sd:/"). 0 on success; otherwise r->err says why, and
  * nothing half-written is left behind. */
-int w2b_convert(const src_t *wad, const char *root, const w2b_keys_t *keys, const w2b_opts_t *opt,
-                const w2b_io_t *io, w2b_result_t *r);
+int w2b_convert(const src_t *wad, const char *root, const w2b_keys_t *keys, const w2b_opts_t *opt, const w2b_io_t *io,
+                w2b_result_t *r);
 
 /* Signs `digest` the way the Wii Menu signs its SD card files: with an AP key (its certificate, issued by
  * this console's device certificate and signed with the NG key, goes to `ap`). r and s are 30 bytes each.

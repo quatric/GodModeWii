@@ -31,16 +31,16 @@
 #include "archive.h"
 #include "excite.h"
 
-#define FILE_MAX (32u * 1024 * 1024)
+#define FILE_MAX  (32u * 1024 * 1024)
 #define MAX_VERTS (2u * 1024 * 1024)
 
-#define MAX_TEX 256
+#define MAX_TEX   256
 
 typedef struct {
     float p[3], n[3], t[2];
     u8 c[4];
-    s16 node;                   /* the bone that carries it (MDL0), for animation; -1 = none */
-    u8 env;                     /* its texture coordinates come from its normal */
+    s16 node; /* the bone that carries it (MDL0), for animation; -1 = none */
+    u8 env;   /* its texture coordinates come from its normal */
 } vert_t;
 
 /* pe: the material's blend mode (GX PE_CMODE0: bit 0 blend, bits 5-7 destination factor, 8-10
@@ -49,8 +49,8 @@ typedef struct {
     u32 start, count;
     int tex;
     u32 pe;
-    s16 mat;                    /* MDL0 material index, for animation (0 elsewhere) */
-    int btex;                   /* its texture before a PAT0 changed it */
+    s16 mat;  /* MDL0 material index, for animation (0 elsewhere) */
+    int btex; /* its texture before a PAT0 changed it */
 } mesh_t;
 #define PE_XLU   0x80000000u
 #define PE_BLEND 0x00000001u
@@ -59,9 +59,9 @@ typedef struct {
     GXTexObj obj;
     /* converted / realigned copy, or NULL when it points into the file */
     void *own;
-    u32 key;                    /* where it came from in the file, to share it between meshes */
-    const u8 *pal;              /* and the palette it was decoded with (one CI texture, several palettes) */
-    bool cutout;                /* has real alpha (I4 / I8 repeat their intensity as alpha on GX) */
+    u32 key;       /* where it came from in the file, to share it between meshes */
+    const u8 *pal; /* and the palette it was decoded with (one CI texture, several palettes) */
+    bool cutout;   /* has real alpha (I4 / I8 repeat their intensity as alpha on GX) */
 } tex_t;
 
 typedef struct {
@@ -78,14 +78,14 @@ typedef struct {
     /* bone animation (BRRES: MDL0 skeleton + CHR0 in the same file) */
     struct bone_s *skel;
     int nskel;
-    int *node2bone;             /* node id -> index in bones, -1 */
+    int *node2bone; /* node id -> index in bones, -1 */
     int nnode;
-    vert_t *bindv;              /* the vertices as loaded (the bind pose) */
+    vert_t *bindv; /* the vertices as loaded (the bind pose) */
     struct anim_s *anim;
     int nanim;
-    char (*mat)[40];            /* MDL0 material names */
+    char (*mat)[40]; /* MDL0 material names */
     int nmat;
-    bool amb_set;               /* a scene animation (SCN0) sets the ambient light */
+    bool amb_set; /* a scene animation (SCN0) sets the ambient light */
     u8 amb[3];
 } model_t;
 static void anim_free(model_t *m);
@@ -127,15 +127,17 @@ static void xform_n(const float *M, const float *in, float *out)
     for (int r = 0; r < 3; r++)
         out[r] = M[r * 4] * in[0] + M[r * 4 + 1] * in[1] + M[r * 4 + 2] * in[2];
     float l = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
-    if (l > 1e-6f) for (int k = 0; k < 3; k++) out[k] /= l;
+    if (l > 1e-6f)
+        for (int k = 0; k < 3; k++)
+            out[k] /= l;
 }
 static void mul34(const float *a, const float *b, float *o)
 {
     float t[12];
     for (int r = 0; r < 3; r++)
         for (int c = 0; c < 4; c++)
-            t[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] +
-                           (c == 3 ? a[r * 4 + 3] : 0);
+            t[r * 4 + c] =
+                a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + (c == 3 ? a[r * 4 + 3] : 0);
     memcpy(o, t, sizeof(t));
 }
 
@@ -151,16 +153,19 @@ static void add_mesh(model_t *m, u32 start, int tex, u32 pe)
         m->mesh = nm;
         m->capmesh = nc;
     }
-    m->mesh[m->nmesh++] = (mesh_t){ start, m->n - start, tex, pe };
+    m->mesh[m->nmesh++] = (mesh_t){start, m->n - start, tex, pe};
     if (tex >= 0) m->textured++;
 }
 
-static bool is_pow2(int v) { return v > 0 && !(v & (v - 1)); }
+static bool is_pow2(int v)
+{
+    return v > 0 && !(v & (v - 1));
+}
 
 /* A GX texture from data in the file. GX formats other than the palette ones are used as they are;
  * palette textures are decoded and handed to GX as RGBA8. Returns the index into m->tex, or -1. */
-static int add_texture(model_t *m, const u8 *file, u32 flen, u32 at, int fmt, int w, int h,
-                       const u8 *pal, int palfmt, int palcount, int wrap_s, int wrap_t, u32 keybase)
+static int add_texture(model_t *m, const u8 *file, u32 flen, u32 at, int fmt, int w, int h, const u8 *pal, int palfmt,
+                       int palcount, int wrap_s, int wrap_t, u32 keybase)
 {
     u32 key = at | keybase;
     for (int i = 0; i < m->ntex; i++)
@@ -237,7 +242,7 @@ static int add_rgba_texture(model_t *m, const u8 *rgba, int w, int h, u32 key)
     u8 *gx = memalign(32, tw * th * 4);
     if (!gx) return -1;
     u8 *o = gx;
-    for (int by = 0; by < th; by += 4)                 /* 4x4 tiles: 32 bytes of AR, then 32 of GB */
+    for (int by = 0; by < th; by += 4) /* 4x4 tiles: 32 bytes of AR, then 32 of GB */
         for (int bx = 0; bx < tw; bx += 4, o += 64)
             for (int i = 0; i < 16; i++) {
                 int x = bx + (i & 3), y = by + (i >> 2);
@@ -251,8 +256,8 @@ static int add_rgba_texture(model_t *m, const u8 *rgba, int w, int h, u32 key)
     memset(t, 0, sizeof(*t));
     t->own = gx;
     DCFlushRange(gx, tw * th * 4);
-    GX_InitTexObj(&t->obj, gx, w, h, GX_TF_RGBA8, is_pow2(w) ? GX_REPEAT : GX_CLAMP,
-                  is_pow2(h) ? GX_REPEAT : GX_CLAMP, GX_FALSE);
+    GX_InitTexObj(&t->obj, gx, w, h, GX_TF_RGBA8, is_pow2(w) ? GX_REPEAT : GX_CLAMP, is_pow2(h) ? GX_REPEAT : GX_CLAMP,
+                  GX_FALSE);
     GX_InitTexObjLOD(&t->obj, GX_LINEAR, GX_LINEAR, 0, 0, 0, GX_FALSE, GX_FALSE, GX_ANISO_1);
     t->key = key;
     t->cutout = true;
@@ -261,7 +266,8 @@ static int add_rgba_texture(model_t *m, const u8 *rgba, int w, int h, u32 key)
 
 static void free_model(model_t *m)
 {
-    for (int i = 0; i < m->ntex; i++) free(m->tex[i].own);
+    for (int i = 0; i < m->ntex; i++)
+        free(m->tex[i].own);
     anim_free(m);
     free(m->v);
     free(m->mesh);
@@ -269,16 +275,16 @@ static void free_model(model_t *m)
 }
 
 static const u8 PALETTE[8][3] = {
-    { 220, 200, 170 }, { 170, 200, 230 }, { 200, 230, 170 }, { 230, 180, 200 },
-    { 230, 220, 150 }, { 180, 170, 230 }, { 160, 220, 210 }, { 230, 190, 150 },
+    {220, 200, 170}, {170, 200, 230}, {200, 230, 170}, {230, 180, 200},
+    {230, 220, 150}, {180, 170, 230}, {160, 220, 210}, {230, 190, 150},
 };
 
 /* ---------------------------------------------------------------- vertex arrays */
 
 typedef struct {
-    const u8 *base;             /* first element */
+    const u8 *base; /* first element */
     u32 count, stride;
-    int type, comps, frac;      /* type: 0 u8, 1 s8, 2 u16, 3 s16, 4 f32 */
+    int type, comps, frac; /* type: 0 u8, 1 s8, 2 u16, 3 s16, 4 f32 */
 } arr_t;
 
 static float comp(const arr_t *a, u32 i, int k)
@@ -288,11 +294,16 @@ static float comp(const arr_t *a, u32 i, int k)
     p += k * sz;
     float d = (float)(1 << (a->frac & 31));
     switch (a->type) {
-    case 0: return p[0] / d;
-    case 1: return (s8)p[0] / d;
-    case 2: return be16(p) / d;
-    case 3: return (s16)be16(p) / d;
-    default: return bef(p);
+    case 0:
+        return p[0] / d;
+    case 1:
+        return (s8)p[0] / d;
+    case 2:
+        return be16(p) / d;
+    case 3:
+        return (s16)be16(p) / d;
+    default:
+        return bef(p);
     }
 }
 
@@ -300,7 +311,8 @@ static void get_vec(const arr_t *a, u32 i, float *o)
 {
     o[0] = o[1] = o[2] = 0;
     if (!a->base || i >= a->count) return;
-    for (int k = 0; k < a->comps && k < 3; k++) o[k] = comp(a, i, k);
+    for (int k = 0; k < a->comps && k < 3; k++)
+        o[k] = comp(a, i, k);
 }
 
 /* CLR0 / J3D color formats: 0 RGB565, 1 RGB8, 2 RGBX8, 3 RGBA4, 4 RGBA6, 5 RGBA8 */
@@ -353,7 +365,7 @@ static void get_color(const u8 *base, u32 count, u32 stride, int fmt, u32 i, u8 
 
 typedef struct {
     u32 pos, nrm, clr, uv;
-    int mtx;                    /* matrix slot node, -1 = none */
+    int mtx; /* matrix slot node, -1 = none */
 } pv_t;
 
 typedef struct {
@@ -362,16 +374,16 @@ typedef struct {
     const u8 *clr;
     u32 clr_n, clr_stride;
     int clr_fmt;
-    const float *(*matrix)(void *ctx, int node);   /* node -> world matrix or NULL */
+    const float *(*matrix)(void *ctx, int node); /* node -> world matrix or NULL */
     void *ctx;
     int default_node;
     u8 tint[3];
-    bool env;                   /* no UVs: look the texture up by the normal (an environment map) */
+    bool env; /* no UVs: look the texture up by the normal (an environment map) */
 } emit_t;
 
 static void make_vert(emit_t *e, const pv_t *p, vert_t *v)
 {
-    float pos[3], nrm[3] = { 0, 1, 0 };
+    float pos[3], nrm[3] = {0, 1, 0};
     get_vec(e->pos, p->pos, pos);
     if (e->nrm && e->nrm->base) get_vec(e->nrm, p->nrm, nrm);
     int node = p->mtx >= 0 ? p->mtx : e->default_node;
@@ -390,7 +402,7 @@ static void make_vert(emit_t *e, const pv_t *p, vert_t *v)
         v->t[0] = comp(e->uv, p->uv, 0);
         if (e->uv->comps > 1) v->t[1] = comp(e->uv, p->uv, 1);
     }
-    if (e->env) {                       /* sphere map: the normal's x and y across the texture */
+    if (e->env) { /* sphere map: the normal's x and y across the texture */
         v->t[0] = v->n[0] * 0.5f + 0.5f;
         v->t[1] = 0.5f - v->n[1] * 0.5f;
     }
@@ -407,14 +419,15 @@ static void tri(emit_t *e, const pv_t *a, const pv_t *b, const pv_t *c)
     make_vert(e, a, &v[0]);
     make_vert(e, b, &v[1]);
     make_vert(e, c, &v[2]);
-    if (push(e->m, &v[0]) && push(e->m, &v[1]))
-        push(e->m, &v[2]);
+    if (push(e->m, &v[0]) && push(e->m, &v[1])) push(e->m, &v[2]);
 }
 
 /* GX primitives -> triangles (winding reversed, as nintoolbox does). */
 static void emit_prim(emit_t *e, int prim, const pv_t *p, u32 n)
 {
-    if (prim == 0x90) for (u32 i = 0; i + 2 < n; i += 3) tri(e, &p[i + 2], &p[i + 1], &p[i]);
+    if (prim == 0x90)
+        for (u32 i = 0; i + 2 < n; i += 3)
+            tri(e, &p[i + 2], &p[i + 1], &p[i]);
     else if (prim == 0x80)
         for (u32 i = 0; i + 3 < n; i += 4) {
             tri(e, &p[i], &p[i + 2], &p[i + 1]);
@@ -427,7 +440,9 @@ static void emit_prim(emit_t *e, int prim, const pv_t *p, u32 n)
             else
                 tri(e, &p[i], &p[i - 1], &p[i - 2]);
         }
-    else if (prim == 0xA0) for (u32 i = 2; i < n; i++) tri(e, &p[0], &p[i], &p[i - 1]);
+    else if (prim == 0xA0)
+        for (u32 i = 2; i < n; i++)
+            tri(e, &p[0], &p[i], &p[i - 1]);
 }
 
 /* ---------------------------------------------------------------- MDL0 */
@@ -438,7 +453,7 @@ typedef struct {
     /* the BRRES around it: names and textures live outside the MDL0 */
     const u8 *file;
     u32 flen;
-    float (*mtx)[12];           /* by node id */
+    float (*mtx)[12]; /* by node id */
     u8 *has;
     int nmtx;
 } mdl_t;
@@ -495,17 +510,21 @@ static void mdl_object(mdl_t *d, emit_t *e, u32 o)
     u32 dl = o + 0x24 + poff;
     if (psz <= 0 || poff <= 0 || dl + psz > d->len) return;
     int pos_t = lo >> 9 & 3, nrm_t = lo >> 11 & 3, c0_t = lo >> 13 & 3, c1_t = lo >> 15 & 3;
-    if (pos_t < 2) return;                          /* direct data: not handled */
-    int isz[4] = { 0, 0, 1, 2 };
+    if (pos_t < 2) return; /* direct data: not handled */
+    int isz[4] = {0, 0, 1, 2};
     if (nrm_t == 1 || c0_t == 1 || c1_t == 1) return;
-    for (int t = 0; t < 8; t++) if ((hi >> (t * 2) & 3) == 1) return;
+    for (int t = 0; t < 8; t++)
+        if ((hi >> (t * 2) & 3) == 1) return;
     int stride = (lo & 1);
-    for (int i = 0; i < 8; i++) stride += lo >> (i + 1) & 1;
+    for (int i = 0; i < 8; i++)
+        stride += lo >> (i + 1) & 1;
     stride += isz[pos_t] + isz[nrm_t] + isz[c0_t] + isz[c1_t];
-    for (int t = 0; t < 8; t++) stride += isz[hi >> (t * 2) & 3];
+    for (int t = 0; t < 8; t++)
+        stride += isz[hi >> (t * 2) & 3];
 
     int slots[16];
-    for (int i = 0; i < 16; i++) slots[i] = -1;
+    for (int i = 0; i < 16; i++)
+        slots[i] = -1;
 
     const u8 *p = d->b + dl, *end = p + psz;
     pv_t *pts = NULL;
@@ -513,7 +532,7 @@ static void mdl_object(mdl_t *d, emit_t *e, u32 o)
 
     while (p < end) {
         u8 cmd = *p++;
-        if (!cmd) continue;                         /* NOP padding */
+        if (!cmd) continue; /* NOP padding */
         /* LOAD_CP */
         if (cmd == 0x08) {
             p += 5;
@@ -559,7 +578,8 @@ static void mdl_object(mdl_t *d, emit_t *e, u32 o)
                 u32 s = *q++ / 3;
                 v->mtx = s < 16 ? slots[s] : -1;
             }
-            for (int k = 0; k < 8; k++) q += lo >> (k + 1) & 1;
+            for (int k = 0; k < 8; k++)
+                q += lo >> (k + 1) & 1;
             v->pos = pos_t == 2 ? *q : be16(q);
             q += isz[pos_t];
             v->nrm = nrm_t == 2 ? *q : nrm_t == 3 ? be16(q) : 0;
@@ -589,15 +609,12 @@ static u32 brres_find(const u8 *f, u32 flen, const char *folder, const char *nam
     for (u32 i = 1; i <= n && g + 8 + (i + 1) * 16 <= flen; i++) {
         const u8 *e = f + g + 8 + i * 16;
         u32 fn = g + be32(e + 8), sub = g + be32(e + 12);
-        if (fn >= flen || sub + 8 > flen || strncmp((const char *)f + fn, folder, flen - fn))
-            continue;
+        if (fn >= flen || sub + 8 > flen || strncmp((const char *)f + fn, folder, flen - fn)) continue;
         u32 sn = be32(f + sub + 4);
         for (u32 k = 1; k <= sn && sub + 8 + (k + 1) * 16 <= flen; k++) {
             const u8 *se = f + sub + 8 + k * 16;
             u32 no = sub + be32(se + 8), at = sub + be32(se + 12);
-            if (no + nlen < flen && !memcmp(f + no, name, nlen) && !f[no + nlen] &&
-                at + 0x40 <= flen)
-                return at;
+            if (no + nlen < flen && !memcmp(f + no, name, nlen) && !f[no + nlen] && at + 0x40 <= flen) return at;
         }
     }
     return 0;
@@ -657,7 +674,7 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
         int si = ver >= 10 ? 8 : 6;
         s32 mg = (s32)be32(b + mo + 0x10 + si * 4);
         if (mg <= 0 || (u32)mg + 8 > msize) continue;
-        mdl_t d = { 0 };
+        mdl_t d = {0};
         d.b = b + mo;
         d.len = msize;
         d.file = b;
@@ -693,9 +710,13 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
 /* Textures that are not in the MDL0's own BRRES: a bare .mdl0 keeps them in files next to it, either
  * "<texture>.tex0" (+ ".plt0") or inside some .brres of the same folder. The loaded files stay in memory
  * while the model is open. */
-#define EXT_MAX 16
+#define EXT_MAX      16
 #define EXT_FILE_MAX (12u * 1024 * 1024)
-typedef struct { u8 *buf; u32 len; char path[VFS_PATH_MAX]; } extbuf_t;
+typedef struct {
+    u8 *buf;
+    u32 len;
+    char path[VFS_PATH_MAX];
+} extbuf_t;
 static extbuf_t g_ext[EXT_MAX];
 static int g_next;
 static char g_ext_dir[VFS_PATH_MAX];
@@ -703,7 +724,8 @@ static u8 *load_file(const char *path, u32 *len);
 
 static void ext_reset(const char *dir)
 {
-    for (int i = 0; i < g_next; i++) free(g_ext[i].buf);
+    for (int i = 0; i < g_next; i++)
+        free(g_ext[i].buf);
     g_next = 0;
     snprintf(g_ext_dir, sizeof(g_ext_dir), "%s", dir ? dir : "");
 }
@@ -735,8 +757,8 @@ static bool name_is(const char *a, const char *want, u32 wlen, const char *ext)
 
 /* Looks for the TEX0 called `name` outside the model's own file. On success: the buffer holding it, its
  * offset in there, a palette (pointer into some buffer, or NULL), and a number that tells buffers apart. */
-static bool ext_texture(const char *name, u32 nlen, const char *pname, u32 plen, const u8 **buf, u32 *blen,
-                        u32 *tex, const u8 **pal, u32 *pallen, int *id)
+static bool ext_texture(const char *name, u32 nlen, const char *pname, u32 plen, const u8 **buf, u32 *blen, u32 *tex,
+                        const u8 **pal, u32 *pallen, int *id)
 {
     *pal = NULL;
     *pallen = 0;
@@ -848,7 +870,7 @@ static void ext_palette(const char *pname, u32 plen, const char *name, u32 nlen,
 static int tex_by_name(model_t *m, const u8 *f, u32 flen, const char *nm, u32 nlen, const char *pn, u32 plen,
                        int wrap_s, int wrap_t)
 {
-    const u8 *tf = f;                           /* the buffer the texture is in */
+    const u8 *tf = f; /* the buffer the texture is in */
     u32 tflen = flen, tex = brres_find(f, flen, "Textures(NW4R)", nm, nlen);
     int id = 0;
     const u8 *pal = NULL;
@@ -876,8 +898,8 @@ static int tex_by_name(model_t *m, const u8 *f, u32 flen, const char *nm, u32 nl
             palcount = 0;
     }
     /* the textures of a model are told apart by where they are; another file gets its own range */
-    return add_texture(m, tf, tflen, tex + be32(t + 0x10), fmt, w, h, pal, palfmt, palcount,
-                       wrap_s, wrap_t, (u32)id << 26);
+    return add_texture(m, tf, tflen, tex + be32(t + 0x10), fmt, w, h, pal, palfmt, palcount, wrap_s, wrap_t,
+                       (u32)id << 26);
 }
 
 /* Texture layer 0 of an MDL0 material -> m->tex index, or -1. */
@@ -889,9 +911,9 @@ static int mdl_material_texture(mdl_t *d, model_t *m, u32 mat)
     if (!count || count > 8 || refs <= 0 || mat + refs + 0x34 > d->len) return -1;
     const u8 *ref = d->b + mat + refs;
     u32 nlen, plen;
-    const char *nm = mdl_ref_name(d, ref, 0, &nlen);   /* the texture's name */
+    const char *nm = mdl_ref_name(d, ref, 0, &nlen); /* the texture's name */
     if (!nm) return -1;
-    const char *pn = mdl_ref_name(d, ref, 4, &plen);   /* its palette's, for CI4 / CI8 / CI14x2 */
+    const char *pn = mdl_ref_name(d, ref, 4, &plen); /* its palette's, for CI4 / CI8 / CI14x2 */
     return tex_by_name(m, d->file, d->flen, nm, nlen, pn, plen, (int)be32(ref + 0x18), (int)be32(ref + 0x1C));
 }
 
@@ -920,11 +942,11 @@ static u32 mdl_material_pe(mdl_t *d, u32 mat)
 
 typedef struct bone_s {
     char name[40];
-    int node;                   /* the id vertices use */
-    int parent;                 /* index in bones, -1 */
-    u32 src, parent_src;        /* where it and its parent are in the MDL0 (to find the parent) */
-    float s[3], r[3], t[3];     /* bind scale, rotation (degrees), translation */
-    float inv[12];              /* inverse of the bind world matrix */
+    int node;               /* the id vertices use */
+    int parent;             /* index in bones, -1 */
+    u32 src, parent_src;    /* where it and its parent are in the MDL0 (to find the parent) */
+    float s[3], r[3], t[3]; /* bind scale, rotation (degrees), translation */
+    float inv[12];          /* inverse of the bind world matrix */
 } bone_t;
 
 enum { TK_FIXED, TK_I4, TK_I6, TK_I12, TK_L1, TK_L2, TK_L4 };
@@ -933,21 +955,28 @@ enum { TK_FIXED, TK_I4, TK_I6, TK_I12, TK_L1, TK_L2, TK_L4 };
 typedef struct {
     u8 kind;
     float fixed;
-    const u8 *d;                /* the keys, or the per-frame values */
+    const u8 *d; /* the keys, or the per-frame values */
     u32 n;
     float step, base;
 } trk_t;
 
 typedef struct {
     int bone;
-    trk_t t[9];                 /* scale xyz, rotation xyz, translation xyz */
+    trk_t t[9]; /* scale xyz, rotation xyz, translation xyz */
 } anode_t;
 
 /* VIS0: a bone shown or hidden, by frame */
-typedef struct { int bone; u8 constant, value; const u8 *bits; } avis_t;
+typedef struct {
+    int bone;
+    u8 constant, value;
+    const u8 *bits;
+} avis_t;
 /* SRT0: a material's texture coordinates scaled, turned and moved: u scale, v scale, rotation,
  * u move, v move */
-typedef struct { int mat; trk_t t[5]; } asrt_t;
+typedef struct {
+    int mat;
+    trk_t t[5];
+} asrt_t;
 /* CLR0: a material's color per frame (words 0xRRGGBBAA; the bytes of `fixed` are left alone) */
 typedef struct {
     int mat;
@@ -975,19 +1004,19 @@ typedef struct {
 
 typedef struct anim_s {
     char name[48];
-    int frames;                 /* last frame number */
-    int rule;                   /* scaling rule: 0 standard, 1 Maya, 2 Softimage (scale doesn't reach children) */
-    anode_t *n;                 /* CHR0: bones */
+    int frames; /* last frame number */
+    int rule;   /* scaling rule: 0 standard, 1 Maya, 2 Softimage (scale doesn't reach children) */
+    anode_t *n; /* CHR0: bones */
     int nn;
-    avis_t *vis;                /* VIS0 */
+    avis_t *vis; /* VIS0 */
     int nvis, vframes;
-    asrt_t *srt;                /* SRT0 */
+    asrt_t *srt; /* SRT0 */
     int nsrt, sframes;
-    aclr_t *clr;                /* CLR0 */
+    aclr_t *clr; /* CLR0 */
     int nclr, cframes;
-    apat_t *pat;                /* PAT0 */
+    apat_t *pat; /* PAT0 */
     int npat, pframes;
-    ascn_t scn;                 /* SCN0 */
+    ascn_t scn; /* SCN0 */
     int zframes;
 } anim_t;
 
@@ -1021,13 +1050,20 @@ static void anim_free(model_t *m)
 static void mat_srt(const float *s, const float *r, const float *t, float *M)
 {
     const float k = 0.017453292f;
-    float cx = cosf(r[0] * k), sx = sinf(r[0] * k), cy = cosf(r[1] * k), sy = sinf(r[1] * k),
-          cz = cosf(r[2] * k), sz = sinf(r[2] * k);
-    float R[9] = { cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx,
-                   sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx,
-                   -sy,     cy * sx,                cy * cx };
+    float cx = cosf(r[0] * k), sx = sinf(r[0] * k), cy = cosf(r[1] * k), sy = sinf(r[1] * k), cz = cosf(r[2] * k),
+          sz = sinf(r[2] * k);
+    float R[9] = {cz * cy,
+                  cz * sy * sx - sz * cx,
+                  cz * sy * cx + sz * sx,
+                  sz * cy,
+                  sz * sy * sx + cz * cx,
+                  sz * sy * cx - cz * sx,
+                  -sy,
+                  cy * sx,
+                  cy * cx};
     for (int row = 0; row < 3; row++) {
-        for (int c = 0; c < 3; c++) M[row * 4 + c] = R[row * 3 + c] * s[c];
+        for (int c = 0; c < 3; c++)
+            M[row * 4 + c] = R[row * 3 + c] * s[c];
         M[row * 4 + 3] = t[row];
     }
 }
@@ -1062,7 +1098,7 @@ static float lin_at(const trk_t *t, u32 i)
 static float trk_eval(const trk_t *t, float f)
 {
     if (t->kind == TK_FIXED || !t->n) return t->fixed;
-    if (t->kind >= TK_L1) {                         /* one value per frame */
+    if (t->kind >= TK_L1) { /* one value per frame */
         if (f < 0) f = 0;
         u32 i = (u32)f;
         if (i + 1 >= t->n) return lin_at(t, t->n - 1);
@@ -1079,8 +1115,8 @@ static float trk_eval(const trk_t *t, float f)
             float d = f1 - f0;
             if (d < 1e-6f) return v1;
             float s = (f - f0) / d, s2 = s * s, s3 = s2 * s;
-            return (2 * s3 - 3 * s2 + 1) * v0 + (s3 - 2 * s2 + s) * d * t0 +
-                   (-2 * s3 + 3 * s2) * v1 + (s3 - s2) * d * t1;
+            return (2 * s3 - 3 * s2 + 1) * v0 + (s3 - 2 * s2 + s) * d * t0 + (-2 * s3 + 3 * s2) * v1 +
+                   (s3 - s2) * d * t1;
         }
         f0 = f1;
         v0 = v1;
@@ -1103,7 +1139,8 @@ static void mdl_skeleton(const mdl_t *d, model_t *m, u32 g_bone, int nb)
         return;
     }
 
-    for (int i = 0; i < d->nmtx; i++) n2b[i] = -1;
+    for (int i = 0; i < d->nmtx; i++)
+        n2b[i] = -1;
     int ok = 0;
     for (int i = 0; i < nb; i++) {
         u32 at = grp_item(d, g_bone, i, 0xD0);
@@ -1124,7 +1161,8 @@ static void mdl_skeleton(const mdl_t *d, model_t *m, u32 g_bone, int nb)
             b->r[k] = bef(d->b + at + 0x2C + k * 4);
             b->t[k] = bef(d->b + at + 0x38 + k * 4);
         }
-        for (int k = 0; k < 12; k++) b->inv[k] = bef(d->b + at + 0xA0 + k * 4);
+        for (int k = 0; k < 12; k++)
+            b->inv[k] = bef(d->b + at + 0xA0 + k * 4);
         if (b->node >= 0 && b->node < d->nmtx) n2b[b->node] = ok;
         ok++;
     }
@@ -1143,8 +1181,8 @@ static void mdl_skeleton(const mdl_t *d, model_t *m, u32 g_bone, int nb)
 }
 
 /* One CHR0 channel: word `w` of its node entry `e` is the constant, or the offset of the keys. */
-static void chr_track(trk_t *t, const u8 *f, u32 flen, u32 e, u32 w, bool fixed, int code, bool rot,
-                      float rest, int nframes)
+static void chr_track(trk_t *t, const u8 *f, u32 flen, u32 e, u32 w, bool fixed, int code, bool rot, float rest,
+                      int nframes)
 {
     memset(t, 0, sizeof(*t));
     t->fixed = rest;
@@ -1380,7 +1418,7 @@ static bool srt_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
             if (pos + 4 > flen) break;
             u32 n = e + be32(f + pos);
             pos += 4;
-            if (tx != 0 || (u64)n + 4 > flen) continue;         /* texture 0 is what is drawn */
+            if (tx != 0 || (u64)n + 4 > flen) continue; /* texture 0 is what is drawn */
             u32 fl = be32(f + n), w = n + 4;
             asrt_t *a = &sr[ns];
             a->mat = mi;
@@ -1457,7 +1495,7 @@ static bool clr_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
             if (pos + 8 > flen) break;
             u32 mask = be32(f + pos), w = pos + 4, val = be32(f + w);
             pos += 8;
-            if ((mask & 0xFFFFFF00u) == 0xFFFFFF00u) continue;     /* nothing in red, green, blue moves */
+            if ((mask & 0xFFFFFF00u) == 0xFFFFFF00u) continue; /* nothing in red, green, blue moves */
             aclr_t *c = &cl[nc];
             c->mat = mi;
             c->fixed = mask;
@@ -1471,7 +1509,7 @@ static bool clr_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
                 c->n = (u32)nframes + 1;
             }
             nc++;
-            break;                                                 /* the first one tints */
+            break; /* the first one tints */
         }
     }
 
@@ -1588,7 +1626,7 @@ static bool scn_load_one(model_t *m, const u8 *f, u32 flen, u32 at, const char *
     int nframes = be16(f + at + 0x34);
     if ((ver != 4 && ver != 5) || !n || (u64)p + 0x20 > flen) return false;
     u32 fl = be32(f + p + 0x14), w = p + 0x18, val = be32(f + w);
-    ascn_t sc = { 0 };
+    ascn_t sc = {0};
     if (!(fl & 1)) return false;
     if (fl & 2) {
         sc.is_const = true;
@@ -1639,48 +1677,49 @@ static void chr_load(model_t *m, const u8 *f, u32 flen, const char *name)
     int nmodels = brres_models(f, flen, moffs, mnames, MAX_MODELS), self = -1;
     for (int i = 0; i < nmodels; i++)
         if (name && !strcmp(mnames[i], name)) self = i;
-    bool named = false;                         /* some animation is named after some model */
+    bool named = false; /* some animation is named after some model */
     u32 root = be16(f + 0x0C);
     if (root + 16 > flen || memcmp(f + root, "root", 4)) return;
     static const struct {
         const char *folder;
         bool (*load)(model_t *, const u8 *, u32, u32, const char *);
     } kinds[] = {
-        { "AnmChr(NW4R)", chr_load_one }, { "AnmVis(NW4R)", vis_load_one },
-        { "AnmTexSrt(NW4R)", srt_load_one }, { "AnmClr(NW4R)", clr_load_one },
-        { "AnmTexPat(NW4R)", pat_load_one }, { "AnmScn(NW4R)", scn_load_one },
+        {"AnmChr(NW4R)", chr_load_one}, {"AnmVis(NW4R)", vis_load_one},    {"AnmTexSrt(NW4R)", srt_load_one},
+        {"AnmClr(NW4R)", clr_load_one}, {"AnmTexPat(NW4R)", pat_load_one}, {"AnmScn(NW4R)", scn_load_one},
     };
     u32 g = root + 8, n = be32(f + g + 4);
-    for (int pass = 0; pass < 2; pass++)            /* 0: are they named after the models? 1: load */
-    for (u32 i = 1; i <= n && g + 8 + (i + 1) * 16 <= flen; i++) {
-        const u8 *e = f + g + 8 + i * 16;
-        u32 fn = g + be32(e + 8), sub = g + be32(e + 12);
-        if (fn >= flen || sub + 8 > flen) continue;
-        for (unsigned kd = 0; kd < sizeof(kinds) / sizeof(kinds[0]); kd++) {
-            if (strncmp((const char *)f + fn, kinds[kd].folder, flen - fn)) continue;
-            u32 sn = be32(f + sub + 4);
-            for (u32 k = 1; k <= sn && sub + 8 + (k + 1) * 16 <= flen; k++) {
-                const u8 *se = f + sub + 8 + k * 16;
-                u32 no = sub + be32(se + 8), at = sub + be32(se + 12);
-                if (no >= flen) continue;
-                char nm[48];
-                snprintf(nm, sizeof(nm), "%.*s", (int)(flen - no < 47 ? flen - no : 47), (const char *)f + no);
-                int owner = anim_owner(nm, mnames, nmodels);
-                if (pass == 0) {
-                    if (owner >= 0) named = true;
-                    continue;
+    for (int pass = 0; pass < 2; pass++) /* 0: are they named after the models? 1: load */
+        for (u32 i = 1; i <= n && g + 8 + (i + 1) * 16 <= flen; i++) {
+            const u8 *e = f + g + 8 + i * 16;
+            u32 fn = g + be32(e + 8), sub = g + be32(e + 12);
+            if (fn >= flen || sub + 8 > flen) continue;
+            for (unsigned kd = 0; kd < sizeof(kinds) / sizeof(kinds[0]); kd++) {
+                if (strncmp((const char *)f + fn, kinds[kd].folder, flen - fn)) continue;
+                u32 sn = be32(f + sub + 4);
+                for (u32 k = 1; k <= sn && sub + 8 + (k + 1) * 16 <= flen; k++) {
+                    const u8 *se = f + sub + 8 + k * 16;
+                    u32 no = sub + be32(se + 8), at = sub + be32(se + 12);
+                    if (no >= flen) continue;
+                    char nm[48];
+                    snprintf(nm, sizeof(nm), "%.*s", (int)(flen - no < 47 ? flen - no : 47), (const char *)f + no);
+                    int owner = anim_owner(nm, mnames, nmodels);
+                    if (pass == 0) {
+                        if (owner >= 0) named = true;
+                        continue;
+                    }
+                    if (named && owner != self) continue;
+                    kinds[kd].load(m, f, flen, at, nm);
                 }
-                if (named && owner != self) continue;
-                kinds[kd].load(m, f, flen, at, nm);
             }
         }
-    }
-    if (m->nanim) {                                 /* keep the bind pose to pose from */
+    if (m->nanim) { /* keep the bind pose to pose from */
         m->bindv = malloc((m->n ? m->n : 1) * sizeof(vert_t));
         if (m->bindv) {
             memcpy(m->bindv, m->v, m->n * sizeof(vert_t));
-            for (int i = 0; i < m->nmesh; i++) m->mesh[i].btex = m->mesh[i].tex;
-        } else anim_free(m);
+            for (int i = 0; i < m->nmesh; i++)
+                m->mesh[i].btex = m->mesh[i].tex;
+        } else
+            anim_free(m);
     }
 }
 
@@ -1701,15 +1740,20 @@ static void pose_world(const model_t *m, int i, int depth)
     bool root = p < 0 || depth > 64 || p == i;
     if (!root) pose_world(m, p, depth + 1);
     if (!g_rule) {
-        if (root) memcpy(g_world[i], g_loc[i], sizeof(g_loc[i]));
-        else mul34(g_world[p], g_loc[i], g_world[i]);
+        if (root)
+            memcpy(g_world[i], g_loc[i], sizeof(g_loc[i]));
+        else
+            mul34(g_world[p], g_loc[i], g_world[i]);
         return;
     }
-    if (root) memcpy(g_ns[i], g_tr[i], sizeof(g_tr[i]));
-    else mul34(g_ns[p], g_tr[i], g_ns[i]);
+    if (root)
+        memcpy(g_ns[i], g_tr[i], sizeof(g_tr[i]));
+    else
+        mul34(g_ns[p], g_tr[i], g_ns[i]);
     memcpy(g_world[i], g_ns[i], sizeof(g_ns[i]));
     for (int r = 0; r < 3; r++)
-        for (int c = 0; c < 3; c++) g_world[i][r * 4 + c] *= g_scl[i][c];
+        for (int c = 0; c < 3; c++)
+            g_world[i][r * 4 + c] *= g_scl[i][c];
 }
 
 /* How long a preview of an animation lasts, in frames: a few-frame animation is a palette (the
@@ -1747,21 +1791,22 @@ static void model_pose(model_t *m, int ai, float frame)
                     }
             }
             mat_srt(s, r, t, g_loc[i]);
-            const float one[3] = { 1, 1, 1 };
+            const float one[3] = {1, 1, 1};
             mat_srt(one, r, t, g_tr[i]);
             memcpy(g_scl[i], s, 12);
             g_done[i] = 0;
             hidden[i] = 0;
         }
         g_rule = an ? an->rule : 0;
-        for (int i = 0; i < m->nskel; i++) pose_world(m, i, 0);
-        for (int i = 0; i < m->nskel; i++) mul34(g_world[i], m->skel[i].inv, g_skin[i]);
+        for (int i = 0; i < m->nskel; i++)
+            pose_world(m, i, 0);
+        for (int i = 0; i < m->nskel; i++)
+            mul34(g_world[i], m->skel[i].inv, g_skin[i]);
         if (an)
             for (int k = 0; k < an->nvis; k++) {
                 const avis_t *v = &an->vis[k];
                 int fr = an->vframes > 0 ? (int)fmodf(frame, (float)an->vframes + 1) : 0;
-                bool on = v->constant ? v->value
-                                      : ((be32(v->bits + (fr >> 5) * 4) >> (31 - (fr & 31))) & 1) != 0;
+                bool on = v->constant ? v->value : ((be32(v->bits + (fr >> 5) * 4) >> (31 - (fr & 31))) & 1) != 0;
                 hidden[v->bone] = !on;
             }
     }
@@ -1774,7 +1819,7 @@ static void model_pose(model_t *m, int ai, float frame)
         v->t[1] = b->t[1];
         int bi = bones && b->node >= 0 && b->node < m->nnode ? m->node2bone[b->node] : -1;
         if (bi < 0) continue;
-        if (hidden[bi]) {                           /* all of its vertices on one point: nothing is drawn */
+        if (hidden[bi]) { /* all of its vertices on one point: nothing is drawn */
             v->p[0] = g_world[bi][3];
             v->p[1] = g_world[bi][7];
             v->p[2] = g_world[bi][11];
@@ -1789,12 +1834,14 @@ static void model_pose(model_t *m, int ai, float frame)
     }
 
     m->amb_set = false;
-    for (int k = 0; k < m->nmesh; k++) m->mesh[k].tex = m->mesh[k].btex;
+    for (int k = 0; k < m->nmesh; k++)
+        m->mesh[k].tex = m->mesh[k].btex;
     if (!an) return;
     if (an->scn.on) {
         float cf = an->zframes > 0 ? fmodf(frame, (float)an->zframes + 1) : 0;
         u32 w = an->scn.is_const ? an->scn.constant : be32(an->scn.words + 4 * ((u32)cf % an->scn.n));
-        for (int c = 0; c < 3; c++) m->amb[c] = (u8)(w >> (24 - c * 8));
+        for (int c = 0; c < 3; c++)
+            m->amb[c] = (u8)(w >> (24 - c * 8));
         m->amb_set = true;
     }
     for (int k = 0; k < m->nmesh; k++) {
@@ -1835,8 +1882,7 @@ static void model_pose(model_t *m, int ai, float frame)
             }
             for (u32 i = ms->start; i < ms->start + ms->count && i < m->n; i++)
                 for (int c = 0; c < 3; c++)
-                    if (((cl->fixed >> (24 - c * 8)) & 0xFF) != 0xFF)
-                        m->v[i].c[c] = (u8)(w >> (24 - c * 8));
+                    if (((cl->fixed >> (24 - c * 8)) & 0xFF) != 0xFF) m->v[i].c[c] = (u8)(w >> (24 - c * 8));
             break;
         }
     }
@@ -1845,12 +1891,12 @@ static void model_pose(model_t *m, int ai, float frame)
 static bool load_mdl0(model_t *m, const u8 *file, u32 flen, u32 off, u32 len, const char *name)
 {
     const u8 *b = file + off;
-    mdl_t d = { b, len, be32(b + 8), file, flen, NULL, NULL, 0 };
+    mdl_t d = {b, len, be32(b + 8), file, flen, NULL, NULL, 0};
     if (d.ver < 8 || d.ver > 11) return false;
     bool v10 = d.ver >= 10;
-    u32 g_def = mdl_group(&d, 0), g_bone = mdl_group(&d, 1), g_pos = mdl_group(&d, 2),
-        g_nrm = mdl_group(&d, 3), g_clr = mdl_group(&d, 4), g_uv = mdl_group(&d, 5),
-        g_mat = mdl_group(&d, v10 ? 8 : 6), g_obj = mdl_group(&d, v10 ? 10 : 8);
+    u32 g_def = mdl_group(&d, 0), g_bone = mdl_group(&d, 1), g_pos = mdl_group(&d, 2), g_nrm = mdl_group(&d, 3),
+        g_clr = mdl_group(&d, 4), g_uv = mdl_group(&d, 5), g_mat = mdl_group(&d, v10 ? 8 : 6),
+        g_obj = mdl_group(&d, v10 ? 10 : 8);
     if (!g_obj || !g_pos) return false;
 
     /* bones: node id -> world matrix */
@@ -1872,7 +1918,8 @@ static bool load_mdl0(model_t *m, const u8 *file, u32 flen, u32 off, u32 len, co
         if (!at) continue;
         s32 id = (s32)be32(b + at + 0x10);
         if (id < 0 || id >= d.nmtx) continue;
-        for (int k = 0; k < 12; k++) d.mtx[id][k] = bef(b + at + 0x70 + k * 4);
+        for (int k = 0; k < 12; k++)
+            d.mtx[id][k] = bef(b + at + 0x70 + k * 4);
         d.has[id] = 1;
     }
     m->bones = nb;
@@ -1881,7 +1928,8 @@ static bool load_mdl0(model_t *m, const u8 *file, u32 flen, u32 off, u32 len, co
     int nobj = be32(b + g_obj + 4);
     int *obj_bone = malloc((nobj > 0 ? nobj : 1) * sizeof(int) * 2);
     int *obj_mat = obj_bone ? obj_bone + (nobj > 0 ? nobj : 1) : NULL;
-    for (int i = 0; obj_bone && i < nobj; i++) obj_bone[i] = obj_mat[i] = -1;
+    for (int i = 0; obj_bone && i < nobj; i++)
+        obj_bone[i] = obj_mat[i] = -1;
     int ndef = g_def ? (int)be32(b + g_def + 4) : 0;
     for (int i = 0; i < ndef && obj_bone; i++) {
         u32 at = grp_item(&d, g_def, i, 1);
@@ -1914,9 +1962,11 @@ static bool load_mdl0(model_t *m, const u8 *file, u32 flen, u32 off, u32 len, co
             pe = mdl_material_pe(&d, mat);
         }
 
-        emit_t e = { m, &pos, &nrm, &uv, NULL, 0, 0, 0, mdl_matrix, &d, -1, { 0 } };
-        if (tex >= 0) memset(e.tint, 255, 3);
-        else memcpy(e.tint, PALETTE[i & 7], 3);
+        emit_t e = {m, &pos, &nrm, &uv, NULL, 0, 0, 0, mdl_matrix, &d, -1, {0}};
+        if (tex >= 0)
+            memset(e.tint, 255, 3);
+        else
+            memcpy(e.tint, PALETTE[i & 7], 3);
         e.env = tex >= 0 && !uv.base;
 
         u32 ca = grp_item(&d, g_clr, (s16)be16(b + o + 0x4C), 0x20);
@@ -1925,8 +1975,7 @@ static bool load_mdl0(model_t *m, const u8 *file, u32 flen, u32 off, u32 len, co
             e.clr_fmt = be32(b + ca + 24);
             e.clr_stride = b[ca + 28];
             e.clr_n = be16(b + ca + 30);
-            if (doff > 0 && e.clr_fmt <= 5 && ca + doff + (u64)e.clr_stride * e.clr_n <= len)
-                e.clr = b + ca + doff;
+            if (doff > 0 && e.clr_fmt <= 5 && ca + doff + (u64)e.clr_stride * e.clr_n <= len) e.clr = b + ca + doff;
         }
 
         s32 node = (s32)be32(b + o + 0x08);
@@ -1941,7 +1990,7 @@ static bool load_mdl0(model_t *m, const u8 *file, u32 flen, u32 off, u32 len, co
     }
 
     free(obj_bone);
-    {   /* material names (in the BRRES's string table), which the animations point at */
+    { /* material names (in the BRRES's string table), which the animations point at */
         int nmat = g_mat ? (int)be32(b + g_mat + 4) : 0;
         if (nmat > 0 && nmat <= 1024) m->mat = calloc(nmat, 40);
         if (m->mat) {
@@ -1990,9 +2039,9 @@ static int brres_models(const u8 *b, u32 len, u32 *offs, char names[][64], int m
             if (at + 0x40 > len || memcmp(b + at, "MDL0", 4)) continue;
             offs[found] = at;
             if (no < len)
-                snprintf(names[found], 64, "%.*s", (int)(len - no < 63 ? len - no : 63),
-                         (const char *)b + no);
-            else snprintf(names[found], 64, "model %u", (unsigned)found + 1);
+                snprintf(names[found], 64, "%.*s", (int)(len - no < 63 ? len - no : 63), (const char *)b + no);
+            else
+                snprintf(names[found], 64, "model %u", (unsigned)found + 1);
             found++;
         }
     }
@@ -2007,7 +2056,9 @@ static int brres_models(const u8 *b, u32 len, u32 *offs, char names[][64], int m
  * 12-byte { name, count, data offset } headers, one per mesh part. Each primitive names its
  * material (2), whose attribute symbols (19 -> 3) pick a bitmap (9) and its palette (10); untextured
  * materials are drawn in their diffuse color. */
-typedef struct { u32 name, count, off; } hsfh_t;
+typedef struct {
+    u32 name, count, off;
+} hsfh_t;
 
 static bool hsf_hdrs(const u8 *b, u32 len, u32 off, u32 cnt, hsfh_t *o)
 {
@@ -2028,9 +2079,9 @@ static const char *hsf_str(const u8 *b, u32 len, u32 strs, u32 rel)
 
 #define HSF_MAT_MAX 512
 typedef struct {
-    int tex;                            /* index into m->tex, or -1 */
-    u8 rgb[3];                          /* diffuse */
-    float ss, st, ts, tt;               /* UV scale and translation of the texture */
+    int tex;              /* index into m->tex, or -1 */
+    u8 rgb[3];            /* diffuse */
+    float ss, st, ts, tt; /* UV scale and translation of the texture */
 } hsf_mat_t;
 
 /* Bitmap ti as a GX texture: formats 0 - 6 are GX's own, 7 is CMPR, 9 - 11 are color-indexed (4 or
@@ -2043,10 +2094,11 @@ static int hsf_texture(model_t *m, const u8 *b, u32 len, const u32 *eo, const u3
     int fmt = r[8], bpp = r[9], w = be16(r + 10), h = be16(r + 12), gx = fmt;
     const u8 *pal = NULL;
     int palfmt = 0, palcount = 0;
-    if (fmt == 7) gx = GX_TF_CMPR;
+    if (fmt == 7)
+        gx = GX_TF_CMPR;
     else if (fmt >= 9 && fmt <= 11) {
         gx = bpp == 4 ? GX_TF_CI4 : GX_TF_CI8;
-        palfmt = fmt == 9 ? 1 : fmt == 10 ? 2 : 0;          /* GX_TL_RGB565 / RGB5A3 / IA8 */
+        palfmt = fmt == 9 ? 1 : fmt == 10 ? 2 : 0; /* GX_TL_RGB565 / RGB5A3 / IA8 */
         s32 pi = (s32)be32(r + 20);
         u64 po = (u64)eo[10] + (u64)pi * 16;
         if (pi < 0 || (u32)pi >= ec[10] || po + 16 > len) return -1;
@@ -2054,15 +2106,16 @@ static int hsf_texture(model_t *m, const u8 *b, u32 len, const u32 *eo, const u3
         u64 pd = (u64)eo[10] + (u64)ec[10] * 16 + be32(b + po + 12);
         if (palcount <= 0 || palcount > 256 || pd + (u64)palcount * 2 > len) return -1;
         pal = b + pd;
-    } else if (fmt > 6) return -1;
+    } else if (fmt > 6)
+        return -1;
     u64 at = (u64)eo[9] + (u64)ec[9] * 32 + be32(r + 28);
     if (at >= len) return -1;
     return add_texture(m, b, len, (u32)at, gx, w, h, pal, palfmt, palcount, ws, wt, 0);
 }
 
 /* Each material's first texture (through its attribute symbols) and diffuse color. */
-static void hsf_materials(model_t *m, const u8 *b, u32 len, const u32 *eo, const u32 *ec, u32 strs,
-                          hsf_mat_t *mat, u32 nmat)
+static void hsf_materials(model_t *m, const u8 *b, u32 len, const u32 *eo, const u32 *ec, u32 strs, hsf_mat_t *mat,
+                          u32 nmat)
 {
     u32 nsym = eo[19] && strs > eo[19] ? (strs - eo[19]) / 4 : 0;
     for (u32 i = 0; i < nmat; i++) {
@@ -2089,7 +2142,7 @@ static void hsf_materials(model_t *m, const u8 *b, u32 len, const u32 *eo, const
             t->st = bef(b + ao + 0x2C);
             t->ts = bef(b + ao + 0x30);
             t->tt = bef(b + ao + 0x34);
-            if (!(t->ss > -1e4f && t->ss < 1e4f) || !t->ss) t->ss = 1;     /* NaN or nonsense */
+            if (!(t->ss > -1e4f && t->ss < 1e4f) || !t->ss) t->ss = 1; /* NaN or nonsense */
             if (!(t->st > -1e4f && t->st < 1e4f) || !t->st) t->st = 1;
             if (!(t->ts > -1e4f && t->ts < 1e4f)) t->ts = 0;
             if (!(t->tt > -1e4f && t->tt < 1e4f)) t->tt = 0;
@@ -2114,7 +2167,8 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
     bool have_u = nu && hsf_hdrs(b, len, eo[6], nu, uh);
     u32 pbase = eo[4] + np * 12, nbase = eo[5] + nn * 12, ubase = eo[6] + nu * 12, fbase = eo[7] + nf * 12;
     u64 ext = fbase;
-    for (u32 i = 0; i < nf; i++) ext += (u64)fh[i].count * 48;
+    for (u32 i = 0; i < nf; i++)
+        ext += (u64)fh[i].count * 48;
 
     /* normals are 3 x f32, or 3 signed bytes (0x20 aligned) in some files */
     bool packed = false;
@@ -2134,7 +2188,8 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
     for (u32 mi = 0; mi < nf; mi++) {
         const char *mname = hsf_str(b, len, strs, fh[mi].name);
         bool dup = false;
-        for (u32 j = 0; j < mi && !dup; j++) dup = !strcmp(hsf_str(b, len, strs, fh[j].name), mname);
+        for (u32 j = 0; j < mi && !dup; j++)
+            dup = !strcmp(hsf_str(b, len, strs, fh[j].name), mname);
         if (dup) continue;
         int pi = -1, ni = -1, ui = -1;
         for (u32 j = 0; j < np; j++)
@@ -2176,7 +2231,7 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
         if (!nprim || fdata + (u64)nprim * 48 > len) continue;
 
         u32 start = m->n;
-        int run = -2;                   /* the material of the triangles since start */
+        int run = -2; /* the material of the triangles since start */
         const u8 *rp = b + fdata;
         for (u32 i = 0; i < nprim; i++, rp += 48) {
             s16 type = (s16)be16(rp);
@@ -2184,7 +2239,7 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
             u32 mn = be16(rp + 2) & 0xFFF;
             const hsf_mat_t *mt = mn < nmat ? &mat[mn] : NULL;
             int mkey = mt ? (int)mn : -1;
-            if (mkey != run) {          /* one mesh per material */
+            if (mkey != run) { /* one mesh per material */
                 if (run != -2) {
                     add_mesh(m, start, run >= 0 ? mat[run].tex : -1, 0);
                     start = m->n;
@@ -2223,16 +2278,18 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
                 seq[2] = 2;
                 ns = 3;
             } else if (type == 3) {
-                int q[6] = { 0, 1, 2, 1, 3, 2 };
-                for (int k = 0; k < 6; k++) seq[k] = q[k];
+                int q[6] = {0, 1, 2, 1, 3, 2};
+                for (int k = 0; k < 6; k++)
+                    seq[k] = q[k];
                 ns = 6;
-            } else for (int c = 2; c < tot; c++) {
-                int i0 = (c & 1) ? c - 1 : c - 2, i1 = (c & 1) ? c - 2 : c - 1;
-                if (pidx[i0] == pidx[i1] || pidx[i1] == pidx[c] || pidx[i0] == pidx[c]) continue;
-                seq[ns++] = i0;
-                seq[ns++] = i1;
-                seq[ns++] = c;
-            }
+            } else
+                for (int c = 2; c < tot; c++) {
+                    int i0 = (c & 1) ? c - 1 : c - 2, i1 = (c & 1) ? c - 2 : c - 1;
+                    if (pidx[i0] == pidx[i1] || pidx[i1] == pidx[c] || pidx[i0] == pidx[c]) continue;
+                    seq[ns++] = i0;
+                    seq[ns++] = i1;
+                    seq[ns++] = c;
+                }
             for (int k = 0; k + 2 < ns + 0 && ns; k += 3) {
                 vert_t v[3];
                 for (int q = 0; q < 3; q++) {
@@ -2264,7 +2321,7 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
                         v[q].t[0] = bef(b + udata + (u64)uv * 8);
                         v[q].t[1] = bef(b + udata + (u64)uv * 8 + 4);
                     }
-                    if (mt && mt->tex >= 0) {   /* the texture's own colors */
+                    if (mt && mt->tex >= 0) { /* the texture's own colors */
                         v[q].t[0] = v[q].t[0] * mt->ss + mt->ts;
                         v[q].t[1] = v[q].t[1] * mt->st + mt->tt;
                         memset(v[q].c, 255, 3);
@@ -2297,7 +2354,11 @@ static bool load_hsf(model_t *m, const u8 *b, u32 len, const char *name)
  * chunk in the file is taken. Geometry only: each chunk gets a flat color. */
 #define MOD_PRIMS 4096
 
-typedef struct { u8 kind; u16 cnt; u32 off; } modprim_t;
+typedef struct {
+    u8 kind;
+    u16 cnt;
+    u32 off;
+} modprim_t;
 
 /* The display list read with bpv-byte vertices; false on a malformed command. */
 static bool mod_dl(const u8 *dl, u32 n, u32 bpv, modprim_t *pr, u32 *np, u32 *total, u32 *vat70, bool *have70)
@@ -2337,7 +2398,7 @@ static bool mod_dl(const u8 *dl, u32 n, u32 bpv, modprim_t *pr, u32 *np, u32 *to
         u16 cnt = be16(dl + p + 1);
         p += 3;
         if (p + (u64)cnt * bpv > n || *np >= MOD_PRIMS) return false;
-        pr[*np].kind = (op - 0x80) >> 3;        /* 0 quads, 1 quads, 2 triangles, 3 strip, 4 fan, 5+ lines */
+        pr[*np].kind = (op - 0x80) >> 3; /* 0 quads, 1 quads, 2 triangles, 3 strip, 4 fan, 5+ lines */
         pr[*np].cnt = cnt;
         pr[*np].off = p;
         (*np)++;
@@ -2350,23 +2411,29 @@ static bool mod_dl(const u8 *dl, u32 n, u32 bpv, modprim_t *pr, u32 *np, u32 *to
 static float mod_attr(const u8 *p, u32 fmt, float scale)
 {
     switch (fmt) {
-    case 0: return p[0] * scale;
-    case 1: return (s8)p[0] * scale;
-    case 2: return be16(p) * scale;
-    case 3: return (s16)be16(p) * scale;
-    default: return bef(p);
+    case 0:
+        return p[0] * scale;
+    case 1:
+        return (s8)p[0] * scale;
+    case 2:
+        return be16(p) * scale;
+    case 3:
+        return (s16)be16(p) * scale;
+    default:
+        return bef(p);
     }
 }
 
 /* One chunk at m into the model. */
 static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int tex)
 {
-    static const u32 FSZ[5] = { 1, 1, 2, 2, 4 };
+    static const u32 FSZ[5] = {1, 1, 2, 2, 4};
     if ((u64)at + 0x40 > len) return false;
     u32 h[14];
-    for (int i = 0; i < 14; i++) h[i] = le32(b + at + i * 4);
+    for (int i = 0; i < 14; i++)
+        h[i] = le32(b + at + i * 4);
     u32 dl_end = h[1];
-    if (dl_end >> 16 == 0xE3E3) dl_end &= 0xFFFF;                 /* NDL2 keeps it in 16 bits */
+    if (dl_end >> 16 == 0xE3E3) dl_end &= 0xFFFF; /* NDL2 keeps it in 16 bits */
     u32 npos = h[7];
     if (!npos || npos > 100000) return false;
     bool ndl2 = !memcmp(b + at, "2LDN", 4);
@@ -2394,8 +2461,8 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
         return false;
     }
 
-    static const u32 CAND[8] = { 3, 2, 4, 5, 6, 7, 8, 1 };
-    bool excluded[9] = { false }, ok = false, padded = false;
+    static const u32 CAND[8] = {3, 2, 4, 5, 6, 7, 8, 1};
+    bool excluded[9] = {false}, ok = false, padded = false;
     int tbyte = -1;
     u32 bpv = 0, nb = 0, pos_n = 3, pos_fmt = 0, tex_fmt = 0, tex_n = 2, pos_off = 0, tex_off = 0, ntex = 0;
     float pscale = 1, tscale = 1;
@@ -2421,7 +2488,7 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
         u32 pos_shift = va >> 4 & 31;
         tex_fmt = va >> 22 & 7;
         u32 tex_shift = va >> 25 & 31;
-        pos_n = (va & 1 ? 3 : 2) + (padded ? 1 : 0);    /* some NDL2 files pad XYZ to four floats */
+        pos_n = (va & 1 ? 3 : 2) + (padded ? 1 : 0); /* some NDL2 files pad XYZ to four floats */
 
         /* NDL2 names its arrays: positions at h[8], the next array at h[9] (so the gap says whether
          * positions are padded), texcoords at h[10] */
@@ -2450,7 +2517,9 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
 
         /* which byte of a vertex is its texcoord index (the last one; -1: none) */
         tbyte = bpv == 3 && (n2arr || third || (second && second != tex_off)) ? 2
-              : bpv == 5 ? 4 : n2arr && bpv > 1 ? (int)bpv - 1 : -1;
+                : bpv == 5                                                    ? 4
+                : n2arr && bpv > 1                                            ? (int)bpv - 1
+                                                                              : -1;
         u32 maxt = 0;
         for (u32 i = 0; tbyte >= 0 && i < nb; i++)
             for (u32 v = 0; v < best[i].cnt; v++) {
@@ -2469,14 +2538,16 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
         ok = true;
         for (u32 i = 0; i < npos * pos_n && ok; i++) {
             float v = mod_attr(b + pos_off + i * FSZ[pos_fmt], pos_fmt, pscale);
-            if (!isfinite(v) || fabsf(v) > 1e9f) ok = false;
-            else if (fabsf(v) > max_abs) max_abs = fabsf(v);
+            if (!isfinite(v) || fabsf(v) > 1e9f)
+                ok = false;
+            else if (fabsf(v) > max_abs)
+                max_abs = fabsf(v);
         }
 
         /* the header's radius is no use as a bound (tracks have tiny ones), but a misread runs away */
         if (ok && max_abs > 1e6f) ok = false;
         if (!ok && ndl2 && !padded && !n2arr) {
-            padded = true;                          /* the same width again, with padded positions */
+            padded = true; /* the same width again, with padded positions */
             retry--;
             continue;
         }
@@ -2494,18 +2565,40 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
     for (u32 i = 0; i < nb; i++) {
         const modprim_t *q = &best[i];
         u32 ntri = q->kind == 3 || q->kind == 4 ? (q->cnt > 2 ? q->cnt - 2 : 0)
-                 : q->kind == 2 ? q->cnt / 3 : q->kind <= 1 ? q->cnt / 4 * 2 : 0;
+                   : q->kind == 2               ? q->cnt / 3
+                   : q->kind <= 1               ? q->cnt / 4 * 2
+                                                : 0;
         for (u32 t = 0; t < ntri; t++) {
             u32 c[3];
-            if (q->kind == 3) {                     /* strip, alternating winding */
-                if (t & 1) { c[0] = t + 1; c[1] = t; c[2] = t + 2; }
-                else       { c[0] = t; c[1] = t + 1; c[2] = t + 2; }
-            } else if (q->kind == 4) { c[0] = 0; c[1] = t + 1; c[2] = t + 2; }
-            else if (q->kind == 2)   { c[0] = t * 3; c[1] = t * 3 + 1; c[2] = t * 3 + 2; }
-            else {                                  /* quads: two triangles each */
+            if (q->kind == 3) { /* strip, alternating winding */
+                if (t & 1) {
+                    c[0] = t + 1;
+                    c[1] = t;
+                    c[2] = t + 2;
+                } else {
+                    c[0] = t;
+                    c[1] = t + 1;
+                    c[2] = t + 2;
+                }
+            } else if (q->kind == 4) {
+                c[0] = 0;
+                c[1] = t + 1;
+                c[2] = t + 2;
+            } else if (q->kind == 2) {
+                c[0] = t * 3;
+                c[1] = t * 3 + 1;
+                c[2] = t * 3 + 2;
+            } else { /* quads: two triangles each */
                 u32 k = t / 2 * 4;
-                if (t & 1) { c[0] = k; c[1] = k + 2; c[2] = k + 3; }
-                else       { c[0] = k; c[1] = k + 1; c[2] = k + 2; }
+                if (t & 1) {
+                    c[0] = k;
+                    c[1] = k + 2;
+                    c[2] = k + 3;
+                } else {
+                    c[0] = k;
+                    c[1] = k + 1;
+                    c[2] = k + 2;
+                }
             }
             vert_t v[3];
             for (int k = 0; k < 3; k++) {
@@ -2523,8 +2616,10 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
                     v[k].t[0] = mod_attr(tp, tex_fmt, tscale);
                     v[k].t[1] = tex_n > 1 ? mod_attr(tp + FSZ[tex_fmt], tex_fmt, tscale) : 0;
                 }
-                if (tex >= 0) memset(v[k].c, 255, 3);
-                else memcpy(v[k].c, PALETTE[color & 7], 3);
+                if (tex >= 0)
+                    memset(v[k].c, 255, 3);
+                else
+                    memcpy(v[k].c, PALETTE[color & 7], 3);
                 v[k].c[3] = 255;
             }
             /* no normals in the file: the face's own */
@@ -2539,7 +2634,8 @@ static bool mod_chunk(model_t *m, const u8 *b, u32 len, u32 at, int color, int t
             float l = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
             if (l < 1e-12f) continue;
             for (int k = 0; k < 3; k++)
-                for (int j = 0; j < 3; j++) v[k].n[j] = n[j] / l;
+                for (int j = 0; j < 3; j++)
+                    v[k].n[j] = n[j] / l;
             if (!push(m, &v[0]) || !push(m, &v[1]) || !push(m, &v[2])) break;
         }
     }
@@ -2560,8 +2656,10 @@ static int g_mod_n[MOD_DIRS], g_mod_ndirs;
 
 static void mod_dirs_free(void)
 {
-    for (int i = 0; i < g_mod_ndirs; i++) free(g_mod_list[i]);
-    for (int i = 0; i < MOD_DIRS; i++) g_mod_list[i] = NULL, g_mod_n[i] = -1;
+    for (int i = 0; i < g_mod_ndirs; i++)
+        free(g_mod_list[i]);
+    for (int i = 0; i < MOD_DIRS; i++)
+        g_mod_list[i] = NULL, g_mod_n[i] = -1;
     g_mod_ndirs = 0;
 }
 
@@ -2594,8 +2692,7 @@ static void mod_dirs_set(const char *path)
     char want[4][64];
     int nw = 0;
     const char *cut = an + strcspn(an, "_.");
-    if (arc_name_has_ext(an, ".trk") && *cut == '_')
-        snprintf(want[nw++], 64, "%.*s.trk", (int)(cut - an), an);
+    if (arc_name_has_ext(an, ".trk") && *cut == '_') snprintf(want[nw++], 64, "%.*s.trk", (int)(cut - an), an);
     snprintf(want[nw++], 64, "HobbySet.res");
     snprintf(want[nw++], 64, "race.res");
     snprintf(want[nw++], 64, "common.res");
@@ -2618,8 +2715,9 @@ static int mod_texture(model_t *m, const u8 *b, u32 len, u32 desc)
         name[k] = (char)b[desc + at + k];
     name[k] = 0;
     if (k < 5 || strcasecmp(name + k - 4, ".tex")) return -1;
-    u32 key = 0x80000000u;                              /* by name: the same texture is loaded once */
-    for (u32 i = 0; i < k; i++) key = key * 31 + (u8)(name[i] | 0x20);
+    u32 key = 0x80000000u; /* by name: the same texture is loaded once */
+    for (u32 i = 0; i < k; i++)
+        key = key * 31 + (u8)(name[i] | 0x20);
     key |= 0x80000000u;
     for (int i = 0; i < m->ntex; i++)
         if (m->tex[i].key == key) return i;
@@ -2667,8 +2765,10 @@ static bool load_mod(model_t *m, const u8 *b, u32 len, const char *name)
             /* past this chunk, so its data isn't taken for another one */
             u32 skip = le32(b + q + 4);
             if (skip >> 16 == 0xE3E3) skip &= 0xFFFF;
-            if (skip > 0x38 && (u64)q + skip <= len) q += skip - 1;
-            else q += 0x37;
+            if (skip > 0x38 && (u64)q + skip <= len)
+                q += skip - 1;
+            else
+                q += 0x37;
         }
     snprintf(m->name, sizeof(m->name), "%s", name);
     m->kind = "Monster Games MOD";
@@ -2695,46 +2795,59 @@ static const float *j3d_matrix(void *ctx, int drw)
 
 static void euler_mtx(const float s[3], const float r[3], const float t[3], float *M)
 {
-    float cx = cosf(r[0]), sx = sinf(r[0]), cy = cosf(r[1]), sy = sinf(r[1]), cz = cosf(r[2]),
-          sz = sinf(r[2]);
+    float cx = cosf(r[0]), sx = sinf(r[0]), cy = cosf(r[1]), sy = sinf(r[1]), cz = cosf(r[2]), sz = sinf(r[2]);
     /* R = Rz * Ry * Rx, then scale columns */
     float R[9] = {
-        cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx,
-        sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx,
-        -sy,     cy * sx,                cy * cx,
+        cz * cy,
+        cz * sy * sx - sz * cx,
+        cz * sy * cx + sz * sx,
+        sz * cy,
+        sz * sy * sx + cz * cx,
+        sz * sy * cx - cz * sx,
+        -sy,
+        cy * sx,
+        cy * cx,
     };
     for (int r2 = 0; r2 < 3; r2++) {
-        for (int c = 0; c < 3; c++) M[r2 * 4 + c] = R[r2 * 3 + c] * s[c];
+        for (int c = 0; c < 3; c++)
+            M[r2 * 4 + c] = R[r2 * 3 + c] * s[c];
         M[r2 * 4 + 3] = t[r2];
     }
 }
 
 static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
 {
-    u32 nsec = be32(b + 0x0C), pos = 0x20, inf = 0, vtx = 0, drw = 0, jnt = 0, shp = 0, mat3 = 0,
-        tex1 = 0;
+    u32 nsec = be32(b + 0x0C), pos = 0x20, inf = 0, vtx = 0, drw = 0, jnt = 0, shp = 0, mat3 = 0, tex1 = 0;
     for (u32 i = 0; i < nsec && pos + 8 <= len; i++) {
         u32 sz = be32(b + pos + 4);
-        if (!memcmp(b + pos, "INF1", 4)) inf = pos;
-        else if (!memcmp(b + pos, "VTX1", 4)) vtx = pos;
-        else if (!memcmp(b + pos, "DRW1", 4)) drw = pos;
-        else if (!memcmp(b + pos, "JNT1", 4)) jnt = pos;
-        else if (!memcmp(b + pos, "SHP1", 4)) shp = pos;
-        else if (!memcmp(b + pos, "MAT3", 4)) mat3 = pos;
-        else if (!memcmp(b + pos, "TEX1", 4)) tex1 = pos;
+        if (!memcmp(b + pos, "INF1", 4))
+            inf = pos;
+        else if (!memcmp(b + pos, "VTX1", 4))
+            vtx = pos;
+        else if (!memcmp(b + pos, "DRW1", 4))
+            drw = pos;
+        else if (!memcmp(b + pos, "JNT1", 4))
+            jnt = pos;
+        else if (!memcmp(b + pos, "SHP1", 4))
+            shp = pos;
+        else if (!memcmp(b + pos, "MAT3", 4))
+            mat3 = pos;
+        else if (!memcmp(b + pos, "TEX1", 4))
+            tex1 = pos;
         if (sz < 8 || pos + sz > len) break;
         pos += sz;
     }
     if (!vtx || !shp) return false;
 
     /* VTX1 arrays */
-    arr_t pa = { 0 }, na = { 0 }, ua = { 0 };
+    arr_t pa = {0}, na = {0}, ua = {0};
     const u8 *cbase = NULL;
     u32 cn = 0, cstride = 4;
     int cfmt = 5;
 
     u32 vsz = be32(b + vtx + 4), offs[13];
-    for (int i = 0; i < 13; i++) offs[i] = be32(b + vtx + 12 + i * 4);
+    for (int i = 0; i < 13; i++)
+        offs[i] = be32(b + vtx + 12 + i * 4);
     for (u32 hp = vtx + be32(b + vtx + 8); hp + 16 <= len; hp += 16) {
         u32 attr = be32(b + hp);
         if (attr == 0xFF) break;
@@ -2744,11 +2857,12 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
         if (slot < 0 || !offs[slot]) continue;
 
         u32 start = offs[slot], stop = vsz;
-        for (int k = 0; k < 13; k++) if (offs[k] > start && offs[k] < stop) stop = offs[k];
+        for (int k = 0; k < 13; k++)
+            if (offs[k] > start && offs[k] < stop) stop = offs[k];
         if (vtx + stop > len) continue;
 
         if (attr == 11) {
-            static const u8 csz[6] = { 2, 3, 4, 2, 3, 4 };
+            static const u8 csz[6] = {2, 3, 4, 2, 3, 4};
             if (type > 5) continue;
             cbase = b + vtx + start;
             cfmt = type;
@@ -2772,7 +2886,7 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
     if (!pa.base) return false;
 
     /* joints: world matrices from the INF1 hierarchy */
-    j3d_t d = { 0 };
+    j3d_t d = {0};
 
     if (jnt) {
         int n = (s16)be16(b + jnt + 8);
@@ -2822,8 +2936,10 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
                         if (done[i]) continue;
                         int p = parent[i] < 0 ? -1 : parent[i];
                         if (p >= 0 && !done[p]) continue;
-                        if (p < 0) memcpy(d.w[i], local[i], sizeof(local[i]));
-                        else mul34(d.w[p], local[i], d.w[i]);
+                        if (p < 0)
+                            memcpy(d.w[i], local[i], sizeof(local[i]));
+                        else
+                            mul34(d.w[p], local[i], d.w[i]);
                         done[i] = 1;
                         progress = true;
                     }
@@ -2841,7 +2957,8 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
     if (drw) {
         d.ndrw = (s16)be16(b + drw + 8);
         u32 ob = be32(b + drw + 12), oi = be32(b + drw + 16);
-        if (d.ndrw < 0 || drw + ob + d.ndrw > len || drw + oi + d.ndrw * 2u > len) d.ndrw = 0;
+        if (d.ndrw < 0 || drw + ob + d.ndrw > len || drw + oi + d.ndrw * 2u > len)
+            d.ndrw = 0;
         else {
             d.drw_weighted = b + drw + ob;
             d.drw_idx = b + drw + oi;
@@ -2851,16 +2968,18 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
     /* shape -> material (INF1) -> texture (MAT3 texture slot 0 -> TEX1) */
     int nshape = be16(b + shp + 8);
     int *shape_tex = malloc((nshape > 0 ? nshape : 1) * sizeof(int));
-    for (int i = 0; shape_tex && i < nshape; i++) shape_tex[i] = -1;
+    for (int i = 0; shape_tex && i < nshape; i++)
+        shape_tex[i] = -1;
 
-    if (shape_tex && inf && mat3 && tex1 && ua.base && mat3 + 12 + 30 * 4 <= len &&
-        tex1 + 0x14 <= len) {
+    if (shape_tex && inf && mat3 && tex1 && ua.base && mat3 + 12 + 30 * 4 <= len && tex1 + 0x14 <= len) {
         int nmat = (s16)be16(b + mat3 + 8);
 
         u32 mo[30];
-        for (int k = 0; k < 30; k++) mo[k] = be32(b + mat3 + 12 + k * 4);
+        for (int k = 0; k < 30; k++)
+            mo[k] = be32(b + mat3 + 12 + k * 4);
         u32 msz = be32(b + mat3 + 4), remap_end = msz;
-        for (int k = 16; k < 30; k++) if (mo[k] > mo[15] && mo[k] < remap_end) remap_end = mo[k];
+        for (int k = 16; k < 30; k++)
+            if (mo[k] > mo[15] && mo[k] < remap_end) remap_end = mo[k];
         int ntexremap = mo[15] && remap_end > mo[15] ? (int)((remap_end - mo[15]) / 2) : 0;
 
         int ntex = (s16)be16(b + tex1 + 8);
@@ -2870,12 +2989,13 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
         for (u32 p = inf + be32(b + inf + 0x14); p + 4 <= len; p += 4) {
             int t = be16(b + p), idx = be16(b + p + 2);
             if (t == 0) break;
-            if (t == 1) { if (sp < 256) stack[sp++] = cur; }
-            else if (t == 2) cur = sp ? stack[--sp] : -1;
-            else if (t == 0x11) cur = idx;
-            else if (t == 0x12 && idx < nshape && shape_tex[idx] < 0 && cur >= 0 && cur < nmat &&
-                     mo[0] && mo[1]) {
-
+            if (t == 1) {
+                if (sp < 256) stack[sp++] = cur;
+            } else if (t == 2)
+                cur = sp ? stack[--sp] : -1;
+            else if (t == 0x11)
+                cur = idx;
+            else if (t == 0x12 && idx < nshape && shape_tex[idx] < 0 && cur >= 0 && cur < nmat && mo[0] && mo[1]) {
                 u32 ra = mat3 + mo[1] + cur * 2;
                 if (ra + 2 > len) continue;
                 u32 rec = mat3 + mo[0] + be16(b + ra) * 332u;
@@ -2890,19 +3010,18 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
                 int palcount = be16(b + h + 0x0A);
                 if (palcount && h + be32(b + h + 0x0C) + palcount * 2u <= len)
                     pal = b + h + be32(b + h + 0x0C);
-                else palcount = 0;
+                else
+                    palcount = 0;
 
-                shape_tex[idx] =
-                    add_texture(m, b, len, h + be32(b + h + 0x1C), b[h], be16(b + h + 2),
-                                be16(b + h + 4), pal, b[h + 9], palcount, b[h + 6], b[h + 7], 0);
+                shape_tex[idx] = add_texture(m, b, len, h + be32(b + h + 0x1C), b[h], be16(b + h + 2), be16(b + h + 4),
+                                             pal, b[h + 9], palcount, b[h + 6], b[h + 7], 0);
             }
         }
     }
 
     /* SHP1 */
-    u32 o_shape = shp + be32(b + shp + 0x0C), o_attr = shp + be32(b + shp + 0x18),
-        o_mtab = shp + be32(b + shp + 0x1C), o_dl = shp + be32(b + shp + 0x20),
-        o_mdat = shp + be32(b + shp + 0x24), o_pkt = shp + be32(b + shp + 0x28);
+    u32 o_shape = shp + be32(b + shp + 0x0C), o_attr = shp + be32(b + shp + 0x18), o_mtab = shp + be32(b + shp + 0x1C),
+        o_dl = shp + be32(b + shp + 0x20), o_mdat = shp + be32(b + shp + 0x24), o_pkt = shp + be32(b + shp + 0x28);
 
     pv_t *pts = NULL;
     u32 cap = 0;
@@ -2927,13 +3046,16 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
         }
 
         int tex = shape_tex ? shape_tex[si] : -1;
-        emit_t e = { m, &pa, &na, &ua, cbase, cn, cstride, cfmt, j3d_matrix, &d, -1, { 0 } };
-        if (tex >= 0) memset(e.tint, 255, 3);
-        else memcpy(e.tint, PALETTE[si & 7], 3);
+        emit_t e = {m, &pa, &na, &ua, cbase, cn, cstride, cfmt, j3d_matrix, &d, -1, {0}};
+        if (tex >= 0)
+            memset(e.tint, 255, 3);
+        else
+            memcpy(e.tint, PALETTE[si & 7], 3);
 
         u32 start = m->n;
         int prev_mtx[16];
-        for (int k = 0; k < 16; k++) prev_mtx[k] = -1;
+        for (int k = 0; k < 16; k++)
+            prev_mtx[k] = -1;
 
         for (int pk = 0; pk < npkt; pk++) {
             const u8 *pl = b + o_pkt + (first_pkt + pk) * 8;
@@ -2946,9 +3068,8 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
 
             int slots[16];
             for (int k = 0; k < 16; k++) {
-                int v = k < mcount && o_mtab + (mstart + k) * 2 + 2 <= len
-                            ? be16(b + o_mtab + (mstart + k) * 2)
-                            : 0xFFFF;
+                int v =
+                    k < mcount && o_mtab + (mstart + k) * 2 + 2 <= len ? be16(b + o_mtab + (mstart + k) * 2) : 0xFFFF;
                 slots[k] = v == 0xFFFF ? prev_mtx[k] : v;
                 prev_mtx[k] = slots[k];
             }
@@ -2983,9 +3104,12 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
                             v->mtx = s < 16 ? slots[s] : -1;
                         } else if (attrs[a] == 9)
                             v->pos = idx;
-                        else if (attrs[a] == 10) v->nrm = idx;
-                        else if (attrs[a] == 11) v->clr = idx;
-                        else if (attrs[a] == 13) v->uv = idx;
+                        else if (attrs[a] == 10)
+                            v->nrm = idx;
+                        else if (attrs[a] == 11)
+                            v->clr = idx;
+                        else if (attrs[a] == 13)
+                            v->uv = idx;
                     }
                 }
                 emit_prim(&e, prim, pts, n);
@@ -3018,10 +3142,10 @@ static bool load_j3d(model_t *m, const u8 *b, u32 len, const char *name)
 
 typedef struct {
     const u8 *d;
-    u32 size, ro;                       /* file size, start of the relocation table */
-    u32 *loc, *dst;                     /* pointer locations (sorted) and where they point */
+    u32 size, ro;   /* file size, start of the relocation table */
+    u32 *loc, *dst; /* pointer locations (sorted) and where they point */
     u32 n;
-    u32 *joff;                          /* joints: offset and world matrix */
+    u32 *joff; /* joints: offset and world matrix */
     float (*jw)[12];
     int nj;
 } hsdm_t;
@@ -3033,8 +3157,8 @@ static bool hsd_head(const u8 *b, u32 len, u32 *ro, u32 *nrel, u32 *nroot, u32 *
     *nrel = be32(b + 8);
     *nroot = be32(b + 12);
     *nref = be32(b + 16);
-    return *ro >= HSD_BASE && *ro <= len && *nroot >= 1 && *nroot <= 0x10000 && *nref <= 0x10000 &&
-           *nrel <= 0x400000 && (u64)*ro + (u64)*nrel * 4 + (u64)(*nroot + *nref) * 8 <= len;
+    return *ro >= HSD_BASE && *ro <= len && *nroot >= 1 && *nroot <= 0x10000 && *nref <= 0x10000 && *nrel <= 0x400000 &&
+           (u64)*ro + (u64)*nrel * 4 + (u64)(*nroot + *nref) * 8 <= len;
 }
 
 bool model_hsd_is(const u8 *b, u32 len)
@@ -3049,13 +3173,18 @@ static u32 hp(const hsdm_t *h, u32 loc)
     u32 lo = 0, hi = h->n;
     while (lo < hi) {
         u32 mid = (lo + hi) / 2;
-        if (h->loc[mid] < loc) lo = mid + 1;
-        else hi = mid;
+        if (h->loc[mid] < loc)
+            lo = mid + 1;
+        else
+            hi = mid;
     }
     return lo < h->n && h->loc[lo] == loc ? h->dst[lo] : 0;
 }
 
-static bool hsd_in(const hsdm_t *h, u32 off, u32 need) { return off >= HSD_BASE && (u64)off + need <= h->ro; }
+static bool hsd_in(const hsdm_t *h, u32 off, u32 need)
+{
+    return off >= HSD_BASE && (u64)off + need <= h->ro;
+}
 
 static const float *hsd_world(const hsdm_t *h, u32 jobj)
 {
@@ -3083,7 +3212,7 @@ static bool hsd_srt(const hsdm_t *h, u32 off, float *M)
 static void hsd_skeleton(hsdm_t *h, u32 off, const float *parent, int depth)
 {
     while (off && depth < 64 && h->nj < HSD_JOINTS) {
-        if (hsd_world(h, off)) return;                  /* already seen: a loop */
+        if (hsd_world(h, off)) return; /* already seen: a loop */
         float L[12];
         if (!hsd_srt(h, off, L)) {
             /* a fighter's ftData: its joint tree hangs off +0x5C */
@@ -3093,10 +3222,12 @@ static void hsd_skeleton(hsdm_t *h, u32 off, const float *parent, int depth)
         }
         int j = h->nj++;
         h->joff[j] = off;
-        if (parent) mul34(parent, L, h->jw[j]);
-        else memcpy(h->jw[j], L, sizeof(L));
+        if (parent)
+            mul34(parent, L, h->jw[j]);
+        else
+            memcpy(h->jw[j], L, sizeof(L));
         hsd_skeleton(h, hp(h, off + 0x08), h->jw[j], depth + 1);
-        off = hp(h, off + 0x0C);                        /* siblings, iteratively */
+        off = hp(h, off + 0x0C); /* siblings, iteratively */
         depth++;
     }
 }
@@ -3133,18 +3264,23 @@ static float hsd_comp(const hsda_t *a, const u8 *p, int k)
 {
     float d = (float)(1u << (a->frac & 31));
     switch (a->ctype) {
-    case 0: return p[k] / d;
-    case 1: return (s8)p[k] / d;
-    case 2: return be16(p + k * 2) / d;
-    case 3: return (s16)be16(p + k * 2) / d;
-    default: return bef(p + k * 4);
+    case 0:
+        return p[k] / d;
+    case 1:
+        return (s8)p[k] / d;
+    case 2:
+        return be16(p + k * 2) / d;
+    case 3:
+        return (s16)be16(p + k * 2) / d;
+    default:
+        return bef(p + k * 4);
     }
 }
 
 typedef struct {
     float p[3], n[3], t[2];
     u8 c[4];
-    int env;                            /* PNMTXIDX / 3, or -1 */
+    int env; /* PNMTXIDX / 3, or -1 */
     bool has_c;
 } hsdv_t;
 
@@ -3156,7 +3292,7 @@ static bool hsd_vertex(const hsdm_t *h, const hsda_t *a, int na, const u8 **dl, 
     v->env = -1;
     for (int i = 0; i < na; i++) {
         const u8 *src;
-        if (a[i].type == 1) {                           /* direct: inline */
+        if (a[i].type == 1) { /* direct: inline */
             int w = a[i].stride > 0 ? a[i].stride : 1;
             if (*dl + w > end) return false;
             src = *dl;
@@ -3181,22 +3317,28 @@ static bool hsd_vertex(const hsdm_t *h, const hsda_t *a, int na, const u8 **dl, 
         int esz = a[i].ctype < 2 ? 1 : a[i].ctype < 4 ? 2 : 4;
         int nc = a[i].stride > 0 ? a[i].stride / esz : 0;
         switch (a[i].name) {
-        case HV_PNMTX: v->env = src[0] / 3; break;
+        case HV_PNMTX:
+            v->env = src[0] / 3;
+            break;
         case HV_POS:
-            for (int k = 0; k < 3 && k < nc; k++) v->p[k] = hsd_comp(&a[i], src, k);
+            for (int k = 0; k < 3 && k < nc; k++)
+                v->p[k] = hsd_comp(&a[i], src, k);
             break;
         case HV_NRM:
         case HV_NBT:
-            for (int k = 0; k < 3 && k < nc; k++) v->n[k] = hsd_comp(&a[i], src, k);
+            for (int k = 0; k < 3 && k < nc; k++)
+                v->n[k] = hsd_comp(&a[i], src, k);
             break;
         case HV_TEX0:
-            for (int k = 0; k < 2 && k < nc; k++) v->t[k] = hsd_comp(&a[i], src, k);
+            for (int k = 0; k < 2 && k < nc; k++)
+                v->t[k] = hsd_comp(&a[i], src, k);
             break;
         case HV_CLR0:
             get_color(src, 1, 0, (int)a[i].ctype, 0, v->c);
             v->has_c = true;
             break;
-        default: break;
+        default:
+            break;
         }
     }
     return true;
@@ -3298,17 +3440,20 @@ static bool hsd_envelope(const hsdm_t *h, u32 pobj, int e, float *M)
         u32 ib = hp(h, j + 0x38);
         if (hsd_in(h, ib, 48)) {
             float I[12];
-            for (int q = 0; q < 12; q++) I[q] = bef(h->d + ib + q * 4);
+            for (int q = 0; q < 12; q++)
+                I[q] = bef(h->d + ib + q * 4);
             mul34(W, I, B);
         } else
             memcpy(B, W, sizeof(B));
-        for (int q = 0; q < 12; q++) M[q] += w * B[q];
+        for (int q = 0; q < 12; q++)
+            M[q] += w * B[q];
         total += w;
         if (total >= 0.999f) break;
     }
     if (!(total > 0)) return false;
     if (fabsf(total - 1) > 1e-4f)
-        for (int q = 0; q < 12; q++) M[q] /= total;
+        for (int q = 0; q < 12; q++)
+            M[q] /= total;
     return true;
 }
 
@@ -3327,8 +3472,10 @@ static void hsd_put(model_t *m, const hsdv_t *s, const float *M, const hsdmat_t 
     if (mt->tex >= 0) {
         v.t[0] = v.t[0] * mt->ss + mt->ts;
         v.t[1] = v.t[1] * mt->st + mt->tt;
-        if (s->has_c) memcpy(v.c, s->c, 4);
-        else v.c[0] = v.c[1] = v.c[2] = 255, v.c[3] = mt->rgba[3];
+        if (s->has_c)
+            memcpy(v.c, s->c, 4);
+        else
+            v.c[0] = v.c[1] = v.c[2] = 255, v.c[3] = mt->rgba[3];
     } else if (s->has_c)
         memcpy(v.c, s->c, 4);
     else
@@ -3354,7 +3501,7 @@ static void hsd_pobj(model_t *m, const hsdm_t *h, u32 pobj, const float *rigid, 
     u32 dlo = hp(h, pobj + 0x10);
     if (!na || words <= 0 || !hsd_in(h, dlo, (u32)words * 32)) return;
     bool env = (flags & 0x3000) == 0x2000;
-    if ((flags & 0x3000) == 0) {                         /* bound to another joint */
+    if ((flags & 0x3000) == 0) { /* bound to another joint */
         u32 sb = hp(h, pobj + 0x14);
         const float *W = sb ? hsd_world(h, sb) : NULL;
         if (W) rigid = W;
@@ -3374,7 +3521,7 @@ static void hsd_pobj(model_t *m, const hsdm_t *h, u32 pobj, const float *rigid, 
             p++;
             continue;
         }
-        if (op == 0x61 || op == 0x08 || op == 0x10) {   /* BP / CP / XF register loads */
+        if (op == 0x61 || op == 0x08 || op == 0x10) { /* BP / CP / XF register loads */
             p += op == 0x08 ? 6 : op == 0x61 ? 5 : 5 + (be16(p + 1) + 1) * 4;
             continue;
         }
@@ -3383,7 +3530,7 @@ static void hsd_pobj(model_t *m, const hsdm_t *h, u32 pobj, const float *rigid, 
         int prim = op & 0xF8;
         p += 3;
         if (prim < 0x80 || prim > 0xB8) break;
-        if (prim > 0xA0 || cnt > 4096) {                /* lines, points: not drawn */
+        if (prim > 0xA0 || cnt > 4096) { /* lines, points: not drawn */
             p += cnt * vsize;
             continue;
         }
@@ -3393,20 +3540,24 @@ static void hsd_pobj(model_t *m, const hsdm_t *h, u32 pobj, const float *rigid, 
             ;
         if (!ok) break;
         const float *M[3];
-        #define HSD_MTX(v) (env ? ((v).env >= 0 && (v).env < 256 && \
-                                   (have[(v).env] || (have[(v).env] = hsd_envelope(h, pobj, (v).env, envm[(v).env]))) \
-                                       ? envm[(v).env] \
-                                       : (have[0] || (have[0] = hsd_envelope(h, pobj, 0, envm[0]))) ? envm[0] : rigid) \
-                         : rigid)
-        #define HSD_T(i0, i1, i2) do { \
-            M[0] = HSD_MTX(vs[i0]); \
-            M[1] = HSD_MTX(vs[i1]); \
-            M[2] = HSD_MTX(vs[i2]); \
-            hsd_tri(m, &vs[i0], &vs[i1], &vs[i2], M, mt); \
-        } while (0)
+#define HSD_MTX(v)                                                                                                     \
+    (env ? ((v).env >= 0 && (v).env < 256 &&                                                                           \
+                    (have[(v).env] || (have[(v).env] = hsd_envelope(h, pobj, (v).env, envm[(v).env])))                 \
+                ? envm[(v).env]                                                                                        \
+            : (have[0] || (have[0] = hsd_envelope(h, pobj, 0, envm[0]))) ? envm[0]                                     \
+                                                                         : rigid)                                      \
+         : rigid)
+#define HSD_T(i0, i1, i2)                                                                                              \
+    do {                                                                                                               \
+        M[0] = HSD_MTX(vs[i0]);                                                                                        \
+        M[1] = HSD_MTX(vs[i1]);                                                                                        \
+        M[2] = HSD_MTX(vs[i2]);                                                                                        \
+        hsd_tri(m, &vs[i0], &vs[i1], &vs[i2], M, mt);                                                                  \
+    } while (0)
         /* GX winding, reversed as for the other formats */
         if (prim == 0x90)
-            for (u32 i = 0; i + 2 < n; i += 3) HSD_T(i + 2, i + 1, i);
+            for (u32 i = 0; i + 2 < n; i += 3)
+                HSD_T(i + 2, i + 1, i);
         else if (prim == 0x80 || prim == 0x88)
             for (u32 i = 0; i + 3 < n; i += 4) {
                 HSD_T(i, i + 2, i + 1);
@@ -3414,13 +3565,16 @@ static void hsd_pobj(model_t *m, const hsdm_t *h, u32 pobj, const float *rigid, 
             }
         else if (prim == 0x98)
             for (u32 i = 2; i < n; i++) {
-                if (i & 1) HSD_T(i, i - 2, i - 1);
-                else HSD_T(i, i - 1, i - 2);
+                if (i & 1)
+                    HSD_T(i, i - 2, i - 1);
+                else
+                    HSD_T(i, i - 1, i - 2);
             }
         else if (prim == 0xA0)
-            for (u32 i = 2; i < n; i++) HSD_T(0, i, i - 1);
-        #undef HSD_T
-        #undef HSD_MTX
+            for (u32 i = 2; i < n; i++)
+                HSD_T(0, i, i - 1);
+#undef HSD_T
+#undef HSD_MTX
         if (m->n >= MAX_VERTS - 3) break;
     }
 }
@@ -3465,7 +3619,7 @@ static void hsd_meshes(model_t *m, hsdm_t *h, u32 off, int depth, u32 *seen, int
 
 static bool load_hsd(model_t *m, const u8 *b, u32 len, const char *name)
 {
-    hsdm_t h = { 0 };
+    hsdm_t h = {0};
     u32 nrel, nroot, nref;
     if (!hsd_head(b, len, &h.ro, &nrel, &nroot, &nref)) return false;
     h.d = b;
@@ -3511,9 +3665,11 @@ static bool load_hsd(model_t *m, const u8 *b, u32 len, const char *name)
         } else
             roots[nr++] = off;
     }
-    for (int i = 0; i < nr; i++) hsd_skeleton(&h, roots[i], NULL, 0);
+    for (int i = 0; i < nr; i++)
+        hsd_skeleton(&h, roots[i], NULL, 0);
     int nseen = 0;
-    for (int i = 0; i < nr; i++) hsd_meshes(m, &h, roots[i], 0, seen, &nseen);
+    for (int i = 0; i < nr; i++)
+        hsd_meshes(m, &h, roots[i], 0, seen, &nseen);
     m->bones = h.nj;
     snprintf(m->name, sizeof(m->name), "%s", name);
     m->kind = "HSD";
@@ -3541,13 +3697,21 @@ out:
  *                   indices), WEIG (skinned vertex pool: per vertex u8 bone[4], k x {s16 xyz 1/512 or
  *                   f32 xyz, weight}, k x {s16 normal 1/16384, pad}; then 4k unused bytes; to 0x20)
  * Skinned vertices are blended into place with the bind pose; rigid shapes go through their bone. */
-#define OCN_HDR 0x20
+#define OCN_HDR   0x20
 #define OCN_BONES 256
 
-typedef struct { int parent; float w[12]; } ocnb_t;
-typedef struct { float p[3], n[3]; } ocnv_t;
+typedef struct {
+    int parent;
+    float w[12];
+} ocnb_t;
+typedef struct {
+    float p[3], n[3];
+} ocnv_t;
 
-static bool ocn_tag(const u8 *p, const char *t) { return p[0] == t[3] && p[1] == t[2] && p[2] == t[1] && p[3] == t[0]; }
+static bool ocn_tag(const u8 *p, const char *t)
+{
+    return p[0] == t[3] && p[1] == t[2] && p[2] == t[1] && p[3] == t[0];
+}
 
 static u32 ocn_next(const u8 *d, u32 limit, u32 o)
 {
@@ -3562,23 +3726,29 @@ static u32 ocn_end(const u8 *d, u32 limit, u32 o)
     return e < limit ? (u32)e : limit;
 }
 
-static bool model_ocn_is(const u8 *b, u32 len) { return len >= 0x80 && !memcmp(b, "OCN.", 4) && be32(b + 4) == 0x18; }
+static bool model_ocn_is(const u8 *b, u32 len)
+{
+    return len >= 0x80 && !memcmp(b, "OCN.", 4) && be32(b + 4) == 0x18;
+}
 
 static void ocn_bone(ocnb_t *b, const ocnb_t *all, const float *q, const float *s, const float *t)
 {
     float x = q[0], y = q[1], z = q[2], w = q[3], l = sqrtf(x * x + y * y + z * z + w * w);
     if (l < 1e-12f) x = y = z = 0, w = l = 1;
     x /= l, y /= l, z /= l, w /= l;
-    float r[9] = { 1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
-                   2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
-                   2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y) };
+    float r[9] = {1 - 2 * (y * y + z * z), 2 * (x * y - z * w),     2 * (x * z + y * w),
+                  2 * (x * y + z * w),     1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+                  2 * (x * z - y * w),     2 * (y * z + x * w),     1 - 2 * (x * x + y * y)};
     float L[12];
     for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) L[i * 4 + j] = r[i * 3 + j] * s[j];
+        for (int j = 0; j < 3; j++)
+            L[i * 4 + j] = r[i * 3 + j] * s[j];
         L[i * 4 + 3] = t[i];
     }
-    if (b->parent < 0) memcpy(b->w, L, sizeof(L));
-    else mul34(all[b->parent].w, L, b->w);
+    if (b->parent < 0)
+        memcpy(b->w, L, sizeof(L));
+    else
+        mul34(all[b->parent].w, L, b->w);
 }
 
 /* The WEIG layout: k influences per vertex (1 - 4) and s16 or f32 entries, from the chunk size and
@@ -3591,7 +3761,8 @@ static bool ocn_weig_layout(const u8 *w, u32 size, u32 count, u32 *rk, bool *rf)
             u32 stride = 4 + (f ? 24 : 16) * k;
             if (((u64)count * (stride + 4 * k) + 31) / 32 * 32 != size) continue;
             float sum = 0;
-            for (u32 i = 0; i < k; i++) sum += f ? bef(w + 4 + 16 * i + 12) : be16(w + 4 + 8 * i + 6) / 1024.0f;
+            for (u32 i = 0; i < k; i++)
+                sum += f ? bef(w + 4 + 16 * i + 12) : be16(w + 4 + 8 * i + 6) / 1024.0f;
             if (fabsf(sum - 1) < 0.02f) {
                 *rk = k;
                 *rf = f;
@@ -3615,7 +3786,7 @@ static ocnv_t *ocn_weig(const ocnb_t *bones, int nb, const u8 *d, u32 len, u32 c
     if (!o) return NULL;
     for (u32 v = 0; v < n; v++) {
         const u8 *r = w + v * stride, *nr = r + 4 + es * k;
-        float tot = 0, wt[4] = { 0 };
+        float tot = 0, wt[4] = {0};
         for (u32 i = 0; i < k; i++) {
             const u8 *pe = r + 4 + es * i;
             wt[i] = f ? bef(pe + 12) : (float)be16(pe + 6);
@@ -3633,14 +3804,17 @@ static ocnv_t *ocn_weig(const ocnb_t *bones, int nb, const u8 *d, u32 len, u32 c
             }
             const float *M = bones[r[i]].w;
             xform(M, p, tp);
-            for (int j = 0; j < 3; j++) tn[j] = M[j * 4] * nn[0] + M[j * 4 + 1] * nn[1] + M[j * 4 + 2] * nn[2];
+            for (int j = 0; j < 3; j++)
+                tn[j] = M[j * 4] * nn[0] + M[j * 4 + 1] * nn[1] + M[j * 4 + 2] * nn[2];
             for (int j = 0; j < 3; j++) {
                 o[v].p[j] += a * tp[j];
                 o[v].n[j] += a * tn[j];
             }
         }
         float l = sqrtf(o[v].n[0] * o[v].n[0] + o[v].n[1] * o[v].n[1] + o[v].n[2] * o[v].n[2]);
-        if (l > 1e-6f) for (int j = 0; j < 3; j++) o[v].n[j] /= l;
+        if (l > 1e-6f)
+            for (int j = 0; j < 3; j++)
+                o[v].n[j] /= l;
     }
     *count = n;
     return o;
@@ -3666,7 +3840,7 @@ static void ocn_put(model_t *m, const ocnv_t *pool, u32 np, const u8 *txcd, u32 
 static void ocn_tri(model_t *m, const ocnv_t *pool, u32 np, const u8 *txcd, u32 nt, const u8 *a, const u8 *b,
                     const u8 *c)
 {
-    if (be16(a) == be16(b) || be16(b) == be16(c) || be16(a) == be16(c)) return;   /* strip stitches */
+    if (be16(a) == be16(b) || be16(b) == be16(c) || be16(a) == be16(c)) return; /* strip stitches */
     ocn_put(m, pool, np, txcd, nt, a);
     ocn_put(m, pool, np, txcd, nt, b);
     ocn_put(m, pool, np, txcd, nt, c);
@@ -3683,13 +3857,16 @@ static void ocn_dl(model_t *m, const u8 *dl, u32 size, const ocnv_t *pool, u32 n
         o += 6 * cnt;
         if (op == 0x98)
             for (u32 i = 0; i + 2 < cnt; i++)
-                if (i & 1) ocn_tri(m, pool, np, txcd, nt, v + 6 * (i + 1), v + 6 * i, v + 6 * (i + 2));
-                else ocn_tri(m, pool, np, txcd, nt, v + 6 * i, v + 6 * (i + 1), v + 6 * (i + 2));
+                if (i & 1)
+                    ocn_tri(m, pool, np, txcd, nt, v + 6 * (i + 1), v + 6 * i, v + 6 * (i + 2));
+                else
+                    ocn_tri(m, pool, np, txcd, nt, v + 6 * i, v + 6 * (i + 1), v + 6 * (i + 2));
         else if (op == 0x90)
             for (u32 i = 0; i + 2 < cnt; i += 3)
                 ocn_tri(m, pool, np, txcd, nt, v + 6 * i, v + 6 * (i + 1), v + 6 * (i + 2));
         else if (op == 0xA0)
-            for (u32 i = 1; i + 1 < cnt; i++) ocn_tri(m, pool, np, txcd, nt, v, v + 6 * i, v + 6 * (i + 1));
+            for (u32 i = 1; i + 1 < cnt; i++)
+                ocn_tri(m, pool, np, txcd, nt, v, v + 6 * i, v + 6 * (i + 1));
         else if (op == 0x80)
             for (u32 i = 0; i + 3 < cnt; i += 4) {
                 ocn_tri(m, pool, np, txcd, nt, v + 6 * i, v + 6 * (i + 1), v + 6 * (i + 2));
@@ -3707,14 +3884,17 @@ static bool load_ocn(model_t *m, const u8 *d, u32 len, const char *name)
     for (u32 o = OCN_HDR, n; o && o < len; o = n) {
         n = ocn_next(d, len, o);
         if (!n) break;
-        if (ocn_tag(d + o, "TEXS")) texs = o;
-        else if (ocn_tag(d + o, "MDLS")) mdls = o;
+        if (ocn_tag(d + o, "TEXS"))
+            texs = o;
+        else if (ocn_tag(d + o, "MDLS"))
+            mdls = o;
     }
     if (!mdls || (u64)mdls + 2 * OCN_HDR > len || !ocn_tag(d + mdls + OCN_HDR, "MDEL")) return false;
 
     /* textures, by their index */
     static int texmap[1024];
-    for (int i = 0; i < 1024; i++) texmap[i] = -1;
+    for (int i = 0; i < 1024; i++)
+        texmap[i] = -1;
     if (texs) {
         u32 end = ocn_end(d, len, texs);
         for (u32 c = texs + OCN_HDR, n; c && c < end; c = n) {
@@ -3741,8 +3921,10 @@ static bool load_ocn(model_t *m, const u8 *d, u32 len, const char *name)
             mate[nmate++] = t < 1024 ? texmap[t] : -1;
         } else if (ocn_tag(d + c, "BONE") && nb < OCN_BONES && n >= c + 0x80) {
             float q[4], s[3], t[3];
-            for (int i = 0; i < 4; i++) q[i] = bef(d + c + 0x10 + 4 * i);
-            for (int i = 0; i < 3; i++) s[i] = bef(d + c + 0x20 + 4 * i), t[i] = bef(d + c + 0x30 + 4 * i);
+            for (int i = 0; i < 4; i++)
+                q[i] = bef(d + c + 0x10 + 4 * i);
+            for (int i = 0; i < 3; i++)
+                s[i] = bef(d + c + 0x20 + 4 * i), t[i] = bef(d + c + 0x30 + 4 * i);
             u32 p = be16(d + c + 0x0A);
             bones[nb].parent = p == 0xFFFF || (int)p >= nb ? -1 : (int)p;
             ocn_bone(&bones[nb], bones, q, s, t);
@@ -3783,18 +3965,21 @@ static bool load_ocn(model_t *m, const u8 *d, u32 len, const char *name)
                 for (u32 p = prim + OCN_HDR, pn; p && p < pend; p = pn) {
                     pn = ocn_next(d, pend, p);
                     if (!pn) break;
-                    if (ocn_tag(d + p, "VIDL")) vidl = p;
-                    else if (ocn_tag(d + p, "WEIG")) weig = p;
+                    if (ocn_tag(d + p, "VIDL"))
+                        vidl = p;
+                    else if (ocn_tag(d + p, "WEIG"))
+                        weig = p;
                 }
                 if (!vidl) continue;
                 u32 np = 0;
                 ocnv_t *pool = NULL;
-                if (weig) pool = ocn_weig(bones, nb, d, len, weig, &np);
+                if (weig)
+                    pool = ocn_weig(bones, nb, d, len, weig, &np);
                 else if (mi < nelem && vert[mi] && (int)owner < nb && nv[mi]) {
-                    np = nv[mi];                    /* rigid: f32 vertices local to the owning bone */
+                    np = nv[mi]; /* rigid: f32 vertices local to the owning bone */
                     pool = calloc(np, sizeof(*pool));
                     for (u32 v = 0; pool && v < np; v++) {
-                        float p[3], nn[3] = { 0, 0, 0 };
+                        float p[3], nn[3] = {0, 0, 0};
                         for (int j = 0; j < 3; j++) {
                             p[j] = bef(vert[mi] + 12 * v + 4 * j);
                             if (norm[mi]) nn[j] = bef(norm[mi] + 12 * v + 4 * j);
@@ -3843,7 +4028,7 @@ void model_gx_setup(void)
     (void)xfb;
     GXRModeObj *rm = VIDEO_GetPreferredMode(NULL);
     model_gx_init();
-    GXColor bg = { 24, 28, 40, 255 };
+    GXColor bg = {24, 28, 40, 255};
     GX_SetCopyClear(bg, GX_MAX_Z24);
     GX_SetViewport(0, 0, rm->fbWidth, rm->efbHeight, 0, 1);
     f32 ys = GX_GetYScaleFactor(rm->efbHeight, rm->xfbHeight);
@@ -3852,8 +4037,7 @@ void model_gx_setup(void)
     GX_SetDispCopySrc(0, 0, rm->fbWidth, rm->efbHeight);
     GX_SetDispCopyDst(rm->fbWidth, xh);
     GX_SetCopyFilter(rm->aa, rm->sample_pattern, GX_TRUE, rm->vfilter);
-    GX_SetFieldMode(rm->field_rendering,
-                    (rm->viHeight == 2 * rm->xfbHeight) ? GX_ENABLE : GX_DISABLE);
+    GX_SetFieldMode(rm->field_rendering, (rm->viHeight == 2 * rm->xfbHeight) ? GX_ENABLE : GX_DISABLE);
     GX_SetPixelFmt(rm->aa ? GX_PF_RGB565_Z16 : GX_PF_RGB8_Z24, GX_ZC_LINEAR);
     GX_SetCullMode(GX_CULL_NONE);
     GX_SetDispCopyGamma(GX_GM_1_0);
@@ -3888,7 +4072,7 @@ static void draw_range(const model_t *m, u32 done, u32 stop, int shade);
 
 /* the text rows kept clear of the picture: three at the top, the hint line at the bottom (the
  * console starts 16 pixels in, and a row is 16 pixels tall) */
-#define VIEW_TOP ui_cell_y(3)
+#define VIEW_TOP    ui_cell_y(3)
 #define VIEW_BOTTOM (rm->efbHeight - ui_cell_y(ui_rows() - 1))
 
 static void render(const model_t *m, float yaw, float pitch, float dist, int shade)
@@ -3918,10 +4102,10 @@ static void render(const model_t *m, float yaw, float pitch, float dist, int sha
     GX_LoadProjectionMtx(proj, GX_PERSPECTIVE);
 
     Mtx view, model, rx, ry, mv, tr;
-    guVector cam = { 0, 0, dist * r }, up = { 0, 1, 0 }, look = { 0, 0, 0 };
+    guVector cam = {0, 0, dist * r}, up = {0, 1, 0}, look = {0, 0, 0};
     guLookAt(view, &cam, &up, &look);
     guMtxTrans(tr, -c[0], -c[1], -c[2]);
-    guVector ax = { 1, 0, 0 }, ay = { 0, 1, 0 };
+    guVector ax = {1, 0, 0}, ay = {0, 1, 0};
     guMtxRotAxisDeg(rx, &ax, pitch);
     guMtxRotAxisDeg(ry, &ay, yaw);
     guMtxConcat(ry, tr, model);
@@ -3935,9 +4119,9 @@ static void render(const model_t *m, float yaw, float pitch, float dist, int sha
 
     /* light from the camera, a little up and left */
     GXLightObj light;
-    guVector lp = { -dist * r, dist * r, dist * r };
+    guVector lp = {-dist * r, dist * r, dist * r};
     GX_InitLightPos(&light, lp.x, lp.y, lp.z);
-    GXColor white = { 255, 255, 255, 255 }, amb = { 70, 70, 70, 255 };
+    GXColor white = {255, 255, 255, 255}, amb = {70, 70, 70, 255};
     if (m->amb_set) {
         amb.r = m->amb[0];
         amb.g = m->amb[1];
@@ -3947,46 +4131,44 @@ static void render(const model_t *m, float yaw, float pitch, float dist, int sha
     GX_LoadLightObj(&light, GX_LIGHT0);
     GX_SetChanAmbColor(GX_COLOR0A0, amb);
     if (shade == SH_LIT)
-        GX_SetChanCtrl(GX_COLOR0, GX_ENABLE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT0, GX_DF_CLAMP,
-                       GX_AF_NONE);
+        GX_SetChanCtrl(GX_COLOR0, GX_ENABLE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT0, GX_DF_CLAMP, GX_AF_NONE);
     else
-        GX_SetChanCtrl(GX_COLOR0, GX_DISABLE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHTNULL, GX_DF_NONE,
-                       GX_AF_NONE);
-    GX_SetChanCtrl(GX_ALPHA0, GX_DISABLE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHTNULL, GX_DF_NONE,
-                   GX_AF_NONE);
+        GX_SetChanCtrl(GX_COLOR0, GX_DISABLE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHTNULL, GX_DF_NONE, GX_AF_NONE);
+    GX_SetChanCtrl(GX_ALPHA0, GX_DISABLE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHTNULL, GX_DF_NONE, GX_AF_NONE);
 
     GX_InvVtxCache();
     GX_InvalidateTexAll();
 
     /* opaque meshes first, then the translucent / blended ones without writing depth */
     for (int pass = 0, k = 0; pass < 2; k = 0, pass++)
-    for (; k < m->nmesh; k++) {
-        const mesh_t *ms = &m->mesh[k];
-        bool blend = shade != SH_WIRE && (ms->pe & PE_BLEND);
-        if ((blend || (ms->pe & PE_XLU)) != (pass == 1)) continue;
-        if (blend) {
-            GX_SetBlendMode(ms->pe & 0x800 ? GX_BM_SUBTRACT : GX_BM_BLEND, (ms->pe >> 8) & 7,
-                            (ms->pe >> 5) & 7, GX_LO_CLEAR);
-            GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_FALSE);
-        } else {
-            GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
-            GX_SetZMode(GX_TRUE, GX_LEQUAL, pass == 0 ? GX_TRUE : GX_FALSE);
-        }
+        for (; k < m->nmesh; k++) {
+            const mesh_t *ms = &m->mesh[k];
+            bool blend = shade != SH_WIRE && (ms->pe & PE_BLEND);
+            if ((blend || (ms->pe & PE_XLU)) != (pass == 1)) continue;
+            if (blend) {
+                GX_SetBlendMode(ms->pe & 0x800 ? GX_BM_SUBTRACT : GX_BM_BLEND, (ms->pe >> 8) & 7, (ms->pe >> 5) & 7,
+                                GX_LO_CLEAR);
+                GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_FALSE);
+            } else {
+                GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+                GX_SetZMode(GX_TRUE, GX_LEQUAL, pass == 0 ? GX_TRUE : GX_FALSE);
+            }
 
-        if (ms->tex >= 0 && ms->tex < m->ntex && shade != SH_WIRE) {
-            GX_LoadTexObj((GXTexObj *)&m->tex[ms->tex].obj, GX_TEXMAP0);
-            if (m->tex[ms->tex].cutout)
-                GX_SetAlphaCompare(GX_GEQUAL, 128, GX_AOP_AND, GX_ALWAYS, 0);
-            else GX_SetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
-            GX_SetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
-            GX_SetTevOp(GX_TEVSTAGE0, GX_MODULATE);
-        } else {
-            GX_SetTevOrder(GX_TEVSTAGE0, GX_TEXCOORDNULL, GX_TEXMAP_NULL, GX_COLOR0A0);
-            GX_SetTevOp(GX_TEVSTAGE0, GX_PASSCLR);
-        }
+            if (ms->tex >= 0 && ms->tex < m->ntex && shade != SH_WIRE) {
+                GX_LoadTexObj((GXTexObj *)&m->tex[ms->tex].obj, GX_TEXMAP0);
+                if (m->tex[ms->tex].cutout)
+                    GX_SetAlphaCompare(GX_GEQUAL, 128, GX_AOP_AND, GX_ALWAYS, 0);
+                else
+                    GX_SetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+                GX_SetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+                GX_SetTevOp(GX_TEVSTAGE0, GX_MODULATE);
+            } else {
+                GX_SetTevOrder(GX_TEVSTAGE0, GX_TEXCOORDNULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+                GX_SetTevOp(GX_TEVSTAGE0, GX_PASSCLR);
+            }
 
-        draw_range(m, ms->start, ms->start + ms->count, shade);
-    }
+            draw_range(m, ms->start, ms->start + ms->count, shade);
+        }
     GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
     GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
 
@@ -4005,7 +4187,7 @@ static void draw_range(const model_t *m, u32 done, u32 stop, int shade)
         u32 n = stop - done;
 
         if (shade == SH_WIRE) {
-            if (n > 21843) n = 21843;               /* 3 lines (6 verts) per triangle, < 65536 */
+            if (n > 21843) n = 21843; /* 3 lines (6 verts) per triangle, < 65536 */
             n -= n % 3;
             GX_Begin(GX_LINES, GX_VTXFMT0, (u16)(n * 2));
             for (u32 i = 0; i < n; i += 3)
@@ -4065,10 +4247,10 @@ static u8 *load_file(const char *path, u32 *len)
         return NULL;
     }
 
-    u8 peek[8];                                 /* an LZ10 .dat holding a Paon OCN. model or FJG bundle */
+    u8 peek[8]; /* an LZ10 .dat holding a Paon OCN. model or FJG bundle */
     bool paon = b && n > 8 && (b[0] == 0x10 || b[0] == 0x11) && arc_cx_peek(b, n, peek, sizeof(peek)) &&
                 (!memcmp(peek, "OCN.", 4) || !memcmp(peek, "FJG", 4));
-    if (b && (paon || arc_lz_name(vfs_basename(path), NULL, 0))) {     /* "x.brres.lz": the file inside */
+    if (b && (paon || arc_lz_name(vfs_basename(path), NULL, 0))) { /* "x.brres.lz": the file inside */
         u32 un;
         u8 *u = arc_lz_unwrap(vfs_basename(path), b, n, &un);
         free(b);
@@ -4083,7 +4265,7 @@ static u8 *load_file(const char *path, u32 *len)
 
 static bool load_model(model_t *m, const u8 *b, u32 len, u32 off, const char *name)
 {
-    if (gx_fifo) GX_DrawDone();                 /* nothing may still be reading the old textures */
+    if (gx_fifo) GX_DrawDone(); /* nothing may still be reading the old textures */
     free_model(m);
     for (int k = 0; k < 3; k++) {
         m->min[k] = 1e30f;
@@ -4096,7 +4278,7 @@ static bool load_model(model_t *m, const u8 *b, u32 len, u32 off, const char *na
     }
     if (!memcmp(b, "HSFV037", 7)) return load_hsf(m, b, len, name);
     if (model_ocn_is(b, len)) return load_ocn(m, b, len, name);
-    if (!memcmp(b, "FJG", 4)) {                 /* one HSD archive of a Paon FJG bundle */
+    if (!memcmp(b, "FJG", 4)) { /* one HSD archive of a Paon FJG bundle */
         u32 sz = off + 0x40 <= len ? be32(b + off) : 0;
         if (sz < 0x40 || sz > len - off) return false;
         return model_hsd_is(b + off, sz) && load_hsd(m, b + off, sz, name);
@@ -4117,7 +4299,8 @@ bool model_view(const char *path)
      * same BRRES, so load all of it and start at this model. */
     const char *want = NULL;
     const char *bar = NULL;
-    for (const char *q = path; (q = strstr(q, "|/")); q += 2) bar = q;
+    for (const char *q = path; (q = strstr(q, "|/")); q += 2)
+        bar = q;
     if (!memcmp(b, "MDL0", 4) && bar) {
         char outer[VFS_PATH_MAX];
         snprintf(outer, sizeof(outer), "%.*s", (int)(bar - path), path);
@@ -4149,7 +4332,7 @@ bool model_view(const char *path)
 
     bool j3d = !memcmp(b, "J3D2", 4) || !memcmp(b, "J3D1", 4) || !memcmp(b, "HSFV037", 7) || model_hsd_is(b, len) ||
                (arc_name_has_ext(path, ".mod") && mod_is(b, len)) || model_ocn_is(b, len);
-    if (!memcmp(b, "FJG", 4) && len >= 12) {    /* Paon FJG: every HSD archive in it that is a model */
+    if (!memcmp(b, "FJG", 4) && len >= 12) { /* Paon FJG: every HSD archive in it that is a model */
         u32 nfjg = be32(b + 4) & 0xFFFFFF;
         count = 0;
         for (u32 i = 0; i < nfjg && 12 + 4 * i <= len && count < MAX_MODELS; i++) {
@@ -4171,12 +4354,11 @@ bool model_view(const char *path)
         return false;
     }
 
-    model_t m = { 0 };
+    model_t m = {0};
     int cur = 0;
     if (want)
         for (int i = 0; i < count; i++)
-            if (!strncmp(names[i], want, strlen(names[i])) &&
-                !strcmp(want + strlen(names[i]), ".mdl0")) {
+            if (!strncmp(names[i], want, strlen(names[i])) && !strcmp(want + strlen(names[i]), ".mdl0")) {
                 cur = i;
                 break;
             }
@@ -4204,7 +4386,7 @@ bool model_view(const char *path)
     float anim_frame = 0;
 #ifdef GMW_AUTOTEST
     static int test_shots;
-    float test_frame = 20.0f + 40.0f * (float)test_shots++;     /* each test shot at a later frame */
+    float test_frame = 20.0f + 40.0f * (float)test_shots++; /* each test shot at a later frame */
 #endif
     if (ai >= 0) {
 #ifdef GMW_AUTOTEST
@@ -4214,15 +4396,14 @@ bool model_view(const char *path)
     }
     int shade = SH_LIT;
     bool info = true, redraw = true;
-    ptr_drag drag = { 0 };
+    ptr_drag drag = {0};
     ptr_begin();
-    ui_clear();                                 /* the text rows are no longer wiped by each frame */
+    ui_clear(); /* the text rows are no longer wiped by each frame */
 
     for (;;) {
 #ifndef GMW_AUTOTEST
         if (ai >= 0 && ai < m.nanim) {
-            float fr = fmodf((float)ticks_to_millisecs(gettime() - anim_t0) * 0.03f,
-                             anim_loop(&m.anim[ai]));
+            float fr = fmodf((float)ticks_to_millisecs(gettime() - anim_t0) * 0.03f, anim_loop(&m.anim[ai]));
             if (fr != anim_frame) {
                 anim_frame = fr;
                 model_pose(&m, ai, fr);
@@ -4237,12 +4418,10 @@ bool model_view(const char *path)
             first = false;
             render(&m, yaw, pitch, dist, shade);
             ui_color(C_WHITE, true);
-            ui_field(0, 0, ui_cols() - 1, " MODEL  %s  [%d/%d] %s", vfs_basename(path), cur + 1,
-                     count, m.name);
+            ui_field(0, 0, ui_cols() - 1, " MODEL  %s  [%d/%d] %s", vfs_basename(path), cur + 1, count, m.name);
             /* the lines stay on screen between frames, so a hidden one is blanked, not skipped */
             if (info)
-                ui_field(1, 0, ui_cols() - 1,
-                         " %s  %u triangles  %d meshes (%d textured, %d textures)  %d bones  %s",
+                ui_field(1, 0, ui_cols() - 1, " %s  %u triangles  %d meshes (%d textured, %d textures)  %d bones  %s",
                          m.kind, (unsigned)(m.n / 3), m.meshes, m.textured, m.ntex, m.bones,
                          shade == SH_LIT    ? "lit"
                          : shade == SH_FLAT ? "unlit"
@@ -4251,8 +4430,8 @@ bool model_view(const char *path)
                 ui_field(1, 0, ui_cols() - 1, "");
             if (info && m.nanim) {
                 if (ai >= 0 && ai < m.nanim)
-                    ui_field(2, 0, ui_cols() - 1, " animation %d/%d  %s  frame %d/%d", ai + 1,
-                             m.nanim, m.anim[ai].name, (int)anim_frame, (int)anim_loop(&m.anim[ai]));
+                    ui_field(2, 0, ui_cols() - 1, " animation %d/%d  %s  frame %d/%d", ai + 1, m.nanim, m.anim[ai].name,
+                             (int)anim_frame, (int)anim_loop(&m.anim[ai]));
                 else
                     ui_field(2, 0, ui_cols() - 1, " animation off (%d available)", m.nanim);
             } else
@@ -4291,8 +4470,8 @@ bool model_view(const char *path)
             redraw = true;
         }
 
-        u32 dir = h & (WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_UP | WPAD_BUTTON_DOWN |
-                       WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS);
+        u32 dir = h & (WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_PLUS |
+                       WPAD_BUTTON_MINUS);
         if (dir) {
             if (h & WPAD_BUTTON_LEFT) yaw -= 4;
             if (h & WPAD_BUTTON_RIGHT) yaw += 4;
@@ -4309,7 +4488,7 @@ bool model_view(const char *path)
             shade = (shade + 1) % SH_COUNT;
             redraw = true;
         }
-        if ((p & WPAD_BUTTON_2) && m.nanim) {      /* off -> each animation -> off */
+        if ((p & WPAD_BUTTON_2) && m.nanim) { /* off -> each animation -> off */
             ai = ai + 1 >= m.nanim ? -1 : ai + 1;
             anim_t0 = gettime();
             anim_frame = 0;

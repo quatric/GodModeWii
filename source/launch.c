@@ -22,10 +22,10 @@
 #include "appboot_bin.h"
 #include "usbdvd.h"
 
-#define APP_ADDR   0x92000000u          /* where the booter looks for the program */
-#define ARGS_ADDR  0x91000000u          /* length, then the argument block at +0x20 */
-#define APP_MAX    (16 * 1024 * 1024)
-#define ARGS_MAX   1024
+#define APP_ADDR  0x92000000u /* where the booter looks for the program */
+#define ARGS_ADDR 0x91000000u /* length, then the argument block at +0x20 */
+#define APP_MAX   (16 * 1024 * 1024)
+#define ARGS_MAX  1024
 
 typedef struct {
     u32 offsetText[7], offsetData[11];
@@ -36,24 +36,24 @@ typedef struct {
 
 static u8 *app;
 static u32 app_size;
-static char args[ARGS_MAX];             /* in .bss (MEM1), clear of the copy at APP_ADDR */
+static char args[ARGS_MAX]; /* in .bss (MEM1), clear of the copy at APP_ADDR */
 static u32 args_len;
-static bool usb_dvd;                    /* TinyLoad on a USB DVD: cIOS set up here, no IOS reload */
+static bool usb_dvd; /* TinyLoad on a USB DVD: cIOS set up here, no IOS reload */
 
 static bool looks_runnable(const u8 *b, u32 size)
 {
-    if (size >= 0x34 && !memcmp(b, "\x7F" "ELF", 4))
+    if (size >= 0x34 && !memcmp(b,
+                                "\x7F"
+                                "ELF",
+                                4))
         /* 32-bit, big endian, PowerPC */
         return b[4] == 1 && b[5] == 2 && be16(b + 0x12) == 20;
-    if (size < 0x100)
-        return false;
+    if (size < 0x100) return false;
     u32 entry = be32(b + 0xE0);
-    if (entry < 0x80000000u || entry >= 0x81800000u)
-        return false;
+    if (entry < 0x80000000u || entry >= 0x81800000u) return false;
     for (int i = 0; i < 18; i++) {
         u32 off = be32(b + i * 4), sz = be32(b + 0x90 + i * 4);
-        if (sz && (off < 0x100 || off > size || sz > size - off))
-            return false;
+        if (sz && (off < 0x100 || off > size || sz > size - off)) return false;
     }
     return true;
 }
@@ -62,11 +62,9 @@ static bool looks_runnable(const u8 *b, u32 size)
 static void add_meta_args(const char *dir)
 {
     char path[VFS_PATH_MAX];
-    if (!vfs_join(path, sizeof(path), dir, "meta.xml"))
-        return;
+    if (!vfs_join(path, sizeof(path), dir, "meta.xml")) return;
     vfs_file f;
-    if (!vfs_open_read(&f, path))
-        return;
+    if (!vfs_open_read(&f, path)) return;
 
     u32 n = f.size < 16384 ? (u32)f.size : 16384;
     char *x = memalign(32, n + 32);
@@ -140,18 +138,16 @@ bool launch_prepare(const char *path)
     if (!app || got != app_size || !looks_runnable(app, app_size)) {
         free(app);
         app = NULL;
-        app_redraw();                   /* the box sits over the drive list, not the splash */
+        app_redraw(); /* the box sits over the drive list, not the splash */
         ui_message("LAUNCH", C_RED,
-                   got != app_size ? "Could not read the whole file."
-                                   : "This isn't a Wii DOL or ELF.");
+                   got != app_size ? "Could not read the whole file." : "This isn't a Wii DOL or ELF.");
         return false;
     }
 
     add_path_arg(path);
     char dir[VFS_PATH_MAX];
-    if (!vfs_is_archive(path) && vfs_parent(path, dir, sizeof(dir)))
-        add_meta_args(dir);
-    args[args_len++] = '\0';            /* list terminator */
+    if (!vfs_is_archive(path) && vfs_parent(path, dir, sizeof(dir))) add_meta_args(dir);
+    args[args_len++] = '\0'; /* list terminator */
     return true;
 }
 
@@ -182,10 +178,8 @@ bool launch_pending(void)
 
 void launch_go(void)
 {
-    if (!app)
-        return;
-    if (usb_dvd && !usbdvd_prepare())
-        return;
+    if (!app) return;
+    if (usb_dvd && !usbdvd_prepare()) return;
     u32 level = IRQ_Disable();
 
     /* The program first (it may sit anywhere in MEM2, memmove copes with overlap), then the
@@ -215,12 +209,9 @@ void launch_go(void)
     /* Same IOS again, keeping HW_AHBPROT off for the program when we have it. Not for a USB DVD: that would drop
      * the modules usbdvd_prepare loaded. */
     s32 ios = usb_dvd ? 0 : IOS_GetVersion();
-    if (AHBPROT_DISABLED && ios > 0 && ios < 200 && !g_is_dolphin)
-        iospatch_ahbprot();
-    if (ios > 0)
-        __IOS_LaunchNewIOS(ios);
-    if (AHBPROT_DISABLED)
-        mask32(0x0D800180, 1 << 21, 0);         /* DVD access back on */
+    if (AHBPROT_DISABLED && ios > 0 && ios < 200 && !g_is_dolphin) iospatch_ahbprot();
+    if (ios > 0) __IOS_LaunchNewIOS(ios);
+    if (AHBPROT_DISABLED) mask32(0x0D800180, 1 << 21, 0); /* DVD access back on */
 
     entry();
 }

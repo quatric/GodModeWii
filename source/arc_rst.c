@@ -32,19 +32,25 @@ typedef struct {
     src_t f;
     bool be;
     uint32_t count, doff;
-    uint8_t *pay;                   /* the QuickLZ block, decompressed (NULL when not compressed) */
+    uint8_t *pay; /* the QuickLZ block, decompressed (NULL when not compressed) */
     uint32_t plen;
-    uint64_t tail_off, tail_len;    /* raw bytes: after the stream, or the whole payload */
+    uint64_t tail_off, tail_len; /* raw bytes: after the stream, or the whole payload */
 } rst_t;
 
-static uint32_t r32(bool be, const uint8_t *p) { return be ? be32(p) : le32(p); }
+static uint32_t r32(bool be, const uint8_t *p)
+{
+    return be ? be32(p) : le32(p);
+}
 
-static void rst_free(rst_t *r) { free(r->pay); r->pay = NULL; }
+static void rst_free(rst_t *r)
+{
+    free(r->pay);
+    r->pay = NULL;
+}
 
 static bool rst_head(const src_t *f, uint8_t h[0x80])
 {
-    return f->size >= 0x80 && src_read_full(f, 0, h, 0x80) &&
-           (!memcmp(h, "RST0", 4) || !memcmp(h, "0TSR", 4));
+    return f->size >= 0x80 && src_read_full(f, 0, h, 0x80) && (!memcmp(h, "RST0", 4) || !memcmp(h, "0TSR", 4));
 }
 
 static bool rst_load(rst_t *r, const src_t *f)
@@ -62,8 +68,7 @@ static bool rst_load(rst_t *r, const src_t *f)
     r->tail_len = f->size - r->doff;
 
     uint8_t m[16];
-    if (r->tail_len >= 16 && src_read_full(f, r->doff, m, 16) &&
-        (!memcmp(m, "PMCr", 4) || !memcmp(m, "rMCP", 4))) {
+    if (r->tail_len >= 16 && src_read_full(f, r->doff, m, 16) && (!memcmp(m, "PMCr", 4) || !memcmp(m, "rMCP", 4))) {
         uint64_t ql = r32(r->be, m + 8);
         if (!ql || ql > r->tail_len - 16) ql = r->tail_len - 16;
         if (ql > RST_MAX_BLOCK) {
@@ -203,8 +208,10 @@ static uint32_t rst_list(rst_t *r, const uint8_t *toc, uint32_t tsz, bool inline
                 if (!memchr(s, 0, pl - names - nrel) || !good_name((const uint8_t *)s, pl - names - nrel)) continue;
                 clean(nm, sizeof(nm), s, pl - names - nrel);
                 /* these offsets are within the payload itself */
-                if (r->pay) add(ctx, nm, sz, 0, off);
-                else add(ctx, nm, sz, 1, r->tail_off + off);
+                if (r->pay)
+                    add(ctx, nm, sz, 0, off);
+                else
+                    add(ctx, nm, sz, 1, r->tail_off + off);
                 found++;
             }
         free(buf);
@@ -227,7 +234,8 @@ static void toc_find_add(void *ctx, const char *name, uint32_t size, uint32_t re
     if (t->data || strcasecmp(name, t->want) || size > RST_MAX_TABLE) return;
     uint8_t *d = malloc(size ? size : 1);
     if (!d) return;
-    if (region == 0) memcpy(d, t->r->pay + at, size);
+    if (region == 0)
+        memcpy(d, t->r->pay + at, size);
     else if (!src_read_full(&t->r->f, at, d, size)) {
         free(d);
         return;
@@ -241,7 +249,7 @@ static uint8_t *toc_from_tocres(const char *tocname, uint32_t *size)
     src_t s;
     if (!archive_open_sibling("tocres.res", &s)) return NULL;
     rst_t r;
-    toc_find_t t = { tocname, &r, NULL, 0 };
+    toc_find_t t = {tocname, &r, NULL, 0};
     if (rst_load(&r, &s)) rst_list(&r, NULL, 0, true, toc_find_add, &t);
     rst_free(&r);
     if (s.close) s.close(s.ctx);

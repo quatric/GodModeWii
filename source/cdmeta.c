@@ -12,7 +12,10 @@
 
 #define MB "https://musicbrainz.org/ws/2"
 
-static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+static uint32_t be32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
+}
 
 static void copy(char *dst, size_t cap, const char *s)
 {
@@ -51,14 +54,14 @@ bool cdm_toc_parse(const uint8_t *r, uint32_t len, cdm_toc *toc)
         toc->data[i] = (ctl[i] & 4) != 0;
     }
     toc->leadout = start[last_audio + 1];
-    if (num[last_audio + 1] != 0xAA && toc->leadout > 11400) toc->leadout -= 11400;    /* an Enhanced CD */
+    if (num[last_audio + 1] != 0xAA && toc->leadout > 11400) toc->leadout -= 11400; /* an Enhanced CD */
     return true;
 }
 
 static void sha1(const void *data, uint32_t len, uint8_t out[20])
 {
 #define ROL(v, n) (((v) << (n)) | ((v) >> (32 - (n))))
-    uint32_t h[5] = { 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0 };
+    uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
     const uint8_t *p = data;
     uint8_t tail[128];
     uint32_t rem = len % 64, total = len - rem + (rem < 56 ? 64 : 128);
@@ -66,26 +69,48 @@ static void sha1(const void *data, uint32_t len, uint8_t out[20])
     memset(tail, 0, sizeof(tail));
     memcpy(tail, p + len - rem, rem);
     tail[rem] = 0x80;
-    for (int i = 0; i < 8; i++) tail[(rem < 56 ? 64 : 128) - 1 - i] = (uint8_t)(bits >> (i * 8));
+    for (int i = 0; i < 8; i++)
+        tail[(rem < 56 ? 64 : 128) - 1 - i] = (uint8_t)(bits >> (i * 8));
     for (uint32_t off = 0; off < total; off += 64) {
         const uint8_t *b = off + 64 <= len - rem ? p + off : tail + (off - (len - rem));
         uint32_t w[80], a = h[0], bb = h[1], c = h[2], d = h[3], e = h[4];
-        for (int i = 0; i < 16; i++) w[i] = be32(b + i * 4);
-        for (int i = 16; i < 80; i++) w[i] = ROL(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+        for (int i = 0; i < 16; i++)
+            w[i] = be32(b + i * 4);
+        for (int i = 16; i < 80; i++)
+            w[i] = ROL(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
         for (int i = 0; i < 80; i++) {
             uint32_t f, k;
-            if (i < 20)      { f = (bb & c) | (~bb & d);          k = 0x5A827999; }
-            else if (i < 40) { f = bb ^ c ^ d;                    k = 0x6ED9EBA1; }
-            else if (i < 60) { f = (bb & c) | (bb & d) | (c & d); k = 0x8F1BBCDC; }
-            else             { f = bb ^ c ^ d;                    k = 0xCA62C1D6; }
+            if (i < 20) {
+                f = (bb & c) | (~bb & d);
+                k = 0x5A827999;
+            } else if (i < 40) {
+                f = bb ^ c ^ d;
+                k = 0x6ED9EBA1;
+            } else if (i < 60) {
+                f = (bb & c) | (bb & d) | (c & d);
+                k = 0x8F1BBCDC;
+            } else {
+                f = bb ^ c ^ d;
+                k = 0xCA62C1D6;
+            }
             uint32_t t = ROL(a, 5) + f + e + k + w[i];
-            e = d; d = c; c = ROL(bb, 30); bb = a; a = t;
+            e = d;
+            d = c;
+            c = ROL(bb, 30);
+            bb = a;
+            a = t;
         }
-        h[0] += a; h[1] += bb; h[2] += c; h[3] += d; h[4] += e;
+        h[0] += a;
+        h[1] += bb;
+        h[2] += c;
+        h[3] += d;
+        h[4] += e;
     }
     for (int i = 0; i < 5; i++) {
-        out[i * 4] = (uint8_t)(h[i] >> 24); out[i * 4 + 1] = (uint8_t)(h[i] >> 16);
-        out[i * 4 + 2] = (uint8_t)(h[i] >> 8); out[i * 4 + 3] = (uint8_t)h[i];
+        out[i * 4] = (uint8_t)(h[i] >> 24);
+        out[i * 4 + 1] = (uint8_t)(h[i] >> 16);
+        out[i * 4 + 2] = (uint8_t)(h[i] >> 8);
+        out[i * 4 + 3] = (uint8_t)h[i];
     }
 #undef ROL
 }
@@ -107,7 +132,7 @@ void cdm_discid(const cdm_toc *toc, char out[CDM_ID_LEN])
         out[o++] = b64[v >> 18 & 63];
         out[o++] = b64[v >> 12 & 63];
         out[o++] = b64[v >> 6 & 63];
-        out[o++] = i < 18 ? b64[v & 63] : '-';         /* 20 bytes: the last group has two, and '-' pads it */
+        out[o++] = i < 18 ? b64[v & 63] : '-'; /* 20 bytes: the last group has two, and '-' pads it */
     }
     out[28] = 0;
 }
@@ -118,8 +143,12 @@ static void latin1_to_utf8(char *dst, size_t cap, const char *s)
 {
     size_t o = 0;
     for (const unsigned char *p = (const unsigned char *)s; *p && o + 3 < cap; p++) {
-        if (*p < 0x80) dst[o++] = (char)*p;
-        else { dst[o++] = (char)(0xC0 | *p >> 6); dst[o++] = (char)(0x80 | (*p & 0x3F)); }
+        if (*p < 0x80)
+            dst[o++] = (char)*p;
+        else {
+            dst[o++] = (char)(0xC0 | *p >> 6);
+            dst[o++] = (char)(0x80 | (*p & 0x3F));
+        }
     }
     dst[o] = 0;
 }
@@ -129,11 +158,21 @@ static void cdtext_store(cdm_names *n, int type, int track, const char *s)
     char *dst = NULL;
     size_t cap = 0;
     if (track == 0) {
-        if (type == 0x80) { dst = n->album; cap = sizeof(n->album); }
-        else              { dst = n->artist; cap = sizeof(n->artist); }
+        if (type == 0x80) {
+            dst = n->album;
+            cap = sizeof(n->album);
+        } else {
+            dst = n->artist;
+            cap = sizeof(n->artist);
+        }
     } else if (track >= 1 && track <= CDM_TRACKS) {
-        if (type == 0x80) { dst = n->title[track - 1]; cap = sizeof(n->title[0]); }
-        else              { dst = n->performer[track - 1]; cap = sizeof(n->performer[0]); }
+        if (type == 0x80) {
+            dst = n->title[track - 1];
+            cap = sizeof(n->title[0]);
+        } else {
+            dst = n->performer[track - 1];
+            cap = sizeof(n->performer[0]);
+        }
     }
     if (dst && !dst[0] && s[0]) latin1_to_utf8(dst, cap, s);
 }
@@ -152,13 +191,16 @@ bool cdm_cdtext(const uint8_t *r, uint32_t len, cdm_names *n)
         int alen = 0, track = -1;
         for (uint32_t p = 0; p < packs; p++) {
             const uint8_t *pk = r + 4 + p * 18;
-            if (pk[0] != type || (pk[3] >> 4 & 7) != 0 || (pk[3] & 0x80)) continue;   /* block 0, single-byte text */
-            if (track < 0) { track = pk[1] & 0x7F; alen = 0; }
+            if (pk[0] != type || (pk[3] >> 4 & 7) != 0 || (pk[3] & 0x80)) continue; /* block 0, single-byte text */
+            if (track < 0) {
+                track = pk[1] & 0x7F;
+                alen = 0;
+            }
             for (int k = 0; k < 12; k++) {
                 uint8_t ch = pk[4 + k];
                 if (ch == 0) {
                     acc[alen] = 0;
-                    if (!strcmp(acc, "\t")) strcpy(acc, prev);        /* a lone TAB: the same as the last one */
+                    if (!strcmp(acc, "\t")) strcpy(acc, prev); /* a lone TAB: the same as the last one */
                     cdtext_store(&t, type, track, acc);
                     if (acc[0]) any = true;
                     strcpy(prev, acc);
@@ -202,20 +244,41 @@ static void to_ascii(const char *in, char *out, size_t cap)
     while (*p && o + 1 < cap) {
         uint32_t cp;
         int len;
-        if (*p < 0x80) { cp = *p; len = 1; }
-        else if ((*p & 0xE0) == 0xC0 && p[1]) { cp = (uint32_t)(p[0] & 0x1F) << 6 | (p[1] & 0x3F); len = 2; }
-        else if ((*p & 0xF0) == 0xE0 && p[1] && p[2]) { cp = (uint32_t)(p[0] & 0x0F) << 12 | (uint32_t)(p[1] & 0x3F) << 6 | (p[2] & 0x3F); len = 3; }
-        else if ((*p & 0xF8) == 0xF0 && p[1] && p[2] && p[3]) { cp = 0x10000; len = 4; }
-        else { cp = '?'; len = 1; }
+        if (*p < 0x80) {
+            cp = *p;
+            len = 1;
+        } else if ((*p & 0xE0) == 0xC0 && p[1]) {
+            cp = (uint32_t)(p[0] & 0x1F) << 6 | (p[1] & 0x3F);
+            len = 2;
+        } else if ((*p & 0xF0) == 0xE0 && p[1] && p[2]) {
+            cp = (uint32_t)(p[0] & 0x0F) << 12 | (uint32_t)(p[1] & 0x3F) << 6 | (p[2] & 0x3F);
+            len = 3;
+        } else if ((*p & 0xF8) == 0xF0 && p[1] && p[2] && p[3]) {
+            cp = 0x10000;
+            len = 4;
+        } else {
+            cp = '?';
+            len = 1;
+        }
         p += len;
-        if (cp >= 0x20 && cp < 0x7F) out[o++] = (char)cp;
-        else if (cp >= 0xC0 && cp <= 0xFF) out[o++] = latin1[cp - 0xC0];
-        else if (cp == 0xA0 || cp == '\t') out[o++] = ' ';
-        else if (cp == 0x2018 || cp == 0x2019 || cp == 0x201A || cp == 0x2032 || cp == 0xB4) out[o++] = '\'';
-        else if (cp == 0x201C || cp == 0x201D || cp == 0x201E || cp == 0x2033) out[o++] = '"';
-        else if (cp >= 0x2010 && cp <= 0x2015) out[o++] = '-';
-        else if (cp == 0x2026 && o + 3 < cap) { out[o++] = '.'; out[o++] = '.'; out[o++] = '.'; }
-        else if (cp >= 0x20) out[o++] = '_';
+        if (cp >= 0x20 && cp < 0x7F)
+            out[o++] = (char)cp;
+        else if (cp >= 0xC0 && cp <= 0xFF)
+            out[o++] = latin1[cp - 0xC0];
+        else if (cp == 0xA0 || cp == '\t')
+            out[o++] = ' ';
+        else if (cp == 0x2018 || cp == 0x2019 || cp == 0x201A || cp == 0x2032 || cp == 0xB4)
+            out[o++] = '\'';
+        else if (cp == 0x201C || cp == 0x201D || cp == 0x201E || cp == 0x2033)
+            out[o++] = '"';
+        else if (cp >= 0x2010 && cp <= 0x2015)
+            out[o++] = '-';
+        else if (cp == 0x2026 && o + 3 < cap) {
+            out[o++] = '.';
+            out[o++] = '.';
+            out[o++] = '.';
+        } else if (cp >= 0x20)
+            out[o++] = '_';
     }
     out[o] = 0;
 }
@@ -224,24 +287,30 @@ void cdm_track_file(char *out, size_t cap, int track, const char *title)
 {
     char t[96];
     to_ascii(title ? title : "", t, sizeof(t));
-    char *w = t;                                         /* what FAT refuses: dashes, quotes, or gone */
+    char *w = t; /* what FAT refuses: dashes, quotes, or gone */
     for (const char *c = t; *c; c++) {
         if (*c == '?' || *c == '*') continue;
         *w++ = *c == '"' ? '\'' : strchr("\\/:|", *c) ? '-' : strchr("<>", *c) ? '_' : *c;
     }
     *w = 0;
     size_t l = strlen(t);
-    while (l && (t[l - 1] == ' ' || t[l - 1] == '.')) t[--l] = 0;       /* FAT drops trailing dots and spaces */
+    while (l && (t[l - 1] == ' ' || t[l - 1] == '.'))
+        t[--l] = 0; /* FAT drops trailing dots and spaces */
     char *s = t;
-    while (*s == ' ' || *s == '.') s++;
-    if (*s) snprintf(out, cap, "%02d %s.wav", track, s);
-    else snprintf(out, cap, "Track %02d.wav", track);
+    while (*s == ' ' || *s == '.')
+        s++;
+    if (*s)
+        snprintf(out, cap, "%02d %s.wav", track, s);
+    else
+        snprintf(out, cap, "Track %02d.wav", track);
 }
 
 void cdm_label(char *out, size_t cap, const cdm_names *n)
 {
-    if (n->artist[0] && n->album[0]) snprintf(out, cap, "%s - %s", n->artist, n->album);
-    else snprintf(out, cap, "%s", n->album[0] ? n->album : n->artist);
+    if (n->artist[0] && n->album[0])
+        snprintf(out, cap, "%s - %s", n->artist, n->album);
+    else
+        snprintf(out, cap, "%s", n->album[0] ? n->album : n->artist);
 }
 
 /* ---------------------------------------------------------------- cache */
@@ -264,11 +333,16 @@ bool cdm_cache_load(const char *dir, const char *discid, cdm_names *n)
         if (nl) *nl = 0;
         if (!eq) continue;
         *eq++ = 0;
-        if (!strcmp(line, "album")) copy(n->album, sizeof(n->album), eq);
-        else if (!strcmp(line, "artist")) copy(n->artist, sizeof(n->artist), eq);
-        else if (!strcmp(line, "source")) copy(n->source, sizeof(n->source), eq);
-        else if (!strcmp(line, "release")) copy(n->release, sizeof(n->release), eq);
-        else if (sscanf(line, "title.%d", &t) == 1 && t >= 1 && t <= CDM_TRACKS) copy(n->title[t - 1], sizeof(n->title[0]), eq);
+        if (!strcmp(line, "album"))
+            copy(n->album, sizeof(n->album), eq);
+        else if (!strcmp(line, "artist"))
+            copy(n->artist, sizeof(n->artist), eq);
+        else if (!strcmp(line, "source"))
+            copy(n->source, sizeof(n->source), eq);
+        else if (!strcmp(line, "release"))
+            copy(n->release, sizeof(n->release), eq);
+        else if (sscanf(line, "title.%d", &t) == 1 && t >= 1 && t <= CDM_TRACKS)
+            copy(n->title[t - 1], sizeof(n->title[0]), eq);
         else if (sscanf(line, "performer.%d", &t) == 1 && t >= 1 && t <= CDM_TRACKS)
             copy(n->performer[t - 1], sizeof(n->performer[0]), eq);
     }
@@ -385,13 +459,13 @@ static int mb_get(cdm_get_fn get, const char *url, char **body)
 {
     *body = NULL;
     for (int attempt = 0; attempt < 3; attempt++) {
-        if (last_request && time(NULL) - last_request < 2) usleep(1100 * 1000);   /* one request a second at most */
+        if (last_request && time(NULL) - last_request < 2) usleep(1100 * 1000); /* one request a second at most */
         int r = get(url, body);
         last_request = time(NULL);
         if (r == 0 && *body) return 0;
         free(*body);
         *body = NULL;
-        if (attempt < 2) usleep(1500 * 1000);                                    /* 503 when it is busy: wait */
+        if (attempt < 2) usleep(1500 * 1000); /* 503 when it is busy: wait */
     }
     return -1;
 }
@@ -414,8 +488,11 @@ int cdm_lookup(cdm_get_fn get, const cdm_toc *toc, cdm_names *n)
     if (mb_get(get, url, &body) != 0) return -1;
     if (!(root = json_parse(body))) goto out;
     const jnode *release = NULL, *medium = pick_medium(json_get(root, "releases"), discid, toc, &release);
-    if (!medium || !release) { result = 0; goto out; }
-    if (!json_get(medium, "tracks")) {                   /* fuzzy TOC matches come without track lists */
+    if (!medium || !release) {
+        result = 0;
+        goto out;
+    }
+    if (!json_get(medium, "tracks")) { /* fuzzy TOC matches come without track lists */
         int pos = (int)json_num(medium, "position", 1);
         snprintf(url, sizeof(url), MB "/release/%s?fmt=json&inc=artist-credits+recordings", json_str(release, "id"));
         if (mb_get(get, url, &body2) != 0 || !(root2 = json_parse(body2))) goto out;

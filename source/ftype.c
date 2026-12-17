@@ -25,8 +25,8 @@ static bool ext_any(const char *name, const char *const *ext)
 
 bool ftype_is_ssbb_shot(const char *name, u64 size)
 {
-    return name && !strncasecmp(name, "al_", 3) && arc_name_has_ext(name, ".bin") && size >= 64 &&
-           !(size & 15) && size <= (4u << 20);
+    return name && !strncasecmp(name, "al_", 3) && arc_name_has_ext(name, ".bin") && size >= 64 && !(size & 15) &&
+           size <= (4u << 20);
 }
 
 /* The formats that carry no magic of their own. */
@@ -49,14 +49,13 @@ static ftype_t by_name(const char *name, const u8 *h, u32 n, u64 size)
         if (!strcasecmp(b ? b + 1 : name, "pd.dat")) return FT_PD;
     }
     /* a Mii: the 74-byte record (SaveGame Manager GX .miigx, .mii, .rcd), or with its CRC (.rsd) */
-    static const char *const mii[] = { ".miigx", ".mii", ".rcd", ".rsd", NULL };
-    if (ext_any(name, mii) && (size == 0x4A || size == 0x4C) && n >= 4)
-        return FT_MII;
+    static const char *const mii[] = {".miigx", ".mii", ".rcd", ".rsd", NULL};
+    if (ext_any(name, mii) && (size == 0x4A || size == 0x4C) && n >= 4) return FT_MII;
     /* a 3DS / Wii U Mii (Ver3StoreData with its CRC) */
     if ((arc_name_has_ext(name, ".cfsd") || arc_name_has_ext(name, ".ffsd")) && size == 0x60) return FT_MII;
     /* HAL sysdolphin (HSD) .dat / .usd: the header's size, tables in bounds. The model viewer tries
      * it; with no model in it, it is browsed as an archive. */
-    static const char *const hsd[] = { ".dat", ".usd", NULL };
+    static const char *const hsd[] = {".dat", ".usd", NULL};
     if (ext_any(name, hsd) && n >= 20 && be32(h) == size && size >= 0x40) {
         u64 ro = be32(h + 4) + 0x20ull, nrel = be32(h + 8), nroot = be32(h + 12), nref = be32(h + 16);
         if (ro <= size && nroot >= 1 && nroot <= 0x10000 && nref <= 0x10000 && nrel <= 0x400000 &&
@@ -69,9 +68,9 @@ static ftype_t by_name(const char *name, const u8 *h, u32 n, u64 size)
     if (arc_name_has_ext(name, ".tga") && tga_header_ok(h, n, size)) return FT_IMAGE;
     /* Illustrator: a PDF (or PostScript) with a preview image the viewer pulls out */
     if (arc_name_has_ext(name, ".ai") && n >= 8 && (M("%PDF") || M("%!PS"))) return FT_IMAGE;
-    static const char *const stream[] = { ".dsp", ".btsnd", NULL };
-    static const char *const audio[] = { ".mp3", ".mp2", ".m4a", ".m4b", NULL };
-    static const char *const image[] = { ".bti", ".txtr", NULL };
+    static const char *const stream[] = {".dsp", ".btsnd", NULL};
+    static const char *const audio[] = {".mp3", ".mp2", ".m4a", ".m4b", NULL};
+    static const char *const image[] = {".bti", ".txtr", NULL};
     if (ftype_is_ssbb_shot(name, size)) return FT_IMAGE;
     if (ext_any(name, stream)) return FT_STREAM;
     if (ext_any(name, audio)) return FT_AUDIO;
@@ -90,9 +89,8 @@ bool ftype_is_mjpeg(const u8 *h, u32 n)
 /* "x.brres.lz": what is inside goes by the inner name (the viewers unwrap it when loading). */
 static ftype_t lz_inner(const char *inner)
 {
-    static const char *const model[] = { ".brres", ".mdl0", ".bmd", ".bdl", ".hsf", NULL };
-    static const char *const image[] = { ".tpl",   ".bti",   ".tex0",  ".brtex",
-                                         ".brfnt", ".brfna", ".breft", NULL };
+    static const char *const model[] = {".brres", ".mdl0", ".bmd", ".bdl", ".hsf", NULL};
+    static const char *const image[] = {".tpl", ".bti", ".tex0", ".brtex", ".brfnt", ".brfna", ".breft", NULL};
     if (ext_any(inner, model)) return FT_MODEL;
     if (ext_any(inner, image)) return FT_IMAGE;
     return FT_NONE;
@@ -124,22 +122,19 @@ ftype_t ftype_sniff(const u8 *h, u32 n, u64 size, const char *name)
     }
     if (n >= 4) {
         /* NW4R / NW4C / NW4F audio */
-        if (M("RSTM") || M("CSTM") || M("FSTM") || M("RWAV") || M("CWAV") || M("FWAV") || M("BNS "))
-            return FT_STREAM;
+        if (M("RSTM") || M("CSTM") || M("FSTM") || M("RWAV") || M("CWAV") || M("FWAV") || M("BNS ")) return FT_STREAM;
         if (M("IMD5") && n >= 0x24 && !memcmp(h + 0x20, "BNS ", 4)) return FT_STREAM;
         /* AST: PCM16 / ADPCM */
         if (M("STRM") && n >= 0x40 && be16(h + 8) <= 1) return FT_STREAM;
-        if (n >= 8 && M(" HALPST\0")) return FT_STREAM;                               /* HAL HPS */
+        if (n >= 8 && M(" HALPST\0")) return FT_STREAM; /* HAL HPS */
         if (M("RSEQ")) return FT_SEQ;
         if (M("MThd")) return FT_MIDI;
         if (n >= 12 && M("RIFF") && !memcmp(h + 8, "RMID", 4)) return FT_MIDI;
-        if (n >= 12 && (M("RIFF") || M("RF64") || M("riff")) && !memcmp(h + 8, "WAVE", 4))
-            return FT_AUDIO;
-        if (n >= 12 && M("FORM") && (!memcmp(h + 8, "AIFF", 4) || !memcmp(h + 8, "AIFC", 4)))
-            return FT_AUDIO;
+        if (n >= 12 && (M("RIFF") || M("RF64") || M("riff")) && !memcmp(h + 8, "WAVE", 4)) return FT_AUDIO;
+        if (n >= 12 && M("FORM") && (!memcmp(h + 8, "AIFF", 4) || !memcmp(h + 8, "AIFC", 4))) return FT_AUDIO;
         if (M("fLaC") || M("OggS") || M("ID3")) return FT_AUDIO;
         if (n >= 12 && !memcmp(h + 4, "ftyp", 4) && (!memcmp(h + 8, "M4A ", 4) || !memcmp(h + 8, "M4B ", 4)))
-            return FT_AUDIO;                                                            /* M4A (AAC) */
+            return FT_AUDIO; /* M4A (AAC) */
         /* tracker modules: XM, IT and S3M carry a magic (S3M's sits at 0x2C); a MOD's is at 0x438 and is
          * checked by ftype_detect() */
         if (n >= 0x30 && trk_probe(h, n, NULL)) return FT_AUDIO;
@@ -147,18 +142,16 @@ ftype_t ftype_sniff(const u8 *h, u32 n, u64 size, const char *name)
         if (ftype_is_mjpeg(h, n)) return FT_VIDEO;
         if (M("MOC5") || M("THP\0") || M("PARA") || M("KFH")) return FT_VIDEO;
 
-        if (be32(h) == 0x0020AF30u) return FT_IMAGE;                                   /* TPL */
+        if (be32(h) == 0x0020AF30u) return FT_IMAGE; /* TPL */
         if (M("PLT0") || M("AJPG")) return FT_IMAGE;
-        if (M("TEX0") || M("RFNT") || M("RFNU") || M("RFNA") || M("REFT") || M("DKZF") ||
-            M("\x89PNG"))
-            return FT_IMAGE;
-        if (h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return FT_IMAGE;            /* JPEG */
+        if (M("TEX0") || M("RFNT") || M("RFNU") || M("RFNA") || M("REFT") || M("DKZF") || M("\x89PNG")) return FT_IMAGE;
+        if (h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return FT_IMAGE; /* JPEG */
         if (n >= 6 && (!memcmp(h, "GIF87a", 6) || !memcmp(h, "GIF89a", 6))) return FT_IMAGE;
         if (n >= 12 && M("RIFF") && !memcmp(h + 8, "WEBP", 4)) return FT_IMAGE;
         /* GameCube / Wii save banners */
         if (M("BNR1") || M("BNR2") || M("WIBN")) return FT_IMAGE;
-        if (bmp_header_ok(h, n, size)) return FT_IMAGE;                               /* BMP */
-        if (psd_header_ok(h, n)) return FT_IMAGE;                                     /* Photoshop */
+        if (bmp_header_ok(h, n, size)) return FT_IMAGE; /* BMP */
+        if (psd_header_ok(h, n)) return FT_IMAGE;       /* Photoshop */
 
         if (M("bres") || M("MDL0")) return FT_MODEL;
         /* Paon (Donkey Kong: Barrel Blast): OCN. models and FJG bundles of HSD archives, on their own or
@@ -170,9 +163,9 @@ ftype_t ftype_sniff(const u8 *h, u32 n, u64 size, const char *name)
                 ((!memcmp(peek, "OCN.", 4) && be32(peek + 4) == 0x18) || !memcmp(peek, "FJG\0", 4)))
                 return FT_MODEL;
         }
-        if (M("HSFV037")) return FT_MODEL;                                            /* Mario Party HSF */
-        if (n >= 8 && (M("J3D2") || M("J3D1")) &&
-            (!memcmp(h + 4, "bmd", 3) || !memcmp(h + 4, "bdl", 3))) return FT_MODEL;
+        if (M("HSFV037")) return FT_MODEL; /* Mario Party HSF */
+        if (n >= 8 && (M("J3D2") || M("J3D1")) && (!memcmp(h + 4, "bmd", 3) || !memcmp(h + 4, "bdl", 3)))
+            return FT_MODEL;
 
         if (M("MESGbmg1")) return FT_BMG;
         if (M("REFF")) return FT_BREFF;
@@ -180,8 +173,8 @@ ftype_t ftype_sniff(const u8 *h, u32 n, u64 size, const char *name)
         if (M("RLYT")) return FT_LAYOUT;
         if (M("RLAN")) return FT_ANIM;
         if (M("RKMD")) return FT_KMP;
-        if (n >= 5 && M("PDFF") && h[4] == 2 && size == 0x4000) return FT_PD;           /* decrypted pd.dat */
-        if (M("RNOD") && size >= 4 + 100 * 0x4A) return FT_MII;                          /* RFL_DB.dat */
+        if (n >= 5 && M("PDFF") && h[4] == 2 && size == 0x4000) return FT_PD; /* decrypted pd.dat */
+        if (M("RNOD") && size >= 4 + 100 * 0x4A) return FT_MII;               /* RFL_DB.dat */
 
         /* WAD: header size 0x20, then "Is" (installable), "ib" (boot2) or "Bk" (backup) */
         if (n >= 8 && be32(h) == 0x20 &&
@@ -190,8 +183,10 @@ ftype_t ftype_sniff(const u8 *h, u32 n, u64 size, const char *name)
         /* a channel's NAND contents (0000000N.app) are often its DOL / ELF: browse them, never
          * launch them */
         bool app = name && arc_name_has_ext(name, ".app");
-        if (!app && n >= 0x14 && M("\x7F" "ELF") && h[4] == 1 && h[5] == 2 &&
-            be16(h + 0x12) == 20)
+        if (!app && n >= 0x14 &&
+            M("\x7F"
+              "ELF") &&
+            h[4] == 1 && h[5] == 2 && be16(h + 0x12) == 20)
             return FT_PROGRAM;
         if (!app && dol(h, n, size)) return FT_PROGRAM;
     }

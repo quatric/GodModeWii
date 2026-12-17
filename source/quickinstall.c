@@ -27,18 +27,18 @@ typedef struct {
 
 /* From the Open Shop Channel catalog (hbb1.oscwii.org): its zip and the MD5 it lists for it. */
 static const qapp_t APPS[] = {
-    { "Priiloader", "priiloader", "The installer for Priiloader, a boot menu with hacks." },
-    { "BootMii Configuration Editor", "BootMiiConfigurationEditor", "Edits BootMii's boot settings." },
-    { "WiiLink Mail Patcher", "Mail-Patcher", "Patches the Wii Mail channel for WiiLink." },
-    { "Homebrew Browser", "homebrew_browser", "Browse and download homebrew from the Wii." },
-    { "LibreShop", "libreshop", "An app store for homebrew." },
-    { "SysCheck ModMii Edition", "SysCheckME", "Checks the console's IOS and system titles." },
-    { "InspectMii", "InspectMii", "Shows what's installed on the console." },
-    { "Settings Editor GUI", "Settings-Editor-GUI", "Edits the Wii's settings files." },
+    {"Priiloader", "priiloader", "The installer for Priiloader, a boot menu with hacks."},
+    {"BootMii Configuration Editor", "BootMiiConfigurationEditor", "Edits BootMii's boot settings."},
+    {"WiiLink Mail Patcher", "Mail-Patcher", "Patches the Wii Mail channel for WiiLink."},
+    {"Homebrew Browser", "homebrew_browser", "Browse and download homebrew from the Wii."},
+    {"LibreShop", "libreshop", "An app store for homebrew."},
+    {"SysCheck ModMii Edition", "SysCheckME", "Checks the console's IOS and system titles."},
+    {"InspectMii", "InspectMii", "Shows what's installed on the console."},
+    {"Settings Editor GUI", "Settings-Editor-GUI", "Edits the Wii's settings files."},
 };
-#define NAPPS ((int)(sizeof(APPS) / sizeof(APPS[0])))
-#define CATALOG "https://hbb1.oscwii.org/api/v4/contents"
-#define ZIP_MAX (16u << 20)
+#define NAPPS    ((int)(sizeof(APPS) / sizeof(APPS[0])))
+#define CATALOG  "https://hbb1.oscwii.org/api/v4/contents"
+#define ZIP_MAX  (16u << 20)
 #define FILE_MAX (8u << 20)
 
 /* A string value after "key": in GitHub's JSON, from p on; copied to out. NULL when there is none. */
@@ -50,10 +50,12 @@ static const char *json_str(const char *p, const char *key, char *out, size_t n)
     if (!s) return NULL;
     s = strchr(s + strlen(k), ':');
     if (!s) return NULL;
-    while (*++s == ' ') {}
+    while (*++s == ' ') {
+    }
     if (*s != '"') return NULL;
     size_t i = 0;
-    for (s++; *s && *s != '"' && i + 1 < n; s++) out[i++] = *s;
+    for (s++; *s && *s != '"' && i + 1 < n; s++)
+        out[i++] = *s;
     out[i] = '\0';
     return *s == '"' ? s + 1 : NULL;
 }
@@ -105,7 +107,7 @@ static void make_dirs(const char *root, const char *rel)
 
 static void say(const char *title, int color, const char *text)
 {
-    app_redraw();                       /* the box sits over the drive list, not a splash */
+    app_redraw(); /* the box sits over the drive list, not a splash */
     ui_alert_window(true);
     ui_message(title, color, text);
     ui_alert_window(false);
@@ -131,8 +133,8 @@ static bool qi_entry(const char *e, char *url, size_t un, u8 sum[16], char *ver,
 {
     char hex[48] = "";
     const char *ar = e ? strstr(e, "\"archive\"") : NULL;
-    bool found = ar && json_str(ar, "url", url, un) && json_str(ar, "hash", hex, sizeof(hex)) &&
-                 strlen(hex) == 32 && !strncmp(url, "https://", 8);
+    bool found = ar && json_str(ar, "url", url, un) && json_str(ar, "hash", hex, sizeof(hex)) && strlen(hex) == 32 &&
+                 !strncmp(url, "https://", 8);
     for (int i = 0; found && i < 16; i++) {
         unsigned v = 0;
         found = sscanf(hex + i * 2, "%2x", &v) == 1;
@@ -157,10 +159,11 @@ static int qi_unpack(const char *T, const char *name, const char *url, const u8 
     md5(zip, zl, got);
     if (memcmp(got, sum, 16)) {
         free(zip);
-        say(T, C_RED, "The download doesn't match the checksum the Open Shop Channel lists for it, so nothing was installed.");
+        say(T, C_RED,
+            "The download doesn't match the checksum the Open Shop Channel lists for it, so nothing was installed.");
         return -1;
     }
-    archive_t *za = archive_open_memory((uint8_t *)zip, zl, "app.zip");   /* owns zip from here */
+    archive_t *za = archive_open_memory((uint8_t *)zip, zl, "app.zip"); /* owns zip from here */
     if (!za) {
         say(T, C_RED, "The download isn't a zip this can read.");
         return -1;
@@ -187,8 +190,10 @@ static int qi_unpack(const char *T, const char *name, const char *url, const u8 
             ok = vfs_close_checked(&f) && ok;
         }
         free(buf);
-        if (ok) files++;
-        else bad++;
+        if (ok)
+            files++;
+        else
+            bad++;
     }
     archive_close(za);
 
@@ -206,7 +211,8 @@ void quickinstall_run(void)
 {
     const char *T = "QUICK INSTALL";
     const char *items[NAPPS];
-    for (int i = 0; i < NAPPS; i++) items[i] = APPS[i].name;
+    for (int i = 0; i < NAPPS; i++)
+        items[i] = APPS[i].name;
     int sel = ui_menu(T, items, NULL, NAPPS, 0);
     if (sel < 0) return;
     const qapp_t *app = &APPS[sel];
@@ -232,7 +238,8 @@ void quickinstall_run(void)
     }
 
     char q[420];
-    snprintf(q, sizeof(q), "Install %s %s?\n\n%s It is downloaded from the Open Shop Channel, checked against the "
+    snprintf(q, sizeof(q),
+             "Install %s %s?\n\n%s It is downloaded from the Open Shop Channel, checked against the "
              "MD5 it lists, and unpacked onto the %s. Files of an older copy are overwritten.",
              app->name, ver, app->about, dev == DEV_SD ? "SD card" : "USB drive");
     app_redraw();
@@ -247,7 +254,8 @@ void quickinstall_run(void)
     }
 }
 
-/* ---------------------------------------------------------------- Priiloader's installer, for the set-up wizard (#15) */
+/* ---------------------------------------------------------------- Priiloader's installer, for the set-up wizard (#15)
+ */
 
 /* Puts the Priiloader installer on a drive the way Quick install does, then finds its program. */
 bool quickinstall_priiloader(char *dol, size_t n)
@@ -272,7 +280,7 @@ bool quickinstall_priiloader(char *dol, size_t n)
     if (qi_unpack(T, "Priiloader", url, sum, dev) <= 0) return false;
 
     const char *root = g_devs[dev].root;
-    static const char *const progs[] = { "apps/priiloader/boot.dol", "apps/priiloader/boot.elf" };
+    static const char *const progs[] = {"apps/priiloader/boot.dol", "apps/priiloader/boot.elf"};
     for (size_t i = 0; i < sizeof(progs) / sizeof(progs[0]); i++) {
         vfs_file f;
         char path[VFS_PATH_MAX];
@@ -291,8 +299,8 @@ bool quickinstall_priiloader(char *dol, size_t n)
 /* The homebrew the WiiLink Patcher also sets up (its Mail Patcher and other tools), from the Open Shop Channel and not
  * from anyone else's copy, as WiiLink asked. An entry counts when its slug or name has one of these, case aside, or
  * its author is WiiLink. */
-static const char *const WL_KEYS[] = { "mail-patcher", "mail patcher", "anyglobe", "wsr-patcher", "wsr patcher",
-                                       "account linker", "account-linker" };
+static const char *const WL_KEYS[] = {"mail-patcher", "mail patcher",   "anyglobe",      "wsr-patcher",
+                                      "wsr patcher",  "account linker", "account-linker"};
 
 static bool has_ci(const char *hay, size_t n, const char *needle)
 {
@@ -319,7 +327,8 @@ void quickinstall_wiilink_apps(void)
         /* the entry's own fields: its name and author may come before its slug, so look back a little too */
         const char *from = e - (e - json > 400 ? 400 : e - json);
         const char *prev = from;
-        for (const char *q = from; q < e; q++) if (!strncmp(q, "},{", 3)) prev = q + 3;
+        for (const char *q = from; q < e; q++)
+            if (!strncmp(q, "},{", 3)) prev = q + 3;
         size_t span = (size_t)(e - prev) + len;
         char *seg = malloc(span + 1);
         if (seg) {
@@ -342,7 +351,8 @@ void quickinstall_wiilink_apps(void)
     }
     if (!n) {
         free(json);
-        say(T, C_YELLOW, "The Open Shop Channel's list has none of WiiLink's homebrew right now (Mail Patcher, AnyGlobe "
+        say(T, C_YELLOW,
+            "The Open Shop Channel's list has none of WiiLink's homebrew right now (Mail Patcher, AnyGlobe "
             "Changer, WSR-Patcher, WiiLink Account Linker), so there is nothing to install.");
         return;
     }
@@ -350,7 +360,8 @@ void quickinstall_wiilink_apps(void)
     bool tick[WL_MAX];
     char label[WL_MAX + 1][120];
     const char *items[WL_MAX + 1];
-    for (int i = 0; i < n; i++) tick[i] = true;
+    for (int i = 0; i < n; i++)
+        tick[i] = true;
     int sel = 0;
     for (;;) {
         int c = 0;
@@ -364,8 +375,14 @@ void quickinstall_wiilink_apps(void)
         items[n] = label[n];
         app_redraw();
         sel = ui_menu_ex(T, items, NULL, n + 1, sel, "A Tick   B Back");
-        if (sel < 0) { free(json); return; }
-        if (sel < n) { tick[sel] = !tick[sel]; continue; }
+        if (sel < 0) {
+            free(json);
+            return;
+        }
+        if (sel < n) {
+            tick[sel] = !tick[sel];
+            continue;
+        }
         if (c) break;
     }
 
@@ -385,14 +402,16 @@ void quickinstall_wiilink_apps(void)
         u8 sum[16];
         if (!qi_entry(ent[i], url, sizeof(url), sum, ver, sizeof(ver))) {
             char m[160];
-            snprintf(m, sizeof(m), "The Open Shop Channel's list has no zip or checksum for %s, so it was skipped.", names[i]);
+            snprintf(m, sizeof(m), "The Open Shop Channel's list has no zip or checksum for %s, so it was skipped.",
+                     names[i]);
             say(T, C_RED, m);
             continue;
         }
         int files = qi_unpack(T, names[i], url, sum, dev);
         if (files > 0) {
             ok++;
-            if (dl + 80 < sizeof(done)) dl += snprintf(done + dl, sizeof(done) - dl, "\n%s %s (%d files)", names[i], ver, files);
+            if (dl + 80 < sizeof(done))
+                dl += snprintf(done + dl, sizeof(done) - dl, "\n%s %s (%d files)", names[i], ver, files);
         }
         if (input_cancel_held()) break;
     }
