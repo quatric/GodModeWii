@@ -1,6 +1,7 @@
 /*
- * Quick install of a few well-known homebrew apps from the Open Shop Channel catalog or a GitHub release: the app's zip is downloaded,
- * checked against the MD5 the catalog lists for it, and unpacked onto the SD card or a USB drive. Nothing is bundled.
+ * Quick install of a few well-known homebrew apps from the Open Shop Channel catalog or a GitHub release: the app's zip
+ * is downloaded, checked against the MD5 the catalog lists for it, and unpacked onto the SD card or a USB drive.
+ * Nothing is bundled.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -194,7 +195,8 @@ static bool gh_zip(const char *T, const char *repo, const char *prefix, char *ta
         found = true;
     }
     free(json);
-    if (!found) say(T, C_RED, "The latest GitHub release has no zip with a SHA-256 checksum, so nothing was installed.");
+    if (!found)
+        say(T, C_RED, "The latest GitHub release has no zip with a SHA-256 checksum, so nothing was installed.");
     return found;
 }
 
@@ -310,7 +312,8 @@ void quickinstall_run(void)
         bool found = qi_entry(strstr(json, key), url, sizeof(url), md, ver, sizeof(ver));
         free(json);
         if (!found) {
-            say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for this app, so nothing was installed.");
+            say(T, C_RED,
+                "The Open Shop Channel's list has no zip or checksum for this app, so nothing was installed.");
             return;
         }
         memcpy(sum, md, 16);
@@ -318,11 +321,12 @@ void quickinstall_run(void)
     }
 
     char q[600];
-    snprintf(q, sizeof(q),
-             "Install %s %s?\n\n%s It is downloaded from %s, checked against the %s it lists, and unpacked onto the %s. "
-             "Files of an older copy are overwritten.",
-             app->name, ver, app->about, app->repo ? "GitHub" : "the Open Shop Channel", sl == 32 ? "SHA-256" : "MD5",
-             dev == DEV_SD ? "SD card" : "USB drive");
+    snprintf(
+        q, sizeof(q),
+        "Install %s %s?\n\n%s It is downloaded from %s, checked against the %s it lists, and unpacked onto the %s. "
+        "Files of an older copy are overwritten.",
+        app->name, ver, app->about, app->repo ? "GitHub" : "the Open Shop Channel", sl == 32 ? "SHA-256" : "MD5",
+        dev == DEV_SD ? "SD card" : "USB drive");
     app_redraw();
     if (!ui_confirm(T, C_YELLOW, q)) return;
 
