@@ -24,13 +24,20 @@
 
 #define MAX_MEMOS 64
 
-static void put32(u8 *p, u32 v) { for (int i = 0; i < 4; i++) p[i] = v >> (8 * i); }
-static void put16(u8 *p, u32 v) { p[0] = v; p[1] = v >> 8; }
+static void put32(u8 *p, u32 v)
+{
+    for (int i = 0; i < 4; i++)
+        p[i] = v >> (8 * i);
+}
+static void put16(u8 *p, u32 v)
+{
+    p[0] = v;
+    p[1] = v >> 8;
+}
 
 static void wav_header(FILE *f, u32 rate, u32 bytes)
 {
-    u8 h[44] = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0,
-                 1, 0, 1, 0 };
+    u8 h[44] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0};
     put32(h + 4, 36 + bytes);
     put32(h + 24, rate);
     put32(h + 28, rate * 2);
@@ -133,7 +140,7 @@ static void record(void)
     u32 rate = 16000;
     mic_src src = mic_open(&rate, why, sizeof(why));
     if (src == SRC_NONE) {
-        app_redraw();                   /* the box sits over the drive list, not the splash */
+        app_redraw(); /* the box sits over the drive list, not the splash */
         ui_message("VOICE MEMO", C_YELLOW, why);
         return;
     }
@@ -145,7 +152,7 @@ static void record(void)
     }
     wav_header(f, rate, 0);
     sfx_play(SFX_PENDOWN);
-    wiilight_glow(90);                      /* lit while recording */
+    wiilight_glow(90); /* lit while recording */
 
     enum { CHUNK = 4096 };
     static s16 buf[CHUNK];
@@ -161,7 +168,7 @@ static void record(void)
         while ((n = mic_read(src, buf, CHUNK)) > 0) {
             for (u32 i = 0; i < n; i++) {
                 int v = buf[i];
-                le[i * 2] = v & 255;                    /* the file is little-endian */
+                le[i * 2] = v & 255; /* the file is little-endian */
                 le[i * 2 + 1] = (v >> 8) & 255;
                 if (abs(v) > peak) peak = abs(v);
             }
@@ -177,7 +184,8 @@ static void record(void)
         int bars = peak * 40 / 32768;
         ui_color(bars > 34 ? C_RED : C_GREEN, true);
         ui_goto(9, 2);
-        for (int i = 0; i < 40; i++) putchar(i < bars ? '#' : '.');
+        for (int i = 0; i < 40; i++)
+            putchar(i < bars ? '#' : '.');
         ui_reset();
         peak = peak * 7 / 8;
 
@@ -194,7 +202,7 @@ static void record(void)
     bool ok = fclose(f) == 0 && !failed;
     if (!save || !ok || samples == 0) {
         unlink(path);
-        rmdir(dir);                     /* the folder too, if this was going to be its first memo */
+        rmdir(dir); /* the folder too, if this was going to be its first memo */
     }
     if (failed || !ok)
         ui_message("VOICE MEMO", C_RED, "The card is full or could not be written.");
@@ -208,7 +216,7 @@ static void record(void)
 
 static int cmp(const void *a, const void *b)
 {
-    return strcmp((const char *)b, (const char *)a);      /* newest (highest number) first */
+    return strcmp((const char *)b, (const char *)a); /* newest (highest number) first */
 }
 
 void memo_run(void)
@@ -232,10 +240,10 @@ void memo_run(void)
 
         const char *items[MAX_MEMOS + 1];
         items[0] = "* Record a new voice memo";
-        for (int i = 0; i < n; i++) items[i + 1] = names[i];
-        app_redraw();                   /* not over the recording or player screen it came back from */
-        int r = ui_menu_ex("VOICE MEMOS", items, NULL, n + 1, sel,
-                           "A Select   B Back");
+        for (int i = 0; i < n; i++)
+            items[i + 1] = names[i];
+        app_redraw(); /* not over the recording or player screen it came back from */
+        int r = ui_menu_ex("VOICE MEMOS", items, NULL, n + 1, sel, "A Select   B Back");
         if (r < 0) return;
         sel = r;
         if (r == 0) {
@@ -244,13 +252,12 @@ void memo_run(void)
             continue;
         }
 
-        const char *acts[] = { "Play", "Delete" };
+        const char *acts[] = {"Play", "Delete"};
         int act = ui_menu(names[r - 1], acts, NULL, 2, 0);
         char path[VFS_PATH_MAX + 80];
         snprintf(path, sizeof(path), "%s/%s", dir, names[r - 1]);
         if (act == 0) {
-            if (!media_open_type(path, FT_AUDIO))
-                ui_message("VOICE MEMO", C_YELLOW, "This memo couldn't be played.");
+            if (!media_open_type(path, FT_AUDIO)) ui_message("VOICE MEMO", C_YELLOW, "This memo couldn't be played.");
         } else if (act == 1 && ui_confirm("DELETE", C_RED, "Delete this voice memo?")) {
             unlink(path);
             sel = 0;

@@ -9,8 +9,8 @@
 #include <stddef.h>
 #include <gccore.h>
 
-#define MIIFACE_WIDTH 192               /* pixels; both multiples of 4 */
-#define MIIFACE_HEIGHT 192
+#define MIIFACE_WIDTH       192 /* pixels; both multiples of 4 */
+#define MIIFACE_HEIGHT      192
 #define MIIFACE_EXPRESSIONS 7
 
 /* Loads the face models and bodies. False with err set when there are no face models; the Miis

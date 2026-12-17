@@ -7,8 +7,8 @@
  *   BRFNT font sheets, BREFT effect textures, J3D BMD / BDL (TEX1), a PLT0 on its own (as swatches),
  *   Camelot texture banks (as the TPL archive.c turns them into), Monster Games .tex / .art / .img /
  *   .tm0 (excite.c), and ActImagine AJPG (the Wii Message Board's photos; ajpg/odh_core.c)
- * Paon .d4, TGA (tga.c), BMP (bmp.c), GIF (first frame; gif.c), plus PNG, JPEG and WebP through devkitPro's portlibs (libpng, libjpeg,
- * libwebp). View only: nothing is converted or written.
+ * Paon .d4, TGA (tga.c), BMP (bmp.c), GIF (first frame; gif.c), plus PNG, JPEG and WebP through devkitPro's portlibs
+ * (libpng, libjpeg, libwebp). View only: nothing is converted or written.
  *
  * Everything is read with explicit big-endian accessors and pixels stay byte
  * arrays (R, G, B, A), so nothing depends on the host's byte order.
@@ -41,28 +41,40 @@
 #include "bmp.h"
 #include "aes.h"
 
-#define FILE_MAX (32u * 1024 * 1024)
+#define FILE_MAX   (32u * 1024 * 1024)
 #define MAX_IMAGES 512
 
-enum { TF_I4 = 0, TF_I8 = 1, TF_IA4 = 2, TF_IA8 = 3, TF_RGB565 = 4, TF_RGB5A3 = 5, TF_RGBA8 = 6,
-       TF_C4 = 8, TF_C8 = 9, TF_C14X2 = 10, TF_CMPR = 14, IMG_RGBA = 0x100 };
+enum {
+    TF_I4 = 0,
+    TF_I8 = 1,
+    TF_IA4 = 2,
+    TF_IA8 = 3,
+    TF_RGB565 = 4,
+    TF_RGB5A3 = 5,
+    TF_RGBA8 = 6,
+    TF_C4 = 8,
+    TF_C8 = 9,
+    TF_C14X2 = 10,
+    TF_CMPR = 14,
+    IMG_RGBA = 0x100
+};
 
 typedef struct {
     int fmt, w, h;
     const u8 *data;
-    u32 avail;                  /* bytes from data to the end of the buffer */
+    u32 avail; /* bytes from data to the end of the buffer */
     const u8 *pal;
     int palfmt, palcount;
     char label[64];
-    u8 *rgba;                   /* IMG_RGBA: already decoded, owned */
+    u8 *rgba; /* IMG_RGBA: already decoded, owned */
 } img_t;
 
 typedef struct {
     u8 *buf;
     u32 len;
-    u8 *pal_buf;                /* PLT0 loaded from a sibling file */
+    u8 *pal_buf; /* PLT0 loaded from a sibling file */
     u32 pal_len;
-    u8 *extra;                  /* decompressed BRFNA sheets */
+    u8 *extra; /* decompressed BRFNA sheets */
     img_t img[MAX_IMAGES];
     int n;
     const char *kind;
@@ -73,29 +85,50 @@ typedef struct {
 static const char *fmt_name(int f)
 {
     switch (f) {
-    case TF_I4:     return "I4";
-    case TF_I8:     return "I8";
-    case TF_IA4:    return "IA4";
-    case TF_IA8:    return "IA8";
-    case TF_RGB565: return "RGB565";
-    case TF_RGB5A3: return "RGB5A3";
-    case TF_RGBA8:  return "RGBA8";
-    case TF_C4:     return "C4";
-    case TF_C8:     return "C8";
-    case TF_C14X2:  return "C14X2";
-    case TF_CMPR:   return "CMPR";
-    case IMG_RGBA:  return "RGBA";
-    default:        return "?";
+    case TF_I4:
+        return "I4";
+    case TF_I8:
+        return "I8";
+    case TF_IA4:
+        return "IA4";
+    case TF_IA8:
+        return "IA8";
+    case TF_RGB565:
+        return "RGB565";
+    case TF_RGB5A3:
+        return "RGB5A3";
+    case TF_RGBA8:
+        return "RGBA8";
+    case TF_C4:
+        return "C4";
+    case TF_C8:
+        return "C8";
+    case TF_C14X2:
+        return "C14X2";
+    case TF_CMPR:
+        return "CMPR";
+    case IMG_RGBA:
+        return "RGBA";
+    default:
+        return "?";
     }
 }
 
 static int bpp(int f)
 {
     switch (f) {
-    case TF_I4: case TF_C4: case TF_CMPR: return 4;
-    case TF_I8: case TF_IA4: case TF_C8: return 8;
-    case TF_RGBA8: return 32;
-    default: return 16;
+    case TF_I4:
+    case TF_C4:
+    case TF_CMPR:
+        return 4;
+    case TF_I8:
+    case TF_IA4:
+    case TF_C8:
+        return 8;
+    case TF_RGBA8:
+        return 32;
+    default:
+        return 16;
     }
 }
 
@@ -165,7 +198,8 @@ static void pal_color(const img_t *im, u32 idx, u8 *o)
         o[3] = v >> 8;
     } else if (im->palfmt == 1)
         c565(v, o);
-    else c5a3(v, o);
+    else
+        c5a3(v, o);
 }
 
 /* Fills out (w*h*4, RGBA bytes). False if the data is too short. */
@@ -244,11 +278,21 @@ static bool gx_decode(const img_t *im, u8 *out)
                         c[0] = c[1] = c[2] = s[i * 2 + 1];
                         c[3] = s[i * 2];
                         break;
-                    case TF_RGB565: c565(be16(s + i * 2), c); break;
-                    case TF_RGB5A3: c5a3(be16(s + i * 2), c); break;
-                    case TF_C4: pal_color(im, (s[i / 2] >> (i & 1 ? 0 : 4)) & 15, c); break;
-                    case TF_C8: pal_color(im, s[i], c); break;
-                    case TF_C14X2: pal_color(im, be16(s + i * 2) & 0x3FFF, c); break;
+                    case TF_RGB565:
+                        c565(be16(s + i * 2), c);
+                        break;
+                    case TF_RGB5A3:
+                        c5a3(be16(s + i * 2), c);
+                        break;
+                    case TF_C4:
+                        pal_color(im, (s[i / 2] >> (i & 1 ? 0 : 4)) & 15, c);
+                        break;
+                    case TF_C8:
+                        pal_color(im, s[i], c);
+                        break;
+                    case TF_C14X2:
+                        pal_color(im, be16(s + i * 2) & 0x3FFF, c);
+                        break;
                     default:
                         c[0] = c[1] = c[2] = 0;
                         c[3] = 255;
@@ -266,12 +310,11 @@ u32 image_gx_size(int fmt, int w, int h)
     return tex_size(fmt, w, h);
 }
 
-u8 *image_decode_gx(const u8 *data, u32 avail, int fmt, int w, int h, const u8 *pal, int palfmt,
-                    int palcount)
+u8 *image_decode_gx(const u8 *data, u32 avail, int fmt, int w, int h, const u8 *pal, int palfmt, int palcount)
 {
     if (w <= 0 || h <= 0 || w > 4096 || h > 4096) return NULL;
-    img_t im = { .fmt = fmt, .w = w, .h = h, .data = data, .avail = avail, .pal = pal,
-                 .palfmt = palfmt, .palcount = palcount };
+    img_t im = {
+        .fmt = fmt, .w = w, .h = h, .data = data, .avail = avail, .pal = pal, .palfmt = palfmt, .palcount = palcount};
     u8 *out = malloc(w * h * 4);
     if (out && !gx_decode(&im, out)) {
         free(out);
@@ -282,13 +325,14 @@ u8 *image_decode_gx(const u8 *data, u32 avail, int fmt, int w, int h, const u8 *
 
 /* ---------------------------------------------------------------- containers */
 
-static bool valid_fmt(int f) { return (f >= 0 && f <= 6) || (f >= 8 && f <= 10) || f == 14; }
+static bool valid_fmt(int f)
+{
+    return (f >= 0 && f <= 6) || (f >= 8 && f <= 10) || f == 14;
+}
 
 static img_t *add(set_t *s, int fmt, int w, int h, u32 off, const char *label)
 {
-    if (s->n >= MAX_IMAGES || !valid_fmt(fmt) || w <= 0 || h <= 0 || w > 4096 || h > 4096 ||
-        off >= s->len)
-        return NULL;
+    if (s->n >= MAX_IMAGES || !valid_fmt(fmt) || w <= 0 || h <= 0 || w > 4096 || h > 4096 || off >= s->len) return NULL;
     img_t *im = &s->img[s->n];
     memset(im, 0, sizeof(*im));
     im->fmt = fmt;
@@ -332,8 +376,7 @@ static void parse_bti_at(set_t *s, u32 at, const char *label)
     if (at + 0x20 > s->len) return;
     const u8 *h = s->buf + at;
     img_t *im = add(s, h[0], be16(h + 2), be16(h + 4), at + be32(h + 0x1C), label);
-    if (im && be16(h + 0x0A))
-        set_pal(s, im, h[9], be16(h + 0x0A), at + be32(h + 0x0C));
+    if (im && be16(h + 0x0A)) set_pal(s, im, h[9], be16(h + 0x0A), at + be32(h + 0x0C));
 }
 
 static void parse_j3d(set_t *s)
@@ -391,7 +434,8 @@ static u32 fna_lzss(const u8 *src, u32 n, u32 target, u8 *dst)
                 in += 2;
                 u32 len = (b0 >> 4) + 3, dist = (b1 | (b0 & 15) << 8) + 1;
                 if (dist > out) return out;
-                for (u32 k = 0; k < len && out < target; k++, out++) dst[out] = dst[out - dist];
+                for (u32 k = 0; k < len && out < target; k++, out++)
+                    dst[out] = dst[out - dist];
             } else {
                 if (in >= n) return out;
                 dst[out++] = src[in++];
@@ -411,7 +455,8 @@ static u32 fna_rle(const u8 *src, u32 n, u32 target, u8 *dst)
             u8 v = src[in + 1];
             u32 c = (b & 0x7F) + 3;
             in += 2;
-            for (u32 k = 0; k < c && out < target; k++) dst[out++] = v;
+            for (u32 k = 0; k < c && out < target; k++)
+                dst[out++] = v;
         } else {
             u32 c = b + 1;
             in++;
@@ -450,7 +495,8 @@ static u32 fna_huff(const u8 *t, u32 n, u32 target, u8 *dst, int low)
             }
 
             u8 v = t[idx];
-            if (low == 8) dst[out++] = v;
+            if (low == 8)
+                dst[out++] = v;
             else if (pending) {
                 dst[out++] = half | v << 4;
                 pending = false;
@@ -471,9 +517,10 @@ static bool fna_sheet(const u8 *c, u32 n, u8 *dst, u32 size)
     if (n < 4) return false;
     u32 w = c[0] | c[1] << 8 | c[2] << 16 | (u32)c[3] << 24, target = w >> 8;
     if (!target || target > size) return false;
-    u32 got = (w & 0xF0) == 0x10 ? fna_lzss(c + 4, n - 4, target, dst)
-            : (w & 0xF0) == 0x20 ? fna_huff(c + 4, n - 4, target, dst, w & 15)
-            : (w & 0xF0) == 0x30 ? fna_rle(c + 4, n - 4, target, dst) : 0;
+    u32 got = (w & 0xF0) == 0x10   ? fna_lzss(c + 4, n - 4, target, dst)
+              : (w & 0xF0) == 0x20 ? fna_huff(c + 4, n - 4, target, dst, w & 15)
+              : (w & 0xF0) == 0x30 ? fna_rle(c + 4, n - 4, target, dst)
+                                   : 0;
     return got >= target;
 }
 
@@ -487,13 +534,11 @@ static void parse_brfnt(set_t *s)
             const u8 *g = s->buf + pos;
             u32 sheet = be32(g + 0x0C), cnt = be16(g + 0x10), fmt = be16(g + 0x12);
             u32 data = be32(g + 0x1C);
-            if (fmt & 0x8000) {                     /* BRFNA: each sheet compressed on its own */
+            if (fmt & 0x8000) { /* BRFNA: each sheet compressed on its own */
                 s->kind = "BRFNA font";
                 int w = be16(g + 0x18), h = be16(g + 0x1A);
                 fmt &= 0xFF;
-                if (!sheet || sheet > (4u << 20) || cnt > 256 || !valid_fmt(fmt) ||
-                    tex_size(fmt, w, h) > sheet)
-                    break;
+                if (!sheet || sheet > (4u << 20) || cnt > 256 || !valid_fmt(fmt) || tex_size(fmt, w, h) > sheet) break;
 
                 s->extra = memalign(32, sheet * cnt);
                 if (!s->extra) break;
@@ -553,8 +598,7 @@ static void parse_breft(set_t *s)
         u32 off = list + off_rel;
         const u8 *h = s->buf + off;
         img_t *im = add(s, h[0x0C], be16(h + 4), be16(h + 6), off + 0x20, lab);
-        if (im && be16(h + 0x0E))
-            set_pal(s, im, h[0x0D], be16(h + 0x0E), off + 0x20 + be32(h + 8));
+        if (im && be16(h + 0x0E)) set_pal(s, im, h[0x0D], be16(h + 0x0E), off + 0x20 + be32(h + 8));
     }
 }
 
@@ -605,7 +649,7 @@ static void load_png(set_t *s)
         goto out;
     }
 
-    pngsrc r = { s->buf, s->len };
+    pngsrc r = {s->buf, s->len};
     png_set_read_fn(png, &r, png_read_mem);
     png_read_info(png, info);
     u32 w = png_get_image_width(png, info), h = png_get_image_height(png, info);
@@ -625,7 +669,8 @@ static void load_png(set_t *s)
         goto out;
     }
 
-    for (u32 y = 0; y < h; y++) rows[y] = rgba + y * w * 4;
+    for (u32 y = 0; y < h; y++)
+        rows[y] = rgba + y * w * 4;
     png_read_image(png, rows);
     add_rgba(s, w, h, rgba, "PNG");
 out:
@@ -637,7 +682,10 @@ struct jerr {
     struct jpeg_error_mgr mgr;
     jmp_buf jb;
 };
-static void jpeg_fail(j_common_ptr c) { longjmp(((struct jerr *)c->err)->jb, 1); }
+static void jpeg_fail(j_common_ptr c)
+{
+    longjmp(((struct jerr *)c->err)->jb, 1);
+}
 
 static void load_gif(set_t *s)
 {
@@ -664,8 +712,7 @@ static void load_jpeg1(set_t *s, const char *kind)
     jpeg_mem_src(&cinfo, s->buf, s->len);
     jpeg_read_header(&cinfo, TRUE);
     cinfo.out_color_space = JCS_RGB;
-    while (cinfo.image_width / cinfo.scale_denom > 4096 ||
-           cinfo.image_height / cinfo.scale_denom > 4096) {
+    while (cinfo.image_width / cinfo.scale_denom > 4096 || cinfo.image_height / cinfo.scale_denom > 4096) {
         if (cinfo.scale_denom >= 8) {
             jpeg_destroy_decompress(&cinfo);
             return;
@@ -702,19 +749,19 @@ static void load_jpeg1(set_t *s, const char *kind)
  * one's header, 0 if there is none. */
 static u32 mpo_second(const u8 *b, u32 len)
 {
-    for (u32 p = 2; p + 4 <= len && b[p] == 0xFF && b[p + 1] != 0xDA; ) {
+    for (u32 p = 2; p + 4 <= len && b[p] == 0xFF && b[p + 1] != 0xDA;) {
         u32 n = (b[p + 2] << 8) | b[p + 3];
         if (b[p + 1] == 0xE2 && n >= 8 + 8 + 16 && p + 2 + n <= len && !memcmp(b + p + 4, "MPF\0", 4)) {
-            const u8 *t = b + p + 8, *e = b + p + 2 + n;       /* the TIFF header every offset counts from */
+            const u8 *t = b + p + 8, *e = b + p + 2 + n; /* the TIFF header every offset counts from */
             bool le = t[0] == 'I';
-            #define R16(q) (le ? t[q] | t[(q) + 1] << 8 : t[q] << 8 | t[(q) + 1])
-            #define R32(q) (le ? R16(q) | R16((q) + 2) << 16 : R16(q) << 16 | R16((q) + 2))
+#define R16(q) (le ? t[q] | t[(q) + 1] << 8 : t[q] << 8 | t[(q) + 1])
+#define R32(q) (le ? R16(q) | R16((q) + 2) << 16 : R16(q) << 16 | R16((q) + 2))
             u32 ifd = R32(4), cnt;
             if (t + ifd + 2 > e) return 0;
             cnt = R16(ifd);
             for (u32 i = 0; i < cnt && t + ifd + 2 + (i + 1) * 12 <= e; i++) {
                 u32 en = ifd + 2 + i * 12, ent;
-                if (R16(en) != 0xB002) continue;               /* MP Entry: 16 bytes per image */
+                if (R16(en) != 0xB002) continue; /* MP Entry: 16 bytes per image */
                 ent = R32(en + 8);
                 if (R32(en + 4) < 32 || t + ent + 32 > e) return 0;
                 u32 o = (u32)(t - b) + R32(ent + 16 + 8);
@@ -808,15 +855,17 @@ static u8 *ai_preview(const u8 *d, u32 n, u32 *out_len)
     for (u32 i = 0; i + sizeof(open_tag) < n; i++) {
         if (d[i] != '<' || memcmp(d + i, open_tag, sizeof(open_tag) - 1)) continue;
         u32 from = i + sizeof(open_tag) - 1, to = from;
-        while (to + sizeof(close_tag) <= n && memcmp(d + to, close_tag, sizeof(close_tag) - 1)) to++;
+        while (to + sizeof(close_tag) <= n && memcmp(d + to, close_tag, sizeof(close_tag) - 1))
+            to++;
         if (to + sizeof(close_tag) > n) break;
         u8 *jpg = malloc((to - from) / 4 * 3 + 4);
         if (!jpg) break;
         u32 o = 0, acc = 0;
         int bits = 0;
         for (u32 k = from; k < to; k++) {
-            if (d[k] == '&') {                              /* &#xA; and friends */
-                while (k < to && d[k] != ';') k++;
+            if (d[k] == '&') { /* &#xA; and friends */
+                while (k < to && d[k] != ';')
+                    k++;
                 continue;
             }
             int v = b64_val(d[k]);
@@ -867,8 +916,8 @@ static bool ssbb_wide, ssbb_shot;
 
 static u8 *ssbb_decode(const u8 *in, u32 n, u32 *len)
 {
-    static const u8 key[16] = { 0xAB, 0x01, 0xB9, 0xD8, 0xE1, 0x62, 0x2B, 0x08,
-                                0xAF, 0xBA, 0xD8, 0x4D, 0xBF, 0xC2, 0xA5, 0x5D };
+    static const u8 key[16] = {0xAB, 0x01, 0xB9, 0xD8, 0xE1, 0x62, 0x2B, 0x08,
+                               0xAF, 0xBA, 0xD8, 0x4D, 0xBF, 0xC2, 0xA5, 0x5D};
     if (n < 64 || (n & 15)) return NULL;
     u32 dn = n - 16;
     u8 *d = memalign(32, dn);
@@ -919,10 +968,11 @@ static u8 *ssbb_decode(const u8 *in, u32 n, u32 *len)
                     out = nb;
                     cap = ncap;
                 }
-                for (u32 i = 0; i < l; i++, on++) out[on] = out[on - dist];
+                for (u32 i = 0; i < l; i++, on++)
+                    out[on] = out[on - dist];
             }
         }
-lz_done:
+    lz_done:
         if (out && on > 60) jp = out + 60, jn = on - 60;
     }
 
@@ -946,7 +996,8 @@ static void ssbb_stretch(set_t *s)
     u8 *n = malloc(854 * 480 * 4);
     if (!n) return;
     for (int y = 0; y < 480; y++)
-        for (int x = 0; x < 854; x++) memcpy(n + (y * 854 + x) * 4, im->rgba + (y * 640 + x * 640 / 854) * 4, 4);
+        for (int x = 0; x < 854; x++)
+            memcpy(n + (y * 854 + x) * 4, im->rgba + (y * 640 + x * 640 / 854) * 4, 4);
     free(im->rgba);
     im->rgba = n;
     im->w = 854;
@@ -978,7 +1029,7 @@ static u8 *load_file(const char *path, u32 *len)
         return NULL;
     }
 
-    if (b && n > 10 && !memcmp(b, "DKZF", 4)) {             /* Donkey Konga .tpl.dkz: zlib inside */
+    if (b && n > 10 && !memcmp(b, "DKZF", 4)) { /* Donkey Konga .tpl.dkz: zlib inside */
         uLongf dn = be32(b + 4);
         u8 *u = dn && dn <= FILE_MAX ? memalign(32, (dn + 31) & ~31u) : NULL;
         if (u && uncompress(u, &dn, b + 8, n - 8) == Z_OK) {
@@ -992,7 +1043,7 @@ static u8 *load_file(const char *path, u32 *len)
         }
     }
 
-    if (b && arc_lz_name(vfs_basename(path), NULL, 0)) {     /* "x.brres.lz": the file inside */
+    if (b && arc_lz_name(vfs_basename(path), NULL, 0)) { /* "x.brres.lz": the file inside */
         u32 un;
         u8 *u = arc_lz_unwrap(vfs_basename(path), b, n, &un);
         free(b);
@@ -1018,18 +1069,25 @@ static u8 *sibling_palette(const char *path, u32 *out_len)
 {
     const char *tex = strstr(path, "/Textures(NW4R)/");
     char p[VFS_PATH_MAX];
-    if (tex) snprintf(p, sizeof(p), "%.*s/Palettes(NW4R)/%s", (int)(tex - path), path, tex + 16);
-    else snprintf(p, sizeof(p), "%s", path);                 /* a bare name.tex0: name.plt0 beside it */
+    if (tex)
+        snprintf(p, sizeof(p), "%.*s/Palettes(NW4R)/%s", (int)(tex - path), path, tex + 16);
+    else
+        snprintf(p, sizeof(p), "%s", path); /* a bare name.tex0: name.plt0 beside it */
     size_t l = strlen(p);
-    if (l > 5 && !strcasecmp(p + l - 5, ".tex0")) memcpy(p + l - 5, ".plt0", 5);
-    else if (!tex) return NULL;
+    if (l > 5 && !strcasecmp(p + l - 5, ".tex0"))
+        memcpy(p + l - 5, ".plt0", 5);
+    else if (!tex)
+        return NULL;
     u32 len;
     u8 *b = load_file(p, &len);
     if (b && (len < 0x20 || memcmp(b, "PLT0", 4))) {
         free(b);
         b = NULL;
     }
-    if (b) { *out_len = len; return b; }
+    if (b) {
+        *out_len = len;
+        return b;
+    }
     if (!tex) return NULL;
     /* none called like the texture (Animal Crossing's share palettes such as "skin"): the one the
      * BRRES's materials use it with */
@@ -1039,14 +1097,18 @@ static u8 *sibling_palette(const char *path, u32 *out_len)
     if (l > 5 && !strcasecmp(tn + l - 5, ".tex0")) tn[l - 5] = 0;
     snprintf(p, sizeof(p), "%.*s", (int)(tex - path), path);
     l = strlen(p);
-    while (l && p[l - 1] == '|') p[--l] = 0;
+    while (l && p[l - 1] == '|')
+        p[--l] = 0;
     u8 *r = load_file(p, &len);
     u32 at = r ? model_brres_texture_palette(r, len, tn) : 0;
     if (at) {
         u32 n = be32(r + at + 4);
         if (n < 0x20 || n > len - at) n = len - at;
         b = malloc(n);
-        if (b) { memcpy(b, r + at, n); *out_len = n; }
+        if (b) {
+            memcpy(b, r + at, n);
+            *out_len = n;
+        }
     }
     free(r);
     return b;
@@ -1057,8 +1119,8 @@ static u8 *sibling_palette(const char *path, u32 *out_len)
  * palette (format, width x height entries), then GX tiled mips. */
 static void parse_txtr(set_t *s)
 {
-    static const int gx[] = { TF_I4,    TF_I8,     TF_IA4,    TF_IA8,   TF_C4,  TF_C8,
-                              TF_C14X2, TF_RGB565, TF_RGB5A3, TF_RGBA8, TF_CMPR };
+    static const int gx[] = {TF_I4,    TF_I8,     TF_IA4,    TF_IA8,   TF_C4,  TF_C8,
+                             TF_C14X2, TF_RGB565, TF_RGB5A3, TF_RGBA8, TF_CMPR};
     if (s->len < 12) return;
     u32 f = be32(s->buf), mips = be32(s->buf + 8);
     u32 w = be16(s->buf + 4), h = be16(s->buf + 6), off = 12;
@@ -1082,7 +1144,7 @@ static void parse_plt0(set_t *s)
 {
     u32 doff = be32(s->buf + 0x10), fmt = be32(s->buf + 0x18), cnt = be16(s->buf + 0x1C);
     if (s->len < 0x20 || !cnt || fmt > 2 || doff >= s->len || (u64)doff + cnt * 2ull > s->len) return;
-    img_t pal = { .pal = s->buf + doff, .palfmt = (int)fmt, .palcount = (int)cnt };
+    img_t pal = {.pal = s->buf + doff, .palfmt = (int)fmt, .palcount = (int)cnt};
     int cols = cnt < 16 ? (int)cnt : 16, rows = (int)(cnt + 15) / 16, w = cols * 16, h = rows * 16;
     u8 *px = calloc(1, (size_t)w * h * 4);
     if (!px) return;
@@ -1091,9 +1153,10 @@ static void parse_plt0(set_t *s)
         pal_color(&pal, i, c);
         int x0 = (int)(i % 16) * 16, y0 = (int)(i / 16) * 16;
         for (int y = 1; y < 15; y++)
-            for (int x = 1; x < 15; x++) memcpy(px + ((size_t)(y0 + y) * w + x0 + x) * 4, c, 4);
+            for (int x = 1; x < 15; x++)
+                memcpy(px + ((size_t)(y0 + y) * w + x0 + x) * 4, c, 4);
     }
-    static const char *const names[] = { "PLT0 (IA8)", "PLT0 (RGB565)", "PLT0 (RGB5A3)" };
+    static const char *const names[] = {"PLT0 (IA8)", "PLT0 (RGB565)", "PLT0 (RGB5A3)"};
     add_rgba(s, w, h, px, names[fmt]);
 }
 
@@ -1110,8 +1173,10 @@ static void load_excite(set_t *s, const char *path)
     int w = 0, h = 0;
     u8 *px = NULL;
     const char *kind = "Monster Games texture";
-    if (arc_name_has_ext(path, ".tm0")) px = excite_tm0(s->buf, s->len, &w, &h), kind = "Monster Games TM0";
-    else if (arc_name_has_ext(path, ".tex")) px = excite_tex(s->buf, s->len, &w, &h), kind = "Monster Games TEX";
+    if (arc_name_has_ext(path, ".tm0"))
+        px = excite_tm0(s->buf, s->len, &w, &h), kind = "Monster Games TM0";
+    else if (arc_name_has_ext(path, ".tex"))
+        px = excite_tex(s->buf, s->len, &w, &h), kind = "Monster Games TEX";
     else if (arc_name_has_ext(path, ".art") || arc_name_has_ext(path, ".img"))
         px = excite_art(s->buf, s->len, &w, &h), kind = "Monster Games ART";
     if (px) add_rgba(s, w, h, px, kind);
@@ -1124,53 +1189,59 @@ static bool load_set(set_t *s, const char *path)
     if (!s->buf) return false;
 
     const u8 *b = s->buf;
-    if (be32(b) == 0x0020AF30) parse_tpl(s);
+    if (be32(b) == 0x0020AF30)
+        parse_tpl(s);
     else if (!memcmp(b, "TEX0", 4)) {
         s->kind = "TEX0";
         s->pal_buf = sibling_palette(path, &s->pal_len);
         parse_tex0(s, 0, vfs_basename(path));
     } else if (!memcmp(b, "RFNT", 4) || !memcmp(b, "RFNU", 4) || !memcmp(b, "RFNA", 4))
         parse_brfnt(s);
-    else if (!memcmp(b, "REFT", 4)) parse_breft(s);
-    else if (!memcmp(b, "J3D2", 4) || !memcmp(b, "J3D1", 4)) parse_j3d(s);
-    else if (!memcmp(b, "\x89PNG", 4)) load_png(s);
-    else if (!memcmp(b, "GIF87a", 6) || !memcmp(b, "GIF89a", 6)) load_gif(s);
+    else if (!memcmp(b, "REFT", 4))
+        parse_breft(s);
+    else if (!memcmp(b, "J3D2", 4) || !memcmp(b, "J3D1", 4))
+        parse_j3d(s);
+    else if (!memcmp(b, "\x89PNG", 4))
+        load_png(s);
+    else if (!memcmp(b, "GIF87a", 6) || !memcmp(b, "GIF89a", 6))
+        load_gif(s);
     else if (b[0] == 0xFF && b[1] == 0xD8) {
         load_jpeg(s);
         if (ssbb_wide) ssbb_stretch(s);
-    }
-    else if (!memcmp(b, "RIFF", 4) && s->len > 12 && !memcmp(b + 8, "WEBP", 4)) load_webp(s);
+    } else if (!memcmp(b, "RIFF", 4) && s->len > 12 && !memcmp(b + 8, "WEBP", 4))
+        load_webp(s);
     else if ((!memcmp(b, "BNR1", 4) || !memcmp(b, "BNR2", 4)) && s->len >= 0x20 + 96 * 32 * 2) {
-        s->kind = "GameCube banner";                    /* 96x32 RGB5A3 after a 0x20 byte header */
+        s->kind = "GameCube banner"; /* 96x32 RGB5A3 after a 0x20 byte header */
         add(s, TF_RGB5A3, 96, 32, 0x20, "banner");
-    }
-    else if (!memcmp(b, "WIBN", 4) && s->len >= 0xA0 + 192 * 64 * 2) {
+    } else if (!memcmp(b, "WIBN", 4) && s->len >= 0xA0 + 192 * 64 * 2) {
         /* banner.bin: 192x64 banner, then 48x48 icon frames */
         s->kind = "Wii save banner";
         add(s, TF_RGB5A3, 192, 64, 0xA0, "banner");
-        for (u32 off = 0xA0 + 192 * 64 * 2, k = 1; off + 48 * 48 * 2 <= s->len && k <= 8;
-             off += 48 * 48 * 2, k++) {
+        for (u32 off = 0xA0 + 192 * 64 * 2, k = 1; off + 48 * 48 * 2 <= s->len && k <= 8; off += 48 * 48 * 2, k++) {
             char lab[16];
             snprintf(lab, sizeof(lab), "icon %u", (unsigned)k);
             add(s, TF_RGB5A3, 48, 48, off, lab);
         }
-    }
-    else if (!memcmp(b, "PLT0", 4)) parse_plt0(s);
-    else if (!memcmp(b, "AJPG", 4)) load_ajpg(s);
-    else if (bmp_header_ok(b, s->len, s->len)) load_bmp(s);
-    else if (psd_header_ok(b, s->len)) load_psd(s);
+    } else if (!memcmp(b, "PLT0", 4))
+        parse_plt0(s);
+    else if (!memcmp(b, "AJPG", 4))
+        load_ajpg(s);
+    else if (bmp_header_ok(b, s->len, s->len))
+        load_bmp(s);
+    else if (psd_header_ok(b, s->len))
+        load_psd(s);
     else if (arc_name_has_ext(path, ".ai") && s->len > 8 && (!memcmp(b, "%PDF", 4) || !memcmp(b, "%!PS", 4)))
         load_ai(s);
     else if (arc_name_has_ext(path, ".d4") && image_d4_ok(b, s->len, s->len)) {
-        s->kind = "D4";                                 /* Paon: GX texture behind a 0x20 byte header */
+        s->kind = "D4"; /* Paon: GX texture behind a 0x20 byte header */
         add(s, be16(b), be16(b + 2), be16(b + 4), be32(b + 8), vfs_basename(path));
-    }
-    else if ((arc_name_has_ext(path, ".tga") || tga_has_footer(b, s->len)) && tga_header_ok(b, s->len, s->len))
+    } else if ((arc_name_has_ext(path, ".tga") || tga_has_footer(b, s->len)) && tga_header_ok(b, s->len, s->len))
         load_tga(s);
     else if (arc_name_has_ext(path, ".tm0") || arc_name_has_ext(path, ".tex") || arc_name_has_ext(path, ".art") ||
              arc_name_has_ext(path, ".img"))
         load_excite(s, path);
-    else if (arc_name_has_ext(path, ".txtr")) parse_txtr(s);
+    else if (arc_name_has_ext(path, ".txtr"))
+        parse_txtr(s);
     else if (arc_name_has_ext(path, ".bti")) {
         s->kind = "BTI";
         parse_bti_at(s, 0, vfs_basename(path));
@@ -1210,7 +1281,7 @@ static void blit(const u8 *rgba, int w, int h, int scale, int panx, int pany, in
     int top = ui_cell_y(2), bottom = ui_cell_y(ui_rows() - 1);
     int vw = fw, vh = bottom - top;
     int cx = w / 2 + panx, cy = h / 2 + pany;
-    for (int y = top; y < bottom; y++) {        /* the text lines above and below are left alone */
+    for (int y = top; y < bottom; y++) { /* the text lines above and below are left alone */
         /* The framebuffer is uncached: a byte store there writes the whole 32-bit word (the other
          * three bytes become zero, which shows as green), so each pair of pixels goes out as one
          * word. */
@@ -1230,7 +1301,8 @@ static void blit(const u8 *rgba, int w, int h, int scale, int panx, int pany, in
                         br = bgc = bb = c;
                     } else if (bg == BG_WHITE)
                         br = bgc = bb = 255;
-                    else br = bgc = bb = 0;
+                    else
+                        br = bgc = bb = 0;
                     if (sx >= 0 && sy >= 0 && sx < w && sy < h) {
                         const u8 *p = rgba + (sy * w + sx) * 4;
                         int a = p[3];
@@ -1263,12 +1335,13 @@ static void blit_clear(void)
     if (!fb) return;
     for (int y = 48; y < fh - 32; y++) {
         u32 *row = (u32 *)(fb + y * fw * 2);
-        for (int x = 0; x < fw / 2; x++) row[x] = 0x10801080u;     /* black: Y 16, U / V 128 */
+        for (int x = 0; x < fw / 2; x++)
+            row[x] = 0x10801080u; /* black: Y 16, U / V 128 */
     }
 }
 
 /* Zoom steps in 1/256ths; index ZOOM_NATIVE is 1:1. */
-static const int ZOOMS[] = { 32, 64, 128, 256, 512, 1024, 2048 };
+static const int ZOOMS[] = {32, 64, 128, 256, 512, 1024, 2048};
 #define ZOOM_COUNT  ((int)(sizeof(ZOOMS) / sizeof(ZOOMS[0])))
 #define ZOOM_NATIVE 3
 
@@ -1291,9 +1364,7 @@ static bool neighbour(const char *path, int dir, char *out, size_t outsz)
     bool ok = false;
     for (int k = 1; at >= 0 && k < n && !ok; k++) {
         int i = ((at + dir * k) % n + n) % n;
-        if (!e[i].is_dir && vfs_join(out, outsz, parent, e[i].name) &&
-            ftype_detect(out) == FT_IMAGE)
-            ok = true;
+        if (!e[i].is_dir && vfs_join(out, outsz, parent, e[i].name) && ftype_detect(out) == FT_IMAGE) ok = true;
     }
     free(e);
     return ok;
@@ -1305,15 +1376,17 @@ static bool neighbour(const char *path, int dir, char *out, size_t outsz)
 static const char *jpg_export(const char *path, const img_t *im, const char *suffix, const char *dir)
 {
     char out[VFS_PATH_MAX];
-    if (dir) {          /* into dir, as NAME.jpg, or NAME_2.jpg and so on when that name is taken */
+    if (dir) { /* into dir, as NAME.jpg, or NAME_2.jpg and so on when that name is taken */
         char base[VFS_NAME_MAX];
         snprintf(base, sizeof(base), "%s", vfs_basename(path));
         char *d = strrchr(base, '.');
         if (d) *d = 0;
         for (int i = 1; i < 1000; i++) {
             char nm[VFS_NAME_MAX + 16];
-            if (i == 1) snprintf(nm, sizeof(nm), "%s.jpg", base);
-            else snprintf(nm, sizeof(nm), "%s_%d.jpg", base, i);
+            if (i == 1)
+                snprintf(nm, sizeof(nm), "%s.jpg", base);
+            else
+                snprintf(nm, sizeof(nm), "%s_%d.jpg", base, i);
             if (!vfs_join(out, sizeof(out), dir, nm)) return "Path too long";
             if (!vfs_exists(out)) break;
         }
@@ -1325,10 +1398,15 @@ static const char *jpg_export(const char *path, const img_t *im, const char *suf
         strcat(dot, ".jpg");
     }
 
-    int ow = im->w, oh = im->h;             /* shortcut: nearest-neighbour shrink, fine for the rare >8192 image */
+    int ow = im->w, oh = im->h; /* shortcut: nearest-neighbour shrink, fine for the rare >8192 image */
     if (ow > PHOTO_MAX || oh > PHOTO_MAX) {
-        if (ow >= oh) { oh = (int)((u64)oh * PHOTO_MAX / ow); ow = PHOTO_MAX; }
-        else { ow = (int)((u64)ow * PHOTO_MAX / oh); oh = PHOTO_MAX; }
+        if (ow >= oh) {
+            oh = (int)((u64)oh * PHOTO_MAX / ow);
+            ow = PHOTO_MAX;
+        } else {
+            ow = (int)((u64)ow * PHOTO_MAX / oh);
+            oh = PHOTO_MAX;
+        }
         if (oh < 1) oh = 1;
         if (ow < 1) ow = 1;
     }
@@ -1354,12 +1432,13 @@ static const char *jpg_export(const char *path, const img_t *im, const char *suf
     c.in_color_space = JCS_RGB;
     jpeg_set_defaults(&c);
     jpeg_set_quality(&c, 95, TRUE);
-    jpeg_start_compress(&c, TRUE);          /* jpeg_set_defaults leaves progressive off: baseline */
+    jpeg_start_compress(&c, TRUE); /* jpeg_set_defaults leaves progressive off: baseline */
     row = malloc(ow * 3);
     if (!row) longjmp(err.jb, 1);
     while (c.next_scanline < c.image_height) {
         const u8 *px = im->rgba + (u64)((u64)c.next_scanline * im->h / oh) * im->w * 4;
-        for (int x = 0; x < ow; x++) memcpy(row + x * 3, px + (u64)((u64)x * im->w / ow) * 4, 3);
+        for (int x = 0; x < ow; x++)
+            memcpy(row + x * 3, px + (u64)((u64)x * im->w / ow) * 4, 3);
         JSAMPROW rp = row;
         jpeg_write_scanlines(&c, &rp, 1);
     }
@@ -1377,21 +1456,31 @@ static const char *jpg_export(const char *path, const img_t *im, const char *suf
     return ok ? NULL : res;
 }
 
-/* Batch convert: the first picture in `path` as a Photo Channel JPG beside it (or in dir, if not NULL). 0 done, 1 not an image, 2 failed
+/* Batch convert: the first picture in `path` as a Photo Channel JPG beside it (or in dir, if not NULL). 0 done, 1 not
+ * an image, 2 failed
  * (*err says why). */
 int image_photo_jpg(const char *path, const char *dir, const char **err)
 {
     int rc = 1;
     set_t *s = calloc(1, sizeof(set_t));
     *err = NULL;
-    if (!s) { *err = "Out of memory"; return 2; }
+    if (!s) {
+        *err = "Out of memory";
+        return 2;
+    }
     if (load_set(s, path) && s->n > 0) {
         img_t *im = &s->img[0];
         u8 *px = im->rgba;
         if (im->fmt != IMG_RGBA) {
             px = malloc((size_t)im->w * im->h * 4);
-            if (px && !gx_decode(im, px)) { free(px); px = NULL; }
-            if (px) { im->fmt = IMG_RGBA; im->rgba = px; }       /* free_set frees it */
+            if (px && !gx_decode(im, px)) {
+                free(px);
+                px = NULL;
+            }
+            if (px) {
+                im->fmt = IMG_RGBA;
+                im->rgba = px;
+            } /* free_set frees it */
         }
         *err = px ? jpg_export(path, im, ssbb_shot ? "" : "_photo", dir) : "Could not decode it";
         rc = *err ? 2 : 0;
@@ -1401,7 +1490,7 @@ int image_photo_jpg(const char *path, const char *dir, const char **err)
     return rc;
 }
 
-#define TAP_FRAMES 12        /* Left / Right held longer than this pans a big image instead of flipping */
+#define TAP_FRAMES 12 /* Left / Right held longer than this pans a big image instead of flipping */
 
 static bool view(const char *start_path)
 {
@@ -1427,9 +1516,9 @@ static bool view(const char *start_path)
 
     int fw_all, fh_all;
     ui_framebuffer(&fw_all, &fh_all);
-    int lr_held = 0, lr_dir = 0;                /* Left / Right: frames held, which one */
+    int lr_held = 0, lr_dir = 0; /* Left / Right: frames held, which one */
     bool lr_panned = false;
-    ptr_drag drag = { 0 };
+    ptr_drag drag = {0};
     /* sideways drag on a whole picture; current scale */
     int swipe = 0, scale_now = 256;
     ptr_begin();
@@ -1447,7 +1536,8 @@ static bool view(const char *start_path)
             } else {
                 rgba = malloc(im->w * im->h * 4);
                 owned = rgba != NULL;
-                if (!rgba) err = "Out of memory";
+                if (!rgba)
+                    err = "Out of memory";
                 else if (!gx_decode(im, rgba)) {
                     free(rgba);
                     rgba = NULL;
@@ -1466,7 +1556,7 @@ static bool view(const char *start_path)
             ui_framebuffer(&fw, &fh);
 
             int scale = ZOOMS[zoom];
-            if (fit && rgba) {                      /* the largest size that shows all of it */
+            if (fit && rgba) { /* the largest size that shows all of it */
                 int fx = (fw * 256) / im->w, fy = ((fh - 80) * 256) / im->h;
                 scale = fx < fy ? fx : fy;
                 if (scale < 1) scale = 1;
@@ -1479,15 +1569,17 @@ static bool view(const char *start_path)
             if (full) ui_clear();
             full = false;
             scale_now = scale;
-            if (rgba) blit(rgba, im->w, im->h, scale, panx, pany, bg);
-            else blit_clear();
+            if (rgba)
+                blit(rgba, im->w, im->h, scale, panx, pany, bg);
+            else
+                blit_clear();
 
             ui_color(C_WHITE, true);
-            ui_field(0, 0, ui_cols() - 1, " %s  %s  [%d/%d] %s", s->kind ? s->kind : "IMAGE",
-                     vfs_basename(path), cur + 1, s->n, im->label);
+            ui_field(0, 0, ui_cols() - 1, " %s  %s  [%d/%d] %s", s->kind ? s->kind : "IMAGE", vfs_basename(path),
+                     cur + 1, s->n, im->label);
             if (info)
-                ui_field(1, 0, ui_cols() - 1, " %dx%d %s%s  %s %d%%", im->w, im->h,
-                         fmt_name(im->fmt), im->pal ? " +palette" : "", fit ? "fit" : "zoom", pct);
+                ui_field(1, 0, ui_cols() - 1, " %dx%d %s%s  %s %d%%", im->w, im->h, fmt_name(im->fmt),
+                         im->pal ? " +palette" : "", fit ? "fit" : "zoom", pct);
             else
                 ui_field(1, 0, ui_cols() - 1, "%s", "");
             if (err) {
@@ -1512,16 +1604,16 @@ static bool view(const char *start_path)
             (held & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) == (WPAD_BUTTON_1 | WPAD_BUTTON_2)) {
             const char *e = jpg_export(path, im, ssbb_shot ? "" : "_photo", NULL);
             ui_message(ssbb_shot ? "Save JPG" : "Photo Channel JPG", e ? C_RED : C_GREEN,
-                       e ? e : ssbb_shot ? "Saved next to the screenshot as .jpg"
-                                         : "Saved next to the image as _photo.jpg (baseline, max 8192x8192)");
+                       e           ? e
+                       : ssbb_shot ? "Saved next to the screenshot as .jpg"
+                                   : "Saved next to the image as _photo.jpg (baseline, max 8192x8192)");
             full = redraw = true;
             continue;
         }
 
         int step = im->w / 8 > 8 ? im->w / 8 : 8;
         bool whole =
-            fit || !rgba ||
-            ((im->w * ZOOMS[zoom]) / 256 <= fw_all && (im->h * ZOOMS[zoom]) / 256 <= fh_all - 80);
+            fit || !rgba || ((im->w * ZOOMS[zoom]) / 256 <= fw_all && (im->h * ZOOMS[zoom]) / 256 <= fh_all - 80);
 
         /* The pointer: drag with A held to move a big picture; on one that fits, a sideways swipe
          * flips like Left / Right. A without dragging changes the background, as the button
@@ -1537,8 +1629,10 @@ static bool view(const char *start_path)
         }
 
         if (!drag.down) {
-            if (swipe <= -80) pflip = 1;            /* dragged the picture left: the next one */
-            else if (swipe >= 80) pflip = -1;
+            if (swipe <= -80)
+                pflip = 1; /* dragged the picture left: the next one */
+            else if (swipe >= 80)
+                pflip = -1;
             swipe = 0;
         }
         if (pev == PD_TAP) {
@@ -1547,7 +1641,7 @@ static bool view(const char *start_path)
         }
 
         int wheel = ptr_wheel();
-        if (wheel < 0) p |= WPAD_BUTTON_PLUS;       /* mouse wheel: zoom */
+        if (wheel < 0) p |= WPAD_BUTTON_PLUS; /* mouse wheel: zoom */
         if (wheel > 0) p |= WPAD_BUTTON_MINUS;
 
         if (!whole && (p & WPAD_BUTTON_UP)) {
@@ -1567,8 +1661,10 @@ static bool view(const char *start_path)
             /* All of it is on screen: every press flips at once (holding repeats, as in the
              * menus). */
             lr_held = 0;
-            if (p & WPAD_BUTTON_LEFT) flip = -1;
-            else if (p & WPAD_BUTTON_RIGHT) flip = 1;
+            if (p & WPAD_BUTTON_LEFT)
+                flip = -1;
+            else if (p & WPAD_BUTTON_RIGHT)
+                flip = 1;
         } else if (!lr_held) {
             if (p & (WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT)) {
                 lr_dir = p & WPAD_BUTTON_LEFT ? -1 : 1;
@@ -1576,17 +1672,17 @@ static bool view(const char *start_path)
                 lr_panned = false;
             }
         } else if (held & (lr_dir < 0 ? WPAD_BUTTON_LEFT : WPAD_BUTTON_RIGHT)) {
-            if (++lr_held > TAP_FRAMES) {           /* held: pan the big picture */
+            if (++lr_held > TAP_FRAMES) { /* held: pan the big picture */
                 panx += lr_dir * (step / 4 > 2 ? step / 4 : 2);
                 lr_panned = true;
                 redraw = true;
             }
-        } else {                                    /* let go: a tap flips */
+        } else { /* let go: a tap flips */
             if (!lr_panned) flip = lr_dir;
             lr_held = 0;
         }
         if (pflip) flip = pflip;
-        if (flip) ptr_hide();                       /* the loading box may draw where it is */
+        if (flip) ptr_hide(); /* the loading box may draw where it is */
 
         if (flip) {
             int next = cur + flip;
@@ -1598,8 +1694,7 @@ static bool view(const char *start_path)
                 set_t *ns = calloc(1, sizeof(set_t));
                 bool moved = false;
                 /* the next image file that loads, skipping ones that don't */
-                for (int tries = 0; ns && tries < 64 && neighbour(cand, flip, np, sizeof(np));
-                     tries++) {
+                for (int tries = 0; ns && tries < 64 && neighbour(cand, flip, np, sizeof(np)); tries++) {
                     if (!strcmp(np, path)) break;
                     snprintf(cand, sizeof(cand), "%s", np);
                     if (load_set(ns, cand)) {
@@ -1637,8 +1732,8 @@ static bool view(const char *start_path)
             redraw = true;
         }
 
-        if ((p & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS)) && rgba &&
-            (im->w * ZOOMS[zoom]) / 256 <= fw_all && (im->h * ZOOMS[zoom]) / 256 <= fh_all - 80)
+        if ((p & (WPAD_BUTTON_PLUS | WPAD_BUTTON_MINUS)) && rgba && (im->w * ZOOMS[zoom]) / 256 <= fw_all &&
+            (im->h * ZOOMS[zoom]) / 256 <= fh_all - 80)
             /* back to all of it on screen: center it again */
             panx = pany = 0;
 

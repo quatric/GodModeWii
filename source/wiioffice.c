@@ -20,9 +20,9 @@
 #define WO_CAP   (12u << 20)
 
 static const char *const WO_EXTS[] = {
-    /* Word */       ".doc", ".docx", ".docm", ".dot", ".dotx", ".dotm",
-    /* Excel */      ".xls", ".xlsx", ".xlsm", ".xlsb", ".xlt", ".xltx", ".xltm",
-    /* PowerPoint */ ".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".ppsm", ".pot", ".potx", ".potm",
+    /* Word */ ".doc",       ".docx", ".docm", ".dot",  ".dotx", ".dotm",
+    /* Excel */ ".xls",      ".xlsx", ".xlsm", ".xlsb", ".xlt",  ".xltx", ".xltm",
+    /* PowerPoint */ ".ppt", ".pptx", ".pptm", ".pps",  ".ppsx", ".ppsm", ".pot",  ".potx", ".potm",
 };
 
 bool wiioffice_is_name(const char *name)
@@ -92,7 +92,9 @@ static void download(void)
 {
     ui_splash("Connecting...");
     if (!ftp_net_start()) {
-        ui_message(WO_TITLE, C_RED, "The network isn't up, so WiiOffice can't be downloaded. Check the Wi-Fi or Ethernet settings and try again.");
+        ui_message(
+            WO_TITLE, C_RED,
+            "The network isn't up, so WiiOffice can't be downloaded. Check the Wi-Fi or Ethernet settings and try again.");
         return;
     }
     WIIUPDATE_Wait(15000);
@@ -108,7 +110,7 @@ static void download(void)
         return;
     }
 
-    archive_t *a = archive_open_memory((uint8_t *)zip, zl, "WiiOffice-hbc.zip");   /* takes the data */
+    archive_t *a = archive_open_memory((uint8_t *)zip, zl, "WiiOffice-hbc.zip"); /* takes the data */
     if (!a) {
         ui_message(WO_TITLE, C_RED, "The downloaded WiiOffice release isn't a zip file this can read.");
         return;
@@ -118,8 +120,9 @@ static void download(void)
     ui_busy_end();
     archive_close(a);
     if (ok)
-        ui_message(WO_TITLE, C_GREEN,
-                   "WiiOffice is installed in sd:/apps/WiiOffice. Start it from the Homebrew Channel to open your document.");
+        ui_message(
+            WO_TITLE, C_GREEN,
+            "WiiOffice is installed in sd:/apps/WiiOffice. Start it from the Homebrew Channel to open your document.");
     else
         ui_message(WO_TITLE, C_RED, "Couldn't write WiiOffice to the SD card. Is it full, locked or read-only?");
 }
@@ -129,7 +132,8 @@ void wiioffice_offer(const char *name)
     char msg[300];
     if (vfs_exists(WO_DIR "/boot.dol")) {
         snprintf(msg, sizeof(msg),
-                 "%s needs WiiOffice to open. It is already installed in " WO_DIR ": start it from the Homebrew Channel.",
+                 "%s needs WiiOffice to open. It is already installed in " WO_DIR
+                 ": start it from the Homebrew Channel.",
                  name);
         ui_message(WO_TITLE, C_CYAN, msg);
         return;

@@ -15,7 +15,7 @@ enum { K_RAW = 0, K_MEM, K_CBC };
 
 typedef struct {
     aes128_t ctx;
-    uint8_t *blob;              /* small decrypted pieces kept in memory */
+    uint8_t *blob; /* small decrypted pieces kept in memory */
     uint32_t blob_len;
     uint8_t (*ivs)[16];
     int niv, iv_cap;
@@ -41,7 +41,7 @@ static void enc_destroy(archive_t *a)
 {
     encpriv *p = a->priv;
     if (!p) return;
-    memset(&p->ctx, 0, sizeof(p->ctx));         /* keys don't stay in memory */
+    memset(&p->ctx, 0, sizeof(p->ctx)); /* keys don't stay in memory */
     free(p->blob);
     free(p->ivs);
     free(p);
@@ -88,7 +88,10 @@ static archive_t *fail(archive_t *a)
     return NULL;
 }
 
-static uint64_t align64(uint64_t v) { return (v + 63) & ~(uint64_t)63; }
+static uint64_t align64(uint64_t v)
+{
+    return (v + 63) & ~(uint64_t)63;
+}
 
 /* ---------------------------------------------------------------- TMD */
 
@@ -96,17 +99,21 @@ static uint64_t align64(uint64_t v) { return (v + 63) & ~(uint64_t)63; }
 static uint32_t sig_body(uint32_t sig_type)
 {
     switch (sig_type) {
-    case 0x00010000: return 0x240;      /* RSA-4096 */
-    case 0x00010001: return 0x140;      /* RSA-2048 */
-    case 0x00010002: return 0x80;       /* ECDSA */
-    default: return 0;
+    case 0x00010000:
+        return 0x240; /* RSA-4096 */
+    case 0x00010001:
+        return 0x140; /* RSA-2048 */
+    case 0x00010002:
+        return 0x80; /* ECDSA */
+    default:
+        return 0;
     }
 }
 
 typedef struct {
     uint64_t title_id;
     int count;
-    const uint8_t *records;             /* 0x24 bytes each */
+    const uint8_t *records; /* 0x24 bytes each */
 } tmd_t;
 
 static bool parse_tmd(const uint8_t *t, uint32_t len, tmd_t *out)
@@ -117,9 +124,7 @@ static bool parse_tmd(const uint8_t *t, uint32_t len, tmd_t *out)
     out->title_id = be64(t + b + 0x4C);
     out->count = be16(t + b + 0x9E);
     out->records = t + b + 0xA4;
-    if (out->count < 0 || out->count > 512 ||
-        (uint64_t)b + 0xA4 + (uint64_t)out->count * 0x24 > len)
-        return false;
+    if (out->count < 0 || out->count > 512 || (uint64_t)b + 0xA4 + (uint64_t)out->count * 0x24 > len) return false;
     return true;
 }
 
@@ -139,7 +144,7 @@ bool arc_wad_probe(const src_t *file, const char *name)
     if (file->size < 0x40 || !src_read_full(file, 0, h, sizeof(h))) return false;
     if (be32(h) != 0x20 || be16(h + 6) != 0) return false;
     uint16_t type = be16(h + 4);
-    return type == 0x4973 || type == 0x6962;        /* "Is" / "ib" */
+    return type == 0x4973 || type == 0x6962; /* "Is" / "ib" */
 }
 
 archive_t *arc_wad_open(const src_t *file, const char *name)
@@ -147,11 +152,9 @@ archive_t *arc_wad_open(const src_t *file, const char *name)
     (void)name;
     uint8_t h[0x20];
     if (!src_read_full(file, 0, h, sizeof(h))) return NULL;
-    uint32_t cert_sz = be32(h + 8), crl_sz = be32(h + 0xC), tik_sz = be32(h + 0x10),
-             tmd_sz = be32(h + 0x14);
+    uint32_t cert_sz = be32(h + 8), crl_sz = be32(h + 0xC), tik_sz = be32(h + 0x10), tmd_sz = be32(h + 0x14);
     uint32_t data_sz = be32(h + 0x18), footer_sz = be32(h + 0x1C);
-    if (tik_sz < 0x2A4 || tmd_sz < 0x1E4 || tmd_sz > 1024 * 1024 || cert_sz > 1024 * 1024 ||
-        crl_sz > 1024 * 1024)
+    if (tik_sz < 0x2A4 || tmd_sz < 0x1E4 || tmd_sz > 1024 * 1024 || cert_sz > 1024 * 1024 || crl_sz > 1024 * 1024)
         return NULL;
 
     uint64_t cert_off = 0x40;
@@ -164,8 +167,7 @@ archive_t *arc_wad_open(const src_t *file, const char *name)
 
     uint8_t *tik = malloc(tik_sz), *tmd = malloc(tmd_sz);
     archive_t *a = NULL;
-    if (!tik || !tmd || !src_read_full(file, tik_off, tik, tik_sz) ||
-        !src_read_full(file, tmd_off, tmd, tmd_sz))
+    if (!tik || !tmd || !src_read_full(file, tik_off, tik, tik_sz) || !src_read_full(file, tmd_off, tmd, tmd_sz))
         goto out;
     tmd_t t;
     if (!parse_tmd(tmd, tmd_sz, &t)) goto out;
@@ -179,7 +181,7 @@ archive_t *arc_wad_open(const src_t *file, const char *name)
     uint32_t tb = sig_body(be32(tik));
     if (tb && tik_sz >= tb + 0xB2) {
         uint8_t ck[16], tk[16], iv[16];
-        int idx = arc_key_index(tik + tb, tik[tb + 0xB1]);   /* a bogus index: the regular common key */
+        int idx = arc_key_index(tik + tb, tik[tb + 0xB1]); /* a bogus index: the regular common key */
         if (arc_common_key(idx, ck)) {
             aes128_t c;
             aes128_init_dec(&c, ck);
@@ -222,25 +224,25 @@ archive_t *arc_wad_open(const src_t *file, const char *name)
         if (!txt) goto bad;
 
         int l = snprintf(txt, cap,
-            "Title ID:      %016llX (%08X-%08X)\n"
-            "Version:       %u\n"
-            "Runs on:       %s%u\n"
-            "Common key:    %d (%s)%s\n"
-            "Region:        %u\n"
-            "Contents:      %d\n\n"
-            "  #  Content   Index  Type    Size\n",
-            (unsigned long long)t.title_id, (unsigned)(t.title_id >> 32), (unsigned)t.title_id,
-            (unsigned)be16(tm + 0x9C),
-            (sysv >> 32) ? "IOS" : "- (this is an IOS) ",
-            (sysv >> 32) ? (unsigned)(uint32_t)sysv : 0u,
-            ck, ck == 0 ? "Wii" : ck == 1 ? "Korean" : ck == 2 ? "vWii" : "unknown",
-            have_key ? "" : " - contents can't be decrypted",
-            (unsigned)be16(tm + 0x5C), t.count);
+                         "Title ID:      %016llX (%08X-%08X)\n"
+                         "Version:       %u\n"
+                         "Runs on:       %s%u\n"
+                         "Common key:    %d (%s)%s\n"
+                         "Region:        %u\n"
+                         "Contents:      %d\n\n"
+                         "  #  Content   Index  Type    Size\n",
+                         (unsigned long long)t.title_id, (unsigned)(t.title_id >> 32), (unsigned)t.title_id,
+                         (unsigned)be16(tm + 0x9C), (sysv >> 32) ? "IOS" : "- (this is an IOS) ",
+                         (sysv >> 32) ? (unsigned)(uint32_t)sysv : 0u, ck,
+                         ck == 0   ? "Wii"
+                         : ck == 1 ? "Korean"
+                         : ck == 2 ? "vWii"
+                                   : "unknown",
+                         have_key ? "" : " - contents can't be decrypted", (unsigned)be16(tm + 0x5C), t.count);
         for (int i = 0; i < t.count && l > 0 && (size_t)l < cap; i++) {
             const uint8_t *r = t.records + (size_t)i * 0x24;
-            l += snprintf(txt + l, cap - l, "%3d  %08x  %5u  %04x  %llu%s\n", i,
-                          (unsigned)be32(r), (unsigned)be16(r + 4), (unsigned)be16(r + 6),
-                          (unsigned long long)be64(r + 8),
+            l += snprintf(txt + l, cap - l, "%3d  %08x  %5u  %04x  %llu%s\n", i, (unsigned)be32(r),
+                          (unsigned)be16(r + 4), (unsigned)be16(r + 6), (unsigned long long)be64(r + 8),
                           (be16(r + 6) & 0x8000) ? "  shared" : "");
         }
 
@@ -258,15 +260,14 @@ archive_t *arc_wad_open(const src_t *file, const char *name)
         uint64_t size = be64(r + 8);
         uint64_t enc = align64(size);
 
-        if (pos + enc > file->size + 63) break;             /* truncated package */
+        if (pos + enc > file->size + 63) break; /* truncated package */
         if (have_key) {
             uint8_t iv[16];
             content_iv(index, iv);
             int ivi = add_iv(p, iv);
             if (ivi < 0) goto bad;
             snprintf(nm, sizeof(nm), "%08x.app", (unsigned)cid);
-            if (tree_add(&a->tree, 0, nm, false, size, pos, enc, K_CBC | ((uint32_t)ivi << 8)) < 0)
-                goto bad;
+            if (tree_add(&a->tree, 0, nm, false, size, pos, enc, K_CBC | ((uint32_t)ivi << 8)) < 0) goto bad;
         } else {
             snprintf(nm, sizeof(nm), "%08x.app.enc", (unsigned)cid);
             if (tree_add(&a->tree, 0, nm, false, enc, pos, enc, K_RAW) < 0) goto bad;
@@ -288,9 +289,9 @@ out:
 
 /* ---------------------------------------------------------------- content.bin */
 
-#define CB_HEADER   0x640u          /* part A, encrypted with the SD key */
-#define CB_BK_SIZE  0x80u
-#define BK_MAGIC    0x426B0001u
+#define CB_HEADER  0x640u /* part A, encrypted with the SD key */
+#define CB_BK_SIZE 0x80u
+#define BK_MAGIC   0x426B0001u
 
 bool arc_contentbin_probe(const src_t *file, const char *name)
 {
@@ -326,8 +327,8 @@ archive_t *arc_contentbin_open(const src_t *file, const char *name)
 
     uint64_t c_off = CB_HEADER + icon_alloc;
     uint8_t bk[CB_BK_SIZE];
-    if (c_off + CB_BK_SIZE > file->size || !src_read_full(file, c_off, bk, sizeof(bk)) ||
-        be32(bk) != 0x70 || be32(bk + 4) != BK_MAGIC) {
+    if (c_off + CB_BK_SIZE > file->size || !src_read_full(file, c_off, bk, sizeof(bk)) || be32(bk) != 0x70 ||
+        be32(bk + 4) != BK_MAGIC) {
         free(hdr);
         return NULL;
     }
@@ -374,13 +375,12 @@ archive_t *arc_contentbin_open(const src_t *file, const char *name)
             free(tmd);
             return fail(a);
         }
-        aes128_cbc_decrypt(&sd, ARC_SD_IV, p->blob + CB_HEADER, p->blob + CB_HEADER,
-                           (size_t)icon_alloc);
+        aes128_cbc_decrypt(&sd, ARC_SD_IV, p->blob + CB_HEADER, p->blob + CB_HEADER, (size_t)icon_alloc);
     }
     memset(&sd, 0, sizeof(sd));
 
     uint8_t prng[16];
-    bool have_key = arc_prng_key(be32(bk + 8), prng);    /* the console that made it */
+    bool have_key = arc_prng_key(be32(bk + 8), prng); /* the console that made it */
     if (have_key) {
         aes128_init_dec(&p->ctx, prng);
         memset(prng, 0, sizeof(prng));
@@ -388,15 +388,13 @@ archive_t *arc_contentbin_open(const src_t *file, const char *name)
 
     char nm[64];
     if (tree_add(&a->tree, 0, "header.bin", false, CB_HEADER, 0, 0, K_MEM) < 0) goto bad;
-    if (icon_size && tree_add(&a->tree, 0, "icon.bin", false, icon_size, CB_HEADER, 0, K_MEM) < 0)
-        goto bad;
+    if (icon_size && tree_add(&a->tree, 0, "icon.bin", false, icon_size, CB_HEADER, 0, K_MEM) < 0) goto bad;
     snprintf(nm, sizeof(nm), "%016llx.tmd", (unsigned long long)title_id);
     if (tree_add(&a->tree, 0, nm, false, tmd_sz, d_off, 0, K_RAW) < 0) goto bad;
 
     uint64_t pos = e_off;
     for (int i = 0; i < t.count; i++) {
-        if (!(bk[0x20 + i / 8] & (1 << (i % 8))))
-            continue;                                       /* not included in this backup */
+        if (!(bk[0x20 + i / 8] & (1 << (i % 8)))) continue; /* not included in this backup */
 
         const uint8_t *r = t.records + (size_t)i * 0x24;
         uint32_t cid = be32(r);
@@ -411,8 +409,7 @@ archive_t *arc_contentbin_open(const src_t *file, const char *name)
             int ivi = add_iv(p, iv);
             if (ivi < 0) goto bad;
             snprintf(nm, sizeof(nm), "%08x.app", (unsigned)cid);
-            if (tree_add(&a->tree, 0, nm, false, size, pos, enc, K_CBC | ((uint32_t)ivi << 8)) < 0)
-                goto bad;
+            if (tree_add(&a->tree, 0, nm, false, size, pos, enc, K_CBC | ((uint32_t)ivi << 8)) < 0) goto bad;
         } else {
             snprintf(nm, sizeof(nm), "%08x.app.enc", (unsigned)cid);
             if (tree_add(&a->tree, 0, nm, false, enc, pos, enc, K_RAW) < 0) goto bad;
@@ -429,7 +426,7 @@ bad:
 
 /* ---------------------------------------------------------------- data.bin */
 
-#define DB_HEADER  0xF0C0u          /* encrypted header + banner */
+#define DB_HEADER  0xF0C0u /* encrypted header + banner */
 #define DB_BK      0x80u
 #define DB_CERTS   0x3C0u
 #define FILE_MAGIC 0x03ADF17Eu
@@ -438,12 +435,11 @@ bool arc_databin_probe(const src_t *file, const char *name)
 {
     const char *base = strrchr(name ? name : "", '/');
     base = base ? base + 1 : (name ? name : "");
-    (void)base;                                 /* any name: the Bk header at its fixed place is checked */
+    (void)base; /* any name: the Bk header at its fixed place is checked */
     if (file->size < DB_HEADER + DB_BK) return false;
     uint8_t bk[DB_BK];
     if (!src_read_full(file, DB_HEADER, bk, sizeof(bk))) return false;
-    return be32(bk) == 0x70 && be32(bk + 4) == BK_MAGIC &&
-           be32(bk + 0x10) + DB_CERTS == be32(bk + 0x1C) &&
+    return be32(bk) == 0x70 && be32(bk + 4) == BK_MAGIC && be32(bk + 0x10) + DB_CERTS == be32(bk + 0x1C) &&
            (uint64_t)DB_HEADER + DB_BK + be32(bk + 0x10) <= file->size;
 }
 
@@ -486,8 +482,7 @@ archive_t *arc_databin_open(const src_t *file, const char *name)
     uint64_t pos = DB_HEADER + DB_BK;
     for (uint32_t i = 0; i < nfiles; i++) {
         uint8_t fh[0x80];
-        if (pos + sizeof(fh) > file->size || !src_read_full(file, pos, fh, sizeof(fh)) ||
-            be32(fh) != FILE_MAGIC)
+        if (pos + sizeof(fh) > file->size || !src_read_full(file, pos, fh, sizeof(fh)) || be32(fh) != FILE_MAGIC)
             return fail(a);
         uint32_t size = be32(fh + 4);
         uint8_t type = fh[10];
@@ -502,9 +497,7 @@ archive_t *arc_databin_open(const src_t *file, const char *name)
             if (pos + enc > file->size) return fail(a);
             int ivi = add_iv(p, fh + 0x50);
             if (ivi < 0) return fail(a);
-            if (tree_add_path(&a->tree, path, false, size, pos, enc,
-                              K_CBC | ((uint32_t)ivi << 8)) < 0)
-                return fail(a);
+            if (tree_add_path(&a->tree, path, false, size, pos, enc, K_CBC | ((uint32_t)ivi << 8)) < 0) return fail(a);
             pos += enc;
         } else {
             return fail(a);

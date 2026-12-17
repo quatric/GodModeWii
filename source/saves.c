@@ -16,7 +16,7 @@
 #include "input.h"
 
 /* Title types that keep save data: disc games, channels, WiiWare / game channels. */
-static const char *const KINDS[] = { "00010000", "00010001", "00010004" };
+static const char *const KINDS[] = {"00010000", "00010001", "00010004"};
 
 static bool mkdirs(const char *dir)
 {
@@ -33,7 +33,7 @@ static bool game_id(const char *lo, char out[5])
 {
     if (strlen(lo) != 8) return false;
     for (int i = 0; i < 4; i++) {
-        char h[3] = { lo[i * 2], lo[i * 2 + 1], 0 };
+        char h[3] = {lo[i * 2], lo[i * 2 + 1], 0};
         int c = (int)strtol(h, NULL, 16);
         if (!isalnum(c)) return false;
         out[i] = (char)c;
@@ -54,12 +54,10 @@ static int pick_target(void)
         devs[n++] = d;
     }
     if (!n) {
-        ui_message("EXPORT SAVES", C_RED,
-                   "There is no writable SD card or USB drive to export to.");
+        ui_message("EXPORT SAVES", C_RED, "There is no writable SD card or USB drive to export to.");
         return -1;
     }
-    if (n == 1)
-        return devs[0];
+    if (n == 1) return devs[0];
     int r = ui_menu("EXPORT SAVES TO", items, NULL, n, 0);
     return r < 0 ? -1 : devs[r];
 }
@@ -84,8 +82,7 @@ void saves_export_all(void)
         snprintf(dir, sizeof(dir), "nand:/title/%s", KINDS[k]);
         vfs_entry *list;
         int cnt;
-        if (!vfs_list(dir, &list, &cnt))
-            continue;
+        if (!vfs_list(dir, &list, &cnt)) continue;
         for (int i = 0; i < cnt; i++) {
             if (!list[i].is_dir) continue;
             char data[VFS_PATH_MAX];
@@ -93,8 +90,7 @@ void saves_export_all(void)
             u64 b = 0;
             u32 f = 0, d = 0;
             bool is_dir;
-            if (!vfs_stat(data, &is_dir, NULL) || !is_dir || !ops_tree_info(data, &b, &f, &d) || !f)
-                continue;
+            if (!vfs_stat(data, &is_dir, NULL) || !is_dir || !ops_tree_info(data, &b, &f, &d) || !f) continue;
 
             if (n == cap) {
                 /* cap only grows once both lists did: the lists stay usable up to n otherwise */
@@ -142,19 +138,16 @@ void saves_export_all(void)
 
     char sz[24], q[300];
     ui_fmt_size(sz, sizeof(sz), total_bytes);
-    snprintf(
-        q, sizeof(q),
-        "Export the saves of %d title(s) (%u files, %s)?\n\nThey go to GodModeWii/save-export/<date>/ on the "
-        "drive you choose next, as plain folders, as data.bin files (the Wii's own SD card backups), or both. "
-        "The NAND is only read.",
-        n, (unsigned)total_files, sz);
-    if (!ui_confirm("EXPORT ALL SAVES", C_CYAN, q))
-        goto out;
-    const char *fmts[] = { "Folders and data.bin files", "Folders of plain files (any tool, Dolphin)",
-                           "data.bin files (Wii Data Management)" };
+    snprintf(q, sizeof(q),
+             "Export the saves of %d title(s) (%u files, %s)?\n\nThey go to GodModeWii/save-export/<date>/ on the "
+             "drive you choose next, as plain folders, as data.bin files (the Wii's own SD card backups), or both. "
+             "The NAND is only read.",
+             n, (unsigned)total_files, sz);
+    if (!ui_confirm("EXPORT ALL SAVES", C_CYAN, q)) goto out;
+    const char *fmts[] = {"Folders and data.bin files", "Folders of plain files (any tool, Dolphin)",
+                          "data.bin files (Wii Data Management)"};
     int fmt = ui_menu("EXPORT SAVES AS", fmts, NULL, 3, 0);
-    if (fmt < 0)
-        goto out;
+    if (fmt < 0) goto out;
     bool want_dirs = fmt != 2, want_bins = fmt != 1;
     w2b_keys_t keys;
     memset(&keys, 0, sizeof(keys));
@@ -176,9 +169,8 @@ void saves_export_all(void)
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
     char base[VFS_PATH_MAX];
-    snprintf(base, sizeof(base), "%sGodModeWii/save-export/%04d%02d%02d-%02d%02d%02d",
-             g_devs[dev].root, tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour,
-             tm->tm_min, tm->tm_sec);
+    snprintf(base, sizeof(base), "%sGodModeWii/save-export/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root,
+             tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
     char **dsts = calloc(n, sizeof(char *));
     bool ok = dsts != NULL;
     for (int i = 0; ok && want_dirs && i < n; i++) {
@@ -192,8 +184,7 @@ void saves_export_all(void)
     }
     bool copied = false;
     if (!ok) {
-        ui_message("EXPORT SAVES", C_RED,
-                   "Could not create the export folder. Is the drive writable?");
+        ui_message("EXPORT SAVES", C_RED, "Could not create the export folder. Is the drive writable?");
     } else if (!want_dirs || (copied = ops_copy_each(srcs, dsts, n, "EXPORTING SAVES"))) {
         /* data.bin: <base>/private/wii/title/<ID>/data.bin, ready to copy to the SD card's root */
         int made = 0;
@@ -216,7 +207,8 @@ void saves_export_all(void)
             ui_splash(status);
             int rc = mkdirs(dir) ? databin_export(tid, srcs[i], outp, &keys, err, sizeof(err))
                                  : (snprintf(err, sizeof(err), "Couldn't create the folder"), -1);
-            if (!rc) made++;
+            if (!rc)
+                made++;
             else if (rl < sizeof(report) - 1) {
                 rl += snprintf(report + rl, sizeof(report) - rl, "%s: %s\n", ids[i], err);
                 if (rl >= sizeof(report)) rl = sizeof(report) - 1;
@@ -224,8 +216,7 @@ void saves_export_all(void)
         }
         char done[VFS_PATH_MAX + 1600];
         int p = 0;
-        if (want_dirs)
-            p += snprintf(done + p, sizeof(done) - p, "Copied the save folders of %d title(s).\n", n);
+        if (want_dirs) p += snprintf(done + p, sizeof(done) - p, "Copied the save folders of %d title(s).\n", n);
         if (want_bins)
             p += snprintf(done + p, sizeof(done) - p,
                           "Made %d data.bin file(s) of %d in private/wii/title/ (copy that private folder to the "
@@ -237,7 +228,8 @@ void saves_export_all(void)
     (void)copied;
     memset(&keys, 0, sizeof(keys));
     if (dsts)
-        for (int i = 0; i < n; i++) free(dsts[i]);
+        for (int i = 0; i < n; i++)
+            free(dsts[i]);
     free(dsts);
 
 out:

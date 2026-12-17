@@ -12,12 +12,12 @@
 
 /* 5 x 7 digits */
 static const unsigned char GLYPH[11][7] = {
-    { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E }, { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E },
-    { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F }, { 0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E },
-    { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 }, { 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E },
-    { 0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E }, { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 },
-    { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E }, { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C },
-    { 0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00 },            /* the colon */
+    {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E},
+    {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}, {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E},
+    {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
+    {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},
+    {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}, {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C},
+    {0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00}, /* the colon */
 };
 
 static void rgb_yuv(unsigned rgb, int *y, int *u, int *v)
@@ -39,7 +39,8 @@ static void block(int x, int y, int w, int h, unsigned rgb)
     unsigned word = (unsigned)yy << 24 | (unsigned)u << 16 | (unsigned)yy << 8 | (unsigned)v;
     for (int r = 0; r < h && y + r < fh; r++) {
         unsigned *row = (unsigned *)(fb + (y + r) * fw * 2) + x / 2;
-        for (int i = 0; i < w / 2; i++) row[i] = word;
+        for (int i = 0; i < w / 2; i++)
+            row[i] = word;
     }
 }
 
@@ -54,14 +55,14 @@ static void glyph(int x, int y, int g, int scale, unsigned fg, unsigned bg)
 
 static int days_in(int year, int mon)
 {
-    static const int d[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    static const int d[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     if (mon == 1 && (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0))) return 29;
     return d[mon];
 }
 
-static const char *const WDAY[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
-static const char *const MONTH[12] = { "January", "February", "March", "April", "May", "June", "July",
-                                       "August", "September", "October", "November", "December" };
+static const char *const WDAY[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+static const char *const MONTH[12] = {"January", "February", "March",     "April",   "May",      "June",
+                                      "July",    "August",   "September", "October", "November", "December"};
 
 #define CAL_ROW 10
 
@@ -79,7 +80,7 @@ static void draw_calendar(int year, int mon, const struct tm *now)
     }
     ui_reset();
 
-    struct tm first = { .tm_year = year - 1900, .tm_mon = mon, .tm_mday = 1, .tm_hour = 12 };
+    struct tm first = {.tm_year = year - 1900, .tm_mon = mon, .tm_mday = 1, .tm_hour = 12};
     mktime(&first);
     int start = first.tm_wday, n = days_in(year, mon), day = 1;
     for (int wk = 0; wk < 6; wk++) {
@@ -111,7 +112,7 @@ static void draw_time(const struct tm *t, bool full)
     bool h24 = ui_clock_24h();
     int h12 = h24 ? t->tm_hour : t->tm_hour % 12 ? t->tm_hour % 12 : 12;
     const int S = 8, G = 8, SS = 4;
-    int big = 5 * 5 * S + 4 * G;                    /* five 40-pixel glyphs (the colon too) and four gaps */
+    int big = 5 * 5 * S + 4 * G; /* five 40-pixel glyphs (the colon too) and four gaps */
     int x0 = ((fw - (big + 2 * S + 3 * 5 * SS + 2 * 4)) / 2) & ~1, y = 64;
     static int shown_min = -1;
     int min_key = t->tm_hour * 60 + t->tm_min;
@@ -119,19 +120,21 @@ static void draw_time(const struct tm *t, bool full)
     if (full || min_key != shown_min) {
         shown_min = min_key;
         int x = x0;
-        block(x, y, 5 * S, 7 * S, bg);              /* the leading digit is blank before 10 */
+        block(x, y, 5 * S, 7 * S, bg); /* the leading digit is blank before 10 */
         if (h12 >= 10 || h24) glyph(x, y, h12 / 10, S, fg, bg);
         x += 5 * S + G;
         glyph(x, y, h12 % 10, S, fg, bg);
         x += 5 * S + G;
-        glyph(x, y, 10, S, fg, bg);                 /* the colon */
+        glyph(x, y, 10, S, fg, bg); /* the colon */
         x += 5 * S + G;
         glyph(x, y, t->tm_min / 10, S, fg, bg);
         x += 5 * S + G;
         glyph(x, y, t->tm_min % 10, S, fg, bg);
         ui_color(C_WHITE, true);
         ui_field((y + 7 * S - ui_cell_y(0)) / 16, (x0 + big + 2 * S - ui_cell_x(0)) / 8, 3, "%s",
-                 h24 ? "" : t->tm_hour < 12 ? "AM" : "PM");
+                 h24               ? ""
+                 : t->tm_hour < 12 ? "AM"
+                                   : "PM");
         ui_reset();
     }
     /* the seconds, small, beside it: ":SS" */
@@ -166,7 +169,8 @@ void clock_run(void)
                 view_mon = now.tm_mon;
             }
             char date[48];
-            snprintf(date, sizeof(date), "%s.  %d/%d/%d", WDAY[now.tm_wday], now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+            snprintf(date, sizeof(date), "%s.  %d/%d/%d", WDAY[now.tm_wday], now.tm_year + 1900, now.tm_mon + 1,
+                     now.tm_mday);
             ui_color(C_WHITE, true);
             ui_field(8, (ui_cols() - (int)strlen(date)) / 2, (int)strlen(date), "%s", date);
             ui_reset();
@@ -183,11 +187,17 @@ void clock_run(void)
         u32 p = input_pressed() | ptr_ui_buttons();
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         if (p & (WPAD_BUTTON_LEFT | WPAD_BUTTON_MINUS)) {
-            if (--view_mon < 0) { view_mon = 11; view_year--; }
+            if (--view_mon < 0) {
+                view_mon = 11;
+                view_year--;
+            }
             draw_calendar(view_year, view_mon, ok ? &now : NULL);
         }
         if (p & (WPAD_BUTTON_RIGHT | WPAD_BUTTON_PLUS)) {
-            if (++view_mon > 11) { view_mon = 0; view_year++; }
+            if (++view_mon > 11) {
+                view_mon = 0;
+                view_year++;
+            }
             draw_calendar(view_year, view_mon, ok ? &now : NULL);
         }
         if (p & WPAD_BUTTON_A) {

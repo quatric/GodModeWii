@@ -16,12 +16,15 @@ static int nfiles;
 
 static int walk(const char *path, const struct stat *st, int type, struct FTW *f)
 {
-    (void)st; (void)f;
+    (void)st;
+    (void)f;
     if (type != FTW_F) return 0;
     const char *rel = path + strlen(root);
-    while (*rel == '/') rel++;
+    while (*rel == '/')
+        rel++;
     char *n = strdup(rel);
-    for (char *c = n; *c; c++) *c = *c == '\\' ? '/' : tolower((unsigned char)*c);
+    for (char *c = n; *c; c++)
+        *c = *c == '\\' ? '/' : tolower((unsigned char)*c);
     names = realloc(names, sizeof(char *) * (nfiles + 1));
     files = realloc(files, sizeof(char *) * (nfiles + 1));
     names[nfiles] = n;
@@ -37,7 +40,10 @@ static uint8_t *slurp(const char *path, uint32_t *len)
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
     uint8_t *b = malloc(n ? n : 1);
-    if (fread(b, 1, n, f) != (size_t)n) { free(b); b = NULL; }
+    if (fread(b, 1, n, f) != (size_t)n) {
+        free(b);
+        b = NULL;
+    }
     fclose(f);
     *len = (uint32_t)n;
     return b;
@@ -61,11 +67,17 @@ int main(int argc, char **argv)
     nftw(root, walk, 16, FTW_PHYS);
     uint32_t blen, olen;
     uint8_t *base = slurp(argv[2], &blen);
-    if (!base) { perror(argv[2]); return 1; }
+    if (!base) {
+        perror(argv[2]);
+        return 1;
+    }
     mym_result res;
     char err[256];
     uint8_t *out = mym_build(base, blen, fetch, NULL, NULL, NULL, &olen, &res, err, sizeof(err));
-    if (!out) { fprintf(stderr, "error: %s\n", err); return 1; }
+    if (!out) {
+        fprintf(stderr, "error: %s\n", err);
+        return 1;
+    }
     fputs(res.report, stderr);
     FILE *f = fopen(argv[3], "wb");
     fwrite(out, 1, olen, f);

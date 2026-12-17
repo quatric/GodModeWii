@@ -1,5 +1,5 @@
 /*
-	TinyLoad - a simple region free (original) game launcher in 4k
+    TinyLoad - a simple region free (original) game launcher in 4k
 
 # This code is licensed to you under the terms of the GNU GPL, version 2;
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
@@ -33,9 +33,8 @@ typedef volatile signed long long vs64;
 typedef unsigned int size_t;
 typedef signed int ssize_t;
 
-#define NULL ((void *)0)
+#define NULL       ((void *)0)
 
 #define ALIGNED(n) __attribute__((aligned(n)))
 
 #endif
-

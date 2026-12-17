@@ -21,7 +21,7 @@ static void mlog(const char *m)
         fclose(f);
     }
 }
-#define TML_WARN(m) mlog(m)
+#define TML_WARN(m)  mlog(m)
 #define TML_ERROR(m) mlog(m)
 #endif
 #define TSF_IMPLEMENTATION

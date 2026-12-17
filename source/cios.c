@@ -41,23 +41,38 @@
 #include <bzlib.h>
 #include <ogc/conf.h>
 
-#define NUS_CAP   (12u * 1024 * 1024)
-static u32 g_cap = NUS_CAP;             /* the most one NUS download may be (raised for the WiiLink channels) */
+#define NUS_CAP (12u * 1024 * 1024)
+static u32 g_cap = NUS_CAP; /* the most one NUS download may be (raised for the WiiLink channels) */
 #define MAXC      72
 #define CERTS_LEN 0xA00u
-#define REC       0x24u                 /* one TMD content record */
-#define RECS      0x1E4u                /* the first one */
+#define REC       0x24u  /* one TMD content record */
+#define RECS      0x1E4u /* the first one */
 
-extern bool wad_make_certs(const u8 *sys, u32 len, u8 out[CERTS_LEN]);                 /* waddump.c */
-extern bool hbc_fakesign(u8 *sig_start, const u8 *body, u32 len, u8 *field);           /* hbcreborn.c */
-extern int hbc_pick_drive(void);                                                      /* hbcreborn.c */
+extern bool wad_make_certs(const u8 *sys, u32 len, u8 out[CERTS_LEN]);       /* waddump.c */
+extern bool hbc_fakesign(u8 *sig_start, const u8 *body, u32 len, u8 *field); /* hbcreborn.c */
+extern int hbc_pick_drive(void);                                             /* hbcreborn.c */
 
-static const char *const NUS_HOSTS[] = { "nus.cdn.shop.wii.com", "ccs.cdn.wup.shop.nintendo.net" };
+static const char *const NUS_HOSTS[] = {"nus.cdn.shop.wii.com", "ccs.cdn.wup.shop.nintendo.net"};
 
-static void put16(u8 *p, u32 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
-static void put32(u8 *p, u32 v) { put16(p, v >> 16); put16(p + 2, v); }
-static void put64(u8 *p, u64 v) { put32(p, (u32)(v >> 32)); put32(p + 4, (u32)v); }
-static u32 up64(u32 v) { return (v + 63) & ~63u; }
+static void put16(u8 *p, u32 v)
+{
+    p[0] = (u8)(v >> 8);
+    p[1] = (u8)v;
+}
+static void put32(u8 *p, u32 v)
+{
+    put16(p, v >> 16);
+    put16(p + 2, v);
+}
+static void put64(u8 *p, u64 v)
+{
+    put32(p, (u32)(v >> 32));
+    put32(p + 4, (u32)v);
+}
+static u32 up64(u32 v)
+{
+    return (v + 63) & ~63u;
+}
 
 /* ------------------------------------------------------------------ screen */
 
@@ -97,7 +112,7 @@ static int gh_pg(void *ctx, long long done, long long total)
 
 static void fail(const char *msg)
 {
-    app_redraw();                       /* the box sits over the drive list, not a progress splash */
+    app_redraw(); /* the box sits over the drive list, not a progress splash */
     ui_alert_window(true);
     ui_message(g_title, C_RED, msg);
     ui_alert_window(false);
@@ -124,9 +139,9 @@ static u8 *http_get(const char *host, const char *path, u32 *outlen)
     if (net_connect(s, (struct sockaddr *)&a, sizeof(a)) < 0) goto out;
 
     char req[256];
-    int rl = snprintf(req, sizeof(req),
-                      "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\nConnection: close\r\n\r\n",
-                      path, host);
+    int rl =
+        snprintf(req, sizeof(req),
+                 "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\nConnection: close\r\n\r\n", path, host);
     for (int sent = 0; sent < rl;) {
         s32 r = net_send(s, req + sent, rl - sent, 0);
         if (r <= 0) goto out;
@@ -138,7 +153,7 @@ static u8 *http_get(const char *host, const char *path, u32 *outlen)
     long want = -1;
     bool body = false;
     for (;;) {
-        struct pollsd sd = { s, POLLIN, 0 };
+        struct pollsd sd = {s, POLLIN, 0};
         if (net_poll(&sd, 1, 15000) <= 0) break;
         if (!body) {
             s32 r = net_recv(s, head + hl, sizeof(head) - 1 - hl, 0);
@@ -275,18 +290,18 @@ static const char BACKUP_TIP[] =
 
 typedef struct {
     u8 pat[6];
-    u8 n;           /* pattern length */
-    u8 at;          /* offset the new bytes go to */
+    u8 n;  /* pattern length */
+    u8 at; /* offset the new bytes go to */
     u8 nv;
     u8 val[2];
 } patt_t;
 
 static const patt_t PATS[] = {
-    { { 0x20, 0x07, 0x23, 0xA2 },             4, 1, 1, { 0x00 } },          /* fakesign */
-    { { 0x20, 0x07, 0x4B, 0x0B },             4, 1, 1, { 0x00 } },          /* fakesign */
-    { { 0x28, 0x03, 0xD1, 0x23 },             4, 2, 2, { 0x00, 0x00 } },    /* ES_Identify */
-    { { 0x42, 0x8B, 0xD0, 0x01, 0x25, 0x66 }, 6, 2, 1, { 0xE0 } },          /* NAND permissions */
-    { { 0xD2, 0x01, 0x4E, 0x56 },             4, 0, 1, { 0xE0 } },          /* version check */
+    {{0x20, 0x07, 0x23, 0xA2}, 4, 1, 1, {0x00}},             /* fakesign */
+    {{0x20, 0x07, 0x4B, 0x0B}, 4, 1, 1, {0x00}},             /* fakesign */
+    {{0x28, 0x03, 0xD1, 0x23}, 4, 2, 2, {0x00, 0x00}},       /* ES_Identify */
+    {{0x42, 0x8B, 0xD0, 0x01, 0x25, 0x66}, 6, 2, 1, {0xE0}}, /* NAND permissions */
+    {{0xD2, 0x01, 0x4E, 0x56}, 4, 0, 1, {0xE0}},             /* version check */
 };
 
 /* Patches (or only counts, when !apply) every spot of `d` the four patches change; the count. */
@@ -312,7 +327,8 @@ static bool is_es(const u8 *d, u32 n)
     for (u32 i = 0; i + 64 < n; i++) {
         if (memcmp(d + i, "$IOSVersion:", 12)) continue;
         u32 j = i + 12;
-        while (j < n && d[j] == ' ') j++;
+        while (j < n && d[j] == ' ')
+            j++;
         if (j + 3 <= n && !memcmp(d + j, "ES:", 3)) return true;
     }
     return false;
@@ -326,18 +342,18 @@ static int es_state(u32 slot)
     if (!tmd) return -1;
     int n = be16(tmd + 0x1DE), res = -1;
     u32 mn = 0;
-    u8 *map = load_content_map(&mn);        /* a stock IOS's ES is a shared content (type 0x8001), in /shared1 */
+    u8 *map = load_content_map(&mn); /* a stock IOS's ES is a shared content (type 0x8001), in /shared1 */
     for (int i = n - 1; i >= 0 && res < 0; i--) {
         const u8 *rec = tmd + RECS + REC * i;
         char path[80];
         if (be16(rec + 6) & 0x8000) {
             u32 k = 0;
-            while (k < mn && memcmp(map + k * 28 + 8, rec + 0x10, 20)) k++;
+            while (k < mn && memcmp(map + k * 28 + 8, rec + 0x10, 20))
+                k++;
             if (k == mn) continue;
             snprintf(path, sizeof(path), "/shared1/%.8s.app", (const char *)(map + k * 28));
         } else {
-            snprintf(path, sizeof(path), "/title/00000001/%08x/content/%08x.app", (unsigned)slot,
-                     (unsigned)be32(rec));
+            snprintf(path, sizeof(path), "/title/00000001/%08x/content/%08x.app", (unsigned)slot, (unsigned)be32(rec));
         }
         u32 len;
         u8 *d = isfs_read(path, &len);
@@ -386,7 +402,7 @@ typedef struct {
     xpatch_t *p;
     int np;
     bool is_mod;
-    const u8 *mod;          /* the module's .app (owned by the cache) */
+    const u8 *mod; /* the module's .app (owned by the cache) */
     u32 modsize;
     u16 tmdid;
 } xent_t;
@@ -426,7 +442,8 @@ static void xmaps_free(xmaps_t *m)
         free(m->g[i].b);
     }
     free(m->g);
-    for (int i = 0; i < m->nm; i++) free(m->mods[i].d - 4);
+    for (int i = 0; i < m->nm; i++)
+        free(m->mods[i].d - 4);
     memset(m, 0, sizeof(*m));
 }
 
@@ -515,9 +532,13 @@ static bool xmodule(xmaps_t *m, archive_t *za, const char *group, const char *na
     return true;
 }
 
-#define XFAIL(...) do { snprintf(err, en, __VA_ARGS__); goto bad; } while (0)
-#define XATTR(var, node, key)                                                         \
-    const char *var = mxmlElementGetAttr(node, key);                                  \
+#define XFAIL(...)                                                                                                     \
+    do {                                                                                                               \
+        snprintf(err, en, __VA_ARGS__);                                                                                \
+        goto bad;                                                                                                      \
+    } while (0)
+#define XATTR(var, node, key)                                                                                          \
+    const char *var = mxmlElementGetAttr(node, key);                                                                   \
     if (!var) XFAIL("ciosmaps.xml: a <%s> has no %s attribute.", mxmlGetElement(node), key)
 
 static bool parse_maps(const char *xml, archive_t *za, xmaps_t *m, char *err, size_t en)
@@ -581,7 +602,7 @@ static bool parse_maps(const char *xml, archive_t *za, xmaps_t *m, char *err, si
 
                 for (mxml_node_t *pn = mxmlFindElement(cn, cn, "patch", NULL, NULL, MXML_DESCEND_FIRST); pn;
                      pn = mxmlFindElement(pn, cn, "patch", NULL, NULL, MXML_NO_DESCEND)) {
-                    if (x->np >= npd) break;                        /* the installer reads patchscount of them */
+                    if (x->np >= npd) break; /* the installer reads patchscount of them */
                     xpatch_t *q = &x->p[x->np++];
                     XATTR(p1, pn, "offset");
                     XATTR(p2, pn, "size");
@@ -634,18 +655,22 @@ typedef struct {
     const xbase_t *x;
 } cx_t;
 
-#define FAIL(...) do { snprintf(err, en, __VA_ARGS__); goto bad; } while (0)
+#define FAIL(...)                                                                                                      \
+    do {                                                                                                               \
+        snprintf(err, en, __VA_ARGS__);                                                                                \
+        goto bad;                                                                                                      \
+    } while (0)
 
 /* IOS `ios` (version `ver`, or the latest when 0) of Nintendo's update server, made into a WAD for slot `dst`:
  * with `cx` as a d2x cIOS (patched and given the modules), without as a patched IOS (the ES module patched).
  * `installed` is the version now in the slot (-1 none); an older one than it is refused unless it is a stub
  * (then err starts with "skip"). The WAD is malloc'd; NULL with err filled. */
-static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, bool stub, u32 *wad_len,
-                     char *err, size_t en)
+static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, bool stub, u32 *wad_len, char *err,
+                     size_t en)
 {
     u8 *t0 = NULL, *c0 = NULL, *tmd = NULL, *tik = NULL, *certsys = NULL, *wad = NULL;
-    u8 *cd[MAXC] = { 0 };
-    u32 cn[MAXC] = { 0 }, cc[MAXC] = { 0 };
+    u8 *cd[MAXC] = {0};
+    u32 cn[MAXC] = {0}, cc[MAXC] = {0};
     int nc = 0;
     char path[160];
     u32 l0 = 0, l1 = 0;
@@ -658,8 +683,10 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
     snprintf(path, sizeof(path), ver > 0 ? "/ccs/download/%08x%08x/tmd.%d" : "/ccs/download/%08x%08x/tmd",
              (unsigned)major, (unsigned)ios, ver);
     g_l1 = "Getting the IOS's TMD";
-    if (!(t0 = nus_get(path, &l0))) FAIL(input_cancel_held() ? "Stopped. Nothing was installed." :
-                                         "Couldn't get IOS%u's TMD from Nintendo's update server.", (unsigned)ios);
+    if (!(t0 = nus_get(path, &l0)))
+        FAIL(input_cancel_held() ? "Stopped. Nothing was installed."
+                                 : "Couldn't get IOS%u's TMD from Nintendo's update server.",
+             (unsigned)ios);
     if (l0 < RECS || be32(t0) != 0x10001) FAIL("IOS%u's TMD is not what was expected.", (unsigned)ios);
     int n = be16(t0 + 0x1DE);
     u32 tl0 = RECS + REC * (u32)n;
@@ -673,7 +700,7 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
     if ((t0[0x183] != 0) != g_is_vwii)
         FAIL("IOS%u from the server is for the %s, not this console, so nothing was installed.", (unsigned)ios,
              g_is_vwii ? "Wii" : "vWii");
-    int target = cx ? cx->g->rev : got_ver;                 /* what the slot will hold */
+    int target = cx ? cx->g->rev : got_ver; /* what the slot will hold */
     if (installed > target && !stub)
         FAIL("skip: IOS%u v%d is installed, newer than v%d", (unsigned)ios, installed, target);
 
@@ -724,8 +751,8 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
         u8 *c = nus_get(path, &cl);
         if (!c || cl < enc) {
             free(c);
-            FAIL(input_cancel_held() ? "Stopped. Nothing was installed." :
-                                       "Couldn't download part %d of IOS%u.", i + 1, (unsigned)ios);
+            FAIL(input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download part %d of IOS%u.", i + 1,
+                 (unsigned)ios);
         }
 
         u8 *d = malloc(enc + 32);
@@ -758,8 +785,9 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
                 for (int j = 0; j < x->np; j++) {
                     const xpatch_t *q = &x->p[j];
                     if ((u64)q->off + q->n > size || memcmp(d + q->off, q->orig, q->n))
-                        FAIL("IOS%u isn't the version the cIOS recipe expects (a patch doesn't fit), so nothing was installed.",
-                             (unsigned)ios);
+                        FAIL(
+                            "IOS%u isn't the version the cIOS recipe expects (a patch doesn't fit), so nothing was installed.",
+                            (unsigned)ios);
                     memcpy(d + q->off, q->neu, q->n);
                 }
                 sha1_init(&s);
@@ -800,8 +828,10 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
             }
             memcpy(d, x->mod, ml);
             u32 t = (u32)(u16)x->tmdid;
-            if (t < (u32)num) memcpy(tmd + RECS + REC * (u32)num, tmd + RECS + REC * t, REC);
-            else t = (u32)num;
+            if (t < (u32)num)
+                memcpy(tmd + RECS + REC * (u32)num, tmd + RECS + REC * t, REC);
+            else
+                t = (u32)num;
             u8 *rec = tmd + RECS + REC * t;
             put32(rec, ++freecid);
             put16(rec + 4, (u32)num);
@@ -820,7 +850,7 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
     }
 
     /* the title: the slot's ID (the title key encrypted again for it), then fakesigned */
-    u8 newid[8] = { 0, 0, 0, 1, 0, 0, 0, (u8)dst };
+    u8 newid[8] = {0, 0, 0, 1, 0, 0, 0, (u8)dst};
     bool moved = dst != ios;
     if (moved) {
         memcpy(tik + 0x1DC, newid, 8);
@@ -842,7 +872,8 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
     u32 sl;
     if (!(certsys = isfs_read("/sys/cert.sys", &sl))) FAIL("Couldn't read the certificates (/sys/cert.sys).");
     u32 data = 0;
-    for (int i = 0; i < num; i++) data += up64((u32)((be64(tmd + RECS + REC * (u32)i + 8) + 15) & ~15ull));
+    for (int i = 0; i < num; i++)
+        data += up64((u32)((be64(tmd + RECS + REC * (u32)i + 8) + 15) & ~15ull));
     u32 total = 0x40 + up64(CERTS_LEN) + up64(0x2A4) + up64(tl) + data;
     wad = calloc(1, total + 64);
     if (!wad) FAIL("Out of memory for the WAD (%u KB).", (unsigned)(total / 1024));
@@ -867,7 +898,8 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
         const u8 *rec = tmd + RECS + REC * (u32)i;
         u32 cid = be32(rec), len = (u32)((be64(rec + 8) + 15) & ~15ull);
         int k = 0;
-        while (k < nc && cc[k] != cid) k++;
+        while (k < nc && cc[k] != cid)
+            k++;
         if (k == nc || cn[k] < len) FAIL("Content %08x went missing while building the WAD.", (unsigned)cid);
         memset(iv, 0, 16);
         put16(iv, be16(rec + 4));
@@ -879,14 +911,16 @@ static u8 *build_wad(u32 ios, int ver, u32 dst, const cx_t *cx, int installed, b
     memset(&dec, 0, sizeof(dec));
     memset(key, 0, 16);
     memset(ck, 0, 16);
-    for (int i = 0; i < nc; i++) free(cd[i]);
+    for (int i = 0; i < nc; i++)
+        free(cd[i]);
     free(tmd);
     free(tik);
     free(certsys);
     *wad_len = at;
     return wad;
 bad:
-    for (int i = 0; i < nc; i++) free(cd[i]);
+    for (int i = 0; i < nc; i++)
+        free(cd[i]);
     free(t0);
     free(c0);
     free(tmd);
@@ -928,10 +962,12 @@ static const char *json_val(const char *p, const char *key, char *out, size_t n)
     if (!s) return NULL;
     s = strchr(s + strlen(k), ':');
     if (!s) return NULL;
-    while (*++s == ' ') {}
+    while (*++s == ' ') {
+    }
     if (*s != '"') return NULL;
     size_t i = 0;
-    for (s++; *s && *s != '"' && i + 1 < n; s++) out[i++] = *s;
+    for (s++; *s && *s != '"' && i + 1 < n; s++)
+        out[i++] = *s;
     out[i] = '\0';
     return *s == '"' ? s + 1 : NULL;
 }
@@ -963,8 +999,7 @@ static u8 *get_release_zip(const char *repo, bool vwii, size_t *len, char *tag, 
         if (!sl) continue;
         snprintf(name, sizeof(name), "%s", sl + 1);
         size_t nl = strlen(name);
-        if (nl < 5 || strcasecmp(name + nl - 4, ".zip") || !has_ci(name, "d2x") ||
-            has_ci(name, "vwii") != vwii)
+        if (nl < 5 || strcasecmp(name + nl - 4, ".zip") || !has_ci(name, "d2x") || has_ci(name, "vwii") != vwii)
             continue;
         /* the "digest" the API lists for this asset sits between its "name" and its download URL */
         const char *q = strstr(json, name);
@@ -1000,7 +1035,7 @@ static u8 *get_release_zip(const char *repo, bool vwii, size_t *len, char *tag, 
 
 static const struct {
     int base, slot;
-} CIOS_SET[] = { { 56, 249 }, { 57, 250 }, { 58, 251 }, { 38, 248 } };
+} CIOS_SET[] = {{56, 249}, {57, 250}, {58, 251}, {38, 248}};
 #define NCIOS ((int)(sizeof(CIOS_SET) / sizeof(CIOS_SET[0])))
 
 void cios_install(void)
@@ -1022,7 +1057,7 @@ void cios_install(void)
     u8 sum[32];
     bool have_sum = false;
     size_t zl = 0;
-    static const char *const REPOS[] = { "wiidev/d2x-cios" };
+    static const char *const REPOS[] = {"wiidev/d2x-cios"};
     u8 *zip = NULL;
     for (int r = 0; r < 1 && !zip; r++) {
         zip = get_release_zip(REPOS[r], g_is_vwii, &zl, tag, sizeof(tag), &have_sum, sum);
@@ -1127,8 +1162,10 @@ void cios_install(void)
     char q[900];
     if (!todo && skipped) {
         /* a slot left alone isn't "or newer is installed" (#10) */
-        snprintf(q, sizeof(q), "Nothing was installed. The other slots already hold the d2x cIOS %s (revision %d) "
-                 "or newer, and these were left alone:\n\n%s", tag, grp->rev, list);
+        snprintf(q, sizeof(q),
+                 "Nothing was installed. The other slots already hold the d2x cIOS %s (revision %d) "
+                 "or newer, and these were left alone:\n\n%s",
+                 tag, grp->rev, list);
         app_redraw();
         ui_message(g_title, C_YELLOW, q);
         goto done;
@@ -1155,7 +1192,7 @@ void cios_install(void)
         if (!want[i]) continue;
         char what[64], msg[600], err[300] = "";
         snprintf(what, sizeof(what), "IOS%d", CIOS_SET[i].slot);
-        cx_t cx = { grp, xb[i] };
+        cx_t cx = {grp, xb[i]};
         u32 wl;
         int have = ios_ver(CIOS_SET[i].slot);
         u8 *wad = build_wad(CIOS_SET[i].base, xb[i]->ver, CIOS_SET[i].slot, &cx, have, false, &wl, err, sizeof(err));
@@ -1206,18 +1243,18 @@ done:
 static const struct {
     u8 ios;
     u16 ver;
-} WII_SET[] = { { 31, 3608 }, { 33, 3608 }, { 34, 3608 }, { 35, 3608 }, { 36, 3608 }, { 37, 5663 }, { 38, 4124 },
-                { 53, 5663 }, { 55, 5663 }, { 56, 5662 }, { 57, 5919 }, { 58, 6176 }, { 61, 5662 } };
+} WII_SET[] = {{31, 3608}, {33, 3608}, {34, 3608}, {35, 3608}, {36, 3608}, {37, 5663}, {38, 4124},
+               {53, 5663}, {55, 5663}, {56, 5662}, {57, 5919}, {58, 6176}, {61, 5662}};
 static const struct {
     u8 ios;
     u16 ver;
-} VWII_SET[] = { { 38, 4380 }, { 56, 5918 }, { 57, 6175 }, { 58, 6432 } };
+} VWII_SET[] = {{38, 4380}, {56, 5918}, {57, 6175}, {58, 6432}};
 #define NWII ((int)(sizeof(WII_SET) / sizeof(WII_SET[0])))
 
 typedef struct {
     int ios, ver, have;
     bool stub;
-    const char *why;        /* NULL = nothing to do */
+    const char *why; /* NULL = nothing to do */
 } scan_t;
 
 void ios_patched_install(void)
@@ -1248,7 +1285,7 @@ void ios_patched_install(void)
         s->have = ios_ver((u32)s->ios);
         s->stub = s->have >= 0 && ios_is_stub((u8)s->ios);
         s->why = NULL;
-        if (s->ios == run || s->ios == smi) {           /* the IOS this runs on and the Wii Menu's are left alone */
+        if (s->ios == run || s->ios == smi) { /* the IOS this runs on and the Wii Menu's are left alone */
             char one[64];
             snprintf(one, sizeof(one), "IOS%d skipped: %s\n", s->ios,
                      s->ios == run ? "GodModeWii runs on it" : "the Wii Menu boots with it");
@@ -1256,9 +1293,12 @@ void ios_patched_install(void)
             continue;
         }
         int es = s->have >= 0 && !s->stub ? es_state((u32)s->ios) : 0;
-        if (s->have < 0) s->why = "not installed";
-        else if (s->stub) s->why = "a stub";
-        else if (es == 0) s->why = "not patched";
+        if (s->have < 0)
+            s->why = "not installed";
+        else if (s->stub)
+            s->why = "a stub";
+        else if (es == 0)
+            s->why = "not patched";
         /* es == -1: its ES module couldn't be read, so it's left alone rather than rewritten blind, and said so:
          * counting it as patched made "Every IOS ... already patched" show on a Wii that had none of them (#10) */
         if (!s->why && es < 0) {
@@ -1274,19 +1314,21 @@ void ios_patched_install(void)
         strncat(list, one, sizeof(list) - strlen(list) - 1);
     }
 
-    app_redraw();                       /* the scan's splash and its tip would show around the box */
+    app_redraw(); /* the scan's splash and its tip would show around the box */
     char q[1100];
     if (!todo && n_unread) {
         snprintf(q, sizeof(q),
                  "Nothing was installed, but %d IOS couldn't be checked, so whether they are patched is not "
-                 "known.\n\nNot checked:\n%s", n_unread, skip);
+                 "known.\n\nNot checked:\n%s",
+                 n_unread, skip);
         ui_message(g_title, C_YELLOW, q);
         return;
     }
     if (!todo) {
         snprintf(q, sizeof(q),
                  "Every IOS this checks is installed and already patched (fakesign, ES_Identify, NAND permissions, "
-                 "version check). Nothing to do.%s%s", skip[0] ? "\n\nNot checked:\n" : "", skip);
+                 "version check). Nothing to do.%s%s",
+                 skip[0] ? "\n\nNot checked:\n" : "", skip);
         ui_message(g_title, C_GREEN, q);
         return;
     }
@@ -1331,9 +1373,8 @@ void ios_patched_install(void)
              * permissions don't allow reading the ES module back, which says nothing about the install */
             int st = es_state((u32)s->ios);
             if (ios_ver((u32)s->ios) != s->ver || st == 0) {
-                snprintf(msg, sizeof(msg),
-                         "The install reported success, but the NAND doesn't show IOS%d v%d patched.", s->ios,
-                         s->ver);
+                snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show IOS%d v%d patched.",
+                         s->ios, s->ver);
                 r = -1;
             } else if (st < 0) {
                 snprintf(msg, sizeof(msg), "IOS%d  ", s->ios);
@@ -1352,8 +1393,8 @@ void ios_patched_install(void)
         snprintf(msg, sizeof(msg), "%s  ", what);
         strncat(done, msg, sizeof(done) - strlen(done) - 1);
     }
-    snprintf(q, sizeof(q), "Installed %d patched IOS: %s%s%s%s%s\n\nThe WADs stay in GodModeWii/patched-ios/.", ok, done,
-             unread[0] ? "\n\nInstalled, but couldn't be read back to check the patches: " : "", unread,
+    snprintf(q, sizeof(q), "Installed %d patched IOS: %s%s%s%s%s\n\nThe WADs stay in GodModeWii/patched-ios/.", ok,
+             done, unread[0] ? "\n\nInstalled, but couldn't be read back to check the patches: " : "", unread,
              skipped[0] ? "\n\nSkipped:\n" : "", skipped);
     app_redraw();
     ui_message("PATCHED IOS INSTALLED", C_GREEN, q);
@@ -1366,141 +1407,159 @@ void ios_patched_install(void)
  * contents, sometimes the patcher's own ticket or TMD. Made here, streamed to a WAD on the SD card or USB drive and
  * installed with the usual WAD installer. Not affiliated with WiiLink in any way. */
 
-#define WL_URL   "https://patcher.wiilink24.com"
-#define WL_CAP   (16u * 1024 * 1024)    /* the biggest content of the channels offered here is 14.5 MB */
+#define WL_URL "https://patcher.wiilink24.com"
+#define WL_CAP (16u * 1024 * 1024) /* the biggest content of the channels offered here is 14.5 MB */
 
 typedef struct {
-    const char *name;           /* shown, and the WAD's file name */
-    const char *folder;         /* the patcher server's folder; NULL for an unpatched channel */
+    const char *name;   /* shown, and the WAD's file name */
+    const char *folder; /* the patcher server's folder; NULL for an unpatched channel */
     u64 tid;
     u16 ver;
-    bool tmd, tik;             /* the patcher's own TMD / ticket replace Nintendo's */
+    bool tmd, tik; /* the patcher's own TMD / ticket replace Nintendo's */
     u8 np;
-    struct { const char *file; u8 idx; } p[9];
+    struct {
+        const char *file;
+        u8 idx;
+    } p[9];
 } wl_t;
 
-#define T(n, f, t, v, tm, tk, ...) { n, f, t##ull, v, tm, tk, 0, { __VA_ARGS__ } }
+#define T(n, f, t, v, tm, tk, ...)                                                                                     \
+    {                                                                                                                  \
+        n, f, t##ull, v, tm, tk, 0,                                                                                    \
+        {                                                                                                              \
+            __VA_ARGS__                                                                                                \
+        }                                                                                                              \
+    }
 static const wl_t WL_FORECAST[3] = {
-    T("Forecast Channel (USA)", "forecast", 0x0001000248414645, 7, 0, 0, { "Forecast_1", 1 }, { "Forecast_5", 5 }),
-    T("Forecast Channel (PAL)", "forecast", 0x0001000248414650, 7, 0, 0, { "Forecast_1", 1 }, { "Forecast_5", 5 }),
-    T("Forecast Channel (Japan)", "forecast", 0x000100024841464a, 7, 0, 0, { "Forecast_1", 1 }, { "Forecast_5", 5 }),
+    T("Forecast Channel (USA)", "forecast", 0x0001000248414645, 7, 0, 0, {"Forecast_1", 1}, {"Forecast_5", 5}),
+    T("Forecast Channel (PAL)", "forecast", 0x0001000248414650, 7, 0, 0, {"Forecast_1", 1}, {"Forecast_5", 5}),
+    T("Forecast Channel (Japan)", "forecast", 0x000100024841464a, 7, 0, 0, {"Forecast_1", 1}, {"Forecast_5", 5}),
 };
 static const wl_t WL_NEWS[3] = {
-    T("News Channel (USA)", "news", 0x0001000248414745, 7, 0, 0, { "News_1", 1 }),
-    T("News Channel (PAL)", "news", 0x0001000248414750, 7, 0, 0, { "News_1", 1 }),
-    T("News Channel (Japan)", "news", 0x000100024841474a, 7, 0, 0, { "News_1", 1 }),
+    T("News Channel (USA)", "news", 0x0001000248414745, 7, 0, 0, {"News_1", 1}),
+    T("News Channel (PAL)", "news", 0x0001000248414750, 7, 0, 0, {"News_1", 1}),
+    T("News Channel (Japan)", "news", 0x000100024841474a, 7, 0, 0, {"News_1", 1}),
 };
 static const wl_t WL_NC[3] = {
-    T("Nintendo Channel (USA)", "nc", 0x0001000148415445, 1792, 0, 1, { "NC_1_USA", 1 }),
-    T("Nintendo Channel (PAL)", "nc", 0x0001000148415450, 1792, 0, 1, { "NC_1_PAL", 1 }),
-    T("Nintendo Channel (Japan)", "nc", 0x000100014841544a, 1792, 0, 0, { "NC_1_Japan", 1 }),
+    T("Nintendo Channel (USA)", "nc", 0x0001000148415445, 1792, 0, 1, {"NC_1_USA", 1}),
+    T("Nintendo Channel (PAL)", "nc", 0x0001000148415450, 1792, 0, 1, {"NC_1_PAL", 1}),
+    T("Nintendo Channel (Japan)", "nc", 0x000100014841544a, 1792, 0, 0, {"NC_1_Japan", 1}),
 };
 static const wl_t WL_EVC[3] = {
-    T("Everybody Votes Channel (USA)", "evc", 0x0001000148414a45, 512, 0, 1, { "EVC_1_USA", 1 }),
-    T("Everybody Votes Channel (PAL)", "evc", 0x0001000148414a50, 512, 0, 1, { "EVC_1_PAL", 1 }),
-    T("Everybody Votes Channel (Japan)", "evc", 0x0001000148414a4a, 512, 0, 0, { "EVC_1_Japan", 1 }),
+    T("Everybody Votes Channel (USA)", "evc", 0x0001000148414a45, 512, 0, 1, {"EVC_1_USA", 1}),
+    T("Everybody Votes Channel (PAL)", "evc", 0x0001000148414a50, 512, 0, 1, {"EVC_1_PAL", 1}),
+    T("Everybody Votes Channel (Japan)", "evc", 0x0001000148414a4a, 512, 0, 0, {"EVC_1_Japan", 1}),
 };
 static const wl_t WL_CMOC[3] = {
-    T("Check Mii Out Channel (USA)", "cmoc", 0x0001000148415045, 512, 0, 1, { "CMOC_1_USA", 1 }, { "CMOC_4_USA", 4 }),
-    T("Mii Contest Channel (PAL)", "cmoc", 0x0001000148415050, 512, 0, 1, { "CMOC_1_PAL", 1 }, { "CMOC_4_PAL", 4 }),
-    T("Check Mii Out Channel (Japan)", "cmoc", 0x000100014841504a, 512, 0, 0, { "CMOC_1_Japan", 1 }, { "CMOC_4_Japan", 4 }),
+    T("Check Mii Out Channel (USA)", "cmoc", 0x0001000148415045, 512, 0, 1, {"CMOC_1_USA", 1}, {"CMOC_4_USA", 4}),
+    T("Mii Contest Channel (PAL)", "cmoc", 0x0001000148415050, 512, 0, 1, {"CMOC_1_PAL", 1}, {"CMOC_4_PAL", 4}),
+    T("Check Mii Out Channel (Japan)", "cmoc", 0x000100014841504a, 512, 0, 0, {"CMOC_1_Japan", 1}, {"CMOC_4_Japan", 4}),
 };
-#define WIINOMA(n, L) T("Wii Room (" n ")", "WiinoMa", 0x000100014843494a, 1025, 1, 0, \
-    { "WiinoMa_0_Universal", 0 }, { "WiinoMa_1_Universal", 1 }, { "WiinoMa_2_" L, 2 })
+#define WIINOMA(n, L)                                                                                                  \
+    T("Wii Room (" n ")", "WiinoMa", 0x000100014843494a, 1025, 1, 0, {"WiinoMa_0_Universal", 0},                       \
+      {"WiinoMa_1_Universal", 1}, {"WiinoMa_2_" L, 2})
 static const wl_t WL_ROOM[9] = {
-    T("Wii no Ma (Japanese)", "WiinoMa", 0x000100014843494a, 1025, 0, 0,
-      { "WiinoMa_1_Universal", 1 }, { "WiinoMa_2_Japan", 2 }),
-    WIINOMA("English", "English"), WIINOMA("Spanish", "Spanish"), WIINOMA("French", "French"),
-    WIINOMA("German", "German"), WIINOMA("Italian", "Italian"), WIINOMA("Dutch", "Dutch"),
-    T("Wii Room (Portuguese)", "WiinoMa", 0x000100014843494a, 1025, 1, 0,
-      { "WiinoMa_0_Universal", 0 }, { "WiinoMa_1_Portuguese", 1 }, { "WiinoMa_2_Portuguese", 2 },
-      { "WiinoMa_3_Portuguese", 3 }, { "WiinoMa_4_Portuguese", 4 }, { "WiinoMa_D_Portuguese", 13 }),
-    T("Wii Room (Russian)", "WiinoMa", 0x000100014843494a, 1025, 1, 0,
-      { "WiinoMa_0_Universal", 0 }, { "WiinoMa_1_Russian", 1 }, { "WiinoMa_2_Russian", 2 },
-      { "WiinoMa_3_Russian", 3 }, { "WiinoMa_4_Russian", 4 }, { "WiinoMa_9_Russian", 9 },
-      { "WiinoMa_C_Russian", 12 }, { "WiinoMa_D_Russian", 13 }, { "WiinoMa_E_Russian", 14 }),
+    T("Wii no Ma (Japanese)", "WiinoMa", 0x000100014843494a, 1025, 0, 0, {"WiinoMa_1_Universal", 1},
+      {"WiinoMa_2_Japan", 2}),
+    WIINOMA("English", "English"),
+    WIINOMA("Spanish", "Spanish"),
+    WIINOMA("French", "French"),
+    WIINOMA("German", "German"),
+    WIINOMA("Italian", "Italian"),
+    WIINOMA("Dutch", "Dutch"),
+    T("Wii Room (Portuguese)", "WiinoMa", 0x000100014843494a, 1025, 1, 0, {"WiinoMa_0_Universal", 0},
+      {"WiinoMa_1_Portuguese", 1}, {"WiinoMa_2_Portuguese", 2}, {"WiinoMa_3_Portuguese", 3},
+      {"WiinoMa_4_Portuguese", 4}, {"WiinoMa_D_Portuguese", 13}),
+    T("Wii Room (Russian)", "WiinoMa", 0x000100014843494a, 1025, 1, 0, {"WiinoMa_0_Universal", 0},
+      {"WiinoMa_1_Russian", 1}, {"WiinoMa_2_Russian", 2}, {"WiinoMa_3_Russian", 3}, {"WiinoMa_4_Russian", 4},
+      {"WiinoMa_9_Russian", 9}, {"WiinoMa_C_Russian", 12}, {"WiinoMa_D_Russian", 13}, {"WiinoMa_E_Russian", 14}),
 };
 static const wl_t WL_PRINTS[2] = {
-    T("Digicam Print Channel (Japanese)", "Digicam", 0x000100014843444a, 1024, 0, 0, { "Digicam_1_Japan", 1 }),
-    T("Photo Prints Channel (English)", "Digicam", 0x000100014843444a, 1024, 1, 0,
-      { "Digicam_0_English", 0 }, { "Digicam_1_English", 1 }, { "Digicam_2_English", 2 }),
+    T("Digicam Print Channel (Japanese)", "Digicam", 0x000100014843444a, 1024, 0, 0, {"Digicam_1_Japan", 1}),
+    T("Photo Prints Channel (English)", "Digicam", 0x000100014843444a, 1024, 1, 0, {"Digicam_0_English", 0},
+      {"Digicam_1_English", 1}, {"Digicam_2_English", 2}),
 };
 static const wl_t WL_DEMAE[2] = {
-    T("Demae Channel (Japanese)", "Demae", 0x000100014843484a, 512, 0, 0, { "Demae_1_Japan", 1 }),
-    T("Food Channel Standard (English)", "Demae", 0x000100014843484a, 512, 1, 0,
-      { "Demae_0_English", 0 }, { "Demae_1_English", 1 }, { "Demae_2_English", 2 }),
+    T("Demae Channel (Japanese)", "Demae", 0x000100014843484a, 512, 0, 0, {"Demae_1_Japan", 1}),
+    T("Food Channel Standard (English)", "Demae", 0x000100014843484a, 512, 1, 0, {"Demae_0_English", 0},
+      {"Demae_1_English", 1}, {"Demae_2_English", 2}),
 };
 static const wl_t WL_KIRBY[1] = {
-    T("Kirby TV Channel", "ktv", 0x0001000148434d50, 257, 1, 1, { "ktv_2", 2 }),
+    T("Kirby TV Channel", "ktv", 0x0001000148434d50, 257, 1, 1, {"ktv_2", 2}),
 };
 static const wl_t WL_DOMINOS[1] = {
-    T("Food Channel Dominos (English)", "Dominos", 0x000100014843484a, 512, 1, 0,
-      { "Dominos_0", 0 }, { "Dominos_1", 1 }, { "Dominos_2", 2 }),
+    T("Food Channel Dominos (English)", "Dominos", 0x000100014843484a, 512, 1, 0, {"Dominos_0", 0}, {"Dominos_1", 1},
+      {"Dominos_2", 2}),
 };
 /* Extras: the Photo Channel 1.1 as Nintendo's server has it (version 0: whichever is newest there), and the Wii Speak
  * Channel with the patcher's Wiimmfi patch */
 static const wl_t WL_PHOTO[1] = {
-    T("Photo Channel 1.1", NULL, 0x0001000248415941, 0, 0, 0, { 0 }),
+    T("Photo Channel 1.1", NULL, 0x0001000248415941, 0, 0, 0, {0}),
 };
 static const wl_t WL_SPEAK[3] = {
-    T("Wii Speak Channel (USA)", "ws", 0x0001000148434645, 512, 0, 0, { "WiiSpeak_1_USA", 1 }),
-    T("Wii Speak Channel (PAL)", "ws", 0x0001000148434650, 512, 0, 0, { "WiiSpeak_1_PAL", 1 }),
-    T("Wii Speak Channel (Japan)", "ws", 0x000100014843464a, 512, 0, 0, { "WiiSpeak_1_Japan", 1 }),
+    T("Wii Speak Channel (USA)", "ws", 0x0001000148434645, 512, 0, 0, {"WiiSpeak_1_USA", 1}),
+    T("Wii Speak Channel (PAL)", "ws", 0x0001000148434650, 512, 0, 0, {"WiiSpeak_1_PAL", 1}),
+    T("Wii Speak Channel (Japan)", "ws", 0x000100014843464a, 512, 0, 0, {"WiiSpeak_1_Japan", 1}),
 };
 static const wl_t WL_EATER[1] = {
-    T("Food Channel Just Eat (English)", "eater", 0x000100014843484a, 512, 1, 0,
-      { "JustEat_0_English", 0 }, { "JustEat_1_English", 1 }, { "JustEat_2_English", 2 }),
+    T("Food Channel Just Eat (English)", "eater", 0x000100014843484a, 512, 1, 0, {"JustEat_0_English", 0},
+      {"JustEat_1_English", 1}, {"JustEat_2_English", 2}),
 };
 /* what some of them need besides: Region Select (Everybody Votes), the EULA (inside the vWii), the Internet Channel
  * (Domino's); each the console's own region */
 static const wl_t WL_REGSEL[3] = {
-    T("Region Select (USA)", "regsel", 0x0001000848414c45, 2, 0, 0, { "RegSel_1", 1 }),
-    T("Region Select (PAL)", "regsel", 0x0001000848414c50, 2, 0, 0, { "RegSel_1", 1 }),
-    T("Region Select (Japan)", "regsel", 0x0001000848414c4a, 2, 0, 0, { "RegSel_1", 1 }),
+    T("Region Select (USA)", "regsel", 0x0001000848414c45, 2, 0, 0, {"RegSel_1", 1}),
+    T("Region Select (PAL)", "regsel", 0x0001000848414c50, 2, 0, 0, {"RegSel_1", 1}),
+    T("Region Select (Japan)", "regsel", 0x0001000848414c4a, 2, 0, 0, {"RegSel_1", 1}),
 };
 static const wl_t WL_EULA[3] = {
-    T("EULA (USA)", NULL, 0x0001000848414b45, 3, 0, 0, { 0 }),
-    T("EULA (PAL)", NULL, 0x0001000848414b50, 3, 0, 0, { 0 }),
-    T("EULA (Japan)", NULL, 0x0001000848414b4a, 3, 0, 0, { 0 }),
+    T("EULA (USA)", NULL, 0x0001000848414b45, 3, 0, 0, {0}),
+    T("EULA (PAL)", NULL, 0x0001000848414b50, 3, 0, 0, {0}),
+    T("EULA (Japan)", NULL, 0x0001000848414b4a, 3, 0, 0, {0}),
 };
 static const wl_t WL_INET[3] = {
-    T("Internet Channel (USA)", NULL, 0x0001000148414445, 1024, 0, 0, { 0 }),
-    T("Internet Channel (PAL)", NULL, 0x0001000148414450, 1024, 0, 0, { 0 }),
-    T("Internet Channel (Japan)", NULL, 0x000100014841444a, 1024, 0, 0, { 0 }),
+    T("Internet Channel (USA)", NULL, 0x0001000148414445, 1024, 0, 0, {0}),
+    T("Internet Channel (PAL)", NULL, 0x0001000148414450, 1024, 0, 0, {0}),
+    T("Internet Channel (Japan)", NULL, 0x000100014841444a, 1024, 0, 0, {0}),
 };
 #undef T
 #undef WIINOMA
 
 typedef struct {
     const char *name;
-    const wl_t *v;              /* the variants (region or language) */
+    const wl_t *v; /* the variants (region or language) */
     int nv;
-    bool by_region;             /* the variants are USA / PAL / Japan: the console's is offered first */
-    bool regional;              /* one of the "regional" channels: the WiiLink Address Settings WAD goes with it */
-    int extra;                  /* 1 Region Select, 2 Internet Channel */
+    bool by_region; /* the variants are USA / PAL / Japan: the console's is offered first */
+    bool regional;  /* one of the "regional" channels: the WiiLink Address Settings WAD goes with it */
+    int extra;      /* 1 Region Select, 2 Internet Channel */
     const char *vname[9];
 } wl_group_t;
 
 #define NV(a) ((int)(sizeof(a) / sizeof((a)[0])))
 static const wl_group_t WL_GROUPS[] = {
-    { "Forecast Channel", WL_FORECAST, 3, true, false, 0, { "USA", "PAL (Europe)", "Japan" } },
-    { "News Channel", WL_NEWS, 3, true, false, 0, { "USA", "PAL (Europe)", "Japan" } },
-    { "Nintendo Channel", WL_NC, 3, true, false, 0, { "USA", "PAL (Europe)", "Japan" } },
-    { "Everybody Votes Channel", WL_EVC, 3, true, false, 1, { "USA", "PAL (Europe)", "Japan" } },
-    { "Check Mii Out / Mii Contest Channel", WL_CMOC, 3, true, false, 0, { "USA", "PAL (Europe)", "Japan" } },
-    { "Wii Room (Wii no Ma)", WL_ROOM, 9, false, true, 0,
-      { "Japanese", "English", "Spanish", "French", "German", "Italian", "Dutch", "Portuguese", "Russian" } },
-    { "Photo Prints (Digicam) Channel", WL_PRINTS, 2, false, true, 0, { "Japanese", "English" } },
-    { "Food Channel: Demae (standard)", WL_DEMAE, 2, false, true, 0, { "Japanese", "English" } },
-    { "Kirby TV Channel", WL_KIRBY, 1, false, true, 0, { "Kirby TV Channel" } },
-    { "Food Channel: Domino's (US, Canada)", WL_DOMINOS, 1, false, true, 2, { "English" } },
-    { "Food Channel: Just Eat (some of Europe)", WL_EATER, 1, false, true, 0, { "English" } },
-    { "Wii Speak Channel (Wiimmfi)", WL_SPEAK, 3, true, false, 0, { "USA", "PAL (Europe)", "Japan" } },
-    { "Photo Channel 1.1 (from Nintendo, unpatched)", WL_PHOTO, 1, false, false, 0, { "Photo Channel 1.1" } },
+    {"Forecast Channel", WL_FORECAST, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
+    {"News Channel", WL_NEWS, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
+    {"Nintendo Channel", WL_NC, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
+    {"Everybody Votes Channel", WL_EVC, 3, true, false, 1, {"USA", "PAL (Europe)", "Japan"}},
+    {"Check Mii Out / Mii Contest Channel", WL_CMOC, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
+    {"Wii Room (Wii no Ma)",
+     WL_ROOM,
+     9,
+     false,
+     true,
+     0,
+     {"Japanese", "English", "Spanish", "French", "German", "Italian", "Dutch", "Portuguese", "Russian"}},
+    {"Photo Prints (Digicam) Channel", WL_PRINTS, 2, false, true, 0, {"Japanese", "English"}},
+    {"Food Channel: Demae (standard)", WL_DEMAE, 2, false, true, 0, {"Japanese", "English"}},
+    {"Kirby TV Channel", WL_KIRBY, 1, false, true, 0, {"Kirby TV Channel"}},
+    {"Food Channel: Domino's (US, Canada)", WL_DOMINOS, 1, false, true, 2, {"English"}},
+    {"Food Channel: Just Eat (some of Europe)", WL_EATER, 1, false, true, 0, {"English"}},
+    {"Wii Speak Channel (Wiimmfi)", WL_SPEAK, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
+    {"Photo Channel 1.1 (from Nintendo, unpatched)", WL_PHOTO, 1, false, false, 0, {"Photo Channel 1.1"}},
 };
 #define NWLG NV(WL_GROUPS)
 
-static int wl_region(void)          /* 0 USA, 1 PAL, 2 Japan; the console's (Korea and China: USA) */
+static int wl_region(void) /* 0 USA, 1 PAL, 2 Japan; the console's (Korea and China: USA) */
 {
     int r = CONF_GetRegion();
     return r == CONF_REGION_EU ? 1 : r == CONF_REGION_JP ? 2 : 0;
@@ -1514,8 +1573,8 @@ static bool wl_has_content(u64 tid, const u8 *tmd, u32 size)
     for (u16 i = 0; i < n && 0x1E4 + (u32)(i + 1) * 0x24 <= size; i++) {
         const u8 *r = tmd + 0x1E4 + i * 0x24;
         if (be16(r + 4) != 0) continue;
-        if (be16(r + 6) & 0x8000) return true;          /* shared: kept in /shared1 */
-        char p[64] ATTRIBUTE_ALIGN(32);     /* straight through ISFS: the nand: drive may still be locked */
+        if (be16(r + 6) & 0x8000) return true; /* shared: kept in /shared1 */
+        char p[64] ATTRIBUTE_ALIGN(32);        /* straight through ISFS: the nand: drive may still be locked */
         snprintf(p, sizeof(p), "/title/%08x/%08x/content/%08x.app", (unsigned)(tid >> 32), (unsigned)tid,
                  (unsigned)be32(r));
         s32 fd = ISFS_Open(p, ISFS_OPEN_READ);
@@ -1568,7 +1627,7 @@ static bool bzr_read(bzr_t *r, u8 *out, u32 n)
         int rc = BZ2_bzDecompress(&r->s);
         if (rc != BZ_OK && rc != BZ_STREAM_END) return false;
         if (rc == BZ_STREAM_END) return r->s.avail_out == 0;
-        if (r->s.avail_in == in0 && r->s.avail_out == out0) return false;      /* no progress: truncated */
+        if (r->s.avail_in == in0 && r->s.avail_out == out0) return false; /* no progress: truncated */
     }
     return true;
 }
@@ -1582,7 +1641,8 @@ static void bzr_close(bzr_t *r)
 static s64 offtin(const u8 *b)
 {
     u64 y = b[7] & 0x7F;
-    for (int i = 6; i >= 0; i--) y = y * 256 + b[i];
+    for (int i = 6; i >= 0; i--)
+        y = y * 256 + b[i];
     return b[7] & 0x80 ? -(s64)y : (s64)y;
 }
 
@@ -1606,15 +1666,28 @@ static u8 *bspatch(const u8 *old, u32 oldlen, const u8 *pt, u32 ptl, u32 *newlen
         s64 ct[3];
         ok = bzr_read(&c, b, 24);
         if (!ok) break;
-        for (int i = 0; i < 3; i++) ct[i] = offtin(b + i * 8);
-        if (ct[0] < 0 || ct[1] < 0 || ct[0] > nl - np) { ok = false; break; }
-        if (!bzr_read(&d, nw + np, (u32)ct[0])) { ok = false; break; }
+        for (int i = 0; i < 3; i++)
+            ct[i] = offtin(b + i * 8);
+        if (ct[0] < 0 || ct[1] < 0 || ct[0] > nl - np) {
+            ok = false;
+            break;
+        }
+        if (!bzr_read(&d, nw + np, (u32)ct[0])) {
+            ok = false;
+            break;
+        }
         for (s64 i = 0; i < ct[0]; i++)
             if (op + i >= 0 && op + i < (s64)oldlen) nw[np + i] = (u8)(nw[np + i] + old[op + i]);
         np += ct[0];
         op += ct[0];
-        if (ct[1] > nl - np) { ok = false; break; }
-        if (!bzr_read(&e, nw + np, (u32)ct[1])) { ok = false; break; }
+        if (ct[1] > nl - np) {
+            ok = false;
+            break;
+        }
+        if (!bzr_read(&e, nw + np, (u32)ct[1])) {
+            ok = false;
+            break;
+        }
         np += ct[1];
         op += ct[2];
     }
@@ -1634,7 +1707,8 @@ static u8 *bspatch(const u8 *old, u32 oldlen, const u8 *pt, u32 ptl, u32 *newlen
 static char *lower_dup(const char *s)
 {
     char *r = strdup(s);
-    for (char *p = r; p && *p; p++) *p = (char)tolower((unsigned char)*p);
+    for (char *p = r; p && *p; p++)
+        *p = (char)tolower((unsigned char)*p);
     return r;
 }
 
@@ -1652,12 +1726,18 @@ static u8 *wl_get(const char *url, u32 *len, u32 max)
  * the title key and written one at a time (the biggest title is 44 MB; it isn't held in memory). */
 /* A title whose table version is 0 takes whichever version Nintendo's server has; the one built is kept here, so the
  * check after the install knows what to look for. */
-static struct { u64 tid; u16 ver; } wl_got[8];
+static struct {
+    u64 tid;
+    u16 ver;
+} wl_got[8];
 static int wl_ngot;
 static void wl_got_set(u64 tid, u16 ver)
 {
     for (int i = 0; i < wl_ngot; i++)
-        if (wl_got[i].tid == tid) { wl_got[i].ver = ver; return; }
+        if (wl_got[i].tid == tid) {
+            wl_got[i].ver = ver;
+            return;
+        }
     if (wl_ngot < 8) wl_got[wl_ngot].tid = tid, wl_got[wl_ngot++].ver = ver;
 }
 static u16 wl_want(const wl_t *t)
@@ -1690,8 +1770,9 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
     g_cap = 64 * 1024;
     t0 = nus_get(url, &l);
     g_cap = WL_CAP;
-    if (!t0) FAIL(input_cancel_held() ? "Stopped. Nothing was installed." :
-                  "Couldn't get the TMD from Nintendo's update server.");
+    if (!t0)
+        FAIL(input_cancel_held() ? "Stopped. Nothing was installed."
+                                 : "Couldn't get the TMD from Nintendo's update server.");
     if (l < RECS || be32(t0) != 0x10001) FAIL("The TMD from Nintendo is not what was expected.");
     int n = be16(t0 + 0x1DE);
     u32 tl = RECS + REC * (u32)n;
@@ -1700,7 +1781,8 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
         FAIL("Nintendo's TMD is for a different title or version.");
     wl_got_set(t->tid, be16(t0 + 0x1DC));
 
-    /* byte 0x183 of the TMD is the vWii flag: a Wii IOS on a vWii (or the reverse) bricks, whatever the title ID says */
+    /* byte 0x183 of the TMD is the vWii flag: a Wii IOS on a vWii (or the reverse) bricks, whatever the title ID says
+     */
     if ((t->tid >> 32) == 1 && (t0[0x183] != 0) != g_is_vwii)
         FAIL("%s from the server is for the %s, not this console, so nothing was installed.", t->name,
              g_is_vwii ? "Wii" : "vWii");
@@ -1735,7 +1817,7 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
     raw = NULL;
 
     bool fake = t->p[0].file != NULL || t->tmd || t->tik;
-    if (t->tmd) {                           /* the patcher's TMD: the same title and contents, the patched ones' hashes */
+    if (t->tmd) { /* the patcher's TMD: the same title and contents, the patched ones' hashes */
         g_l1 = "Getting the patched TMD";
         snprintf(url, sizeof(url), WL_URL "/%s/%s.tmd", lf, t->folder);
         raw = wl_get(url, &l, 64 * 1024);
@@ -1772,8 +1854,8 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
     g_steps = n + 1;
     u32 data = 0;
     for (int i = 0; i < n; i++) {
-        const u8 *orec = t0 + RECS + REC * (u32)i;       /* Nintendo's record: what to download and check */
-        u8 *frec = tmd + RECS + REC * (u32)i;            /* the final one */
+        const u8 *orec = t0 + RECS + REC * (u32)i; /* Nintendo's record: what to download and check */
+        u8 *frec = tmd + RECS + REC * (u32)i;      /* the final one */
         u32 cid = be32(orec), idx = be16(orec + 4);
         u64 size = be64(orec + 8);
         if (!size || size > WL_CAP || idx != (u32)i) FAIL("A content of %s has an odd size or order.", t->name);
@@ -1806,8 +1888,10 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
             snprintf(url, sizeof(url), WL_URL "/bsdiff/%s/%s.bsdiff", lf, t->p[j].file);
             u32 pl = 0;
             pt = wl_get(url, &pl, WL_CAP);
-            if (!pt) FAIL(input_cancel_held() ? "Stopped. Nothing was installed." :
-                          "Couldn't get the patch for part %d of %s.", i + 1, t->name);
+            if (!pt)
+                FAIL(input_cancel_held() ? "Stopped. Nothing was installed."
+                                         : "Couldn't get the patch for part %d of %s.",
+                     i + 1, t->name);
             u8 *nw = bspatch(c, csize, pt, pl, &csize);
             free(pt);
             pt = NULL;
@@ -1817,7 +1901,7 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
             sha1_init(&sh);
             sha1_update(&sh, c, csize);
             sha1_final(&sh, h);
-            if (!t->tmd) {                  /* Nintendo's TMD, with the patched content's size and hash */
+            if (!t->tmd) { /* Nintendo's TMD, with the patched content's size and hash */
                 put64(frec + 8, csize);
                 memcpy(frec + 16, h, 20);
             }
@@ -1874,7 +1958,13 @@ static bool wl_build(const wl_t *t, const char *path, char *err, size_t en)
     memset(&dec, 0, sizeof(dec));
     memset(key, 0, 16);
     memset(ck, 0, 16);
-    free(t0); free(tmd); free(tik); free(certsys); free(zero); free(hd); free(lf);
+    free(t0);
+    free(tmd);
+    free(tik);
+    free(certsys);
+    free(zero);
+    free(hd);
+    free(lf);
     if (!good) {
         snprintf(err, en, "Couldn't finish writing the WAD.");
         vfs_remove(path, false);
@@ -1886,13 +1976,22 @@ bad:
         vfs_close(&f);
         vfs_remove(path, false);
     }
-    free(raw); free(c); free(pt);
-    free(t0); free(tmd); free(tik); free(certsys); free(zero); free(hd); free(lf);
+    free(raw);
+    free(c);
+    free(pt);
+    free(t0);
+    free(tmd);
+    free(tik);
+    free(certsys);
+    free(zero);
+    free(hd);
+    free(lf);
     return false;
 }
 
 /* One title built and saved to <drive>/GodModeWii/wiilink/; its path in path. 0 when built. */
-static int wl_stage_title(int dev, const char *sub, const char *tag, const wl_t *t, char *path, size_t pn, char *msg, size_t mn)
+static int wl_stage_title(int dev, const char *sub, const char *tag, const wl_t *t, char *path, size_t pn, char *msg,
+                          size_t mn)
 {
     char dir[VFS_PATH_MAX], file[96];
     snprintf(dir, sizeof(dir), "%sGodModeWii", g_devs[dev].root);
@@ -1918,8 +2017,8 @@ static const char WL_DISCLAIMER[] =
 /* One row of the WiiLink menu is a channel (or a channel with its languages / regions). */
 typedef struct {
     const wl_t *t;
-    bool spd;                   /* the WiiLink Address Settings WAD instead of a table entry */
-    bool sd;                    /* installed to the SD card instead of the NAND */
+    bool spd; /* the WiiLink Address Settings WAD instead of a table entry */
+    bool sd;  /* installed to the SD card instead of the NAND */
 } wl_job_t;
 
 /* A title two channels both need goes to the NAND if either of them does. */
@@ -1952,16 +2051,18 @@ static bool wl_marked(u64 tid)
     if (!f) return false;
     char l[40];
     bool hit = false;
-    while (!hit && fgets(l, sizeof(l), f)) hit = strtoull(l, NULL, 16) == tid;
+    while (!hit && fgets(l, sizeof(l), f))
+        hit = strtoull(l, NULL, 16) == tid;
     fclose(f);
-    return hit && wl_ver(tid) >= 0;                      /* and still on the Wii */
+    return hit && wl_ver(tid) >= 0; /* and still on the Wii */
 }
 
 static void wl_refresh_marks(bool *inst)
 {
     for (int i = 0; i < NWLG; i++) {
         inst[i] = false;
-        for (int k = 0; k < WL_GROUPS[i].nv && !inst[i]; k++) inst[i] = wl_marked(WL_GROUPS[i].v[k].tid);
+        for (int k = 0; k < WL_GROUPS[i].nv && !inst[i]; k++)
+            inst[i] = wl_marked(WL_GROUPS[i].v[k].tid);
     }
 }
 
@@ -1974,15 +2075,16 @@ void wiilink_install(void)
     }
     ISFS_Initialize();
     if (!nand_guards(sm_ios())) return;
-    app_redraw();                       /* the Console menu would show through around the warning box */
+    app_redraw(); /* the Console menu would show through around the warning box */
     ui_alert_window(true);
     bool agreed = ui_confirm("NOT AFFILIATED WITH WIILINK", C_RED, WL_DISCLAIMER);
     ui_alert_window(false);
     if (!agreed) return;
 
-    int vsel[NWLG];                     /* the variant picked for each channel, -1 when it isn't ticked */
-    for (int i = 0; i < NWLG; i++) vsel[i] = -1;
-    bool sdsel[NWLG] = { false };       /* where each ticked channel goes: the SD card or the Wii's NAND */
+    int vsel[NWLG]; /* the variant picked for each channel, -1 when it isn't ticked */
+    for (int i = 0; i < NWLG; i++)
+        vsel[i] = -1;
+    bool sdsel[NWLG] = {false}; /* where each ticked channel goes: the SD card or the Wii's NAND */
     const int ROW_GO = NWLG, NROWS = NWLG + 1;
     char label[NWLG + 1][96];
     const char *items[NWLG + 1];
@@ -2020,13 +2122,16 @@ void wiilink_install(void)
             int vi = 0;
             if (g->nv > 1) {
                 bool von[9];
-                for (int i = 0; i < 9; i++) von[i] = true;
+                for (int i = 0; i < 9; i++)
+                    von[i] = true;
                 app_redraw();
-                vi = ui_menu_ex(g->name, (const char **)g->vname, von, g->nv, g->by_region ? wl_region() : 0, "A Select   B Back");
+                vi = ui_menu_ex(g->name, (const char **)g->vname, von, g->nv, g->by_region ? wl_region() : 0,
+                                "A Select   B Back");
                 if (vi < 0) continue;
                 if (g->by_region && vi != wl_region()) {
                     char w[200];
-                    snprintf(w, sizeof(w), "This Wii is set to %s, and you picked %s.\n\nInstall the channel for the wrong region?",
+                    snprintf(w, sizeof(w),
+                             "This Wii is set to %s, and you picked %s.\n\nInstall the channel for the wrong region?",
                              g->vname[wl_region()], g->vname[vi]);
                     if (!ui_confirm(g->name, C_YELLOW, w)) continue;
                 }
@@ -2034,8 +2139,8 @@ void wiilink_install(void)
             /* Forecast and News are system channels: they can only live on the NAND. The others can go either way. */
             bool sd = false;
             if ((g->v[vi].tid >> 32) != 0x00010002) {
-                static const char *const WHERE[2] = { "The Wii (NAND)", "The SD card (runs only from this card)" };
-                bool won[2] = { true, true };
+                static const char *const WHERE[2] = {"The Wii (NAND)", "The SD card (runs only from this card)"};
+                bool won[2] = {true, true};
                 app_redraw();
                 int w = ui_menu_ex(g->name, WHERE, won, 2, 0, "A Select   B Back");
                 if (w < 0) continue;
@@ -2054,7 +2159,8 @@ void wiilink_install(void)
         }
         /* Install the ticked channels */
         bool any_sd = false;
-        for (int i = 0; i < NWLG; i++) any_sd = any_sd || (vsel[i] >= 0 && sdsel[i]);
+        for (int i = 0; i < NWLG; i++)
+            any_sd = any_sd || (vsel[i] >= 0 && sdsel[i]);
         int dev;
         if (any_sd) {
             dev = DEV_SD;
@@ -2095,7 +2201,7 @@ void wiilink_install(void)
                  "homebrew the WiiLink Patcher also fetches (AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), "
                  "if a channel needs them.%s",
                  list, BACKUP_TIP);
-        app_redraw();                   /* the channel list would show through around the box */
+        app_redraw(); /* the channel list would show through around the box */
         ui_alert_window(true);
         bool go = ui_confirm("INSTALL WIILINK", C_RED, q);
         ui_alert_window(false);
@@ -2139,7 +2245,8 @@ void wiilink_install(void)
                     fail("Couldn't save the WiiLink Address Settings WAD. Nothing was installed.");
                     bad = true;
                 }
-            } else if (wl_stage_title(dev, "wiilink", " (WiiLink)", jobs[i].t, paths[i], VFS_PATH_MAX, msg, sizeof(msg)) != 0) {
+            } else if (wl_stage_title(dev, "wiilink", " (WiiLink)", jobs[i].t, paths[i], VFS_PATH_MAX, msg,
+                                      sizeof(msg)) != 0) {
                 char m[900];
                 snprintf(m, sizeof(m), "%s could not be made:\n\n%s\n\nNothing was installed.", jobs[i].t->name, msg);
                 fail(m);
@@ -2180,8 +2287,8 @@ void wiilink_install(void)
             say(what, 100);
             int r = wad_install_one(paths[i], msg, sizeof(msg));
             if (r == 0 && !jobs[i].spd && wl_ver(jobs[i].t->tid) != wl_want(jobs[i].t)) {
-                snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show %s v%u.",
-                         name, (unsigned)wl_want(jobs[i].t));
+                snprintf(msg, sizeof(msg), "The install reported success, but the NAND doesn't show %s v%u.", name,
+                         (unsigned)wl_want(jobs[i].t));
                 r = -1;
             }
             if (r != 0) {
@@ -2211,7 +2318,7 @@ void wiilink_install(void)
  * server, checked against its TMD, installed with the usual WAD installer. Nothing is patched. Photo Channel 1.1 (which
  * that tool builds a dummy title for) is not offered here. */
 
-enum { SC_REGION, SC_FREE, SC_SHOP };               /* how the region letter is made */
+enum { SC_REGION, SC_FREE, SC_SHOP }; /* how the region letter is made */
 enum { SCF_NOKR = 1, SCF_JPONLY = 2, SCF_NOVWII = 4, SCF_WIIONLY = 8, SCF_FORCEVWII = 16 };
 
 typedef struct {
@@ -2219,29 +2326,37 @@ typedef struct {
     const char *desc;
     u64 base;
     u8 kind, flags;
-    u64 pre;                    /* a title that has to be there first (an IOS, Wii only), or 0 */
+    u64 pre; /* a title that has to be there first (an IOS, Wii only), or 0 */
     const char *pre_name;
-    u16 pre_ver;                /* the version of it to install: an IOS is always named, never "the latest" */
-    u16 ver;                    /* the same for the title itself; 0 = the latest */
+    u16 pre_ver; /* the version of it to install: an IOS is always named, never "the latest" */
+    u16 ver;     /* the same for the title itself; 0 = the latest */
 } sc_t;
 
 static const sc_t SC_LIST[] = {
-    { "EULA", "Often missing after an unfinished region change. It stands out when the User Agreements button asks for a "
-              "Wii System Update.", 0x0001000848414B00ull, SC_REGION, 0, 0, NULL, 0, 0 },
-    { "Region Select", "A hidden channel that Mario Kart Wii and the Everybody Votes Channel start. Ideal after a region "
-                       "change.", 0x0001000848414C00ull, SC_REGION, SCF_NOVWII, 0, NULL, 0, 0 },
-    { "Set Personal Data", "A hidden channel only some Japanese channels use (Digicam Print, Demae).",
-      0x000100084843434Aull, SC_FREE, SCF_JPONLY, 0, NULL, 0, 0 },
-    { "Mii Channel", "The stock Mii Channel. On the vWii it brings back what was removed (Wii Remote transfer, Wii Friends, "
-                     "the Mii Parade) and replaces a hacked one.", 0x0001000248414341ull, SC_FREE, SCF_NOKR | SCF_FORCEVWII,
-      0, NULL, 0, 0 },
-    { "Photo Channel 1.0", "Doesn't read SDHC (over 2 GB) cards.", 0x0001000248414141ull, SC_FREE, SCF_NOKR, 0, NULL, 0, 0 },
-    { "Wii Shop Channel", "The Wii Shop Channel; on the Wii IOS61 comes with it.", 0x0001000248414200ull, SC_SHOP, 0,
-      0x000000010000003Dull, "IOS61", 5662, 0 },
-    { "Internet Channel", "The Opera browser. It doesn't support modern encryption, so a lot of sites won't load.",
-      0x0001000148414400ull, SC_REGION, SCF_NOKR, 0, NULL, 0, 0 },
-    { "IOS58", "The part of the 4.3 update that mattered: what the Homebrew Channel needs to use IOS58 (re-run the HackMii "
-               "installer afterwards).", 0x000000010000003Aull, SC_FREE, SCF_WIIONLY, 0, NULL, 0, 6176 },
+    {"EULA",
+     "Often missing after an unfinished region change. It stands out when the User Agreements button asks for a "
+     "Wii System Update.",
+     0x0001000848414B00ull, SC_REGION, 0, 0, NULL, 0, 0},
+    {"Region Select",
+     "A hidden channel that Mario Kart Wii and the Everybody Votes Channel start. Ideal after a region "
+     "change.",
+     0x0001000848414C00ull, SC_REGION, SCF_NOVWII, 0, NULL, 0, 0},
+    {"Set Personal Data", "A hidden channel only some Japanese channels use (Digicam Print, Demae).",
+     0x000100084843434Aull, SC_FREE, SCF_JPONLY, 0, NULL, 0, 0},
+    {"Mii Channel",
+     "The stock Mii Channel. On the vWii it brings back what was removed (Wii Remote transfer, Wii Friends, "
+     "the Mii Parade) and replaces a hacked one.",
+     0x0001000248414341ull, SC_FREE, SCF_NOKR | SCF_FORCEVWII, 0, NULL, 0, 0},
+    {"Photo Channel 1.0", "Doesn't read SDHC (over 2 GB) cards.", 0x0001000248414141ull, SC_FREE, SCF_NOKR, 0, NULL, 0,
+     0},
+    {"Wii Shop Channel", "The Wii Shop Channel; on the Wii IOS61 comes with it.", 0x0001000248414200ull, SC_SHOP, 0,
+     0x000000010000003Dull, "IOS61", 5662, 0},
+    {"Internet Channel", "The Opera browser. It doesn't support modern encryption, so a lot of sites won't load.",
+     0x0001000148414400ull, SC_REGION, SCF_NOKR, 0, NULL, 0, 0},
+    {"IOS58",
+     "The part of the 4.3 update that mattered: what the Homebrew Channel needs to use IOS58 (re-run the HackMii "
+     "installer afterwards).",
+     0x000000010000003Aull, SC_FREE, SCF_WIIONLY, 0, NULL, 0, 6176},
 };
 #define NSC ((int)(sizeof(SC_LIST) / sizeof(SC_LIST[0])))
 
@@ -2249,9 +2364,12 @@ static u64 sc_tid(const sc_t *c)
 {
     int r = CONF_GetRegion();
     switch (c->kind) {
-    case SC_REGION: return c->base | (r == CONF_REGION_JP ? 'J' : r == CONF_REGION_EU ? 'P' : r == CONF_REGION_KR ? 'K' : 'E');
-    case SC_SHOP:   return c->base | (r == CONF_REGION_KR ? 'K' : 'A');
-    default:        return c->base;
+    case SC_REGION:
+        return c->base | (r == CONF_REGION_JP ? 'J' : r == CONF_REGION_EU ? 'P' : r == CONF_REGION_KR ? 'K' : 'E');
+    case SC_SHOP:
+        return c->base | (r == CONF_REGION_KR ? 'K' : 'A');
+    default:
+        return c->base;
     }
 }
 
@@ -2296,7 +2414,7 @@ static int sc_install_title(int dev, u64 tid, int fixed, const char *name, bool 
     }
     int have = wl_ver(tid);
     if (!force && have >= ver) return 1;
-    wl_t t = { name, NULL, tid, (u16)ver, false, false, 0, { { 0 } } };
+    wl_t t = {name, NULL, tid, (u16)ver, false, false, 0, {{0}}};
     char path[VFS_PATH_MAX];
     if (wl_stage_title(dev, "restore", "", &t, path, sizeof(path), msg, mn) != 0) return -1;
     say("Installing...", 100);
@@ -2326,7 +2444,7 @@ void sysch_restore(void)
         fail("There is nothing to restore on this console.");
         return;
     }
-    bool pick[NSC] = { false };
+    bool pick[NSC] = {false};
     char label[NSC][80];
     const char *items[NSC + 1];
     bool on[NSC + 1];
@@ -2357,7 +2475,8 @@ void sysch_restore(void)
         }
         int dev = hbc_pick_drive();
         if (dev < 0) {
-            fail("The WAD for each channel is saved to the SD card or a USB drive first, and there is no writable one.");
+            fail(
+                "The WAD for each channel is saved to the SD card or a USB drive first, and there is no writable one.");
             continue;
         }
         char q[1400], names[600] = "";
@@ -2394,7 +2513,8 @@ void sysch_restore(void)
                     break;
                 }
             }
-            int r = sc_install_title(dev, sc_tid(c), c->ver, c->name, (c->flags & SCF_FORCEVWII) && g_is_vwii, msg, sizeof(msg));
+            int r = sc_install_title(dev, sc_tid(c), c->ver, c->name, (c->flags & SCF_FORCEVWII) && g_is_vwii, msg,
+                                     sizeof(msg));
             if (r < 0) {
                 char m[1500];
                 snprintf(m, sizeof(m), "%s was not installed:\n\n%s%s%s", c->name, msg,

@@ -27,7 +27,10 @@ enum { PD_NONE, PD_MOVE, PD_TAP };
  * dragging. A pressed while nothing points at the screen is left to the caller (PD_NONE). */
 int ptr_drag_update(ptr_drag *d, u32 held, int *dx, int *dy);
 /* True while A is held for a drag that started on screen: the caller skips its own A press. */
-static inline bool ptr_drag_owns_a(const ptr_drag *d) { return d->ptr_press; }
+static inline bool ptr_drag_owns_a(const ptr_drag *d)
+{
+    return d->ptr_press;
+}
 
 /* The cursor in the file browser, menus and dialogs too: an input poll draws the arrow
  * (ptr_overlay_update) and any ui_* drawing takes it away first. Screens that draw straight into

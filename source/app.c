@@ -66,7 +66,7 @@ volatile bool g_power_request;
 
 /* ---------------------------------------------------------------- state */
 
-static char cwd[VFS_PATH_MAX];       /* "" = drive list */
+static char cwd[VFS_PATH_MAX]; /* "" = drive list */
 static vfs_entry *ents;
 static bool *marks;
 static int nents, nmarks;
@@ -92,12 +92,15 @@ static void status(int color, const char *fmt, ...)
     status_color = color;
 }
 
-static int list_rows(void) { return ui_rows() - 8; }
+static int list_rows(void)
+{
+    return ui_rows() - 8;
+}
 
 /* Set for a plain cursor move: the screen is the same one, so rows are rewritten in place
  * instead of cleared first, which made the header bar blink. */
 static bool cursor_only;
-static int last_screen;   /* 1 = drive list, 2 = folder listing: a switch always repaints everything */
+static int last_screen; /* 1 = drive list, 2 = folder listing: a switch always repaints everything */
 
 /* ---------------------------------------------------------------- clipboard */
 
@@ -120,9 +123,9 @@ static void free_paths(char **p, int n)
 /* cwd + name into out (VFS_PATH_MAX). A path too long to hold is refused: cut short, it could name another item. */
 static bool join_cwd(char *out, const char *name)
 {
-    if (vfs_join(out, VFS_PATH_MAX, cwd, name))
-        return true;
-    ui_message("PATH TOO LONG", C_RED, "This path is longer than the 511 characters GodModeWii can work with. Give a "
+    if (vfs_join(out, VFS_PATH_MAX, cwd, name)) return true;
+    ui_message("PATH TOO LONG", C_RED,
+               "This path is longer than the 511 characters GodModeWii can work with. Give a "
                "folder above it a shorter name first.");
     return false;
 }
@@ -133,11 +136,9 @@ static char **targets(int *count)
     int off = clip_n ? 1 : 0;
     int n = nmarks ? nmarks : ((cursor - off >= 0 && cursor - off < nents) ? 1 : 0);
     *count = 0;
-    if (!n)
-        return NULL;
+    if (!n) return NULL;
     char **out = calloc(n, sizeof(char *));
-    if (!out)
-        return NULL;
+    if (!out) return NULL;
     int k = 0;
     for (int i = 0; i < nents && k < n; i++) {
         if (nmarks ? marks[i] : (i == cursor - off)) {
@@ -177,8 +178,9 @@ static bool load_dir(const char *path, const char *select_name)
             snprintf(msg, sizeof(msg), "%s.", arcfs_error());
             ui_message("CAN'T OPEN", C_RED, msg);
         } else
-            ui_message("ERROR", C_RED,
-                       "Cannot open this location.\nThe drive may have been removed - try \"Remount drives\" in the HOME menu.");
+            ui_message(
+                "ERROR", C_RED,
+                "Cannot open this location.\nThe drive may have been removed - try \"Remount drives\" in the HOME menu.");
         return false;
     }
     free_dir();
@@ -222,7 +224,7 @@ static int clock_minute(char *out, size_t n)
 {
     time_t t = time(NULL);
     struct tm tmv;
-    if (t < 1000000000 || !localtime_r(&t, &tmv)) {     /* the clock isn't set */
+    if (t < 1000000000 || !localtime_r(&t, &tmv)) { /* the clock isn't set */
         snprintf(out, n, "--:--");
         return -1;
     }
@@ -240,10 +242,19 @@ static void level_tag(char *out, size_t n, int *color)
     bool unique = dev == DEV_KEYS || dev == DEV_SEEPROM ||
                   (dev == DEV_NAND && (strstr(cwd, ":/shared2/sys") || strstr(cwd, ":/sys") ||
                                        strstr(cwd, ":/title/00000001/00000002/data")));
-    if (risk_forced())            { snprintf(out, n, "[ FORCED ]");        *color = C_RED; }
-    else if (!risk_unlocked())    { snprintf(out, n, "[ SAFE ]");          *color = C_GREEN; }
-    else if (unique)              { snprintf(out, n, "[ CONSOLE DATA ]");  *color = C_MAGENTA; }
-    else                          { snprintf(out, n, "[ UNLOCKED ]");      *color = C_YELLOW; }
+    if (risk_forced()) {
+        snprintf(out, n, "[ FORCED ]");
+        *color = C_RED;
+    } else if (!risk_unlocked()) {
+        snprintf(out, n, "[ SAFE ]");
+        *color = C_GREEN;
+    } else if (unique) {
+        snprintf(out, n, "[ CONSOLE DATA ]");
+        *color = C_MAGENTA;
+    } else {
+        snprintf(out, n, "[ UNLOCKED ]");
+        *color = C_YELLOW;
+    }
 }
 
 static void draw_header(void)
@@ -302,8 +313,7 @@ static void draw_browser(void)
 
     if (last_screen != 2) cursor_only = false;
     last_screen = 2;
-    if (!cursor_only)
-        ui_clear();
+    if (!cursor_only) ui_clear();
     cursor_only = false;
     draw_header();
 
@@ -328,7 +338,7 @@ static void draw_browser(void)
     for (int i = 0; i < L; i++) {
         int idx = scroll + i;
         int row = 3 + i;
-        bool flag = ui_pride_stripe(i, L);       /* the Pride theme paints the flag behind the rows */
+        bool flag = ui_pride_stripe(i, L); /* the Pride theme paints the flag behind the rows */
         if (idx >= total) {
             ui_field(row, 0, cols - 1, "");
             if (total == 0 && i == 0) {
@@ -346,21 +356,25 @@ static void draw_browser(void)
 
         if (off && idx == 0) {
             if (!sel && !flag) ui_color(C_GREEN, true);
-            ui_field(row, 0, cols - 1, "> Paste %d item(s) here  [%s]", clip_n,
-                     clip_cut ? "MOVE" : "COPY");
+            ui_field(row, 0, cols - 1, "> Paste %d item(s) here  [%s]", clip_n, clip_cut ? "MOVE" : "COPY");
             ui_reset();
             continue;
         }
         int e = idx - off;
         vfs_entry *en = &ents[e];
         if (!sel && !flag) {
-            if (marks[e]) ui_color(C_GREEN, true);
-            else if (en->is_dir) ui_color(C_YELLOW, true);
-            else ui_color(C_WHITE, true);
+            if (marks[e])
+                ui_color(C_GREEN, true);
+            else if (en->is_dir)
+                ui_color(C_YELLOW, true);
+            else
+                ui_color(C_WHITE, true);
         }
         char sz[24];
-        if (en->is_dir) snprintf(sz, sizeof(sz), "<DIR>");
-        else ui_fmt_size(sz, sizeof(sz), en->size);
+        if (en->is_dir)
+            snprintf(sz, sizeof(sz), "<DIR>");
+        else
+            ui_fmt_size(sz, sizeof(sz), en->size);
         char shown[256];
         ui_ascii(shown, sizeof(shown), en->name);
         ui_field(row, 0, cols - 1, "%c %-*.*s %11s", marks[e] ? '*' : ' ', nw, nw, shown, sz);
@@ -388,9 +402,10 @@ static void draw_browser(void)
         bool wiiu = wfs && !strcmp(arcfs_pin_kind(dev), "WFS");
         ui_field(rows - 4, 1, 6, "%s", wiiu ? "WFS" : wfs ? "DISK" : "ARC");
         ui_color(C_WHITE, false);
-        ui_field(rows - 4, 8, cols - 10, wiiu ? "Wii U WFS volume (read-only) - copy files out to SD/USB"
-                                              : wfs ? "drive read as a disk (read-only) - copy files out to SD/USB"
-                                                    : "inside an archive (read-only) - copy files out to SD/USB");
+        ui_field(rows - 4, 8, cols - 10,
+                 wiiu  ? "Wii U WFS volume (read-only) - copy files out to SD/USB"
+                 : wfs ? "drive read as a disk (read-only) - copy files out to SD/USB"
+                       : "inside an archive (read-only) - copy files out to SD/USB");
         ui_reset();
     } else if (dev >= 0 && vfs_is_virtual(dev)) {
         ui_reset();
@@ -426,8 +441,7 @@ static void draw_browser(void)
 
     ui_color(C_CYAN, true);
     if (off && cursor == 0)
-        ui_field(rows - 2, 1, cols - 2,
-                 "A Paste  B Back  1 Clear clipboard  2 Menu  + Copy  - Cut");
+        ui_field(rows - 2, 1, cols - 2, "A Paste  B Back  1 Clear clipboard  2 Menu  + Copy  - Cut");
     else
         ui_field(rows - 2, 1, cols - 2, "A Open  B Back  1 Mark  2 Menu  + Copy  - Cut");
     ui_color(C_WHITE, false);
@@ -445,12 +459,12 @@ static int home_rows(void)
 /* Emulated NANDs on the SD card and USB drives, listed after the drives: SNEEK / UNEEK keep theirs at the drive's
  * root, neek2o in nands/<name>/, others in nand/ or emunand/. A folder is one when it has title/ and sys/. Looked for
  * once, and again after a remount. */
-#define EMU_MAX 8
+#define EMU_MAX  8
 #define HOME_MAX (DEV_COUNT + EMU_MAX)
 static char emu_root[EMU_MAX][VFS_PATH_MAX];
 static const char *emu_kind[EMU_MAX];
 static int emu_dev[EMU_MAX];
-static int emu_n = -1;                  /* -1: not looked for yet */
+static int emu_n = -1; /* -1: not looked for yet */
 
 static bool is_emunand(const char *dir)
 {
@@ -502,8 +516,7 @@ static int home_list(int *out)
 {
     int n = 0;
     for (int i = 0; i < DEV_COUNT; i++)
-        if (g_devs[i].always_show || g_devs[i].mounted)
-            out[n++] = i;
+        if (g_devs[i].always_show || g_devs[i].mounted) out[n++] = i;
     if (emu_n < 0) emu_scan();
     for (int i = 0; i < emu_n; i++)
         out[n++] = DEV_COUNT + i;
@@ -522,8 +535,7 @@ static void draw_home(void)
 
     if (last_screen != 1) cursor_only = false;
     last_screen = 1;
-    if (!cursor_only)
-        ui_clear();
+    if (!cursor_only) ui_clear();
     cursor_only = false;
     draw_header();
     ui_color(C_CYAN, true);
@@ -535,7 +547,7 @@ static void draw_home(void)
     for (int i = 0; i < vis; i++) {
         int idx = home_scroll + i;
         int row = 3 + i;
-        bool flag = ui_pride_stripe(i, vis);     /* the Pride theme paints the flag behind the rows */
+        bool flag = ui_pride_stripe(i, vis); /* the Pride theme paints the flag behind the rows */
         if (idx >= n) {
             if (flag) ui_field(row, 0, cols - 1, "");
             ui_reset();
@@ -543,7 +555,7 @@ static void draw_home(void)
         }
 
         bool sel = idx == home_cursor;
-        if (devs[idx] >= DEV_COUNT) {          /* an emulated NAND */
+        if (devs[idx] >= DEV_COUNT) { /* an emulated NAND */
             int e = devs[idx] - DEV_COUNT;
             if (sel) {
                 ui_bg(flag ? C_WHITE : C_CYAN);
@@ -565,8 +577,7 @@ static void draw_home(void)
             ui_color(d->mounted ? C_WHITE : C_RED, d->mounted);
         char note[56] = "";
         if (devs[idx] == DEV_NAND)
-            snprintf(note, sizeof(note), "%s",
-                     risk_unlocked() ? "UNLOCKED - BRICK RISK" : "locked (Konami code)");
+            snprintf(note, sizeof(note), "%s", risk_unlocked() ? "UNLOCKED - BRICK RISK" : "locked (Konami code)");
         else if (!d->mounted && d->note[0])
             snprintf(note, sizeof(note), "%s", d->note);
         else if (!d->mounted)
@@ -589,7 +600,8 @@ static void draw_home(void)
         ui_field(rows - 4, 1, cols - 2, "%d/%d", home_cursor + 1, n);
     }
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2, n > vis ? "A Open drive  D-Pad L/R Page  %s System menu" : "A Open drive  %s System menu",
+    ui_field(rows - 2, 1, cols - 2,
+             n > vis ? "A Open drive  D-Pad L/R Page  %s System menu" : "A Open drive  %s System menu",
              input_home_name());
     ui_color(status_color, true);
     ui_field(rows - 3, 1, cols - 2, "%s", status_msg);
@@ -632,10 +644,10 @@ static void hexview(const char *path)
         return;
     }
     u64 off = 0, hit = 0;
-    int hit_len = 0;                    /* the last search match, shown in yellow */
+    int hit_len = 0; /* the last search match, shown in yellow */
     bool redraw = true;
     int got = 0;
-    static viewfind_t find;             /* kept between files, for Find next */
+    static viewfind_t find; /* kept between files, for Find next */
 
     for (;;) {
         if (redraw) {
@@ -662,18 +674,29 @@ static void hexview(const char *path)
                 for (int c = 0; c < per; c++) {
                     u64 at = off + base + c;
                     bool lit = hit_len && at >= hit && at < hit + hit_len;
-                    if (lit) { ui_bg(C_YELLOW); ui_color(C_BLACK, false); }
-                    if (base + c < got) printf("%02X", buf[base + c]);
-                    else printf("  ");
-                    if (lit) { ui_bg(C_BLACK); ui_color(C_WHITE, false); }
+                    if (lit) {
+                        ui_bg(C_YELLOW);
+                        ui_color(C_BLACK, false);
+                    }
+                    if (base + c < got)
+                        printf("%02X", buf[base + c]);
+                    else
+                        printf("  ");
+                    if (lit) {
+                        ui_bg(C_BLACK);
+                        ui_color(C_WHITE, false);
+                    }
                     putchar(' ');
                 }
                 for (int c = 0; c < per && base + c < got; c++) {
                     u8 b = buf[base + c];
                     u64 at = off + base + c;
                     bool lit = hit_len && at >= hit && at < hit + hit_len;
-                    if (lit) { ui_bg(C_YELLOW); ui_color(C_BLACK, false); }
-                    else ui_color(C_YELLOW, false);
+                    if (lit) {
+                        ui_bg(C_YELLOW);
+                        ui_color(C_BLACK, false);
+                    } else
+                        ui_color(C_YELLOW, false);
                     putchar(b >= 32 && b < 127 ? b : '.');
                     if (lit) ui_bg(C_BLACK);
                 }
@@ -695,10 +718,10 @@ static void hexview(const char *path)
 
         u64 o = off;
         if (p & WPAD_BUTTON_DOWN) o += per;
-        if (p & WPAD_BUTTON_UP)   o = o >= per ? o - per : 0;
+        if (p & WPAD_BUTTON_UP) o = o >= per ? o - per : 0;
         if (p & WPAD_BUTTON_RIGHT) o += page;
-        if (p & WPAD_BUTTON_LEFT)  o = o >= page ? o - page : 0;
-        if (p & WPAD_BUTTON_PLUS)  o += page * 16;
+        if (p & WPAD_BUTTON_LEFT) o = o >= page ? o - page : 0;
+        if (p & WPAD_BUTTON_PLUS) o += page * 16;
         if (p & WPAD_BUTTON_MINUS) o = o >= page * 16 ? o - page * 16 : 0;
         /* #65: 2 jumps to the end of the file, and from there back to the start */
         if (p & WPAD_BUTTON_2) o = off >= last ? 0 : last;
@@ -710,7 +733,7 @@ static void hexview(const char *path)
                     hit = at;
                     hit_len = find.len;
                     o = at / per * per;
-                    o = o >= (u64)per * 2 ? o - per * 2 : 0;      /* a couple of lines above it */
+                    o = o >= (u64)per * 2 ? o - per * 2 : 0; /* a couple of lines above it */
                 }
             }
             redraw = true;
@@ -722,8 +745,7 @@ static void hexview(const char *path)
             redraw = true;
         }
 
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME | WPAD_BUTTON_A))
-            break;
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME | WPAD_BUTTON_A)) break;
     }
     free(buf);
     vfs_close(&f);
@@ -749,8 +771,7 @@ static void textview(const char *path)
     while (buf && got < want) {
         u32 n = want - got > 32768 ? 32768 : want - got;
         s32 r = vfs_read(&f, buf + got, n);
-        if (r <= 0)
-            break;
+        if (r <= 0) break;
         got += r;
     }
     bool truncated = f.size > got;
@@ -763,8 +784,7 @@ static void textview(const char *path)
     /* Warn before dumping a binary file on the screen. */
     u32 probe = got < 1024 ? got : 1024, odd = 0;
     for (u32 i = 0; i < probe; i++)
-        if (buf[i] == 0 || (buf[i] < 32 && buf[i] != '\n' && buf[i] != '\r' && buf[i] != '\t'))
-            odd++;
+        if (buf[i] == 0 || (buf[i] < 32 && buf[i] != '\n' && buf[i] != '\r' && buf[i] != '\t')) odd++;
     if (probe && odd * 10 > probe &&
         !ui_confirm("BINARY FILE", C_YELLOW,
                     "This doesn't look like text. Open it as text anyway?\n\nThe hex viewer suits it better.")) {
@@ -772,7 +792,7 @@ static void textview(const char *path)
         return;
     }
 
-    if (mime_is(buf, got)) {                    /* a mail (the Wii Message Board's, an .eml): decoded */
+    if (mime_is(buf, got)) { /* a mail (the Wii Message Board's, an .eml): decoded */
         size_t ml;
         char *m = mime_render(buf, got, &ml);
         if (m) {
@@ -785,7 +805,10 @@ static void textview(const char *path)
 }
 
 #ifdef GMW_AUTOTEST
-void app_textview_autotest(const char *path) { textview(path); }   /* "@text PATH" */
+void app_textview_autotest(const char *path)
+{
+    textview(path);
+} /* "@text PATH" */
 #endif
 
 /* A mail by its extension, or by its first bytes (MIME headers). */
@@ -838,15 +861,14 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
             col += w;
         }
     }
-    lines[nl] = got;       /* sentinel (cap always leaves room) */
+    lines[nl] = got; /* sentinel (cap always leaves room) */
 
     u32 top = 0, hit_line = (u32)-1, hit_at = 0;
     bool redraw = true, hit_on = false;
     char row_text[256];
-    static viewfind_t find;             /* kept between files, for Find next */
+    static viewfind_t find; /* kept between files, for Find next */
     for (;;) {
         if (redraw) {
-
             ui_clear();
             ui_bg(C_BLUE);
             ui_color(C_WHITE, true);
@@ -872,14 +894,19 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
                         }
                     } else {
                         row_text[k++] = (c >= 32 && c != 127) ? (char)c : '.';
-                        if ((c & 0xC0) != 0x80)
-                            cc++;
+                        if ((c & 0xC0) != 0x80) cc++;
                     }
                 }
                 row_text[k] = '\0';
-                if (hit_on && li == hit_line) { ui_bg(C_YELLOW); ui_color(C_BLACK, false); }
+                if (hit_on && li == hit_line) {
+                    ui_bg(C_YELLOW);
+                    ui_color(C_BLACK, false);
+                }
                 ui_field(2 + r, 1, width, "%s", row_text);
-                if (hit_on && li == hit_line) { ui_bg(C_BLACK); ui_color(C_WHITE, true); }
+                if (hit_on && li == hit_line) {
+                    ui_bg(C_BLACK);
+                    ui_color(C_WHITE, true);
+                }
             }
             ui_reset();
 
@@ -887,8 +914,8 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
             char tsz[24];
             ui_fmt_size(tsz, sizeof(tsz), total);
             ui_color(C_CYAN, true);
-            ui_field(rows - 3, 1, cols - 2, "Line %u / %u  (%d%%)   %s%s", (unsigned)(top + 1),
-                     (unsigned)nl, pct, tsz, truncated ? "  - first 1 MiB shown" : "");
+            ui_field(rows - 3, 1, cols - 2, "Line %u / %u  (%d%%)   %s%s", (unsigned)(top + 1), (unsigned)nl, pct, tsz,
+                     truncated ? "  - first 1 MiB shown" : "");
             ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  +/- x10 pages  1 Search  2 End/start  B Close");
             ui_reset();
             redraw = false;
@@ -897,23 +924,25 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
 
         u32 p = input_pressed();
         u32 t = top, last = nl > (u32)L ? nl - L : 0;
-        if (p & WPAD_BUTTON_DOWN)  t += 1;
-        if (p & WPAD_BUTTON_UP)    t = t ? t - 1 : 0;
+        if (p & WPAD_BUTTON_DOWN) t += 1;
+        if (p & WPAD_BUTTON_UP) t = t ? t - 1 : 0;
         if (p & WPAD_BUTTON_RIGHT) t += L - 1;
-        if (p & WPAD_BUTTON_LEFT)  t = t > (u32)(L - 1) ? t - (L - 1) : 0;
-        if (p & WPAD_BUTTON_PLUS)  t += (L - 1) * 10;
+        if (p & WPAD_BUTTON_LEFT) t = t > (u32)(L - 1) ? t - (L - 1) : 0;
+        if (p & WPAD_BUTTON_PLUS) t += (L - 1) * 10;
         if (p & WPAD_BUTTON_MINUS) t = t > (u32)((L - 1) * 10) ? t - (L - 1) * 10 : 0;
-        if (p & WPAD_BUTTON_2) t = top >= last ? 0 : last;     /* #65: the end, and back to the start */
+        if (p & WPAD_BUTTON_2) t = top >= last ? 0 : last; /* #65: the end, and back to the start */
         if (p & WPAD_BUTTON_1) {
             bool next;
             if (viewfind_ask(&find, false, &next)) {
                 u32 at, from = hit_on ? (next ? hit_at + 1 : hit_at) : (top < nl ? lines[top] : 0);
                 if (viewfind_mem(buf, got, from, &find, &at)) {
-                    u32 lo = 0, hi = nl;                /* the wrapped line that holds the match */
+                    u32 lo = 0, hi = nl; /* the wrapped line that holds the match */
                     while (hi - lo > 1) {
                         u32 mid = (lo + hi) / 2;
-                        if (lines[mid] <= at) lo = mid;
-                        else hi = mid;
+                        if (lines[mid] <= at)
+                            lo = mid;
+                        else
+                            hi = mid;
                     }
                     hit_on = true;
                     hit_at = at;
@@ -929,8 +958,7 @@ void text_show(const char *title, u8 *buf, u32 got, u64 total, bool truncated)
             top = t;
             redraw = true;
         }
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME | WPAD_BUTTON_A))
-            break;
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME | WPAD_BUTTON_A)) break;
     }
 
     free(lines);
@@ -946,11 +974,10 @@ static void show_info(char **paths, int n)
     char sz[32], msg[512];
     ui_fmt_size(sz, sizeof(sz), bytes);
     if (n == 1)
-        snprintf(msg, sizeof(msg), "%s\n\n%u file(s), %u folder(s)\nTotal: %s (%llu bytes)",
-                 paths[0], (unsigned)files, (unsigned)dirs, sz, (unsigned long long)bytes);
+        snprintf(msg, sizeof(msg), "%s\n\n%u file(s), %u folder(s)\nTotal: %s (%llu bytes)", paths[0], (unsigned)files,
+                 (unsigned)dirs, sz, (unsigned long long)bytes);
     else
-        snprintf(msg, sizeof(msg),
-                 "%d items selected\n\n%u file(s), %u folder(s)\nTotal: %s (%llu bytes)", n,
+        snprintf(msg, sizeof(msg), "%d items selected\n\n%u file(s), %u folder(s)\nTotal: %s (%llu bytes)", n,
                  (unsigned)files, (unsigned)dirs, sz, (unsigned long long)bytes);
     ui_message("INFO", C_CYAN, msg);
 }
@@ -984,7 +1011,8 @@ static void format_menu(void)
     }
 
     if (!n) {
-        ui_message(T, C_GREEN,
+        ui_message(
+            T, C_GREEN,
             "Every SD card and USB drive here is FAT already (or isn't connected), which the Homebrew "
             "Channel, RiftWii and the USB loaders read. Nothing needs formatting.\n\nOnly a drive in another format "
             "(exFAT, NTFS, ext, WBFS, HFS+, unreadable...) is offered here.");
@@ -1009,7 +1037,8 @@ static void format_menu(void)
         ui_message(T, C_RED, "This drive is too small or too big for FAT32.");
         return;
     }
-    snprintf(q, sizeof(q),
+    snprintf(
+        q, sizeof(q),
         "%s is %s, which the Homebrew Channel can't load apps from.\n\nFormat it as FAT32 (%s, one "
         "partition, %u KB clusters)%s?\n\nEVERYTHING ON THE DRIVE IS ERASED: every partition and every file. Copy off "
         "what you want to keep first.",
@@ -1032,7 +1061,7 @@ static void format_menu(void)
     emu_n = -1;
     free_dir();
     cwd[0] = '\0';
-    app_redraw();                       /* the result sits over the drive list, not the splash */
+    app_redraw(); /* the result sits over the drive list, not the splash */
     ui_message(ok ? "FORMATTED" : T, ok ? C_GREEN : C_RED,
                ok ? "The drive is FAT32 now, empty and ready for apps/ and wbfs/." : err);
 }
@@ -1128,12 +1157,13 @@ static void show_credits(void)
         "Psst... feeling nostalgic? Right here, or on the drive list, enter + A - 1 2 -.",
     };
     /* the easter egg: + A - 1 2 - while the credits crawl switches TiVo mode */
-    static const u32 code[] = { WPAD_BUTTON_PLUS, WPAD_BUTTON_A, WPAD_BUTTON_MINUS, WPAD_BUTTON_1,
-                                WPAD_BUTTON_2, WPAD_BUTTON_MINUS };
+    static const u32 code[] = {WPAD_BUTTON_PLUS, WPAD_BUTTON_A, WPAD_BUTTON_MINUS,
+                               WPAD_BUTTON_1,    WPAD_BUTTON_2, WPAD_BUTTON_MINUS};
     int n = sizeof(pages) / sizeof(pages[0]);
     size_t len = 1;
-    for (int i = 0; i < n; i++) len += strlen(pages[i]) + 2;
-    char *all = malloc(len);                    /* one crawl: the pages one after another, a blank line between */
+    for (int i = 0; i < n; i++)
+        len += strlen(pages[i]) + 2;
+    char *all = malloc(len); /* one crawl: the pages one after another, a blank line between */
     if (!all) return;
     all[0] = '\0';
     for (int i = 0; i < n; i++) {
@@ -1156,7 +1186,7 @@ static bool tivo_bonk(u32 p, int cursor, int total)
     bool top = cursor <= 0, end = cursor >= total - 1;
     if (!(((p & (WPAD_BUTTON_UP | WPAD_BUTTON_LEFT)) && top) || ((p & (WPAD_BUTTON_DOWN | WPAD_BUTTON_RIGHT)) && end)))
         return false;
-    sfx_cancel();                                   /* not the tick or page sound that went with the press */
+    sfx_cancel(); /* not the tick or page sound that went with the press */
     sfx_play(SFX_BONK);
     return true;
 }
@@ -1177,11 +1207,11 @@ static void do_copy_cut(bool cut)
     clip = t;
     clip_n = n;
     clip_cut = cut;
-    for (int i = 0; i < nents; i++) marks[i] = false;
+    for (int i = 0; i < nents; i++)
+        marks[i] = false;
     nmarks = 0;
     if (cursor == 0) cursor = 0;
-    status(cut ? C_RED : C_GREEN,
-           "%d item(s) in clipboard - open the target and press A on the Paste row", n);
+    status(cut ? C_RED : C_GREEN, "%d item(s) in clipboard - open the target and press A on the Paste row", n);
 }
 
 static void do_clip_clear(void)
@@ -1200,8 +1230,7 @@ static void do_paste(void)
         return;
     }
     bool ok = ops_paste(clip, clip_n, clip_cut, cwd);
-    if (ok)
-        clip_clear();
+    if (ok) clip_clear();
     reload_keep();
     status_msg[0] = 0;
 }
@@ -1216,14 +1245,15 @@ static void pride_check(const char *name)
     bool saved = colors_unlock_pride();
     if (!first && colors_current() == colors_pride()) return;
     char msg[400];
-    snprintf(msg, sizeof(msg), "%s%s\n\nSwitch to it now?",
-             first
-             ? ui_spell("Happy Pride! You've unlocked the Pride theme: the colors of the rainbow flag (with the trans flag's "
-               "pink and light blue), in the HOME menu's Theme list from now on.")
-             : "Happy Pride! The Pride theme is waiting in the HOME menu's Theme list.",
-             saved ? "" : "\n\n(It couldn't be saved on the SD card, so it's here until GodModeWii exits.)");
-    if (ui_confirm("HAPPY PRIDE!", C_MAGENTA, msg))
-        colors_apply(colors_pride(), true);
+    snprintf(
+        msg, sizeof(msg), "%s%s\n\nSwitch to it now?",
+        first
+            ? ui_spell(
+                  "Happy Pride! You've unlocked the Pride theme: the colors of the rainbow flag (with the trans flag's "
+                  "pink and light blue), in the HOME menu's Theme list from now on.")
+            : "Happy Pride! The Pride theme is waiting in the HOME menu's Theme list.",
+        saved ? "" : "\n\n(It couldn't be saved on the SD card, so it's here until GodModeWii exits.)");
+    if (ui_confirm("HAPPY PRIDE!", C_MAGENTA, msg)) colors_apply(colors_pride(), true);
 }
 
 /* On the game disc, or inside a disc image: nothing there can be deleted, as the Wii Menu would put it. */
@@ -1235,9 +1265,8 @@ static bool on_game_disc(const char *path)
     snprintf(outer, sizeof(outer), "%s", path);
     char *bar = strstr(outer, "|/");
     if (bar) *bar = '\0';
-    static const char *const exts[] = {
-        ".iso", ".rvz", ".wbfs", ".wia", ".gcm", ".ciso", ".gcz", ".wdf", ".wud", ".wux"
-    };
+    static const char *const exts[] = {".iso",  ".rvz", ".wbfs", ".wia", ".gcm",
+                                       ".ciso", ".gcz", ".wdf",  ".wud", ".wux"};
     for (unsigned i = 0; i < sizeof(exts) / sizeof(exts[0]); i++)
         if (arc_name_has_ext(outer, exts[i])) return true;
     return false;
@@ -1254,7 +1283,7 @@ static void do_delete(void)
     int n;
     char **t = targets(&n);
     if (!n) return;
-    for (int i = 0; i < n; i++)                 /* what would brick the Wii isn't even asked about */
+    for (int i = 0; i < n; i++) /* what would brick the Wii isn't even asked about */
         if (!risk_authorize_brick_only(t[i], "delete")) {
             free_paths(t, n);
             return;
@@ -1277,16 +1306,13 @@ static void do_rename(void)
     int e = cursor - off;
     if (e < 0 || e >= nents) return;
     char old[VFS_PATH_MAX];
-    if (!join_cwd(old, ents[e].name) || !risk_authorize(old, "rename"))
-        return;
+    if (!join_cwd(old, ents[e].name) || !risk_authorize(old, "rename")) return;
     int dev = vfs_dev_of(cwd);
     char name[VFS_NAME_MAX];
     snprintf(name, sizeof(name), "%s", ents[e].name);
-    if (!ui_text_input("RENAME", name, dev == DEV_NAND ? NAND_NAME_MAX : 120))
-        return;
+    if (!ui_text_input("RENAME", name, dev == DEV_NAND ? NAND_NAME_MAX : 120)) return;
     char dst[VFS_PATH_MAX];
-    if (!join_cwd(dst, name))
-        return;
+    if (!join_cwd(dst, name)) return;
     if (vfs_exists(dst))
         ui_message("ERROR", C_RED, "Something with that name already exists.");
     else if (!vfs_rename(old, dst))
@@ -1300,15 +1326,12 @@ static void do_rename(void)
 
 static void do_mkdir(void)
 {
-    if (!risk_authorize(cwd, "create a folder"))
-        return;
+    if (!risk_authorize(cwd, "create a folder")) return;
     char name[VFS_NAME_MAX] = "";
     int dev = vfs_dev_of(cwd);
-    if (!ui_text_input("NEW FOLDER", name, dev == DEV_NAND ? NAND_NAME_MAX : 120))
-        return;
+    if (!ui_text_input("NEW FOLDER", name, dev == DEV_NAND ? NAND_NAME_MAX : 120)) return;
     char dst[VFS_PATH_MAX];
-    if (!join_cwd(dst, name))
-        return;
+    if (!join_cwd(dst, name)) return;
     if (vfs_exists(dst))
         ui_message("ERROR", C_RED, "Something with that name already exists.");
     else if (!vfs_mkdir(dst))
@@ -1322,15 +1345,12 @@ static void do_mkdir(void)
 
 static void do_mkfile(void)
 {
-    if (!risk_authorize(cwd, "create a file"))
-        return;
+    if (!risk_authorize(cwd, "create a file")) return;
     char name[VFS_NAME_MAX] = "";
     int dev = vfs_dev_of(cwd);
-    if (!ui_text_input("NEW FILE", name, dev == DEV_NAND ? NAND_NAME_MAX : 120))
-        return;
+    if (!ui_text_input("NEW FILE", name, dev == DEV_NAND ? NAND_NAME_MAX : 120)) return;
     char dst[VFS_PATH_MAX];
-    if (!join_cwd(dst, name))
-        return;
+    if (!join_cwd(dst, name)) return;
     vfs_file f;
     if (vfs_exists(dst))
         ui_message("ERROR", C_RED, "Something with that name already exists.");
@@ -1401,13 +1421,15 @@ enum {
 static void actions_menu(void);
 
 /* The items as a .zip: next to them when that folder can be written, else at the SD card's top. */
-typedef struct { int done, failed; } photo_stats;
+typedef struct {
+    int done, failed;
+} photo_stats;
 
 /* Every common image file under dir (not sd:/photo itself) converted into out. shortcut: goes by file extension, and
  * re-encodes a JPG that was already fine, so the Photo Channel limits hold without reading each header. */
 static void photo_walk(const char *dir, const char *out, int depth, photo_stats *ps)
 {
-    static const char *const ext[] = { "jpg", "jpeg", "png", "webp", "bmp", "gif", "tga" };
+    static const char *const ext[] = {"jpg", "jpeg", "png", "webp", "bmp", "gif", "tga"};
     vfs_entry *e;
     int n;
     if (depth > 12 || !vfs_list_visible(dir, &e, &n)) return;
@@ -1427,8 +1449,10 @@ static void photo_walk(const char *dir, const char *out, int depth, photo_stats 
         const char *err;
         snprintf(msg, sizeof(msg), "Converting %d: %s", ps->done + ps->failed + 1, e[i].name);
         ui_splash(msg);
-        if (image_photo_jpg(p, out, &err) == 0) ps->done++;
-        else ps->failed++;
+        if (image_photo_jpg(p, out, &err) == 0)
+            ps->done++;
+        else
+            ps->failed++;
     }
     free(e);
 }
@@ -1438,8 +1462,10 @@ static void do_zip(char **paths, int n)
     char dir[VFS_PATH_MAX], base[VFS_NAME_MAX], zp[VFS_PATH_MAX], err[VFS_PATH_MAX + 96], msg[VFS_PATH_MAX + 64];
     int dev = vfs_dev_of(cwd);
     bool here = dev >= 0 && dev != DEV_NAND && !vfs_is_virtual(dev) && !vfs_is_archive(cwd) && !vfs_is_readonly(cwd);
-    if (here) snprintf(dir, sizeof(dir), "%s", cwd);
-    else if (g_devs[DEV_SD].mounted) snprintf(dir, sizeof(dir), "%s", g_devs[DEV_SD].root);
+    if (here)
+        snprintf(dir, sizeof(dir), "%s", cwd);
+    else if (g_devs[DEV_SD].mounted)
+        snprintf(dir, sizeof(dir), "%s", g_devs[DEV_SD].root);
     else {
         ui_message("ZIP", C_YELLOW, "This folder can't be written, and there's no SD card to put the zip on.");
         return;
@@ -1456,8 +1482,10 @@ static void do_zip(char **paths, int n)
     }
     for (int i = 1; i < 1000; i++) {
         char name[VFS_NAME_MAX + 16];
-        if (i == 1) snprintf(name, sizeof(name), "%s.zip", base);
-        else snprintf(name, sizeof(name), "%s (%d).zip", base, i);
+        if (i == 1)
+            snprintf(name, sizeof(name), "%s.zip", base);
+        else
+            snprintf(name, sizeof(name), "%s (%d).zip", base, i);
         if (!vfs_join(zp, sizeof(zp), dir, name)) return;
         if (!vfs_exists(zp)) break;
     }
@@ -1473,11 +1501,9 @@ static void do_zip(char **paths, int n)
 static bool open_archive(const vfs_entry *en)
 {
     char file[VFS_PATH_MAX], top[VFS_PATH_MAX + 4];
-    if (!vfs_join(file, sizeof(file), cwd, en->name))
-        return false;
+    if (!vfs_join(file, sizeof(file), cwd, en->name)) return false;
     snprintf(top, sizeof(top), "%s|/", file);
-    if (load_dir(top, NULL))
-        return true;
+    if (load_dir(top, NULL)) return true;
     return false;
 }
 
@@ -1493,12 +1519,9 @@ static ftype_t entry_type(const vfs_entry *en)
 static void do_launch(const vfs_entry *en)
 {
     char path[VFS_PATH_MAX], q[VFS_PATH_MAX + 128];
-    if (!vfs_join(path, sizeof(path), cwd, en->name))
-        return;
-    snprintf(q, sizeof(q), "Launch \"%s\"?\n\nGodModeWii closes and starts this program.",
-             en->name);
-    if (!ui_confirm("LAUNCH PROGRAM", C_CYAN, q))
-        return;
+    if (!vfs_join(path, sizeof(path), cwd, en->name)) return;
+    snprintf(q, sizeof(q), "Launch \"%s\"?\n\nGodModeWii closes and starts this program.", en->name);
+    if (!ui_confirm("LAUNCH PROGRAM", C_CYAN, q)) return;
     if (launch_prepare(path)) {
         launch_requested = true;
         exit_req = EXIT_LAUNCH;
@@ -1510,8 +1533,7 @@ static void wad_menu(const vfs_entry *en)
 {
     int marked_wads = 0;
     for (int i = 0; i < nents; i++)
-        if (marks[i] && !ents[i].is_dir && entry_type(&ents[i]) == FT_WAD)
-            marked_wads++;
+        if (marks[i] && !ents[i].is_dir && entry_type(&ents[i]) == FT_WAD) marked_wads++;
 
     char path[VFS_PATH_MAX];
     bool have_path = vfs_join(path, sizeof(path), cwd, en->name);
@@ -1545,19 +1567,27 @@ static void wad_menu(const vfs_entry *en)
         int t;
         char **tp = targets(&t);
         if (t) {
-            if (r == W_NAND) wad_install_paths(tp, t);
-            else if (r == W_SD) wad_install_sd(tp, t);
-            else if (r == W_EMU) wad_install_emunand(tp, t);
-            else wad_split_paths(tp, t);
+            if (r == W_NAND)
+                wad_install_paths(tp, t);
+            else if (r == W_SD)
+                wad_install_sd(tp, t);
+            else if (r == W_EMU)
+                wad_install_emunand(tp, t);
+            else
+                wad_split_paths(tp, t);
             free_paths(tp, t);
             reload_keep();
         }
     } else if ((r == W_NAND || r == W_SD || r == W_EMU || r == W_SPLIT) && have_path) {
         char *one = path;
-        if (r == W_NAND) wad_install_paths(&one, 1);
-        else if (r == W_SD) wad_install_sd(&one, 1);
-        else if (r == W_EMU) wad_install_emunand(&one, 1);
-        else wad_split_paths(&one, 1);
+        if (r == W_NAND)
+            wad_install_paths(&one, 1);
+        else if (r == W_SD)
+            wad_install_sd(&one, 1);
+        else if (r == W_EMU)
+            wad_install_emunand(&one, 1);
+        else
+            wad_split_paths(&one, 1);
         reload_keep();
     } else if (r == W_BROWSE) {
         open_archive(en);
@@ -1569,7 +1599,7 @@ static void wad_menu(const vfs_entry *en)
 /* A on a data.bin (a Wii save backup, any name): copy it back to the NAND or look inside. */
 static void databin_menu(const vfs_entry *en)
 {
-    const char *items[] = { "Import save to the NAND", "Browse contents (decrypted)", "More actions..." };
+    const char *items[] = {"Import save to the NAND", "Browse contents (decrypted)", "More actions..."};
     int r = ui_menu(en->name, items, NULL, 3, 0);
     char path[VFS_PATH_MAX];
     if (r == 0 && vfs_join(path, sizeof(path), cwd, en->name)) {
@@ -1585,7 +1615,7 @@ static void databin_menu(const vfs_entry *en)
 /* A on a Mii file: look at it, or add it to the Wii's Miis. */
 static void mii_file_menu(const vfs_entry *en)
 {
-    const char *items[] = { "View", "Add to the Wii's Miis (plaza / Parade)", "More actions..." };
+    const char *items[] = {"View", "Add to the Wii's Miis (plaza / Parade)", "More actions..."};
     int r = ui_menu(en->name, items, NULL, 3, 0);
     char path[VFS_PATH_MAX];
     if (r == 0 && vfs_join(path, sizeof(path), cwd, en->name)) {
@@ -1614,36 +1644,44 @@ static void theme_menu(const vfs_entry *en)
     items[n] = "More actions...";
     code[n++] = 3;
     int r = ui_menu(en->name, items, NULL, n, 0);
-    if (r < 0)
-        return;
+    if (r < 0) return;
     char path[VFS_PATH_MAX];
-    if (code[r] <= 1 && !vfs_join(path, sizeof(path), cwd, en->name))
-        return;
+    if (code[r] <= 1 && !vfs_join(path, sizeof(path), cwd, en->name)) return;
     switch (code[r]) {
-    case 0: theme_install(path); reload_keep(); break;
-    case 1: theme_convert(path); reload_keep(); break;
-    case 2: open_archive(en); break;
-    case 3: actions_menu(); break;
+    case 0:
+        theme_install(path);
+        reload_keep();
+        break;
+    case 1:
+        theme_convert(path);
+        reload_keep();
+        break;
+    case 2:
+        open_archive(en);
+        break;
+    case 3:
+        actions_menu();
+        break;
     }
 }
 
 /* Where each action sits: page * 100 + its place there. Page 0 is the everyday list, 1-3 its submenus. */
 static const short action_rank[A_COUNT] = {
-    [A_PASTE] = 0, [A_CLIP_CLEAR] = 1, [A_COPY] = 2, [A_CUT] = 3, [A_DELETE] = 4, [A_RENAME] = 5, [A_MKDIR] = 6,
-    [A_INFO] = 7,
-    [A_TEXT] = 100, [A_HEX] = 101, [A_EDIT_TEXT] = 102, [A_EDIT_HEX] = 103, [A_COMPARE] = 104, [A_REPLACE] = 105,
-    [A_INJECT] = 106,
-    [A_ALL] = 200, [A_NONE] = 201, [A_INVERT] = 202,
-    [A_OPEN] = 300, [A_ZIP] = 301, [A_SEARCH] = 302, [A_MKFILE] = 303, [A_USAGE] = 304, [A_TITLEINFO] = 305,
-    [A_WADDUMP] = 306, [A_MIIDIR] = 307, [A_FAV] = 308, [A_DELWAD] = 309, [A_REFRESH] = 310, [A_PHOTO] = 311, [A_PHOTO_SD] = 312,
+    [A_PASTE] = 0,       [A_CLIP_CLEAR] = 1, [A_COPY] = 2,      [A_CUT] = 3,         [A_DELETE] = 4,
+    [A_RENAME] = 5,      [A_MKDIR] = 6,      [A_INFO] = 7,      [A_TEXT] = 100,      [A_HEX] = 101,
+    [A_EDIT_TEXT] = 102, [A_EDIT_HEX] = 103, [A_COMPARE] = 104, [A_REPLACE] = 105,   [A_INJECT] = 106,
+    [A_ALL] = 200,       [A_NONE] = 201,     [A_INVERT] = 202,  [A_OPEN] = 300,      [A_ZIP] = 301,
+    [A_SEARCH] = 302,    [A_MKFILE] = 303,   [A_USAGE] = 304,   [A_TITLEINFO] = 305, [A_WADDUMP] = 306,
+    [A_MIIDIR] = 307,    [A_FAV] = 308,      [A_DELWAD] = 309,  [A_REFRESH] = 310,   [A_PHOTO] = 311,
+    [A_PHOTO_SD] = 312,
 };
 
 /* The everyday actions with View / edit..., Select... and More... under them; B in a submenu goes back to it.
  * Returns the chosen action's index in items, or -1. */
 static int actions_pick(const char **items, const bool *en, const int *code, int n)
 {
-    static const char *const titles[] = { "ACTIONS", "VIEW / EDIT", "SELECT", "MORE" };
-    static const char *const subs[] = { "View / edit...", "Select...", "More..." };
+    static const char *const titles[] = {"ACTIONS", "VIEW / EDIT", "SELECT", "MORE"};
+    static const char *const subs[] = {"View / edit...", "Select...", "More..."};
     int page = 0, back_to = 0;
     for (;;) {
         const char *pi[A_COUNT + 3];
@@ -1671,8 +1709,7 @@ static int actions_pick(const char **items, const bool *en, const int *code, int
             }
 
         int s = ui_menu(titles[page], pi, pe, pn, page ? 0 : back_to);
-        if (s == UI_MENU_HOME || (s < 0 && !page))
-            return -1;
+        if (s == UI_MENU_HOME || (s < 0 && !page)) return -1;
         draw_browser();
         if (s < 0) {
             page = 0;
@@ -1872,8 +1909,7 @@ static void actions_menu(void)
     code[n++] = A_REFRESH;
 
     int r = actions_pick(items, en, code, n);
-    if (r < 0)
-        return;
+    if (r < 0) return;
     if (!en[r]) {
         if (code[r] == A_DELETE && on_entry && on_game_disc(cwd))
             game_disc_message();
@@ -1887,22 +1923,40 @@ static void actions_menu(void)
     char **tp;
 
     switch (code[r]) {
-    case A_OPEN:    open_archive(&ents[e]); break;
-    case A_PASTE:   do_paste(); break;
-    case A_CLIP_CLEAR: do_clip_clear(); break;
-    case A_COPY:    do_copy_cut(false); break;
-    case A_CUT:     do_copy_cut(true); break;
-    case A_DELETE:  do_delete(); break;
+    case A_OPEN:
+        open_archive(&ents[e]);
+        break;
+    case A_PASTE:
+        do_paste();
+        break;
+    case A_CLIP_CLEAR:
+        do_clip_clear();
+        break;
+    case A_COPY:
+        do_copy_cut(false);
+        break;
+    case A_CUT:
+        do_copy_cut(true);
+        break;
+    case A_DELETE:
+        do_delete();
+        break;
 
     case A_DELWAD:
         wad_set_delete_after(!wad_delete_after());
-        status(C_GREEN, wad_delete_after() ? "WADs will be deleted after they install."
-                                           : "WADs are kept after they install.");
+        status(C_GREEN,
+               wad_delete_after() ? "WADs will be deleted after they install." : "WADs are kept after they install.");
         break;
 
-    case A_RENAME:  do_rename(); break;
-    case A_MKDIR:   do_mkdir(); break;
-    case A_MKFILE:  do_mkfile(); break;
+    case A_RENAME:
+        do_rename();
+        break;
+    case A_MKDIR:
+        do_mkdir();
+        break;
+    case A_MKFILE:
+        do_mkfile();
+        break;
 
     case A_INFO:
         tp = targets(&t);
@@ -1915,7 +1969,8 @@ static void actions_menu(void)
     case A_WADDUMP: {
         tp = targets(&t);
         bool any = false;
-        for (int i = 0; i < t; i++) any = any || waddump_is_source(tp[i], NULL);
+        for (int i = 0; i < t; i++)
+            any = any || waddump_is_source(tp[i], NULL);
         if (any) {
             waddump_paths(tp, t);
         } else {
@@ -1937,15 +1992,16 @@ static void actions_menu(void)
     case A_INJECT: {
         char p[VFS_PATH_MAX];
         if (!vfs_join(p, sizeof(p), cwd, ents[e].name)) break;
-        if (code[r] == A_COMPARE) hexcompare(p, clip[0]);
-        else if (code[r] == A_REPLACE ? file_replace(p, clip[0]) : file_inject(p, clip[0])) reload_keep();
+        if (code[r] == A_COMPARE)
+            hexcompare(p, clip[0]);
+        else if (code[r] == A_REPLACE ? file_replace(p, clip[0]) : file_inject(p, clip[0]))
+            reload_keep();
         break;
     }
 
     case A_SEARCH: {
         char hit[VFS_PATH_MAX], dir[VFS_PATH_MAX];
-        if (file_search(cwd, hit, sizeof(hit)) && vfs_parent(hit, dir, sizeof(dir)))
-            load_dir(dir, vfs_basename(hit));
+        if (file_search(cwd, hit, sizeof(hit)) && vfs_parent(hit, dir, sizeof(dir))) load_dir(dir, vfs_basename(hit));
         break;
     }
 
@@ -1964,8 +2020,10 @@ static void actions_menu(void)
             snprintf(msg, sizeof(msg), "Converting %d/%d: %s", i + 1, t, vfs_basename(tp[i]));
             ui_splash(msg);
             int r = image_photo_jpg(tp[i], NULL, &e);
-            if (r == 0) done++;
-            else if (r == 2 && !failed++) snprintf(why, sizeof(why), "%s", e);
+            if (r == 0)
+                done++;
+            else if (r == 2 && !failed++)
+                snprintf(why, sizeof(why), "%s", e);
         }
         free_paths(tp, t);
         snprintf(msg, sizeof(msg), "%d saved as NAME_photo.jpg (baseline, max 8192x8192)%s%s", done,
@@ -1977,13 +2035,14 @@ static void actions_menu(void)
     }
 
     case A_PHOTO_SD: {
-        if (!ui_confirm("PHOTO CHANNEL JPG", C_YELLOW, "Convert every .jpg, .png, .webp, .bmp, .gif and .tga on the SD card into "
+        if (!ui_confirm("PHOTO CHANNEL JPG", C_YELLOW,
+                        "Convert every .jpg, .png, .webp, .bmp, .gif and .tga on the SD card into "
                         "baseline JPGs (max 8192x8192) in sd:/photo/? The originals are kept."))
             break;
         char dir[VFS_PATH_MAX];
         vfs_join(dir, sizeof(dir), vfs_dev_root(DEV_SD), "photo");
         vfs_mkdir(dir);
-        photo_stats ps = { 0 };
+        photo_stats ps = {0};
         photo_walk(vfs_dev_root(DEV_SD), dir, 0, &ps);
         char msg[160];
         snprintf(msg, sizeof(msg), "%d saved in sd:/photo/, %d failed", ps.done, ps.failed);
@@ -1999,8 +2058,9 @@ static void actions_menu(void)
         } else if (fav_add(fav_prog)) {
             status(C_GREEN, "Added to HOME > Favorite apps.");
         } else {
-            ui_message(ui_spell("FAVORITES"), C_YELLOW, ui_spell(fav_count() >= FAV_MAX ? "The favorites are full (16): remove one first."
-                                              : "Couldn't save the favorites to the SD card."));
+            ui_message(ui_spell("FAVORITES"), C_YELLOW,
+                       ui_spell(fav_count() >= FAV_MAX ? "The favorites are full (16): remove one first."
+                                                       : "Couldn't save the favorites to the SD card."));
         }
         break;
 
@@ -2047,10 +2107,19 @@ static void actions_menu(void)
         reload_keep();
         break;
 
-    case A_ALL:     select_all(true); break;
-    case A_NONE:    select_all(false); break;
-    case A_INVERT:  invert_marks(); break;
-    case A_REFRESH: vfs_update_space(dev); reload_keep(); break;
+    case A_ALL:
+        select_all(true);
+        break;
+    case A_NONE:
+        select_all(false);
+        break;
+    case A_INVERT:
+        invert_marks();
+        break;
+    case A_REFRESH:
+        vfs_update_space(dev);
+        reload_keep();
+        break;
     }
 }
 
@@ -2059,16 +2128,15 @@ static void reload_keep_safe(void)
 {
     for (int i = 0; i < DEV_COUNT; i++)
         vfs_update_space(i);
-    if (cwd[0])
-        reload_keep();
+    if (cwd[0]) reload_keep();
 }
 
-static bool app_live;                   /* app_run has started: there is a drive list to draw */
+static bool app_live; /* app_run has started: there is a drive list to draw */
 
 /* The drives or the folder listing, repainted whole: what a tool's own menu sits over each time it comes back. */
 void app_redraw(void)
 {
-    if (!app_live) {                    /* a tool opened at start-up (the IR remote shortcut) */
+    if (!app_live) { /* a tool opened at start-up (the IR remote shortcut) */
         ui_clear();
         return;
     }
@@ -2086,7 +2154,8 @@ static bool favorites_menu(void)
         int n = fav_count();
         if (!n) return false;
         const char *items[FAV_MAX + 1];
-        for (int i = 0; i < n; i++) items[i] = fav_name(i);
+        for (int i = 0; i < n; i++)
+            items[i] = fav_name(i);
         items[n] = ui_spell("Remove a favorite...");
         int r = ui_menu_ex(ui_spell("FAVORITE APPS"), items, NULL, n + 1, 0, "A Start   B Back");
         if (r < 0) return false;
@@ -2097,8 +2166,10 @@ static bool favorites_menu(void)
         }
         if (!vfs_exists(fav_path(r))) {
             char q[VFS_PATH_MAX + 96];
-            snprintf(q, sizeof(q), "%s isn't there any more (was the SD card or USB drive changed?).\n\nRemove it from "
-                     "%s?", fav_path(r), ui_spell("the favorites"));
+            snprintf(q, sizeof(q),
+                     "%s isn't there any more (was the SD card or USB drive changed?).\n\nRemove it from "
+                     "%s?",
+                     fav_path(r), ui_spell("the favorites"));
             if (ui_confirm(ui_spell("FAVORITE APPS"), C_YELLOW, q)) fav_remove(r);
             continue;
         }
@@ -2164,8 +2235,8 @@ static bool system_menu(void)
         "Discs", "Saves and backups", "Console and system", "Tools", "Settings", "Exit / power",
     };
     enum { G_HOME = -1, G_DISCS, G_SAVES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT };
-#define HOME_GROUP(g) (1000 + (g))                   /* a group in HOME's list, apart from the M_ codes */
-    int g = G_HOME, sel[G_EXIT + 2] = { 0 };       /* each level's cursor, by g + 1 */
+#define HOME_GROUP(g) (1000 + (g))         /* a group in HOME's list, apart from the M_ codes */
+    int g = G_HOME, sel[G_EXIT + 2] = {0}; /* each level's cursor, by g + 1 */
 
     for (;;) {
         if (cwd[0])
@@ -2177,7 +2248,11 @@ static bool system_menu(void)
         const char *items[32];
         int code[32];
         int n = 0;
-#define ITEM(text, c) do { items[n] = (text); code[n++] = (c); } while (0)
+#define ITEM(text, c)                                                                                                  \
+    do {                                                                                                               \
+        items[n] = (text);                                                                                             \
+        code[n++] = (c);                                                                                               \
+    } while (0)
         switch (g) {
         case G_HOME:
             ITEM("FTP server", M_FTP);
@@ -2226,10 +2301,11 @@ static bool system_menu(void)
         case G_SETTINGS:
             snprintf(theme_item, sizeof(theme_item), "Theme: %s", colors_name(colors_current()));
             ITEM(theme_item, M_THEME);
-            ITEM(sfx_enabled() ? "Sound effects: ON (select to turn off)"
-                               : "Sound effects: OFF (select to turn on)", M_SFX);
+            ITEM(sfx_enabled() ? "Sound effects: ON (select to turn off)" : "Sound effects: OFF (select to turn on)",
+                 M_SFX);
             ITEM(wiilight_enabled() ? "Disc slot light: ON (select to turn off)"
-                                    : "Disc slot light: OFF (select to turn on)", M_LIGHT);
+                                    : "Disc slot light: OFF (select to turn on)",
+                 M_LIGHT);
             if (ui_saver_minutes())
                 snprintf(saver_item, sizeof(saver_item), "Screensaver: after %d min (select to change)",
                          ui_saver_minutes());
@@ -2237,19 +2313,21 @@ static bool system_menu(void)
                 snprintf(saver_item, sizeof(saver_item), "Screensaver: off (select to change)");
             ITEM(saver_item, M_SAVER);
             ITEM("Show the screensaver now", M_SAVER_NOW);
-            ITEM(input_console_mode() == 1 ? "Console buttons work the menus: always"
+            ITEM(input_console_mode() == 1   ? "Console buttons work the menus: always"
                  : input_console_mode() == 2 ? "Console buttons work the menus: off"
-                 : "Console buttons work the menus: with no controller", M_CONBTN);
+                                             : "Console buttons work the menus: with no controller",
+                 M_CONBTN);
             ITEM(ptr_ir_enabled() ? "Wii Remote pointer: ON (select to turn off)"
-                                  : "Wii Remote pointer: OFF (select to turn on)", M_POINTER);
+                                  : "Wii Remote pointer: OFF (select to turn on)",
+                 M_POINTER);
             ITEM("Check for updates now", M_UPDATE);
             ITEM("About / credits", M_ABOUT);
             break;
         default:
             ITEM("Exit to the Homebrew Channel", M_LOADER);
             ITEM("Exit to the Wii Menu", M_WIIMENU);
-            ITEM(priiloader_present() ? "Boot Priiloader (its menu)"
-                                      : "Boot Priiloader (not detected here)", M_PRIILOADER);
+            ITEM(priiloader_present() ? "Boot Priiloader (its menu)" : "Boot Priiloader (not detected here)",
+                 M_PRIILOADER);
             if (bootmii_ios_present()) ITEM("Boot BootMii (IOS254)", M_BOOTMII);
             ITEM(g_is_vwii ? "Restart Wii (to Wii U menu)" : "Restart Wii", M_RESTART);
             ITEM("Power off", M_POWER);
@@ -2261,8 +2339,7 @@ static bool system_menu(void)
         if (*at >= n) *at = 0;
         int r = ui_menu_ex(g == G_HOME ? "HOME" : groups[g], items, NULL, n, *at,
                            g == G_HOME ? "A Select   B / HOME Close" : "A Select   B Back   HOME Close");
-        if (r == UI_MENU_HOME || (r < 0 && g == G_HOME))
-            return false;
+        if (r == UI_MENU_HOME || (r < 0 && g == G_HOME)) return false;
         if (r < 0) {
             g = G_HOME;
             continue;
@@ -2274,7 +2351,7 @@ static bool system_menu(void)
             continue;
         }
 
-        if (cwd[0])                                     /* the tool starts on a clean screen, not over this menu */
+        if (cwd[0]) /* the tool starts on a clean screen, not over this menu */
             draw_browser();
         else
             draw_home();
@@ -2306,8 +2383,7 @@ static bool system_menu(void)
                 "Read-only (browse and download)",
             };
             int m = ui_menu("FTP SERVER", modes, NULL, 2, 0);
-            if (m < 0)
-                break;                  /* back to this menu */
+            if (m < 0) break; /* back to this menu */
             bool rw = m == 0;
             int inst = FTP_INSTALL_OFF;
             if (rw) {
@@ -2317,11 +2393,10 @@ static bool system_menu(void)
                     "Install apps: unpack uploaded archives onto a USB drive",
                 };
                 int w = ui_menu("UPLOADED ARCHIVES", what, NULL, 3, 0);
-                if (w < 0)
-                    break;
+                if (w < 0) break;
                 inst = w == 1 ? FTP_INSTALL_SD : w == 2 ? FTP_INSTALL_USB : FTP_INSTALL_OFF;
             }
-            sfx_cancel();               /* the click comes once the network is up */
+            sfx_cancel(); /* the click comes once the network is up */
             ftp_run(rw, inst);
             reload_keep_safe();
             return false;
@@ -2346,7 +2421,8 @@ static bool system_menu(void)
                            "the Homebrew Channel, start GodModeWii again, then boot the disc.");
                 return false;
             }
-            if (!ui_confirm("BOOT GAME DISC", C_CYAN,
+            if (!ui_confirm(
+                    "BOOT GAME DISC", C_CYAN,
                     "Start the Wii game disc in the drive with TinyLoad? It ignores the disc's region, loads the IOS the "
                     "game asks for and doesn't install updates. GodModeWii closes.")) {
                 return false;
@@ -2360,7 +2436,8 @@ static bool system_menu(void)
 
         case M_GAME_USB: {
             if (nanddump_ios_busy()) {
-                ui_message("USB DVD GAME", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
+                ui_message("USB DVD GAME", C_YELLOW,
+                           "IOS is still patched from the NAND backup. Exit to the Homebrew "
                            "Channel, start GodModeWii again, then boot the disc.");
                 return false;
             }
@@ -2373,16 +2450,18 @@ static bool system_menu(void)
             }
             char id[7], q[320];
             if (!usbdvd_find(id)) {
-                ui_message("USB DVD GAME", C_RED, "No Wii disc found in a USB DVD drive. Put the burned disc in, then "
+                ui_message("USB DVD GAME", C_RED,
+                           "No Wii disc found in a USB DVD drive. Put the burned disc in, then "
                            "Remount drives.");
                 return false;
             }
             snprintf(q, sizeof(q),
                      "Start %s from the USB DVD drive? GodModeWii loads cIOS %d%s, then TinyLoad runs the "
-                     "game on it.%s GodModeWii closes.", id, cios,
-                     cios >= 222 && cios <= 224 ? " with uLoader's USB and DVD modules" : "",
-                     (cios >= 222 && cios <= 224) || (AHBPROT_DISABLED && !g_is_vwii) ? ""
-                     : " Without AHBPROT a d2x cIOS only reads USB port 0: the DVD drive must be there.");
+                     "game on it.%s GodModeWii closes.",
+                     id, cios, cios >= 222 && cios <= 224 ? " with uLoader's USB and DVD modules" : "",
+                     (cios >= 222 && cios <= 224) || (AHBPROT_DISABLED && !g_is_vwii)
+                         ? ""
+                         : " Without AHBPROT a d2x cIOS only reads USB port 0: the DVD drive must be there.");
             if (!ui_confirm("USB DVD GAME", C_CYAN, q)) return false;
             if (launch_prepare_memory(tinyload_elf, tinyload_elf_size, "tinyload-usbdvd")) {
                 launch_requested = true;
@@ -2422,7 +2501,7 @@ static bool system_menu(void)
         case M_EJECT: {
             int n = vfs_usb_eject();
             ui_splash("Looking for drives...");
-            vfs_remount();                  /* the disc's volume is gone: as Remount drives */
+            vfs_remount(); /* the disc's volume is gone: as Remount drives */
             emu_n = -1;
             input_flush();
             clip_clear();
@@ -2443,7 +2522,8 @@ static bool system_menu(void)
 
         case M_DUMP:
             if (nanddump_ios_busy()) {
-                ui_message("DUMP A DISC", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
+                ui_message("DUMP A DISC", C_YELLOW,
+                           "IOS is still patched from the NAND backup. Exit to the Homebrew "
                            "Channel, start GodModeWii again, then dump the disc.");
                 return false;
             }
@@ -2458,7 +2538,8 @@ static bool system_menu(void)
 
         case M_QUICK:
             if (nanddump_ios_busy()) {
-                ui_message("QUICK ACTIONS", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
+                ui_message("QUICK ACTIONS", C_YELLOW,
+                           "IOS is still patched from the NAND backup. Exit to the Homebrew "
                            "Channel, start GodModeWii again, then run a quick action.");
                 return false;
             }
@@ -2468,7 +2549,8 @@ static bool system_menu(void)
 
         case M_COPY:
             if (nanddump_ios_busy()) {
-                ui_message("COPY A DISC", C_YELLOW, "IOS is still patched from the NAND backup. Exit to the Homebrew "
+                ui_message("COPY A DISC", C_YELLOW,
+                           "IOS is still patched from the NAND backup. Exit to the Homebrew "
                            "Channel, start GodModeWii again, then copy the disc.");
                 return false;
             }
@@ -2478,7 +2560,7 @@ static bool system_menu(void)
 
         case M_MIIS:
             mii_export();
-            app_redraw();                   /* B goes back to Console and system, over the drive list */
+            app_redraw(); /* B goes back to Console and system, over the drive list */
             break;
 
         case M_DRAW:
@@ -2497,13 +2579,14 @@ static bool system_menu(void)
             return false;
 
         case M_SAVER: {
-            static const int MIN[] = { 0, 1, 2, 5, 10, 30 };
-            static const char *LABEL[] = { "Off", "After 1 minute", "After 2 minutes", "After 5 minutes", "After 10 minutes",
-                                           "After 30 minutes" };
+            static const int MIN[] = {0, 1, 2, 5, 10, 30};
+            static const char *LABEL[] = {
+                "Off", "After 1 minute", "After 2 minutes", "After 5 minutes", "After 10 minutes", "After 30 minutes"};
             int k = 0;
-            while (k < 6 && MIN[k] != ui_saver_minutes()) k++;
-            int r = ui_menu("SCREENSAVER", LABEL, NULL, 6, k < 6 ? k : 0);   /* a list, opened on the current setting */
-            if (r < 0) return false;                                          /* B or HOME: nothing changes */
+            while (k < 6 && MIN[k] != ui_saver_minutes())
+                k++;
+            int r = ui_menu("SCREENSAVER", LABEL, NULL, 6, k < 6 ? k : 0); /* a list, opened on the current setting */
+            if (r < 0) return false;                                       /* B or HOME: nothing changes */
             ui_saver_set_minutes(MIN[r]);
             status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved on the card)."
                                                : "Screensaver off (saved on the card).");
@@ -2515,7 +2598,7 @@ static bool system_menu(void)
             return false;
 
         case M_SFX:
-            sfx_set_enabled(!sfx_enabled());      /* saved on the card (sd:/apps/GodModeWii/sfx_on) */
+            sfx_set_enabled(!sfx_enabled()); /* saved on the card (sd:/apps/GodModeWii/sfx_on) */
             sfx_play(SFX_CLICK);
             status(C_GREEN, sfx_enabled() ? "Sound effects on (saved on the card)." : "Sound effects off.");
             return false;
@@ -2528,7 +2611,7 @@ static bool system_menu(void)
         /* B in the CONSOLE menu comes back to "Console and system"; HOME there closes every menu. */
         case M_CONSOLE: {
             bool back = sysinfo_run();
-            if (launch_pending()) {         /* the set-up wizard started Priiloader's installer */
+            if (launch_pending()) { /* the set-up wizard started Priiloader's installer */
                 launch_requested = true;
                 exit_req = EXIT_LAUNCH;
                 return true;
@@ -2543,7 +2626,9 @@ static bool system_menu(void)
             return false;
 
         /* Only shows a box, so B comes back to the SYSTEM menu, redrawn over the browser. */
-        case M_ABOUT: show_credits(); break;
+        case M_ABOUT:
+            show_credits();
+            break;
 
         case M_UPDATE: {
             extern bool update_manual(void), install_update(void);
@@ -2569,10 +2654,11 @@ static bool system_menu(void)
         case M_THEME: {
             const char *names[16];
             int nt = colors_count();
-            for (int t = 0; t < nt && t < 16; t++) names[t] = colors_name(t);
+            for (int t = 0; t < nt && t < 16; t++)
+                names[t] = colors_name(t);
             int pick = ui_menu("THEME", names, NULL, nt, colors_current());
             if (pick >= 0) {
-                colors_apply(pick, true);       /* wipes the screen: repaint what is behind the menu in the new colours */
+                colors_apply(pick, true); /* wipes the screen: repaint what is behind the menu in the new colours */
                 if (cwd[0])
                     draw_browser();
                 else
@@ -2583,23 +2669,27 @@ static bool system_menu(void)
 
         case M_POINTER:
             ptr_ir_set_enabled(!ptr_ir_enabled());
-            status(C_GREEN, ptr_ir_enabled() ? "Wii Remote pointer on."
-                                             : "Wii Remote pointer off (saved on the card).");
+            status(C_GREEN,
+                   ptr_ir_enabled() ? "Wii Remote pointer on." : "Wii Remote pointer off (saved on the card).");
             return false;
 
         case M_LIGHT:
-            wiilight_set_enabled(!wiilight_enabled());    /* saved on the card (sd:/apps/GodModeWii/light_off) */
+            wiilight_set_enabled(!wiilight_enabled()); /* saved on the card (sd:/apps/GodModeWii/light_off) */
             status(C_GREEN, wiilight_enabled() ? "Disc slot light on." : "Disc slot light off (saved on the card).");
             return false;
 
-        case M_LOADER: exit_req = EXIT_LOADER; return true;
+        case M_LOADER:
+            exit_req = EXIT_LOADER;
+            return true;
 
         case M_BOOTMII:
             if (!ui_confirm("BOOTMII", C_CYAN, "Leave GodModeWii and start BootMii (installed as IOS254)?")) break;
             exit_req = EXIT_BOOTMII;
             return true;
 
-        case M_PRIILOADER: exit_req = EXIT_PRIILOADER; return true;
+        case M_PRIILOADER:
+            exit_req = EXIT_PRIILOADER;
+            return true;
 
         case M_CONBTN: {
             const char *m[] = {
@@ -2610,7 +2700,7 @@ static bool system_menu(void)
             };
             int c = input_console_mode();
             for (;;) {
-                app_redraw();               /* one box at a time, over the drive list: no guide box left behind */
+                app_redraw(); /* one box at a time, over the drive list: no guide box left behind */
                 c = ui_menu("CONSOLE BUTTONS", m, NULL, 4, c);
                 if (c != 3) break;
                 app_redraw();
@@ -2636,7 +2726,9 @@ static bool system_menu(void)
             netenable_run();
             return false;
 
-        case M_WIIMENU: exit_req = EXIT_MENU; return true;
+        case M_WIIMENU:
+            exit_req = EXIT_MENU;
+            return true;
 
         case M_RESTART:
             sfx_play(SFX_POWEROFF);
@@ -2660,13 +2752,13 @@ static bool system_menu(void)
 static void open_drive(int dev)
 {
     vfs_dev *d = &g_devs[dev];
-    if (dev == DEV_DISC) {          /* discs come and go: re-check on every visit */
+    if (dev == DEV_DISC) { /* discs come and go: re-check on every visit */
         ui_splash("Reading disc...");
         virt_refresh(DEV_DISC);
-        input_flush();              /* A pressed again while the drive was busy isn't another visit */
+        input_flush(); /* A pressed again while the drive was busy isn't another visit */
     }
 
-    if (dev == DEV_MCA || dev == DEV_MCB) {  /* cards get swapped: re-check on every visit */
+    if (dev == DEV_MCA || dev == DEV_MCB) { /* cards get swapped: re-check on every visit */
         ui_splash("Reading memory card...");
         virt_refresh(dev);
     }
@@ -2675,9 +2767,10 @@ static void open_drive(int dev)
         ui_splash("Reading console keys...");
         virt_refresh(DEV_KEYS);
         if (d->mounted) {
-            app_redraw();                   /* the box sits over the drive list, not the splash */
-            ui_message("PRIVATE KEYS", C_YELLOW,
-                       "These keys are unique to your console. Copy them out for your own backups and keep them private - never share them.");
+            app_redraw(); /* the box sits over the drive list, not the splash */
+            ui_message(
+                "PRIVATE KEYS", C_YELLOW,
+                "These keys are unique to your console. Copy them out for your own backups and keep them private - never share them.");
         }
     }
 
@@ -2693,8 +2786,7 @@ static void open_drive(int dev)
 
     if (!d->mounted) {
         char why[160];
-        snprintf(why, sizeof(why), "%s%s%s", d->name, d->note[0] ? ": " : " is not available.",
-                 d->note);
+        snprintf(why, sizeof(why), "%s%s%s", d->name, d->note[0] ? ": " : " is not available.", d->note);
         if (!d->note[0])
             snprintf(why, sizeof(why),
                      "Nothing detected here. Insert a card or drive and use \"Remount drives\" in the HOME menu.");
@@ -2706,8 +2798,9 @@ static void open_drive(int dev)
     if (dev == DEV_NAND && !nand_warned) {
         nand_warned = true;
         if (!g_nand_full)
-            ui_message("NOTE", C_YELLOW,
-                       "NAND permissions are not patched (HW_AHBPROT is on), so some protected files may be unreadable. Launch from the Homebrew Channel (IOS58) for full access.");
+            ui_message(
+                "NOTE", C_YELLOW,
+                "NAND permissions are not patched (HW_AHBPROT is on), so some protected files may be unreadable. Launch from the Homebrew Channel (IOS58) for full access.");
     }
 
     vfs_update_space(dev);
@@ -2731,7 +2824,7 @@ int app_run(void)
 
         {
             extern bool update_poll(void), install_update(void);
-            if (update_poll()) {                          /* the background check found one, and A was pressed */
+            if (update_poll()) { /* the background check found one, and A was pressed */
                 if (install_update()) {
                     exit_req = EXIT_LOADER;
                     break;
@@ -2745,7 +2838,7 @@ int app_run(void)
         {
             char clk[12];
             int minute = clock_minute(clk, sizeof(clk));
-            if (minute != shown_minute) {                  /* keep the clock in the header current */
+            if (minute != shown_minute) { /* keep the clock in the header current */
                 shown_minute = minute;
                 draw_header();
             }
@@ -2769,29 +2862,27 @@ int app_run(void)
                     continue;
                 }
             }
-            if ((p & WPAD_BUTTON_A) && hit >= 0 && base + hit < count)
-                *cur = base + hit;
+            if ((p & WPAD_BUTTON_A) && hit >= 0 && base + hit < count) *cur = base + hit;
         }
 
         if (alarm_ringing()) {
-            const char *opts[] = { "Stop", "Snooze (5 minutes)" };
+            const char *opts[] = {"Stop", "Snooze (5 minutes)"};
             int r = ui_menu("ALARM", opts, NULL, 2, 0);
-            if (r == 1) alarm_snooze(5);
-            else alarm_stop();
+            if (r == 1)
+                alarm_snooze(5);
+            else
+                alarm_stop();
             dirty = true;
             continue;
         }
 
-        if (!p)
-            continue;
+        if (!p) continue;
         status_msg[0] = '\0';
         dirty = true;
-        cursor_only =
-            !(p & ~(WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT));
+        cursor_only = !(p & ~(WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT));
 
         if (p & WPAD_BUTTON_HOME) {
-            if (system_menu())
-                break;
+            if (system_menu()) break;
             continue;
         }
 
@@ -2802,7 +2893,7 @@ int app_run(void)
             int jump = home_rows() > 2 ? home_rows() - 1 : 1;
 
             if (!tivo_bonk(p, home_cursor, n)) {
-                if (p & WPAD_BUTTON_UP)   home_cursor = (home_cursor + n - 1) % n;
+                if (p & WPAD_BUTTON_UP) home_cursor = (home_cursor + n - 1) % n;
                 if (p & WPAD_BUTTON_DOWN) home_cursor = (home_cursor + 1) % n;
                 if (p & WPAD_BUTTON_LEFT) {
                     home_cursor -= jump;
@@ -2815,9 +2906,9 @@ int app_run(void)
             }
 
             /* the easter egg: the Konami code (no START) here opens Bad Block Sweeper instead of the drive */
-            static const u32 konami[] = { WPAD_BUTTON_UP, WPAD_BUTTON_UP, WPAD_BUTTON_DOWN, WPAD_BUTTON_DOWN,
-                                          WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT, WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT,
-                                          WPAD_BUTTON_B, WPAD_BUTTON_A };
+            static const u32 konami[] = {WPAD_BUTTON_UP,   WPAD_BUTTON_UP,    WPAD_BUTTON_DOWN, WPAD_BUTTON_DOWN,
+                                         WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT, WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT,
+                                         WPAD_BUTTON_B,    WPAD_BUTTON_A};
             static int konami_got;
             konami_got = p == konami[konami_got] ? konami_got + 1 : p == konami[0] ? 1 : 0;
             if (konami_got == 10) {
@@ -2830,14 +2921,16 @@ int app_run(void)
             /* and the TiVo code (+ A - 1 2 -, or - A + 1 2 -) switches TiVo mode, as on the last
              * credits page; while it is under way its A doesn't open the drive */
             static const u32 tivo[2][6] = {
-                { WPAD_BUTTON_PLUS, WPAD_BUTTON_A, WPAD_BUTTON_MINUS, WPAD_BUTTON_1, WPAD_BUTTON_2, WPAD_BUTTON_MINUS },
-                { WPAD_BUTTON_MINUS, WPAD_BUTTON_A, WPAD_BUTTON_PLUS, WPAD_BUTTON_1, WPAD_BUTTON_2, WPAD_BUTTON_MINUS },
+                {WPAD_BUTTON_PLUS, WPAD_BUTTON_A, WPAD_BUTTON_MINUS, WPAD_BUTTON_1, WPAD_BUTTON_2, WPAD_BUTTON_MINUS},
+                {WPAD_BUTTON_MINUS, WPAD_BUTTON_A, WPAD_BUTTON_PLUS, WPAD_BUTTON_1, WPAD_BUTTON_2, WPAD_BUTTON_MINUS},
             };
             static int tivo_got[2];
             bool tivo_kept = false, tivo_done = false;
             for (int c = 0; p && c < 2; c++) {
-                if (p == tivo[c][tivo_got[c]]) tivo_got[c]++, tivo_kept = true;
-                else tivo_got[c] = p == tivo[c][0] ? 1 : 0;
+                if (p == tivo[c][tivo_got[c]])
+                    tivo_got[c]++, tivo_kept = true;
+                else
+                    tivo_got[c] = p == tivo[c][0] ? 1 : 0;
                 if (tivo_got[c] == 6) tivo_done = true;
             }
             if (tivo_done) {
@@ -2863,8 +2956,12 @@ int app_run(void)
 
         if (tivo_bonk(p, cursor, total)) {
         } else {
-            if (p & WPAD_BUTTON_UP)    { if (total) cursor = (cursor + total - 1) % total; }
-            if (p & WPAD_BUTTON_DOWN)  { if (total) cursor = (cursor + 1) % total; }
+            if (p & WPAD_BUTTON_UP) {
+                if (total) cursor = (cursor + total - 1) % total;
+            }
+            if (p & WPAD_BUTTON_DOWN) {
+                if (total) cursor = (cursor + 1) % total;
+            }
             if (p & WPAD_BUTTON_LEFT) {
                 cursor -= L - 1;
                 if (cursor < 0) cursor = 0;
@@ -2898,15 +2995,14 @@ int app_run(void)
                 vfs_entry *en = &ents[cursor - off];
                 if (en->is_dir) {
                     char path[VFS_PATH_MAX];
-                    if (vfs_join(path, sizeof(path), cwd, en->name))
-                        load_dir(path, NULL);
+                    if (vfs_join(path, sizeof(path), cwd, en->name)) load_dir(path, NULL);
                 } else {
                     char path[VFS_PATH_MAX];
                     bool joined = vfs_join(path, sizeof(path), cwd, en->name);
                     /* by its magic, not its name */
                     ftype_t ft = joined ? ftype_detect(path) : FT_NONE;
                     if (wiioffice_is_name(en->name))
-                        wiioffice_offer(en->name);      /* Word / Excel / PowerPoint: WiiOffice's job */
+                        wiioffice_offer(en->name); /* Word / Excel / PowerPoint: WiiOffice's job */
                     else if (ft == FT_WAD && !vfs_is_archive(cwd) && arcfs_can_open(path))
                         wad_menu(en);
                     else if (joined && theme_is_name(en->name) && !vfs_is_archive(cwd))
@@ -2924,11 +3020,10 @@ int app_run(void)
                     else if (joined && arcfs_can_open(path))
                         open_archive(en);
                     else if (joined && (arc_name_has_ext(en->name, ".txt") || mail_file(path, en->name)))
-                        textview(path);         /* PDF pages, logs, readmes, mail */
+                        textview(path); /* PDF pages, logs, readmes, mail */
                     else
                         actions_menu();
-                    if (launch_requested)
-                        break;
+                    if (launch_requested) break;
                 }
             }
         }
@@ -2938,18 +3033,17 @@ int app_run(void)
             if (e >= 0 && e < nents) {
                 marks[e] = !marks[e];
                 nmarks += marks[e] ? 1 : -1;
-                if (marks[e] && !strcasecmp(ents[e].name, "mark"))
-                    ui_message("MARK", C_CYAN, "Oh hi Mark.");
+                if (marks[e] && !strcasecmp(ents[e].name, "mark")) ui_message("MARK", C_CYAN, "Oh hi Mark.");
                 if (cursor + 1 < total) cursor++;
             } else if (off && cursor == 0) {
                 do_clip_clear();
             }
         }
-        if (p & WPAD_BUTTON_2)     actions_menu();
-        if (p & WPAD_BUTTON_PLUS)  do_copy_cut(false);
+        if (p & WPAD_BUTTON_2) actions_menu();
+        if (p & WPAD_BUTTON_PLUS) do_copy_cut(false);
         if (p & WPAD_BUTTON_MINUS) {
             if (on_game_disc(cwd))
-                game_disc_message();            /* a cut deletes the originals */
+                game_disc_message(); /* a cut deletes the originals */
             else if (vfs_is_readonly(cwd))
                 ui_message("READ-ONLY", C_YELLOW,
                            "Nothing can be cut from a read-only location. Use + to copy instead.");
@@ -2959,7 +3053,6 @@ int app_run(void)
     }
 
     /* Reset / power buttons end up here through the quit flags. */
-    if (g_power_request)
-        return EXIT_POWEROFF;
+    if (g_power_request) return EXIT_POWEROFF;
     return exit_req;
 }

@@ -5,20 +5,20 @@
 
 #include "rar5.h"
 
-#define NC   306
-#define DC   64
-#define LDC  16
-#define RC   44
-#define BC   20
-#define TABLE_SIZE (NC + DC + LDC + RC)
-#define FAST_BITS 10
+#define NC             306
+#define DC             64
+#define LDC            16
+#define RC             44
+#define BC             20
+#define TABLE_SIZE     (NC + DC + LDC + RC)
+#define FAST_BITS      10
 #define MAX_FILTER_LEN 0x400000u
-#define FLUSH_AT (128 * 1024)
-#define IN_BUF (64 * 1024)
-#define MAX_WINDOW (256u << 20)
+#define FLUSH_AT       (128 * 1024)
+#define IN_BUF         (64 * 1024)
+#define MAX_WINDOW     (256u << 20)
 
 typedef struct {
-    uint16_t fast[1 << FAST_BITS];  /* (len << 9) | sym, 0 = use the slow path */
+    uint16_t fast[1 << FAST_BITS]; /* (len << 9) | sym, 0 = use the slow path */
     uint16_t count[16];
     uint16_t sorted[NC];
     int nsym;
@@ -33,11 +33,11 @@ struct rar5 {
     ar_stream *st;
     char err[96];
     bool solid_archive;
-    uint64_t dict_cap;       /* 0, or the archive's total unpacked size (rar5_limit_dict) */
+    uint64_t dict_cap; /* 0, or the archive's total unpacked size (rar5_limit_dict) */
     bool eof;
 
     /* current file */
-    uint64_t data_pos;       /* where its packed data starts */
+    uint64_t data_pos; /* where its packed data starts */
     uint64_t packed;
     uint64_t usize;
     int method, dict_log;
@@ -49,17 +49,17 @@ struct rar5 {
     /* bit reader over the packed data */
     uint8_t *in;
     size_t in_len, in_pos;
-    uint64_t in_left;        /* packed bytes not yet pulled from the stream */
+    uint64_t in_left; /* packed bytes not yet pulled from the stream */
     uint64_t acc;
     int nacc;
-    uint64_t consumed;       /* bits consumed in the current block */
+    uint64_t consumed; /* bits consumed in the current block */
 
     /* decoder state (kept across files of a solid archive) */
     uint8_t *win;
-    size_t wsize;            /* power of two */
-    uint64_t pos;            /* total bytes produced into the window */
-    uint64_t wr;             /* total bytes flushed */
-    uint64_t fstart;         /* `pos` at the start of the current file */
+    size_t wsize;    /* power of two */
+    uint64_t pos;    /* total bytes produced into the window */
+    uint64_t wr;     /* total bytes flushed */
+    uint64_t fstart; /* `pos` at the start of the current file */
     uint32_t dist[4];
     uint32_t last_len;
     bool have_tables;
@@ -82,11 +82,17 @@ static bool fail(rar5_t *r, const char *m)
     snprintf(r->err, sizeof(r->err), "%s", m);
     return false;
 }
-const char *rar5_error(const rar5_t *r) { return r->err; }
+const char *rar5_error(const rar5_t *r)
+{
+    return r->err;
+}
 
 /* ---------------------------------------------------------------- container */
 
-static bool rd(rar5_t *r, void *b, size_t n) { return ar_read(r->st, b, n) == n; }
+static bool rd(rar5_t *r, void *b, size_t n)
+{
+    return ar_read(r->st, b, n) == n;
+}
 
 static bool rd_vint(rar5_t *r, uint64_t *v, uint8_t *raw, int *nraw)
 {
@@ -126,9 +132,7 @@ static uint32_t le32(const uint8_t *p)
 rar5_t *rar5_open(ar_stream *st)
 {
     uint8_t sig[8];
-    if (!ar_seek(st, 0, SEEK_SET) || ar_read(st, sig, 8) != 8 ||
-        memcmp(sig, "Rar!\x1a\x07\x01\x00", 8))
-        return NULL;
+    if (!ar_seek(st, 0, SEEK_SET) || ar_read(st, sig, 8) != 8 || memcmp(sig, "Rar!\x1a\x07\x01\x00", 8)) return NULL;
     rar5_t *r = calloc(1, sizeof(*r));
     if (!r) return NULL;
     r->st = st;
@@ -158,7 +162,7 @@ void rar5_close(rar5_t *r)
 int rar5_next(rar5_t *r, rar5_entry *e)
 {
     if (r->eof) return 0;
-    if (r->prepared) {      /* previous file was neither extracted nor skipped */
+    if (r->prepared) { /* previous file was neither extracted nor skipped */
         if (!ar_seek(r->st, (off64_t)(r->data_pos + r->packed), SEEK_SET)) return -1;
         r->prepared = false;
     }
@@ -244,7 +248,7 @@ int rar5_next(rar5_t *r, rar5_entry *e)
             continue;
         }
 
-        if (type != 2) {        /* service blocks (comments, quick open...) and unknown ones */
+        if (type != 2) { /* service blocks (comments, quick open...) and unknown ones */
             free(hb);
             if (!ar_seek(r->st, after + (off64_t)dsize, SEEK_SET)) {
                 fail(r, "Truncated RAR5 archive");
@@ -380,7 +384,8 @@ static inline uint32_t getbits(rar5_t *r, int n)
 static bool build(huff_t *h, const uint8_t *len, int n)
 {
     memset(h, 0, sizeof(*h));
-    for (int i = 0; i < n; i++) h->count[len[i]]++;
+    for (int i = 0; i < n; i++)
+        h->count[len[i]]++;
     h->count[0] = 0;
     uint16_t offs[17];
     offs[1] = 0;
@@ -388,7 +393,7 @@ static bool build(huff_t *h, const uint8_t *len, int n)
     for (int l = 1; l <= 15; l++) {
         left <<= 1;
         left -= h->count[l];
-        if (left < 0) return false;             /* over-subscribed */
+        if (left < 0) return false; /* over-subscribed */
         offs[l + 1] = (uint16_t)(offs[l] + h->count[l]);
     }
 
@@ -442,8 +447,11 @@ static bool read_tables(rar5_t *r)
         int v = (int)getbits(r, 4);
         if (v == 15) {
             int c = (int)getbits(r, 4);
-            if (c == 0) bl[i++] = 15;
-            else for (int j = 0; j < c + 2 && i < BC; j++) bl[i++] = 0;
+            if (c == 0)
+                bl[i++] = 15;
+            else
+                for (int j = 0; j < c + 2 && i < BC; j++)
+                    bl[i++] = 0;
         } else {
             bl[i++] = (uint8_t)v;
         }
@@ -461,15 +469,18 @@ static bool read_tables(rar5_t *r)
         }
         int n;
         bool zero = s >= 18;
-        if ((s & 1) == 0) n = (int)getbits(r, 3) + 3;
-        else n = (int)getbits(r, 7) + 11;
+        if ((s & 1) == 0)
+            n = (int)getbits(r, 3) + 3;
+        else
+            n = (int)getbits(r, 7) + 11;
         if (!zero && i == 0) return fail(r, "Damaged RAR5 data (code table)");
         uint8_t val = zero ? 0 : t[i - 1];
-        while (n-- > 0 && i < TABLE_SIZE) t[i++] = val;
+        while (n-- > 0 && i < TABLE_SIZE)
+            t[i++] = val;
     }
 
-    if (!build(&r->hmain, t, NC) || !build(&r->hdist, t + NC, DC) ||
-        !build(&r->hldist, t + NC + DC, LDC) || !build(&r->hlen, t + NC + DC + LDC, RC))
+    if (!build(&r->hmain, t, NC) || !build(&r->hdist, t + NC, DC) || !build(&r->hldist, t + NC + DC, LDC) ||
+        !build(&r->hlen, t + NC + DC + LDC, RC))
         return fail(r, "Damaged RAR5 data (code table)");
     r->have_tables = true;
     return true;
@@ -504,7 +515,7 @@ static bool emit_window(rar5_t *r, uint64_t from, uint64_t to)
 static void apply_filter(const filter_t *f, uint8_t *d, size_t n)
 {
     switch (f->type) {
-    case 0: {                           /* delta */
+    case 0: { /* delta */
         uint8_t *src = malloc(n);
         if (!src) return;
         memcpy(src, d, n);
@@ -520,7 +531,7 @@ static void apply_filter(const filter_t *f, uint8_t *d, size_t n)
         break;
     }
     case 1:
-    case 2: {                           /* x86 E8 / E8E9 */
+    case 2: { /* x86 E8 / E8E9 */
         const uint32_t fsz = 0x1000000;
         if (n < 5) break;
         for (size_t i = 0; i + 4 < n + 0;) {
@@ -532,15 +543,11 @@ static void apply_filter(const filter_t *f, uint8_t *d, size_t n)
                     if (((addr + off) & 0x80000000u) == 0) {
                         uint32_t v = addr + fsz;
                         memcpy(d + i,
-                               &(uint8_t[4]){ (uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16),
-                                              (uint8_t)(v >> 24) },
-                               4);
+                               &(uint8_t[4]){(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24)}, 4);
                     }
                 } else if (((addr - fsz) & 0x80000000u) != 0) {
                     uint32_t v = addr - off;
-                    memcpy(d + i,
-                           &(uint8_t[4]){ (uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16),
-                                          (uint8_t)(v >> 24) },
+                    memcpy(d + i, &(uint8_t[4]){(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24)},
                            4);
                 }
                 i += 4;
@@ -548,7 +555,7 @@ static void apply_filter(const filter_t *f, uint8_t *d, size_t n)
         }
         break;
     }
-    case 3:                             /* ARM */
+    case 3: /* ARM */
         for (size_t i = 0; i + 3 < n; i += 4) {
             if (d[i + 3] == 0xEB) {
                 uint32_t o = d[i] | d[i + 1] << 8 | (uint32_t)d[i + 2] << 16;
@@ -577,7 +584,7 @@ static bool flush(rar5_t *r)
             }
 
             if (r->wr == fs) {
-                if (fs + f->len > r->pos) return true;          /* not decoded yet */
+                if (fs + f->len > r->pos) return true; /* not decoded yet */
                 if (f->len > r->tmp_cap) {
                     uint8_t *nt = realloc(r->tmp, (size_t)f->len);
                     if (!nt) return fail(r, "Out of memory");
@@ -631,7 +638,8 @@ static int len_of(rar5_t *r, int slot)
 static bool alloc_window(rar5_t *r)
 {
     uint64_t dict;
-    if (r->dict_ver == 0) dict = (uint64_t)128 * 1024 << r->dict_log;
+    if (r->dict_ver == 0)
+        dict = (uint64_t)128 * 1024 << r->dict_log;
     else {
         uint64_t base = (uint64_t)128 * 1024 << (r->dict_log & 0xFF);
         dict = base + base / 32 * (uint64_t)(r->dict_log >> 8);
@@ -648,7 +656,8 @@ static bool alloc_window(rar5_t *r)
     if (r->dict_cap && r->dict_cap < filters) filters = r->dict_cap;
     uint64_t need = dict + filters + 2 * FLUSH_AT;
     size_t w = 1u << 20;
-    while (w < need && w < (size_t)MAX_WINDOW * 2) w <<= 1;
+    while (w < need && w < (size_t)MAX_WINDOW * 2)
+        w <<= 1;
     if (need > MAX_WINDOW) return fail(r, "RAR dictionary is too large for this console");
     if (r->win && (r->solid || w <= r->wsize)) {
         if (w > r->wsize) return fail(r, "RAR dictionary changed inside a solid archive");
@@ -705,8 +714,10 @@ static bool decode_file(rar5_t *r)
         uint64_t total_bits = bsize ? (uint64_t)(bsize - 1) * 8 + (bf & 7) + 1 : 0;
         r->consumed = 0;
 
-        if (bf & 0x80) { if (!read_tables(r)) return false; }
-        else if (!r->have_tables) return fail(r, "Damaged RAR5 data (no code table)");
+        if (bf & 0x80) {
+            if (!read_tables(r)) return false;
+        } else if (!r->have_tables)
+            return fail(r, "Damaged RAR5 data (no code table)");
 
         while (r->consumed < total_bits && r->pos < end) {
             int s = decode(r, &r->hmain);
@@ -741,7 +752,8 @@ static bool decode_file(rar5_t *r)
                 } else if (s < 262) {
                     int k = s - 258;
                     d = r->dist[k];
-                    for (int i = k; i > 0; i--) r->dist[i] = r->dist[i - 1];
+                    for (int i = k; i > 0; i--)
+                        r->dist[i] = r->dist[i - 1];
                     r->dist[0] = d;
                     int ls = decode(r, &r->hlen);
                     if (ls < 0) return fail(r, "Damaged RAR5 data (length)");
@@ -792,8 +804,7 @@ static bool decode_file(rar5_t *r)
                     r->win[r->pos & mask] = r->win[(r->pos - d) & mask];
             }
 
-            if (r->pos - r->wr >= FLUSH_AT && !flush(r))
-                return false;
+            if (r->pos - r->wr >= FLUSH_AT && !flush(r)) return false;
         }
         if (bf & 0x40) break;
     }
@@ -814,13 +825,11 @@ bool rar5_extract(rar5_t *r, rar5_sink sink, void *ud)
     r->sink_fail = false;
     if (r->skip && !r->usize) return true;
     if (r->skip) {
-        if (!ar_seek(r->st, (off64_t)(r->data_pos + r->packed), SEEK_SET))
-            return fail(r, "Truncated RAR5 archive");
+        if (!ar_seek(r->st, (off64_t)(r->data_pos + r->packed), SEEK_SET)) return fail(r, "Truncated RAR5 archive");
         return true;
     }
     if (!sink && !r->solid_archive) {
-        return ar_seek(r->st, (off64_t)(r->data_pos + r->packed), SEEK_SET) ||
-               fail(r, "Truncated RAR5 archive");
+        return ar_seek(r->st, (off64_t)(r->data_pos + r->packed), SEEK_SET) || fail(r, "Truncated RAR5 archive");
     }
 
     bool ok;
@@ -855,6 +864,5 @@ bool rar5_extract(rar5_t *r, rar5_sink sink, void *ud)
     r->in_left = 0;
     if (!ok) return false;
     if (r->has_crc && r->ocrc != r->crc) return fail(r, "RAR5 checksum mismatch (damaged data)");
-    return ar_seek(r->st, (off64_t)(r->data_pos + r->packed), SEEK_SET) ||
-           fail(r, "Truncated RAR5 archive");
+    return ar_seek(r->st, (off64_t)(r->data_pos + r->packed), SEEK_SET) || fail(r, "Truncated RAR5 archive");
 }

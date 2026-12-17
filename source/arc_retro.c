@@ -37,18 +37,37 @@ long lzo1x_decode(const uint8_t *src, size_t n, uint8_t *out, size_t cap)
 {
     size_t ip = 0, op = 0, state = 0;
     if (!n) return -1;
-#define NEED_IN(k)  do { if ((size_t)(k) > n - ip) return -1; } while (0)
-#define NEED_OUT(k) do { if ((size_t)(k) > cap - op) return -1; } while (0)
-#define LITERALS(k) do { size_t k_ = (k); NEED_IN(k_); NEED_OUT(k_); memcpy(out + op, src + ip, k_); ip += k_; op += k_; } while (0)
-#define LENGTH(bits, base, value, res) do {                         \
-        size_t v_ = (value);                                        \
-        if (!v_) {                                                  \
-            v_ = (1u << (bits)) - 1;                                \
-            while (ip < n && !src[ip]) { v_ += 255; ip++; if (v_ > (1u << 28)) return -1; } \
-            if (ip >= n) return -1;                                 \
-            v_ += src[ip++];                                        \
-        }                                                           \
-        (res) = v_ + (base);                                        \
+#define NEED_IN(k)                                                                                                     \
+    do {                                                                                                               \
+        if ((size_t)(k) > n - ip) return -1;                                                                           \
+    } while (0)
+#define NEED_OUT(k)                                                                                                    \
+    do {                                                                                                               \
+        if ((size_t)(k) > cap - op) return -1;                                                                         \
+    } while (0)
+#define LITERALS(k)                                                                                                    \
+    do {                                                                                                               \
+        size_t k_ = (k);                                                                                               \
+        NEED_IN(k_);                                                                                                   \
+        NEED_OUT(k_);                                                                                                  \
+        memcpy(out + op, src + ip, k_);                                                                                \
+        ip += k_;                                                                                                      \
+        op += k_;                                                                                                      \
+    } while (0)
+#define LENGTH(bits, base, value, res)                                                                                 \
+    do {                                                                                                               \
+        size_t v_ = (value);                                                                                           \
+        if (!v_) {                                                                                                     \
+            v_ = (1u << (bits)) - 1;                                                                                   \
+            while (ip < n && !src[ip]) {                                                                               \
+                v_ += 255;                                                                                             \
+                ip++;                                                                                                  \
+                if (v_ > (1u << 28)) return -1;                                                                        \
+            }                                                                                                          \
+            if (ip >= n) return -1;                                                                                    \
+            v_ += src[ip++];                                                                                           \
+        }                                                                                                              \
+        (res) = v_ + (base);                                                                                           \
     } while (0)
 
     size_t token = src[ip++];
@@ -87,7 +106,7 @@ long lzo1x_decode(const uint8_t *src, size_t n, uint8_t *out, size_t cap)
             ip += 2;
             dist = 16384 + ((token & 8) << 11) + (d >> 2);
             state = d & 3;
-            if (dist == 16384) return (long)op;     /* end of stream */
+            if (dist == 16384) return (long)op; /* end of stream */
         } else if (token < 64) {
             LENGTH(5, 2, token & 31, len);
             NEED_IN(2);
@@ -105,7 +124,8 @@ long lzo1x_decode(const uint8_t *src, size_t n, uint8_t *out, size_t cap)
         if (!dist || dist > op) return -1;
 
         NEED_OUT(len);
-        for (size_t i = 0; i < len; i++) out[op + i] = out[op - dist + i];
+        for (size_t i = 0; i < len; i++)
+            out[op + i] = out[op - dist + i];
         op += len;
         LITERALS(state);
     }
@@ -150,7 +170,7 @@ static bool zlib_exact(const uint8_t *p, size_t n, uint8_t *out, size_t size)
 /* ---------------------------------------------------------------- the archive */
 
 typedef struct {
-    int node;                   /* tree node whose bytes are in buf, or -1 */
+    int node; /* tree node whose bytes are in buf, or -1 */
     uint8_t *buf;
 } retro_priv;
 
@@ -171,11 +191,9 @@ static uint8_t *unpack(archive_t *a, const tnode *nd)
     if ((nd->c >> 1) == PAK_V35) {
         if (stored < 4) goto fail;
         bool z = stored >= 6 && in[4] == 0x78 && ((in[4] << 8 | in[5]) % 31) == 0;
-        if (!(z ? zlib_exact(in + 4, stored - 4, out, nd->size) :
-                  lzo_pieces(in + 4, stored - 4, out, nd->size)))
+        if (!(z ? zlib_exact(in + 4, stored - 4, out, nd->size) : lzo_pieces(in + 4, stored - 4, out, nd->size)))
             goto fail;
     } else {
-
         uint32_t nb = be32(in + 4);
         size_t ip = 8 + 8 * (size_t)nb, op = 0;
         if (stored < 8 || memcmp(in, "CMPD", 4) || !nb || ip > stored) goto fail;
@@ -190,7 +208,8 @@ static uint8_t *unpack(archive_t *a, const tnode *nd)
                 ok = true;
             } else if (cs >= 2 && p[0] == 0x78 && ((p[0] << 8 | p[1]) % 31) == 0)
                 ok = zlib_exact(p, cs, out + op, ds);
-            else ok = lzo_pieces(p, cs, out + op, ds);
+            else
+                ok = lzo_pieces(p, cs, out + op, ds);
 
             if (!ok) goto fail;
             ip += cs;
@@ -212,8 +231,7 @@ static int32_t retro_read(archive_t *a, const tnode *nd, uint64_t off, void *buf
 {
     if (off >= nd->size) return 0;
     if (len > nd->size - off) len = (uint32_t)(nd->size - off);
-    if (!(nd->c & 1))
-        return a->src.read(a->src.ctx, nd->a + off, buf, len);
+    if (!(nd->c & 1)) return a->src.read(a->src.ctx, nd->a + off, buf, len);
     retro_priv *p = a->priv;
     int idx = (int)(nd - a->tree.n);
     if (p->node != idx) {
@@ -237,35 +255,37 @@ static void type_ext(const uint8_t *fourcc, char out[5])
 {
     for (int k = 0; k < 4; k++) {
         uint8_t c = fourcc[k];
-        out[k] = c >= 'A' && c <= 'Z' ? c + 32 :
-                 (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ? c :
-                 '_';
+        out[k] = c >= 'A' && c <= 'Z' ? c + 32 : (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ? c : '_';
     }
     out[4] = 0;
 }
 
-static int add_res(archive_t *a, const char *name, const char *ext, uint64_t off, uint32_t stored,
-                   uint32_t size, bool compressed, int version)
+static int add_res(archive_t *a, const char *name, const char *ext, uint64_t off, uint32_t stored, uint32_t size,
+                   bool compressed, int version)
 {
     char nm[256];
     snprintf(nm, sizeof(nm), "%s.%s", name, ext);
     tree_clean_name(nm);
-    if (tree_find_child(&a->tree, 0, nm) >= 0) {       /* the same resource can be listed twice */
+    if (tree_find_child(&a->tree, 0, nm) >= 0) { /* the same resource can be listed twice */
         size_t l = strlen(nm);
         snprintf(nm + l, sizeof(nm) - l, "_%x", (unsigned)off);
     }
-    return tree_add(&a->tree, 0, nm, false, size, off, stored,
-                    (uint32_t)(compressed | version << 1));
+    return tree_add(&a->tree, 0, nm, false, size, off, stored, (uint32_t)(compressed | version << 1));
 }
 
-static bool v35_header(const uint8_t *h) { return be32(h) == 0x00030005 && be32(h + 4) == 0; }
-static bool v2_header(const uint8_t *h) { return be32(h) == 2 && be32(h + 4) == 0x40; }
+static bool v35_header(const uint8_t *h)
+{
+    return be32(h) == 0x00030005 && be32(h + 4) == 0;
+}
+static bool v2_header(const uint8_t *h)
+{
+    return be32(h) == 2 && be32(h + 4) == 0x40;
+}
 
 bool arc_retro_probe(const src_t *f, const char *name)
 {
     uint8_t h[0x48];
-    if (!arc_name_has_ext(name, ".pak") || f->size < 0x48 || !src_read_full(f, 0, h, 0x48))
-        return false;
+    if (!arc_name_has_ext(name, ".pak") || f->size < 0x48 || !src_read_full(f, 0, h, 0x48)) return false;
     return v35_header(h) || (v2_header(h) && be32(h + 0x40) && be32(h + 0x40) <= 8);
 }
 
@@ -286,7 +306,8 @@ static bool packed_size(const src_t *f, uint64_t off, uint32_t stored, int versi
         return false;
     }
     uint64_t total = 0;
-    for (uint32_t i = 0; i < nb; i++) total += be32(t + i * 8 + 4);
+    for (uint32_t i = 0; i < nb; i++)
+        total += be32(t + i * 8 + 4);
     free(t);
     *size = (uint32_t)total;
     return total <= MAX_RES;
@@ -326,8 +347,7 @@ static bool open_v35(archive_t *a, const src_t *f)
         if (l > span - q - 12) break;
         memcpy(names[got].type, nt + q, 4);
         names[got].id = be32(nt + q + 4);
-        snprintf(names[got].name, sizeof(names[got].name), "%.*s", (int)(l < 95 ? l : 95),
-                 (const char *)nt + q + 12);
+        snprintf(names[got].name, sizeof(names[got].name), "%.*s", (int)(l < 95 ? l : 95), (const char *)nt + q + 12);
         got++;
         q += 12 + l;
     }
@@ -339,8 +359,7 @@ static bool open_v35(archive_t *a, const src_t *f)
     uint8_t *tab = nres && nres < 1000000 ? read_at(f, rt + 4, nres * 20) : NULL;
     for (uint32_t i = 0; tab && i < nres; i++) {
         const uint8_t *e = tab + i * 20;
-        uint32_t comp = be32(e), id = be32(e + 8), stored = be32(e + 12), off = be32(e + 16),
-                 size = stored;
+        uint32_t comp = be32(e), id = be32(e + 8), stored = be32(e + 12), off = be32(e + 16), size = stored;
         if ((uint64_t)off + stored > f->size) continue;
         if (comp && !packed_size(f, off, stored, PAK_V35, &size)) continue;
         char ext[5], nm[100];
@@ -399,10 +418,10 @@ static bool open_v2(archive_t *a, const src_t *f)
 
             char ext[5], nm[208];
             type_ext(e + 4, ext);
-            snprintf(nm, sizeof(nm), "%02x%02x%02x%02x%02x%02x%02x%02x", e[8], e[9], e[10], e[11],
-                     e[12], e[13], e[14], e[15]);
+            snprintf(nm, sizeof(nm), "%02x%02x%02x%02x%02x%02x%02x%02x", e[8], e[9], e[10], e[11], e[12], e[13], e[14],
+                     e[15]);
 
-            if (st && strg_n >= 4) {                    /* names: cstring, fourcc, u64 id */
+            if (st && strg_n >= 4) { /* names: cstring, fourcc, u64 id */
                 size_t q = 4;
                 for (uint32_t k = 0, cnt = be32(st); k < cnt && q < strg_n; k++) {
                     const char *s = (const char *)st + q;
@@ -454,7 +473,7 @@ archive_t *arc_retro_open(const src_t *f, const char *name)
 
 /* ---------------------------------------------------------------- lzop (.lzo) */
 
-static const uint8_t LZOP_MAGIC[9] = { 0x89, 'L', 'Z', 'O', 0x00, 0x0D, 0x0A, 0x1A, 0x0A };
+static const uint8_t LZOP_MAGIC[9] = {0x89, 'L', 'Z', 'O', 0x00, 0x0D, 0x0A, 0x1A, 0x0A};
 
 bool arc_lzop_probe(const src_t *f, const char *name)
 {
@@ -475,10 +494,13 @@ archive_t *arc_lzop_open(const src_t *f, const char *name)
     if (!in) return NULL;
     size_t p = 9;
     char inner[256] = "";
-#define NEED(k) do { if ((size_t)(k) > len - p) goto bad; } while (0)
+#define NEED(k)                                                                                                        \
+    do {                                                                                                               \
+        if ((size_t)(k) > len - p) goto bad;                                                                           \
+    } while (0)
     NEED(4);
     unsigned version = in[p] << 8 | in[p + 1];
-    p += 4;                                             /* version, library version */
+    p += 4; /* version, library version */
     /* version needed to extract */
     if (version >= 0x0940) {
         NEED(2);
@@ -487,7 +509,7 @@ archive_t *arc_lzop_open(const src_t *f, const char *name)
 
     NEED(1);
     unsigned method = in[p++];
-    if (method < 1 || method > 3) goto bad;             /* LZO1X-1, LZO1X-1(15), LZO1X-999 */
+    if (method < 1 || method > 3) goto bad; /* LZO1X-1, LZO1X-1(15), LZO1X-999 */
     /* level */
     if (version >= 0x0940) {
         NEED(1);
@@ -504,7 +526,7 @@ archive_t *arc_lzop_open(const src_t *f, const char *name)
     }
 
     NEED(8);
-    p += 8;                                             /* mode, mtime */
+    p += 8; /* mode, mtime */
     if (version >= 0x0940) {
         NEED(4);
         p += 4;
@@ -514,7 +536,7 @@ archive_t *arc_lzop_open(const src_t *f, const char *name)
     unsigned nl = in[p++];
     NEED(nl + 4);
     snprintf(inner, sizeof(inner), "%.*s", (int)nl, (const char *)in + p);
-    p += nl + 4;                                        /* name, header checksum */
+    p += nl + 4; /* name, header checksum */
     if (flags & 0x40) {
         NEED(4);
         uint32_t xl = be32(in + p);
@@ -534,32 +556,35 @@ archive_t *arc_lzop_open(const src_t *f, const char *name)
         p += 4;
 
         if (dl > 64u * 1024 * 1024 || sl > dl || op + dl > MAX_RES * 2) goto bad;
-        if (flags & 1) p += 4;                          /* Adler-32 / CRC-32 of the data */
+        if (flags & 1) p += 4; /* Adler-32 / CRC-32 of the data */
         if (flags & 0x100) p += 4;
         if (sl < dl) {
             if (flags & 2) p += 4;
             if (flags & 0x200) p += 4;
         }
 
-        if (p > len) goto bad;                          /* the checksum skips above are unchecked: len - p would wrap */
+        if (p > len) goto bad; /* the checksum skips above are unchecked: len - p would wrap */
         NEED(sl);
         if (op + dl > cap) {
             size_t nc = cap ? cap * 2 : 1u << 20;
-            while (nc < op + dl) nc *= 2;
+            while (nc < op + dl)
+                nc *= 2;
             uint8_t *nb = realloc(out, nc);
             if (!nb) goto bad;
             out = nb;
             cap = nc;
         }
 
-        if (sl == dl) memcpy(out + op, in + p, dl);
-        else if (lzo1x_decode(in + p, sl, out + op, dl) != (long)dl) goto bad;
+        if (sl == dl)
+            memcpy(out + op, in + p, dl);
+        else if (lzo1x_decode(in + p, sl, out + op, dl) != (long)dl)
+            goto bad;
         op += dl;
         p += sl;
     }
 #undef NEED
     free(in);
-    char *slash = strrchr(inner, '/');                 /* lzop keeps the path it was given */
+    char *slash = strrchr(inner, '/'); /* lzop keeps the path it was given */
     if (slash) memmove(inner, slash + 1, strlen(slash));
     tree_clean_name(inner);
     if (!inner[0] || !strcmp(inner, ".") || !strcmp(inner, "..")) {

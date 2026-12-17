@@ -16,8 +16,8 @@
 #include "unarr-imp.h"
 #include "rar5.h"
 
-#define WHOLE_MAX  (16u << 20)
-#define RAR5_MAX   (48u << 20)
+#define WHOLE_MAX (16u << 20)
+#define RAR5_MAX  (48u << 20)
 
 /* ---------------------------------------------------------------- the file as an unarr stream */
 
@@ -26,7 +26,10 @@ typedef struct {
     uint64_t pos;
 } sstream;
 
-static void ss_close(void *d) { free(d); }
+static void ss_close(void *d)
+{
+    free(d);
+}
 static size_t ss_read(void *d, void *buf, size_t n)
 {
     sstream *s = d;
@@ -45,30 +48,31 @@ static size_t ss_read(void *d, void *buf, size_t n)
 static bool ss_seek(void *d, off64_t off, int origin)
 {
     sstream *s = d;
-    int64_t t = origin == SEEK_SET   ? off
-                : origin == SEEK_CUR ? (int64_t)s->pos + off
-                                     : (int64_t)s->src->size + off;
+    int64_t t = origin == SEEK_SET ? off : origin == SEEK_CUR ? (int64_t)s->pos + off : (int64_t)s->src->size + off;
     if (t < 0 || (uint64_t)t > s->src->size) return false;
     s->pos = (uint64_t)t;
     return true;
 }
-static off64_t ss_tell(void *d) { return (off64_t)((sstream *)d)->pos; }
+static off64_t ss_tell(void *d)
+{
+    return (off64_t)((sstream *)d)->pos;
+}
 
 /* ---------------------------------------------------------------- the archive */
 
 typedef struct {
     ar_stream *st;
-    ar_archive *ar;             /* unarr */
-    rar5_t *r5;                 /* or RAR5 */
+    ar_archive *ar; /* unarr */
+    rar5_t *r5;     /* or RAR5 */
     /* RAR5: index of the entry rar5_next last returned, -1 before the first */
     int r5_at;
-    int node;                   /* entry whose bytes are in whole / being streamed, or -1 */
+    int node; /* entry whose bytes are in whole / being streamed, or -1 */
     uint8_t *whole;
-    uint64_t pos;               /* streaming: bytes of `node` already unpacked */
+    uint64_t pos; /* streaming: bytes of `node` already unpacked */
     uint8_t *scratch;
 } zpriv;
 
-enum { E_UNARR, E_RAR5 };       /* tnode.c; a = unarr entry offset, b = RAR5 entry index */
+enum { E_UNARR, E_RAR5 }; /* tnode.c; a = unarr entry offset, b = RAR5 entry index */
 
 static void z_destroy(archive_t *a)
 {
@@ -146,15 +150,14 @@ static int32_t z_read(archive_t *a, const tnode *nd, uint64_t off, void *buf, ui
             }
             bool ok;
             if (nd->c == E_RAR5) {
-                fill_t f = { p->whole, 0, nd->size };
+                fill_t f = {p->whole, 0, nd->size};
                 ok = rar5_extract(p->r5, fill_sink, &f) && f.got == nd->size;
             } else
                 ok = !nd->size || ar_entry_uncompress(p->ar, p->whole, (size_t)nd->size);
             if (!ok) {
                 free(p->whole);
                 p->whole = NULL;
-                g_archive_err =
-                    "This file couldn't be unpacked (damaged, encrypted or an unsupported method)";
+                g_archive_err = "This file couldn't be unpacked (damaged, encrypted or an unsupported method)";
                 return -1;
             }
         } else if (nd->c == E_RAR5) {
@@ -195,8 +198,10 @@ static int32_t z_read(archive_t *a, const tnode *nd, uint64_t off, void *buf, ui
 static void clean_path(char *s)
 {
     for (char *q = s; *q; q++) {
-        if (*q == '\\') *q = '/';
-        else if (*q == '|' || (unsigned char)*q < 0x20 || (unsigned char)*q == 0x7F) *q = '_';
+        if (*q == '\\')
+            *q = '/';
+        else if (*q == '|' || (unsigned char)*q < 0x20 || (unsigned char)*q == 0x7F)
+            *q = '_';
     }
 }
 
@@ -205,8 +210,7 @@ static int kind_of(const uint8_t *m)
     if (!memcmp(m, "Rar!\x1a\x07\x01\x00", 8)) return 5;
     if (!memcmp(m, "Rar!\x1a\x07\x00", 7)) return 4;
     if (!memcmp(m, "7z\xBC\xAF\x27\x1C", 6)) return 7;
-    if (m[0] == 'P' && m[1] == 'K' && ((m[2] == 3 && m[3] == 4) || (m[2] == 5 && m[3] == 6)))
-        return 1;
+    if (m[0] == 'P' && m[1] == 'K' && ((m[2] == 3 && m[3] == 4) || (m[2] == 5 && m[3] == 6))) return 1;
     return 0;
 }
 
@@ -224,7 +228,7 @@ archive_t *arc_zip7zrar_open(const src_t *f, const char *name)
     uint8_t m[8];
     if (!src_read_full(f, 0, m, 8)) return NULL;
     int kind = kind_of(m);
-    static const char *const kinds[] = { [1] = "zip", [4] = "RAR", [5] = "RAR5", [7] = "7z" };
+    static const char *const kinds[] = {[1] = "zip", [4] = "RAR", [5] = "RAR5", [7] = "7z"};
 
     archive_t *a = archive_alloc(kinds[kind]);
     zpriv *p = calloc(1, sizeof(*p));
@@ -268,8 +272,7 @@ archive_t *arc_zip7zrar_open(const src_t *f, const char *name)
             p->r5_at = i;
             snprintf(nm, sizeof(nm), "%s", e.name);
             clean_path(nm);
-            if (!e.skip || e.dir)
-                tree_add_path(&a->tree, nm, e.dir, e.dir ? 0 : e.size, 0, (uint64_t)i, E_RAR5);
+            if (!e.skip || e.dir) tree_add_path(&a->tree, nm, e.dir, e.dir ? 0 : e.size, 0, (uint64_t)i, E_RAR5);
             /* rar5_next steps over the data itself: nothing is unpacked */
             count++;
         }
@@ -294,8 +297,8 @@ archive_t *arc_zip7zrar_open(const src_t *f, const char *name)
             clean_path(nm);
             size_t l = strlen(nm);
             bool dir = l && nm[l - 1] == '/';
-            tree_add_path(&a->tree, nm, dir, dir ? 0 : ar_entry_get_size(p->ar),
-                          (uint64_t)ar_entry_get_offset(p->ar), 0, E_UNARR);
+            tree_add_path(&a->tree, nm, dir, dir ? 0 : ar_entry_get_size(p->ar), (uint64_t)ar_entry_get_offset(p->ar),
+                          0, E_UNARR);
             count++;
         }
     }
@@ -307,7 +310,7 @@ archive_t *arc_zip7zrar_open(const src_t *f, const char *name)
 
     return a;
 fail:
-    memset(&a->base, 0, sizeof(a->base));      /* the caller keeps the file on failure */
+    memset(&a->base, 0, sizeof(a->base)); /* the caller keeps the file on failure */
     memset(&a->src, 0, sizeof(a->src));
     archive_close(a);
     return NULL;

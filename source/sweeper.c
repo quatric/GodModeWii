@@ -11,23 +11,28 @@
 #include "pointer.h"
 #include "sfx.h"
 
-#define CONSOLE "Wii"
-#define FLAG_KEY "1"                /* the buttons as this console's controllers label them */
+#define CONSOLE  "Wii"
+#define FLAG_KEY "1" /* the buttons as this console's controllers label them */
 #define OPEN_KEY "2"
 
 /* ---------------------------------------------------------------- the game */
 
-#define MAXW 20
-#define MAXH 16
-#define CW 3                                        /* columns a square */
+#define MAXW     20
+#define MAXH     16
+#define CW       3 /* columns a square */
 
 /* Easy, Medium (the original 16 x 16 with 40) and Hard. - cycles them; the level is kept from game to game. */
-static const struct { const char *name; int w, h, mines; } LEVELS[3] = {
-    { "Easy", 9, 9, 10 }, { "Medium", 16, 16, 40 }, { "Hard", 20, 16, 70 },
+static const struct {
+    const char *name;
+    int w, h, mines;
+} LEVELS[3] = {
+    {"Easy", 9, 9, 10},
+    {"Medium", 16, 16, 40},
+    {"Hard", 20, 16, 70},
 };
 static int level = 1;
-#define BW (LEVELS[level].w)
-#define BH (LEVELS[level].h)
+#define BW    (LEVELS[level].w)
+#define BH    (LEVELS[level].h)
 #define MINES (LEVELS[level].mines)
 
 enum { HIDDEN, SHOWN, FLAGGED };
@@ -72,16 +77,20 @@ static void place_mines(int fx, int fy)
         want--;
     }
     for (int y = 0; y < BH; y++)
-        for (int x = 0; x < BW; x++) near_[y][x] = (u8)count_near(x, y);
+        for (int x = 0; x < BW; x++)
+            near_[y][x] = (u8)count_near(x, y);
     placed = true;
     started = gettime();
 }
 
-static int total_mines(void) { return MINES; }
+static int total_mines(void)
+{
+    return MINES;
+}
 
 static void draw_cell(int x, int y)
 {
-    static const int num_color[9] = { C_WHITE, C_CYAN, C_GREEN, C_RED, C_BLUE, C_YELLOW, C_MAGENTA, C_WHITE, C_WHITE };
+    static const int num_color[9] = {C_WHITE, C_CYAN, C_GREEN, C_RED, C_BLUE, C_YELLOW, C_MAGENTA, C_WHITE, C_WHITE};
     bool cur = x == cx && y == cy && !over;
     char t[CW + 1] = "   ";
     int fg = C_WHITE, bg = C_BLUE;
@@ -89,7 +98,10 @@ static void draw_cell(int x, int y)
     if (state[y][x] == FLAGGED) {
         t[1] = 'F';
         fg = C_RED;
-        if (over && !mine[y][x]) { t[1] = 'x'; fg = C_YELLOW; }   /* flagged wrongly */
+        if (over && !mine[y][x]) {
+            t[1] = 'x';
+            fg = C_YELLOW;
+        } /* flagged wrongly */
     } else if (state[y][x] == SHOWN || (over && mine[y][x])) {
         bg = C_BLACK;
         if (mine[y][x]) {
@@ -104,7 +116,11 @@ static void draw_cell(int x, int y)
         fg = C_WHITE;
         bold = false;
     }
-    if (cur) { bg = C_CYAN; fg = fg == C_CYAN ? C_BLUE : C_BLACK; bold = false; }
+    if (cur) {
+        bg = C_CYAN;
+        fg = fg == C_CYAN ? C_BLUE : C_BLACK;
+        bold = false;
+    }
     ui_bg(bg);
     ui_color(fg, bold);
     ui_goto(y0 + y, x0 + x * CW);
@@ -129,10 +145,11 @@ static void draw_all(void)
     ui_reset();
     x0 = (cols - BW * CW) / 2;
     y0 = 4;
-    lw = BW * CW > 46 ? BW * CW : 46;               /* the text lines under and over the board are wider than a small board */
+    lw = BW * CW > 46 ? BW * CW : 46; /* the text lines under and over the board are wider than a small board */
     lx = (cols - lw) / 2;
     for (int y = 0; y < BH; y++)
-        for (int x = 0; x < BW; x++) draw_cell(x, y);
+        for (int x = 0; x < BW; x++)
+            draw_cell(x, y);
     ui_reset();
     draw_status();
     ui_color(C_WHITE, false);
@@ -164,8 +181,7 @@ static void reveal(int x, int y)
                     state[ny][nx] = SHOWN;
                     shown++;
                     draw_cell(nx, ny);
-                    if (sp < MAXW * MAXH)
-                        stack[sp][0] = (u8)nx, stack[sp][1] = (u8)ny, sp++;
+                    if (sp < MAXW * MAXH) stack[sp][0] = (u8)nx, stack[sp][1] = (u8)ny, sp++;
                 }
             }
     }
@@ -182,7 +198,8 @@ static void lose(int x, int y)
     over = true;
     ended = gettime();
     for (int yy = 0; yy < BH; yy++)
-        for (int xx = 0; xx < BW; xx++) draw_cell(xx, yy);
+        for (int xx = 0; xx < BW; xx++)
+            draw_cell(xx, yy);
     draw_status();
     ui_message("BAD BLOCK!", C_RED, quips[(x * 7 + y * 3 + (int)(ended & 0xff)) % 3]);
 }
@@ -194,9 +211,13 @@ static void check_win(void)
     ended = gettime();
     for (int y = 0; y < BH; y++)
         for (int x = 0; x < BW; x++)
-            if (mine[y][x] && state[y][x] != FLAGGED) { state[y][x] = FLAGGED; flags++; }
+            if (mine[y][x] && state[y][x] != FLAGGED) {
+                state[y][x] = FLAGGED;
+                flags++;
+            }
     for (int y = 0; y < BH; y++)
-        for (int x = 0; x < BW; x++) draw_cell(x, y);
+        for (int x = 0; x < BW; x++)
+            draw_cell(x, y);
     draw_status();
     char msg[200];
     snprintf(msg, sizeof(msg), "You steered clear of every bad block in %u seconds. The " CONSOLE " thanks you!",
@@ -208,7 +229,7 @@ static void dig(int x, int y)
 {
     if (over || state[y][x] == FLAGGED) return;
     if (!placed) place_mines(x, y);
-    if (state[y][x] == SHOWN) {                     /* a number with its flags all down: open the rest */
+    if (state[y][x] == SHOWN) { /* a number with its flags all down: open the rest */
         int f = 0;
         for (int dy = -1; dy <= 1; dy++)
             for (int dx = -1; dx <= 1; dx++) {
@@ -220,13 +241,18 @@ static void dig(int x, int y)
             for (int dx = -1; dx <= 1 && !over; dx++) {
                 int nx = x + dx, ny = y + dy;
                 if (nx < 0 || ny < 0 || nx >= BW || ny >= BH || state[ny][nx] != HIDDEN) continue;
-                if (mine[ny][nx]) lose(nx, ny);
-                else reveal(nx, ny);
+                if (mine[ny][nx])
+                    lose(nx, ny);
+                else
+                    reveal(nx, ny);
             }
         check_win();
         return;
     }
-    if (mine[y][x]) { lose(x, y); return; }
+    if (mine[y][x]) {
+        lose(x, y);
+        return;
+    }
     reveal(x, y);
     check_win();
 }
@@ -268,19 +294,25 @@ void sweeper_run(void)
         if (ok && (pr != last_r || pc != last_c)) {
             last_r = pr;
             last_c = pc;
-            if (on_board) { cx = hx; cy = hy; }
+            if (on_board) {
+                cx = hx;
+                cy = hy;
+            }
         }
-        if (p & WPAD_BUTTON_UP)    cy = (cy + BH - 1) % BH;
-        if (p & WPAD_BUTTON_DOWN)  cy = (cy + 1) % BH;
-        if (p & WPAD_BUTTON_LEFT)  cx = (cx + BW - 1) % BW;
+        if (p & WPAD_BUTTON_UP) cy = (cy + BH - 1) % BH;
+        if (p & WPAD_BUTTON_DOWN) cy = (cy + 1) % BH;
+        if (p & WPAD_BUTTON_LEFT) cx = (cx + BW - 1) % BW;
         if (p & WPAD_BUTTON_RIGHT) cx = (cx + 1) % BW;
-        if (ox != cx || oy != cy) { draw_cell(ox, oy); draw_cell(cx, cy); }
+        if (ox != cx || oy != cy) {
+            draw_cell(ox, oy);
+            draw_cell(cx, cy);
+        }
 
         bool redraw = false;
         if (p & WPAD_BUTTON_A) {
             bool was_over = over;
             dig(cx, cy);
-            redraw = over || was_over;              /* a dialog went over the board */
+            redraw = over || was_over; /* a dialog went over the board */
         }
         if ((p & WPAD_BUTTON_2) && !over && state[cy][cx] == SHOWN) {
             dig(cx, cy);
@@ -293,12 +325,22 @@ void sweeper_run(void)
             draw_cell(cx, cy);
             draw_status();
         }
-        if (p & WPAD_BUTTON_PLUS) { new_board(); redraw = true; }
-        if (p & WPAD_BUTTON_MINUS) { level = (level + 1) % 3; new_board(); redraw = true; }   /* the next level, a new game */
+        if (p & WPAD_BUTTON_PLUS) {
+            new_board();
+            redraw = true;
+        }
+        if (p & WPAD_BUTTON_MINUS) {
+            level = (level + 1) % 3;
+            new_board();
+            redraw = true;
+        } /* the next level, a new game */
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         if (redraw) draw_all();
         unsigned secs = placed && !over ? (unsigned)(ticks_to_millisecs(gettime() - started) / 1000) : 0;
-        if (secs != last_secs) { last_secs = secs; draw_status(); }
+        if (secs != last_secs) {
+            last_secs = secs;
+            draw_status();
+        }
         ui_reset();
     }
     ui_clear();

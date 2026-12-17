@@ -29,11 +29,11 @@
 #include <input_wii.h>
 #include "archive.h"
 
-#define FILE_MAX  (8u << 20)
-#define MAX_PANE  1024
-#define MAX_MAT   512
-#define MAX_TEX   256
-#define MAX_ANIM  64
+#define FILE_MAX (8u << 20)
+#define MAX_PANE 1024
+#define MAX_MAT  512
+#define MAX_TEX  256
+#define MAX_ANIM 64
 
 static float bef(const u8 *p)
 {
@@ -51,14 +51,14 @@ typedef struct {
 
 typedef struct {
     char name[24];
-    s16 c[3][4];                /* TEV color registers 0..2 */
-    u8 k[4][4];                 /* konst colors */
-    u8 mc[4];                   /* material color */
+    s16 c[3][4]; /* TEV color registers 0..2 */
+    u8 k[4][4];  /* konst colors */
+    u8 mc[4];    /* material color */
     u8 ntm;
     struct {
         u16 tex;
         u8 ws, wt;
-        u8 fmin, fmag;          /* GX filters, as nw4r::lyt::res::TexMap::GetMinFilter / GetMagFilter */
+        u8 fmin, fmag; /* GX filters, as nw4r::lyt::res::TexMap::GetMinFilter / GetMagFilter */
     } tm[8];
     u8 nsrt;
     srt_t srt[10];
@@ -79,9 +79,9 @@ typedef struct {
     int kind, parent, mat;
     u8 flags, origin, alpha;
     float t[3], r[3], s[2], w, h;
-    u8 vc[4][4];                /* top left, top right, bottom left, bottom right */
+    u8 vc[4][4]; /* top left, top right, bottom left, bottom right */
     float tc[4][2];
-    float inf[4];               /* window: content inflation left, right, top, bottom */
+    float inf[4]; /* window: content inflation left, right, top, bottom */
     int nfr, fmat[8];
     u8 fflip[8];
 } pane_t;
@@ -95,7 +95,7 @@ typedef struct {
 } tex_t;
 
 typedef struct {
-    u32 tag;                    /* RLPA, RLVC, ... */
+    u32 tag; /* RLPA, RLVC, ... */
     int pane, mat;
     u8 idx, tgt, type;
     u16 n;
@@ -110,7 +110,7 @@ typedef struct {
     bool loop;
     track_t *tr;
     int ntr;
-    int texslot[64];            /* RLTP: the animation's texture list -> layout texture slots */
+    int texslot[64]; /* RLTP: the animation's texture list -> layout texture slots */
 } anim_t;
 
 typedef struct {
@@ -125,7 +125,7 @@ typedef struct {
     tex_t tex[MAX_TEX];
     bool vis[MAX_PANE];
     Mtx world[MAX_PANE];
-    u8 galpha[MAX_PANE];        /* alpha passed down from parents that pass theirs on */
+    u8 galpha[MAX_PANE]; /* alpha passed down from parents that pass theirs on */
     anim_t anim[MAX_ANIM];
     int nanim;
 } lyt_t;
@@ -174,7 +174,10 @@ static bool join2(char *out, size_t sz, const char *dir, const char *sub, const 
 
 /* ---------------------------------------------------------------- textures */
 
-static bool is_pow2(int v) { return v > 0 && !(v & (v - 1)); }
+static bool is_pow2(int v)
+{
+    return v > 0 && !(v & (v - 1));
+}
 
 /* The first image of a TPL as a GX texture (palette formats are decoded to RGBA8). */
 static bool tex_from_tpl(tex_t *t, const u8 *b, u32 n)
@@ -244,12 +247,9 @@ static void tex_load(lyt_t *L, tex_t *t)
     char dir[VFS_PATH_MAX], up[VFS_PATH_MAX], p[VFS_PATH_MAX];
     if (!vfs_parent(L->path, dir, sizeof(dir))) return;
     bool has_up = vfs_parent(dir, up, sizeof(up));
-    const char *tries[][2] = {
-        { has_up ? up : NULL, "timg" }, { dir, "" }, { dir, "timg" }, { has_up ? up : NULL, "" }
-    };
+    const char *tries[][2] = {{has_up ? up : NULL, "timg"}, {dir, ""}, {dir, "timg"}, {has_up ? up : NULL, ""}};
     for (size_t i = 0; i < sizeof(tries) / sizeof(tries[0]); i++) {
-        if (!tries[i][0] || !join2(p, sizeof(p), tries[i][0], tries[i][1], t->name) || !exists(p))
-            continue;
+        if (!tries[i][0] || !join2(p, sizeof(p), tries[i][0], tries[i][1], t->name) || !exists(p)) continue;
         u32 n;
         u8 *b = slurp(p, &n);
         if (!b) continue;
@@ -271,7 +271,7 @@ static int tex_slot(lyt_t *L, const char *name)
 }
 
 #ifdef GMW_AUTOTEST
-int g_lyt_test_frame = -1;              /* test builds: "@frame N" in gmwtest.txt */
+int g_lyt_test_frame = -1; /* test builds: "@frame N" in gmwtest.txt */
 #endif
 
 static GXTexObj white_obj;
@@ -284,7 +284,8 @@ static void name_at(char *out, size_t sz, const u8 *b, u32 len, u32 o)
     out[0] = 0;
     if (o >= len) return;
     size_t i = 0;
-    for (; i + 1 < sz && o + i < len && b[o + i]; i++) out[i] = b[o + i];
+    for (; i + 1 < sz && o + i < len && b[o + i]; i++)
+        out[i] = b[o + i];
     out[i] = 0;
 }
 
@@ -296,18 +297,19 @@ static bool parse_mat(mat_t *m, const u8 *b, u32 end)
     m->name[20] = 0;
 
     for (int i = 0; i < 3; i++)
-        for (int j = 0; j < 4; j++) m->c[i][j] = (s16)be16(b + 0x14 + i * 8 + j * 2);
+        for (int j = 0; j < 4; j++)
+            m->c[i][j] = (s16)be16(b + 0x14 + i * 8 + j * 2);
     memcpy(m->k, b + 0x2C, 16);
     memset(m->mc, 255, 4);
     m->csrc = m->asrc = GX_SRC_VTX;
 
     u32 fl = be32(b + 0x3C), p = 0x40;
-    u32 ntm = fl & 15, nsrt = (fl >> 4) & 15, ntcg = (fl >> 8) & 15, swap = (fl >> 12) & 1,
-        nisrt = (fl >> 13) & 3, nist = (fl >> 15) & 7, ntev = (fl >> 18) & 31, ac = (fl >> 23) & 1,
-        bl = (fl >> 24) & 1, cc = (fl >> 25) & 1, mc = (fl >> 27) & 1;
+    u32 ntm = fl & 15, nsrt = (fl >> 4) & 15, ntcg = (fl >> 8) & 15, swap = (fl >> 12) & 1, nisrt = (fl >> 13) & 3,
+        nist = (fl >> 15) & 7, ntev = (fl >> 18) & 31, ac = (fl >> 23) & 1, bl = (fl >> 24) & 1, cc = (fl >> 25) & 1,
+        mc = (fl >> 27) & 1;
     if (ntm > 8 || nsrt > 10 || ntcg > 8 || ntev > 16) return false;
-    if (p + ntm * 4 + nsrt * 20 + ntcg * 4 + (cc + mc + swap) * 4 + nisrt * 20 + nist * 4 +
-            ntev * 16 + (ac + bl) * 4 > end)
+    if (p + ntm * 4 + nsrt * 20 + ntcg * 4 + (cc + mc + swap) * 4 + nisrt * 20 + nist * 4 + ntev * 16 + (ac + bl) * 4 >
+        end)
         return false;
 
     m->ntm = ntm;
@@ -330,7 +332,8 @@ static bool parse_mat(mat_t *m, const u8 *b, u32 end)
     }
 
     m->ntcg = ntcg;
-    for (u32 i = 0; i < ntcg; i++, p += 4) memcpy(m->tcg[i], b + p, 3);
+    for (u32 i = 0; i < ntcg; i++, p += 4)
+        memcpy(m->tcg[i], b + p, 3);
     if (cc) {
         m->chan = true;
         m->csrc = b[p];
@@ -349,7 +352,8 @@ static bool parse_mat(mat_t *m, const u8 *b, u32 end)
 
     p += nisrt * 20 + nist * 4;
     m->ntev = ntev;
-    for (u32 i = 0; i < ntev; i++, p += 16) memcpy(m->tev[i], b + p, 16);
+    for (u32 i = 0; i < ntev; i++, p += 16)
+        memcpy(m->tev[i], b + p, 16);
     if (ac) {
         m->acmp = true;
         memcpy(m->ac, b + p, 4);
@@ -372,7 +376,7 @@ static u32 parse_quad(pane_t *pn, const u8 *b, u32 p, u32 end)
     pn->mat = be16(b + p + 16);
     u32 ntc = b[p + 18];
     p += 20;
-    static const float def[4][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } };
+    static const float def[4][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
     memcpy(pn->tc, def, sizeof(def));
     if (ntc && p + 32 <= end)
         for (int i = 0; i < 4; i++) {
@@ -426,16 +430,15 @@ static bool parse_layout(lyt_t *L)
                     memset(&L->mat[L->nmat++], 0, sizeof(mat_t));
                     continue;
                 }
-                if (!parse_mat(&L->mat[L->nmat], m + o, e - o))
-                    memset(&L->mat[L->nmat], 0, sizeof(mat_t));
+                if (!parse_mat(&L->mat[L->nmat], m + o, e - o)) memset(&L->mat[L->nmat], 0, sizeof(mat_t));
                 L->nmat++;
             }
         } else if (!memcmp(m, "pas1", 4)) {
             if (depth < 63) stack[++depth] = last;
         } else if (!memcmp(m, "pae1", 4)) {
             if (depth) depth--;
-        } else if ((!memcmp(m, "pan1", 4) || !memcmp(m, "pic1", 4) || !memcmp(m, "txt1", 4) ||
-                    !memcmp(m, "wnd1", 4) || !memcmp(m, "bnd1", 4)) &&
+        } else if ((!memcmp(m, "pan1", 4) || !memcmp(m, "pic1", 4) || !memcmp(m, "txt1", 4) || !memcmp(m, "wnd1", 4) ||
+                    !memcmp(m, "bnd1", 4)) &&
                    sz >= 0x4C && L->npane < MAX_PANE) {
             pane_t *pn = &L->pane[L->npane];
             memset(pn, 0, sizeof(*pn));
@@ -465,7 +468,8 @@ static bool parse_layout(lyt_t *L)
             if (pn->kind == PK_PIC) {
                 parse_quad(pn, m, 0x4C, sz);
             } else if (pn->kind == PK_WIND && sz >= 0x68) {
-                for (int k = 0; k < 4; k++) pn->inf[k] = bef(m + 0x4C + k * 4);
+                for (int k = 0; k < 4; k++)
+                    pn->inf[k] = bef(m + 0x4C + k * 4);
                 pn->nfr = m[0x5C] > 8 ? 8 : m[0x5C];
                 u32 co = be32(m + 0x60), fo = be32(m + 0x64);
                 if (co < sz) parse_quad(pn, m, co, sz);
@@ -538,7 +542,8 @@ static bool load_anim(lyt_t *L, anim_t *a, const char *path)
 
     char *dot = strrchr(a->name, '.');
     if (dot) *dot = 0;
-    for (int i = 0; i < 64; i++) a->texslot[i] = -1;
+    for (int i = 0; i < 64; i++)
+        a->texslot[i] = -1;
 
     u32 nsec = be16(b + 0x0E), pos = be16(b + 0x0C);
     int cap = 0;
@@ -605,9 +610,10 @@ static bool load_anim(lyt_t *L, anim_t *a, const char *path)
 
 static float curve(const track_t *t, float f)
 {
-    if (t->type != 2) {                         /* step: the last key at or before f */
+    if (t->type != 2) { /* step: the last key at or before f */
         int i = 0;
-        while (i + 1 < t->n && bef(t->keys + (i + 1) * 8) <= f) i++;
+        while (i + 1 < t->n && bef(t->keys + (i + 1) * 8) <= f)
+            i++;
         return be16(t->keys + i * 8 + 4);
     }
     const u8 *k = t->keys;
@@ -615,16 +621,20 @@ static float curve(const track_t *t, float f)
     const u8 *last = k + (t->n - 1) * 12;
     if (f >= bef(last)) return bef(last + 4);
     int i = 0;
-    while (i + 2 < t->n && bef(k + (i + 1) * 12) <= f) i++;
+    while (i + 2 < t->n && bef(k + (i + 1) * 12) <= f)
+        i++;
     const u8 *a = k + i * 12, *b = a + 12;
     float f0 = bef(a), f1 = bef(b), dt = f1 - f0;
     if (dt <= 0) return bef(b + 4);
     float s = (f - f0) / dt, s2 = s * s, s3 = s2 * s;
-    return (2 * s3 - 3 * s2 + 1) * bef(a + 4) + (s3 - 2 * s2 + s) * dt * bef(a + 8) +
-           (-2 * s3 + 3 * s2) * bef(b + 4) + (s3 - s2) * dt * bef(b + 8);
+    return (2 * s3 - 3 * s2 + 1) * bef(a + 4) + (s3 - 2 * s2 + s) * dt * bef(a + 8) + (-2 * s3 + 3 * s2) * bef(b + 4) +
+           (s3 - s2) * dt * bef(b + 8);
 }
 
-static u8 clamp8(float v) { return v < 0 ? 0 : v > 255 ? 255 : (u8)(v + 0.5f); }
+static u8 clamp8(float v)
+{
+    return v < 0 ? 0 : v > 255 ? 255 : (u8)(v + 0.5f);
+}
 
 #define TAG(a, b, c, d) ((u32)(a) << 24 | (u32)(b) << 16 | (u32)(c) << 8 | (u32)(d))
 
@@ -639,38 +649,49 @@ static void apply(lyt_t *L, const anim_t *a, float f)
         switch (t->tag) {
         case TAG('R', 'L', 'P', 'A'):
             if (!p) break;
-            if (t->tgt < 3) p->t[t->tgt] = v;
-            else if (t->tgt < 6) p->r[t->tgt - 3] = v;
-            else if (t->tgt < 8) p->s[t->tgt - 6] = v;
-            else if (t->tgt == 8) p->w = v;
-            else if (t->tgt == 9) p->h = v;
+            if (t->tgt < 3)
+                p->t[t->tgt] = v;
+            else if (t->tgt < 6)
+                p->r[t->tgt - 3] = v;
+            else if (t->tgt < 8)
+                p->s[t->tgt - 6] = v;
+            else if (t->tgt == 8)
+                p->w = v;
+            else if (t->tgt == 9)
+                p->h = v;
             break;
         case TAG('R', 'L', 'V', 'C'):
             if (!p) break;
-            if (t->tgt < 16) p->vc[t->tgt / 4][t->tgt % 4] = clamp8(v);
-            else if (t->tgt == 16) p->alpha = clamp8(v);
+            if (t->tgt < 16)
+                p->vc[t->tgt / 4][t->tgt % 4] = clamp8(v);
+            else if (t->tgt == 16)
+                p->alpha = clamp8(v);
             break;
         case TAG('R', 'L', 'V', 'I'):
             if (p) p->flags = v != 0 ? (p->flags | 1) : (p->flags & ~1);
             break;
         case TAG('R', 'L', 'M', 'C'):
             if (!m) break;
-            if (t->tgt < 4) m->mc[t->tgt] = clamp8(v);
+            if (t->tgt < 4)
+                m->mc[t->tgt] = clamp8(v);
             else if (t->tgt < 16) {
                 float c = v < -1024 ? -1024 : v > 1023 ? 1023 : v;
                 m->c[(t->tgt - 4) / 4][t->tgt % 4] = (s16)c;
-            } else if (t->tgt < 32) m->k[(t->tgt - 16) / 4][t->tgt % 4] = clamp8(v);
+            } else if (t->tgt < 32)
+                m->k[(t->tgt - 16) / 4][t->tgt % 4] = clamp8(v);
             break;
         case TAG('R', 'L', 'T', 'S'):
             if (!m || t->idx >= m->nsrt) break;
-            if (t->tgt < 2) m->srt[t->idx].t[t->tgt] = v;
-            else if (t->tgt == 2) m->srt[t->idx].r = v;
-            else if (t->tgt < 5) m->srt[t->idx].s[t->tgt - 3] = v;
+            if (t->tgt < 2)
+                m->srt[t->idx].t[t->tgt] = v;
+            else if (t->tgt == 2)
+                m->srt[t->idx].r = v;
+            else if (t->tgt < 5)
+                m->srt[t->idx].s[t->tgt - 3] = v;
             break;
         case TAG('R', 'L', 'T', 'P'): {
             int k = (int)v;
-            if (m && t->idx < m->ntm && k >= 0 && k < 64 && a->texslot[k] >= 0)
-                m->tm[t->idx].tex = a->texslot[k];
+            if (m && t->idx < m->ntm && k >= 0 && k < 64 && a->texslot[k] >= 0) m->tm[t->idx].tex = a->texslot[k];
             break;
         }
         }
@@ -720,7 +741,8 @@ static void bind_material(lyt_t *L, const mat_t *m)
 
     int ngen = m->ntcg ? m->ntcg : m->ntm;
     for (int i = 0; i < ngen; i++) {
-        if (m->ntcg) GX_SetTexCoordGen(GX_TEXCOORD0 + i, m->tcg[i][0], m->tcg[i][1], m->tcg[i][2]);
+        if (m->ntcg)
+            GX_SetTexCoordGen(GX_TEXCOORD0 + i, m->tcg[i][0], m->tcg[i][1], m->tcg[i][2]);
         else
             GX_SetTexCoordGen(GX_TEXCOORD0 + i, GX_TG_MTX2x4, GX_TG_TEX0,
                               i < m->nsrt ? GX_TEXMTX0 + i * 3 : GX_IDENTITY);
@@ -728,25 +750,24 @@ static void bind_material(lyt_t *L, const mat_t *m)
     GX_SetNumTexGens(ngen);
 
     for (int i = 0; i < 3; i++) {
-        GXColorS10 c = { m->c[i][0], m->c[i][1], m->c[i][2], m->c[i][3] };
+        GXColorS10 c = {m->c[i][0], m->c[i][1], m->c[i][2], m->c[i][3]};
         GX_SetTevColorS10(GX_TEVREG0 + i, c);
     }
     for (int i = 0; i < 4; i++) {
-        GXColor k = { m->k[i][0], m->k[i][1], m->k[i][2], m->k[i][3] };
+        GXColor k = {m->k[i][0], m->k[i][1], m->k[i][2], m->k[i][3]};
         GX_SetTevKColor(GX_KCOLOR0 + i, k);
     }
-    GXColor mc = { m->mc[0], m->mc[1], m->mc[2], m->mc[3] };
+    GXColor mc = {m->mc[0], m->mc[1], m->mc[2], m->mc[3]};
     GX_SetChanMatColor(GX_COLOR0A0, mc);
-    GX_SetChanCtrl(GX_COLOR0, GX_DISABLE, GX_SRC_REG, m->csrc ? GX_SRC_VTX : GX_SRC_REG,
-                   GX_LIGHTNULL, GX_DF_NONE, GX_AF_NONE);
-    GX_SetChanCtrl(GX_ALPHA0, GX_DISABLE, GX_SRC_REG, m->asrc ? GX_SRC_VTX : GX_SRC_REG,
-                   GX_LIGHTNULL, GX_DF_NONE, GX_AF_NONE);
+    GX_SetChanCtrl(GX_COLOR0, GX_DISABLE, GX_SRC_REG, m->csrc ? GX_SRC_VTX : GX_SRC_REG, GX_LIGHTNULL, GX_DF_NONE,
+                   GX_AF_NONE);
+    GX_SetChanCtrl(GX_ALPHA0, GX_DISABLE, GX_SRC_REG, m->asrc ? GX_SRC_VTX : GX_SRC_REG, GX_LIGHTNULL, GX_DF_NONE,
+                   GX_AF_NONE);
 
     if (m->swap)
         for (int i = 0; i < 4; i++) {
             u8 s = m->swaptab[i];
-            GX_SetTevSwapModeTable(GX_TEV_SWAP0 + i, s & 3, (s >> 2) & 3, (s >> 4) & 3,
-                                   (s >> 6) & 3);
+            GX_SetTevSwapModeTable(GX_TEV_SWAP0 + i, s & 3, (s >> 2) & 3, (s >> 4) & 3, (s >> 6) & 3);
         }
     else {
         GX_SetTevSwapModeTable(GX_TEV_SWAP0, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_ALPHA);
@@ -767,12 +788,10 @@ static void bind_material(lyt_t *L, const mat_t *m)
             GX_SetTevOrder(GX_TEVSTAGE0 + s, tc, tm, ch);
             GX_SetTevSwapMode(GX_TEVSTAGE0 + s, (t[3] >> 1) & 3, (t[3] >> 3) & 3);
             GX_SetTevColorIn(GX_TEVSTAGE0 + s, t[4] & 15, t[4] >> 4, t[5] & 15, t[5] >> 4);
-            GX_SetTevColorOp(GX_TEVSTAGE0 + s, t[6] & 15, (t[6] >> 4) & 3, t[6] >> 6, t[7] & 1,
-                             (t[7] >> 1) & 3);
+            GX_SetTevColorOp(GX_TEVSTAGE0 + s, t[6] & 15, (t[6] >> 4) & 3, t[6] >> 6, t[7] & 1, (t[7] >> 1) & 3);
             GX_SetTevKColorSel(GX_TEVSTAGE0 + s, t[7] >> 3);
             GX_SetTevAlphaIn(GX_TEVSTAGE0 + s, t[8] & 15, t[8] >> 4, t[9] & 15, t[9] >> 4);
-            GX_SetTevAlphaOp(GX_TEVSTAGE0 + s, t[10] & 15, (t[10] >> 4) & 3, t[10] >> 6, t[11] & 1,
-                             (t[11] >> 1) & 3);
+            GX_SetTevAlphaOp(GX_TEVSTAGE0 + s, t[10] & 15, (t[10] >> 4) & 3, t[10] >> 6, t[11] & 1, (t[11] >> 1) & 3);
             GX_SetTevKAlphaSel(GX_TEVSTAGE0 + s, t[11] >> 3);
             GX_SetTevDirect(GX_TEVSTAGE0 + s);
         }
@@ -811,18 +830,21 @@ static void bind_material(lyt_t *L, const mat_t *m)
 
     GX_SetNumTevStages(nst);
 
-    if (m->acmp) GX_SetAlphaCompare(m->ac[0] & 15, m->ac[2], m->ac[1], m->ac[0] >> 4, m->ac[3]);
-    else GX_SetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
-    if (m->blend) GX_SetBlendMode(m->bl[0], m->bl[1], m->bl[2], m->bl[3]);
-    else GX_SetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
+    if (m->acmp)
+        GX_SetAlphaCompare(m->ac[0] & 15, m->ac[2], m->ac[1], m->ac[0] >> 4, m->ac[3]);
+    else
+        GX_SetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    if (m->blend)
+        GX_SetBlendMode(m->bl[0], m->bl[1], m->bl[2], m->bl[3]);
+    else
+        GX_SetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
 }
 
 /* A quad: x0, y0 its top left corner (y up), corner colors with the alpha applied, texcoords. */
-static void quad(float x0, float y0, float w, float h, const u8 vc[4][4], u8 alpha,
-                 const float tc[4][2])
+static void quad(float x0, float y0, float w, float h, const u8 vc[4][4], u8 alpha, const float tc[4][2])
 {
-    const float xs[4] = { x0, x0 + w, x0 + w, x0 }, ys[4] = { y0, y0, y0 - h, y0 - h };
-    static const int ci[4] = { 0, 1, 3, 2 };     /* TL TR BR BL around the quad */
+    const float xs[4] = {x0, x0 + w, x0 + w, x0}, ys[4] = {y0, y0, y0 - h, y0 - h};
+    static const int ci[4] = {0, 1, 3, 2}; /* TL TR BR BL around the quad */
     GX_Begin(GX_QUADS, GX_VTXFMT0, 4);
     for (int i = 0; i < 4; i++) {
         const u8 *c = vc[ci[i]];
@@ -847,9 +869,9 @@ static void draw_window(lyt_t *L, const pane_t *p, u8 alpha)
     pane_rect(p, &x0, &y0);
 
     enum { LT, RT, LB, RB };
-    tex_t *ft[4] = { 0 };
-    const mat_t *fm[4] = { 0 };
-    float tw[4] = { 0 }, th[4] = { 0 };
+    tex_t *ft[4] = {0};
+    const mat_t *fm[4] = {0};
+    float tw[4] = {0}, th[4] = {0};
     bool frames = p->nfr > 0;
 
     /* the frames' first textures give their sizes: one frame is mirrored into all four corners,
@@ -885,15 +907,15 @@ static void draw_window(lyt_t *L, const pane_t *p, u8 alpha)
      * its own size and stretching the texture's inner edge along the rest. Each frame has a flip:
      * 1 horizontal, 2 vertical, 3 / 4 / 5 turned 90 / 180 / 270 degrees. */
     if (!frames) return;
-    static const u8 white[4][4] = { { 255, 255, 255, 255 }, { 255, 255, 255, 255 },
-                                    { 255, 255, 255, 255 }, { 255, 255, 255, 255 } };
+    static const u8 white[4][4] = {
+        {255, 255, 255, 255}, {255, 255, 255, 255}, {255, 255, 255, 255}, {255, 255, 255, 255}};
 
     float W = p->w, H = p->h;
     /* band k: top left corner, size; which corner of it is the frame's own corner */
-    float bx[4] = { x0, x0 + W - tw[RT], x0, x0 + tw[LB] };
-    float by[4] = { y0, y0, y0 - th[LT], y0 - H + th[RB] };
-    float bw[4] = { W - tw[RT], tw[RT], tw[LB], W - tw[LB] };
-    float bh[4] = { th[LT], H - th[RB], H - th[LT], th[RB] };
+    float bx[4] = {x0, x0 + W - tw[RT], x0, x0 + tw[LB]};
+    float by[4] = {y0, y0, y0 - th[LT], y0 - H + th[RB]};
+    float bw[4] = {W - tw[RT], tw[RT], tw[LB], W - tw[LB]};
+    float bh[4] = {th[LT], H - th[RB], H - th[LT], th[RB]};
 
     for (int k = 0; k < 4; k++) {
         if (bw[k] <= 0 || bh[k] <= 0) continue;
@@ -903,10 +925,10 @@ static void draw_window(lyt_t *L, const pane_t *p, u8 alpha)
         float su = bw[k] / tw[k], sv = bh[k] / th[k];
         float s0 = right ? 1 - su : 0, s1 = right ? 1 : su;
         float t0 = bottom ? 1 - sv : 0, t1 = bottom ? 1 : sv;
-        float tc[4][2] = { { s0, t0 }, { s1, t0 }, { s0, t1 }, { s1, t1 } };     /* TL TR BL BR */
+        float tc[4][2] = {{s0, t0}, {s1, t0}, {s0, t1}, {s1, t1}}; /* TL TR BL BR */
         int flip = p->fflip[p->nfr >= 4 ? k : 0];
-        if (p->nfr < 4) {                       /* one frame: mirrored into the other corners */
-            static const int implied[4] = { 0, 1, 2, 4 };   /* none, horizontal, vertical, both */
+        if (p->nfr < 4) {                               /* one frame: mirrored into the other corners */
+            static const int implied[4] = {0, 1, 2, 4}; /* none, horizontal, vertical, both */
             bool fh = (implied[k] == 1 || implied[k] == 4) ^ (flip == 1 || flip == 4);
             bool fv = (implied[k] == 2 || implied[k] == 4) ^ (flip == 2 || flip == 4);
             flip = fh && fv ? 4 : fh ? 1 : fv ? 2 : 0;
@@ -957,8 +979,7 @@ static void render(lyt_t *L, float vx, float vy, float vw, float vh, int band0, 
     GX_SetViewport(vx, vy, vw, vh, 0, 1);
     /* only the canvas shows, as on the Wii Menu: panes reaching past it are cut off */
     float x0 = vx < 0 ? 0 : vx, y0 = vy < 0 ? 0 : vy;
-    float x1 = vx + vw > rm->fbWidth ? rm->fbWidth : vx + vw,
-          y1 = vy + vh > rm->efbHeight ? rm->efbHeight : vy + vh;
+    float x1 = vx + vw > rm->fbWidth ? rm->fbWidth : vx + vw, y1 = vy + vh > rm->efbHeight ? rm->efbHeight : vy + vh;
     GX_SetScissor((u32)x0, (u32)y0, (u32)(x1 - x0), (u32)(y1 - y0));
     Mtx44 proj;
     guOrtho(proj, L->H / 2, -L->H / 2, -L->W / 2, L->W / 2, 0, 4000);
@@ -995,7 +1016,7 @@ static void render(lyt_t *L, float vx, float vy, float vw, float vh, int band0, 
         /* local: translate x rotate (z, y, x) x scale */
         Mtx local;
         guMtxScale(local, p->s[0], p->s[1], 1);
-        guVector ax = { 1, 0, 0 }, ay = { 0, 1, 0 }, az = { 0, 0, 1 };
+        guVector ax = {1, 0, 0}, ay = {0, 1, 0}, az = {0, 0, 1};
         guMtxRotAxisDeg(rx, &ax, p->r[0]);
         guMtxRotAxisDeg(ry, &ay, p->r[1]);
         guMtxRotAxisDeg(rz, &az, p->r[2]);
@@ -1053,7 +1074,10 @@ static void restore_gx(void)
 
 /* ---------------------------------------------------------------- finding the files */
 
-static bool has_ext(const char *n, const char *e) { return arc_name_has_ext(n, e); }
+static bool has_ext(const char *n, const char *e)
+{
+    return arc_name_has_ext(n, e);
+}
 
 /* the part of a file name before its extension */
 static void stem(char *out, size_t sz, const char *name)
@@ -1070,7 +1094,7 @@ static void find_anims(lyt_t *L)
     char dir[VFS_PATH_MAX], up[VFS_PATH_MAX], ad[VFS_PATH_MAX], me[VFS_NAME_MAX];
     stem(me, sizeof(me), vfs_basename(L->path));
     if (!vfs_parent(L->path, dir, sizeof(dir))) return;
-    const char *dirs[2] = { NULL, dir };
+    const char *dirs[2] = {NULL, dir};
     if (vfs_parent(dir, up, sizeof(up)) && vfs_join(ad, sizeof(ad), up, "anim")) dirs[0] = ad;
     for (int pass = 0; pass < 2 && !L->nanim; pass++)
         for (int d = 0; d < 2; d++) {
@@ -1101,7 +1125,7 @@ static bool find_layout(const char *anim, char *out, size_t sz)
     const char *an = vfs_basename(anim);
     if (!vfs_parent(anim, dir, sizeof(dir))) return false;
 
-    const char *dirs[2] = { NULL, dir };
+    const char *dirs[2] = {NULL, dir};
     if (vfs_parent(dir, up, sizeof(up)) && vfs_join(bd, sizeof(bd), up, "blyt")) dirs[0] = bd;
     size_t best = 0;
     int count = 0;
@@ -1150,14 +1174,16 @@ static int find_anim(const lyt_t *L, const char *suffix)
 
 static void free_layout(lyt_t *L)
 {
-    for (int i = 0; i < L->nanim; i++) free_anim(&L->anim[i]);
-    for (int i = 0; i < L->ntex; i++) free(L->tex[i].pix);
+    for (int i = 0; i < L->nanim; i++)
+        free_anim(&L->anim[i]);
+    for (int i = 0; i < L->ntex; i++)
+        free(L->tex[i].pix);
     free(L->file);
 }
 
 bool lyt_view(const char *path)
 {
-    u8 head[4] = { 0 };
+    u8 head[4] = {0};
     vfs_file f;
     if (!vfs_open_read(&f, path)) return false;
     vfs_read(&f, head, 4);
@@ -1187,8 +1213,7 @@ bool lyt_view(const char *path)
         bool have = false;
         for (int i = 0; i < L->nanim; i++)
             if (!strcmp(L->anim[i].path, start_anim)) have = true;
-        if (!have && L->nanim < MAX_ANIM && load_anim(L, &L->anim[L->nanim], start_anim))
-            L->nanim++;
+        if (!have && L->nanim < MAX_ANIM && load_anim(L, &L->anim[L->nanim], start_anim)) L->nanim++;
     }
     int cur = -1;
     for (int i = 0; start_anim && i < L->nanim; i++)
@@ -1206,7 +1231,7 @@ bool lyt_view(const char *path)
     int fw, fh;
     gx_xfb = ui_framebuffer(&fw, &fh);
     GXRModeObj *rm = VIDEO_GetPreferredMode(NULL);
-    GXColor bg = { 0, 0, 0, 255 };
+    GXColor bg = {0, 0, 0, 255};
     GX_SetCopyClear(bg, GX_MAX_Z24);
 
     float frame = 0, zoom = 1;
@@ -1245,16 +1270,17 @@ bool lyt_view(const char *path)
         }
         if (ntex_ok < 0) {
             ntex_ok = 0;
-            for (int i = 0; i < L->ntex; i++) ntex_ok += L->tex[i].ok;
+            for (int i = 0; i < L->ntex; i++)
+                ntex_ok += L->tex[i].ok;
         }
 
         if (info) {
             ui_color(C_WHITE, true);
-            ui_field(0, 0, ui_cols() - 1, " LAYOUT  %s  %.0fx%.0f  %d panes  %d/%d textures",
-                     vfs_basename(lpath), L->W, L->H, L->npane, ntex_ok, L->ntex);
+            ui_field(0, 0, ui_cols() - 1, " LAYOUT  %s  %.0fx%.0f  %d panes  %d/%d textures", vfs_basename(lpath), L->W,
+                     L->H, L->npane, ntex_ok, L->ntex);
             if (a)
-                ui_field(1, 0, ui_cols() - 1, " [%d/%d] %s  frame %d/%d%s%s", cur + 1, L->nanim,
-                         a->name, (int)frame, a->frames, looping ? "  LOOP" : "",
+                ui_field(1, 0, ui_cols() - 1, " [%d/%d] %s  frame %d/%d%s%s", cur + 1, L->nanim, a->name, (int)frame,
+                         a->frames, looping ? "  LOOP" : "",
                          paused   ? "  PAUSED"
                          : at_end ? "  END (A: again)"
                                   : "");
@@ -1288,7 +1314,7 @@ bool lyt_view(const char *path)
 
         if (p & WPAD_BUTTON_2) {
             info = !info;
-            if (info) ui_clear();                   /* the rows the layout covered until now */
+            if (info) ui_clear(); /* the rows the layout covered until now */
         }
         if ((p & WPAD_BUTTON_PLUS) && zoom < 8) zoom *= 1.25f;
         if ((p & WPAD_BUTTON_MINUS) && zoom > 0.3f) zoom /= 1.25f;

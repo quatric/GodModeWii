@@ -21,13 +21,13 @@
 #include "vfs.h"
 #include "risk.h"
 
-#define T "CONNECTION TEST"
-#define NETCFG "/shared2/sys/net/02/config.dat"
-#define HDR 8
-#define CONN 0x91C
-#define NCONN 3
-#define CFG_SIZE (HDR + CONN * NCONN)
-#define F_TESTED 0x20
+#define T          "CONNECTION TEST"
+#define NETCFG     "/shared2/sys/net/02/config.dat"
+#define HDR        8
+#define CONN       0x91C
+#define NCONN      3
+#define CFG_SIZE   (HDR + CONN * NCONN)
+#define F_TESTED   0x20
 #define F_SELECTED 0x80
 
 static u8 cfg[(CFG_SIZE + 31) & ~31] ATTRIBUTE_ALIGN(32);
@@ -39,8 +39,7 @@ static bool read_cfg(u8 *buf)
     static fstats st ATTRIBUTE_ALIGN(32);
     s32 fd = ISFS_Open(NETCFG, ISFS_OPEN_READ);
     if (fd < 0) return false;
-    bool ok = ISFS_GetFileStats(fd, &st) >= 0 && st.file_length == CFG_SIZE &&
-              ISFS_Read(fd, buf, CFG_SIZE) == CFG_SIZE;
+    bool ok = ISFS_GetFileStats(fd, &st) >= 0 && st.file_length == CFG_SIZE && ISFS_Read(fd, buf, CFG_SIZE) == CFG_SIZE;
     ISFS_Close(fd);
     return ok;
 }
@@ -65,8 +64,8 @@ static bool backup(char *where, size_t wsz)
     if (dev < 0) return false;
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
-    snprintf(where, wsz, "%sGodModeWii/net-backups/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root,
-             tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    snprintf(where, wsz, "%sGodModeWii/net-backups/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root, tm->tm_year + 1900,
+             tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
     if (!mkdirs(where)) return false;
     char path[VFS_PATH_MAX];
     vfs_file f;
@@ -83,8 +82,9 @@ void netenable_run(void)
     }
     ISFS_Initialize();
     if (!read_cfg(cfg)) {
-        ui_message(T, C_RED, "The Wii's connection settings (" NETCFG ") can't be read, or aren't the size Wii "
-                             "Settings writes. Nothing was changed.");
+        ui_message(T, C_RED,
+                   "The Wii's connection settings (" NETCFG ") can't be read, or aren't the size Wii "
+                   "Settings writes. Nothing was changed.");
         return;
     }
 
@@ -93,7 +93,8 @@ void netenable_run(void)
     for (int i = 0; i < NCONN; i++) {
         const u8 *c = cfg + HDR + CONN * i;
         bool used = false;
-        for (int k = 0; k < CONN && !used; k++) used = c[k] != 0;
+        for (int k = 0; k < CONN && !used; k++)
+            used = c[k] != 0;
         char one[96];
         if (!used) {
             snprintf(one, sizeof(one), "Connection %d: not set up\n", i + 1);
@@ -108,8 +109,10 @@ void netenable_run(void)
 
     char q[900];
     if (!set_up) {
-        snprintf(q, sizeof(q), "No connection is set up, so there is nothing to mark. Set one up in Wii Settings "
-                               "> Internet first.\n\n%s", list);
+        snprintf(q, sizeof(q),
+                 "No connection is set up, so there is nothing to mark. Set one up in Wii Settings "
+                 "> Internet first.\n\n%s",
+                 list);
         ui_message(T, C_YELLOW, q);
         return;
     }
@@ -135,7 +138,8 @@ void netenable_run(void)
     for (int i = 0; i < NCONN; i++) {
         u8 *c = cfg + HDR + CONN * i;
         bool used = false;
-        for (int k = 0; k < CONN && !used; k++) used = c[k] != 0;
+        for (int k = 0; k < CONN && !used; k++)
+            used = c[k] != 0;
         if (used) c[0] |= F_TESTED;
     }
     s32 fd = ISFS_Open(NETCFG, ISFS_OPEN_WRITE);

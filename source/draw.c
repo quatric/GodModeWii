@@ -20,31 +20,45 @@
 #include "ui.h"
 #include "vfs.h"
 
-#define CW 576                      /* the canvas */
-#define CH 304
-#define MAX_UNDO 6
-#define FILL_TOLERANCE 2000         /* squared RGB distance */
+#define CW             576 /* the canvas */
+#define CH             304
+#define MAX_UNDO       6
+#define FILL_TOLERANCE 2000 /* squared RGB distance */
 
 enum { TOOL_DRAW, TOOL_FILL, TOOL_ERASE, TOOL_COUNT };
-enum { CMD_SIZE0, CMD_SIZE1, CMD_SIZE2, CMD_SIZE3, CMD_DRAW, CMD_FILL, CMD_ERASE, CMD_UNDO,
-       CMD_CLEAR, CMD_SAVE, CMD_QUIT, CMD_COUNT };
+enum {
+    CMD_SIZE0,
+    CMD_SIZE1,
+    CMD_SIZE2,
+    CMD_SIZE3,
+    CMD_DRAW,
+    CMD_FILL,
+    CMD_ERASE,
+    CMD_UNDO,
+    CMD_CLEAR,
+    CMD_SAVE,
+    CMD_QUIT,
+    CMD_COUNT
+};
 
 static const u32 COLORS[16] = {
     0x000000, 0x555555, 0xaaaaaa, 0xffffff, 0x800000, 0xff0000, 0xff9900, 0xffff00,
     0x800080, 0x004d00, 0x00ff00, 0x000080, 0x00ffff, 0xff69b4, 0xff00ff, 0x8b4513,
 };
-static const int SIZES[4] = { 2, 5, 10, 20 };
+static const int SIZES[4] = {2, 5, 10, 20};
 
-static struct { const char *label; int col, w, cmd; } items[CMD_COUNT] = {
-    { "2", 0, 0, CMD_SIZE0 },   { "5", 0, 0, CMD_SIZE1 },   { "10", 0, 0, CMD_SIZE2 },
-    { "20", 0, 0, CMD_SIZE3 },  { "Draw", 0, 0, CMD_DRAW }, { "Fill", 0, 0, CMD_FILL },
-    { "Erase", 0, 0, CMD_ERASE }, { "Undo", 0, 0, CMD_UNDO }, { "Clear", 0, 0, CMD_CLEAR },
-    { "Save", 0, 0, CMD_SAVE }, { "Quit", 0, 0, CMD_QUIT },
+static struct {
+    const char *label;
+    int col, w, cmd;
+} items[CMD_COUNT] = {
+    {"2", 0, 0, CMD_SIZE0},     {"5", 0, 0, CMD_SIZE1},   {"10", 0, 0, CMD_SIZE2},    {"20", 0, 0, CMD_SIZE3},
+    {"Draw", 0, 0, CMD_DRAW},   {"Fill", 0, 0, CMD_FILL}, {"Erase", 0, 0, CMD_ERASE}, {"Undo", 0, 0, CMD_UNDO},
+    {"Clear", 0, 0, CMD_CLEAR}, {"Save", 0, 0, CMD_SAVE}, {"Quit", 0, 0, CMD_QUIT},
 };
 #define TOOLBAR_ROW 4
-#define PALETTE_Y (ui_cell_y(2) + 4) /* swatches: 32 x 24 every 36 pixels, rows 2-3 */
+#define PALETTE_Y   (ui_cell_y(2) + 4) /* swatches: 32 x 24 every 36 pixels, rows 2-3 */
 
-static u32 *cv;                     /* the picture */
+static u32 *cv; /* the picture */
 static u32 *undo_buf[MAX_UNDO];
 static int undo_n;
 static int color, size = 1, tool;
@@ -52,12 +66,12 @@ static int color, size = 1, tool;
 /* "Color" on a USA console, "Colour" everywhere else */
 static const char *colour_word(void)
 {
-    CONF_Init();                                    /* does nothing when it already ran */
+    CONF_Init(); /* does nothing when it already ran */
     return CONF_GetRegion() == CONF_REGION_US ? "Color" : "Colour";
 }
-static bool dirty;                  /* changed since saved (or opened) */
-static int cx0, cy0;                /* where the canvas sits on the screen */
-static int dx0, dy0, dx1, dy1;      /* to repaint: dirty rectangle in canvas pixels */
+static bool dirty;             /* changed since saved (or opened) */
+static int cx0, cy0;           /* where the canvas sits on the screen */
+static int dx0, dy0, dx1, dy1; /* to repaint: dirty rectangle in canvas pixels */
 static char status_line[80];
 static char last_saved[64];
 
@@ -78,8 +92,20 @@ static void mark(int x0, int y0, int x1, int y1)
     if (y1 > dy1) dy1 = y1;
 }
 
-static void mark_all(void) { dx0 = 0; dy0 = 0; dx1 = CW; dy1 = CH; }
-static void mark_none(void) { dx0 = CW; dy0 = CH; dx1 = 0; dy1 = 0; }
+static void mark_all(void)
+{
+    dx0 = 0;
+    dy0 = 0;
+    dx1 = CW;
+    dy1 = CH;
+}
+static void mark_none(void)
+{
+    dx0 = CW;
+    dy0 = CH;
+    dx1 = 0;
+    dy1 = 0;
+}
 
 /* Canvas rectangle [x0, x1) x [y0, y1) into the framebuffer, a pixel pair at a time. */
 static void paint(int x0, int y0, int x1, int y1)
@@ -113,7 +139,7 @@ static void flush(void)
 {
     if (dx0 < dx1 && dy0 < dy1) {
         paint(dx0, dy0, dx1, dy1);
-        ptr_overlay_update();                       /* paint took the arrow away: put it back at once */
+        ptr_overlay_update(); /* paint took the arrow away: put it back at once */
     }
     mark_none();
 }
@@ -130,7 +156,8 @@ static void fill_rect(int x, int y, int w, int h, u32 rgb)
     ptr_hide();
     for (int r = 0; r < h && y + r < fh; r++) {
         u32 *row = (u32 *)(fb + (y + r) * fw * 2) + x / 2;
-        for (int i = 0; i < w / 2; i++) row[i] = word;
+        for (int i = 0; i < w / 2; i++)
+            row[i] = word;
     }
 }
 
@@ -145,7 +172,8 @@ static void swatch(int i)
 
 static void blank(void)
 {
-    for (int i = 0; i < CW * CH; i++) cv[i] = 0xFFFFFF;
+    for (int i = 0; i < CW * CH; i++)
+        cv[i] = 0xFFFFFF;
     mark_all();
 }
 
@@ -172,7 +200,10 @@ static void undo(void)
     sfx_play(SFX_UNDO);
 }
 
-static u32 ink(void) { return tool == TOOL_ERASE ? 0xFFFFFF : COLORS[color]; }
+static u32 ink(void)
+{
+    return tool == TOOL_ERASE ? 0xFFFFFF : COLORS[color];
+}
 
 static void disc(int cx, int cy, int diameter, u32 c)
 {
@@ -196,7 +227,8 @@ static void line(int x0, int y0, int x1, int y1, int diameter, u32 c)
     int dx = x1 - x0, dy = y1 - y0;
     int steps = (abs(dx) > abs(dy) ? abs(dx) : abs(dy)) / 2;
     if (steps < 1) steps = 1;
-    for (int i = 0; i <= steps; i++) disc(x0 + dx * i / steps, y0 + dy * i / steps, diameter, c);
+    for (int i = 0; i <= steps; i++)
+        disc(x0 + dx * i / steps, y0 + dy * i / steps, diameter, c);
 }
 
 static void flood_fill(int sx, int sy)
@@ -257,7 +289,7 @@ static bool save(char *name, size_t n)
     cinfo.in_color_space = JCS_RGB;
     jpeg_set_defaults(&cinfo);
     jpeg_set_quality(&cinfo, 92, TRUE);
-    cinfo.optimize_coding = FALSE;                  /* baseline, standard Huffman tables */
+    cinfo.optimize_coding = FALSE; /* baseline, standard Huffman tables */
     jpeg_start_compress(&cinfo, TRUE);
     static u8 row[CW * 3];
     while (cinfo.next_scanline < cinfo.image_height) {
@@ -289,7 +321,7 @@ static void say(const char *s)
 
 static void layout_items(void)
 {
-    int col = 5;                                    /* the last column is left free: writing it wraps */
+    int col = 5; /* the last column is left free: writing it wraps */
     for (int i = 0; i < CMD_COUNT; i++) {
         items[i].w = (int)strlen(items[i].label) + 2;
         items[i].col = col;
@@ -302,8 +334,8 @@ static void toolbar(int hover)
     ui_color(C_WHITE, false);
     ui_field(TOOLBAR_ROW, 0, 6, "Size");
     for (int i = 0; i < CMD_COUNT; i++) {
-        bool on = (i <= CMD_SIZE3 && i - CMD_SIZE0 == size) ||
-                  (i >= CMD_DRAW && i <= CMD_ERASE && i - CMD_DRAW == tool);
+        bool on =
+            (i <= CMD_SIZE3 && i - CMD_SIZE0 == size) || (i >= CMD_DRAW && i <= CMD_ERASE && i - CMD_DRAW == tool);
         if (on) {
             ui_bg(C_CYAN);
             ui_color(C_BLACK, false);
@@ -329,7 +361,8 @@ static void chrome(void)
     ui_color(C_CYAN, true);
     ui_field(ui_rows() - 2, 1, ui_cols() - 2, "A Draw  B Quit  1 Undo  2 %s  - Size  + Save", colour_word());
     ui_reset();
-    for (int i = 0; i < 16; i++) swatch(i);
+    for (int i = 0; i < 16; i++)
+        swatch(i);
     toolbar(-1);
     mark_all();
     flush();
@@ -373,11 +406,16 @@ static bool command(int cmd)
 {
     char name[64], msg[96];
     switch (cmd) {
-    case CMD_SIZE0: case CMD_SIZE1: case CMD_SIZE2: case CMD_SIZE3:
+    case CMD_SIZE0:
+    case CMD_SIZE1:
+    case CMD_SIZE2:
+    case CMD_SIZE3:
         size = cmd - CMD_SIZE0;
         sfx_play(SFX_CLICK);
         break;
-    case CMD_DRAW: case CMD_FILL: case CMD_ERASE:
+    case CMD_DRAW:
+    case CMD_FILL:
+    case CMD_ERASE:
         tool = cmd - CMD_DRAW;
         swatch(color);
         sfx_play(SFX_CLICK);
@@ -462,8 +500,15 @@ void draw_run(void)
             continue;
         }
         if (p & WPAD_BUTTON_1) undo();
-        if (p & WPAD_BUTTON_2) { set_color((color + 1) % 16); sfx_play(SFX_CLICK); }
-        if (p & WPAD_BUTTON_MINUS) { size = (size + 1) % 4; toolbar(hover); sfx_play(SFX_CLICK); }
+        if (p & WPAD_BUTTON_2) {
+            set_color((color + 1) % 16);
+            sfx_play(SFX_CLICK);
+        }
+        if (p & WPAD_BUTTON_MINUS) {
+            size = (size + 1) % 4;
+            toolbar(hover);
+            sfx_play(SFX_CLICK);
+        }
         if (p & WPAD_BUTTON_PLUS) {
             if (command(CMD_SAVE)) break;
         }
@@ -528,8 +573,9 @@ void draw_run(void)
     }
 
     TB_Shutdown();
-    ptr_begin();                                    /* the cursor modes of the other screens */
-    for (int i = 0; i < undo_n; i++) free(undo_buf[i]);
+    ptr_begin(); /* the cursor modes of the other screens */
+    for (int i = 0; i < undo_n; i++)
+        free(undo_buf[i]);
     undo_n = 0;
     free(cv);
     cv = NULL;

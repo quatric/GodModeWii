@@ -31,10 +31,10 @@ void seq_set_once(seq_t *s, bool once);
 
 /* For the player screen. */
 const char *seq_bank_name(const seq_t *s);
-int seq_tracks(const seq_t *s);                     /* tracks still running */
-int seq_voices(const seq_t *s);                     /* notes sounding */
-uint64_t seq_frames(const seq_t *s);                /* frames rendered so far */
-int seq_tempo(const seq_t *s);                      /* beats per minute */
+int seq_tracks(const seq_t *s);      /* tracks still running */
+int seq_voices(const seq_t *s);      /* notes sounding */
+uint64_t seq_frames(const seq_t *s); /* frames rendered so far */
+int seq_tempo(const seq_t *s);       /* beats per minute */
 
 #define SEQ_MAX_TRACKS 16
 /* Tracks with bit i set are silent (they keep playing, so they come back in time). */

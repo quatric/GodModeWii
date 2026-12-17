@@ -17,11 +17,11 @@
 #include "ui.h"
 #include "input.h"
 
-#define BUF (64 * 1024)
+#define BUF   (64 * 1024)
 #define LIMIT 0xFFFFFFFFull
 
 typedef struct {
-    char *name;          /* in the zip: "a/b.txt", "a/" for a folder */
+    char *name; /* in the zip: "a/b.txt", "a/" for a folder */
     u32 crc, csize, usize, off;
     u16 method;
 } zent;
@@ -39,8 +39,18 @@ typedef struct {
     bool cancelled;
 } zctx;
 
-static void put16(u8 *p, u16 v) { p[0] = v; p[1] = v >> 8; }
-static void put32(u8 *p, u32 v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
+static void put16(u8 *p, u16 v)
+{
+    p[0] = v;
+    p[1] = v >> 8;
+}
+static void put32(u8 *p, u32 v)
+{
+    p[0] = v;
+    p[1] = v >> 8;
+    p[2] = v >> 16;
+    p[3] = v >> 24;
+}
 
 static bool out(zctx *z, const void *b, u32 n)
 {
@@ -55,9 +65,9 @@ static bool out(zctx *z, const void *b, u32 n)
 
 static bool stored_ext(const char *name)
 {
-    static const char *const exts[] = { ".zip", ".7z", ".rar", ".gz", ".bz2", ".xz", ".png", ".jpg", ".jpeg", ".webp",
-                                        ".gif", ".mp3", ".m4a", ".ogg", ".flac", ".mp4", ".mkv", ".rvz", ".wia",
-                                        ".ciso", ".wbfs", ".lzma", ".zst" };
+    static const char *const exts[] = {".zip",  ".7z",   ".rar", ".gz",   ".bz2",  ".xz",   ".png",  ".jpg",
+                                       ".jpeg", ".webp", ".gif", ".mp3",  ".m4a",  ".ogg",  ".flac", ".mp4",
+                                       ".mkv",  ".rvz",  ".wia", ".ciso", ".wbfs", ".lzma", ".zst"};
     const char *dot = strrchr(name, '.');
     if (!dot) return false;
     for (size_t i = 0; i < sizeof(exts) / sizeof(exts[0]); i++)
@@ -87,7 +97,10 @@ static bool local_header(zctx *z, zent *e)
 {
     u8 h[30];
     size_t nl = strlen(e->name);
-    if (z->pos > LIMIT) { snprintf(z->err, z->en, "The zip would pass 4 GB, which a zip without ZIP64 can't hold."); return false; }
+    if (z->pos > LIMIT) {
+        snprintf(z->err, z->en, "The zip would pass 4 GB, which a zip without ZIP64 can't hold.");
+        return false;
+    }
     e->off = (u32)z->pos;
     put32(h, 0x04034b50);
     put16(h + 4, 20);
@@ -110,14 +123,20 @@ static bool add_file(zctx *z, const char *path, const char *name, u64 size)
         return false;
     }
     zent *e = new_entry(z, name);
-    if (!e) { snprintf(z->err, z->en, "Out of memory."); return false; }
+    if (!e) {
+        snprintf(z->err, z->en, "Out of memory.");
+        return false;
+    }
     e->method = size && !stored_ext(name) ? 8 : 0;
     e->usize = (u32)size;
     if (!local_header(z, e)) return false;
     u64 data_start = z->pos;
 
     vfs_file f;
-    if (!vfs_open_read(&f, path)) { snprintf(z->err, z->en, "Couldn't open %s.", path); return false; }
+    if (!vfs_open_read(&f, path)) {
+        snprintf(z->err, z->en, "Couldn't open %s.", path);
+        return false;
+    }
     vfs_unbuffered(&f);
     z_stream s;
     memset(&s, 0, sizeof(s));
@@ -131,7 +150,11 @@ static bool add_file(zctx *z, const char *path, const char *name, u64 size)
     bool ok = true;
     do {
         u32 k = left < BUF ? (u32)left : BUF;
-        if (k && vfs_read(&f, z->in, k) != (s32)k) { snprintf(z->err, z->en, "Couldn't read %s.", path); ok = false; break; }
+        if (k && vfs_read(&f, z->in, k) != (s32)k) {
+            snprintf(z->err, z->en, "Couldn't read %s.", path);
+            ok = false;
+            break;
+        }
         crc = crc32(crc, z->in, k);
         left -= k;
         if (e->method == 0) {
@@ -149,14 +172,20 @@ static bool add_file(zctx *z, const char *path, const char *name, u64 size)
         }
         z->done += k;
         ui_busy_progress(z->done, z->total);
-        if (input_cancel_held()) { z->cancelled = true; ok = false; }
+        if (input_cancel_held()) {
+            z->cancelled = true;
+            ok = false;
+        }
     } while (ok && left);
     if (e->method == 8) deflateEnd(&s);
     vfs_close(&f);
     if (!ok) return false;
 
     u64 csize = z->pos - data_start;
-    if (csize >= LIMIT) { snprintf(z->err, z->en, "The zip would pass 4 GB, which a zip without ZIP64 can't hold."); return false; }
+    if (csize >= LIMIT) {
+        snprintf(z->err, z->en, "The zip would pass 4 GB, which a zip without ZIP64 can't hold.");
+        return false;
+    }
     e->crc = (u32)crc;
     e->csize = (u32)csize;
     u8 t[12];
@@ -193,20 +222,33 @@ static bool add_tree(zctx *z, const char *path, const char *name, int depth)
 {
     bool is_dir;
     u64 size = 0;
-    if (!vfs_stat(path, &is_dir, &size)) { snprintf(z->err, z->en, "%s is gone.", path); return false; }
+    if (!vfs_stat(path, &is_dir, &size)) {
+        snprintf(z->err, z->en, "%s is gone.", path);
+        return false;
+    }
     if (!is_dir) return add_file(z, path, name, size);
-    if (depth > 32) { snprintf(z->err, z->en, "The folders go too deep."); return false; }
+    if (depth > 32) {
+        snprintf(z->err, z->en, "The folders go too deep.");
+        return false;
+    }
     char dname[VFS_PATH_MAX];
     snprintf(dname, sizeof(dname), "%s/", name);
     zent *e = new_entry(z, dname);
-    if (!e || !local_header(z, e)) { if (!e) snprintf(z->err, z->en, "Out of memory."); return false; }
+    if (!e || !local_header(z, e)) {
+        if (!e) snprintf(z->err, z->en, "Out of memory.");
+        return false;
+    }
     vfs_entry *list;
     int cnt;
-    if (!vfs_list(path, &list, &cnt)) { snprintf(z->err, z->en, "Couldn't read the folder %s.", path); return false; }
+    if (!vfs_list(path, &list, &cnt)) {
+        snprintf(z->err, z->en, "Couldn't read the folder %s.", path);
+        return false;
+    }
     bool ok = true;
     for (int i = 0; i < cnt && ok; i++) {
         char p[VFS_PATH_MAX], n[VFS_PATH_MAX];
-        if (!vfs_join(p, sizeof(p), path, list[i].name) || snprintf(n, sizeof(n), "%s/%s", name, list[i].name) >= (int)sizeof(n)) {
+        if (!vfs_join(p, sizeof(p), path, list[i].name) ||
+            snprintf(n, sizeof(n), "%s/%s", name, list[i].name) >= (int)sizeof(n)) {
             snprintf(z->err, z->en, "A name in %s is too long.", path);
             ok = false;
         } else {
@@ -244,7 +286,10 @@ static bool central(zctx *z)
         put32(h + 42, e->off);
         if (!out(z, h, 46) || !out(z, e->name, nl)) return false;
     }
-    if (z->pos > LIMIT || z->n > 0xFFFF) { snprintf(z->err, z->en, "Too big or too many files for a zip without ZIP64."); return false; }
+    if (z->pos > LIMIT || z->n > 0xFFFF) {
+        snprintf(z->err, z->en, "Too big or too many files for a zip without ZIP64.");
+        return false;
+    }
     u8 end[22];
     put32(end, 0x06054b50);
     put16(end + 4, 0);
@@ -266,7 +311,7 @@ bool zip_create(char **paths, int n, const char *zip_path, char *err, size_t en)
     err[0] = '\0';
     time_t now = time(NULL);
     struct tm tmv;
-    if (now > 315532800 && localtime_r(&now, &tmv)) {       /* DOS dates start in 1980 */
+    if (now > 315532800 && localtime_r(&now, &tmv)) { /* DOS dates start in 1980 */
         z.dtime = (u16)(tmv.tm_hour << 11 | tmv.tm_min << 5 | tmv.tm_sec / 2);
         z.ddate = (u16)((tmv.tm_year - 80) << 9 | (tmv.tm_mon + 1) << 5 | tmv.tm_mday);
     } else {
@@ -278,8 +323,10 @@ bool zip_create(char **paths, int n, const char *zip_path, char *err, size_t en)
     if (!ok && !err[0]) snprintf(err, en, z.in && z.zb ? "Couldn't create %s." : "Out of memory.", zip_path);
     bool opened = ok;
     ui_busy_begin("Zipping...");
-    for (int i = 0; ok && i < n; i++) z.total += tree_size(paths[i], 0);
-    for (int i = 0; ok && i < n; i++) ok = add_tree(&z, paths[i], vfs_basename(paths[i]), 0);
+    for (int i = 0; ok && i < n; i++)
+        z.total += tree_size(paths[i], 0);
+    for (int i = 0; ok && i < n; i++)
+        ok = add_tree(&z, paths[i], vfs_basename(paths[i]), 0);
     ok = ok && central(&z);
     ui_busy_end();
     if (opened) {
@@ -287,7 +334,8 @@ bool zip_create(char **paths, int n, const char *zip_path, char *err, size_t en)
         if (!ok) vfs_remove(zip_path, false);
     }
     if (z.cancelled) snprintf(err, en, "Stopped: nothing was saved.");
-    for (int i = 0; i < z.n; i++) free(z.e[i].name);
+    for (int i = 0; i < z.n; i++)
+        free(z.e[i].name);
     free(z.e);
     free(z.in);
     free(z.zb);

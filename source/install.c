@@ -16,26 +16,24 @@
 #include "unarr-imp.h"
 #include "rar5.h"
 
-#define CHUNK (64 * 1024)
+#define CHUNK    (64 * 1024)
 #define MAX_NAME 400
 
 /* ---------------------------------------------------------------- layout */
 
 #ifdef __WIIU__
-static const char *const ROOTS[] = { "wiiu", "install", "config", "apps", "wad", "private", NULL };
+static const char *const ROOTS[] = {"wiiu", "install", "config", "apps", "wad", "private", NULL};
 #define APPS_BASE "wiiu/apps/"
 #else
-static const char *const ROOTS[] = { "apps",    "wad",         "private", "games",
-                                     "wbfs",    "riivolution", "codes",   "txtcodes",
-                                     "wiiflow", "usb-loader",  "nincfg",  NULL };
+static const char *const ROOTS[] = {"apps",  "wad",      "private", "games",      "wbfs",   "riivolution",
+                                    "codes", "txtcodes", "wiiflow", "usb-loader", "nincfg", NULL};
 #define APPS_BASE "apps/"
 #endif
 
 static bool is_root_name(const char *c, size_t n)
 {
     for (int i = 0; ROOTS[i]; i++)
-        if (strlen(ROOTS[i]) == n && !strncasecmp(ROOTS[i], c, n))
-            return true;
+        if (strlen(ROOTS[i]) == n && !strncasecmp(ROOTS[i], c, n)) return true;
     return false;
 }
 
@@ -47,7 +45,7 @@ static const char *ext_of(const char *name)
 
 static bool is_doc_ext(const char *e)
 {
-    static const char *const d[] = { "txt", "md", "nfo", "url", "pdf", "html", "htm", NULL };
+    static const char *const d[] = {"txt", "md", "nfo", "url", "pdf", "html", "htm", NULL};
     for (int i = 0; d[i]; i++)
         if (!strcasecmp(e, d[i])) return true;
     return false;
@@ -67,10 +65,12 @@ static bool clean_path(char *p)
     char *w = p;
     char *r = p;
     while (*r) {
-        while (*r == '/' || *r == '\\') r++;
+        while (*r == '/' || *r == '\\')
+            r++;
         if (!*r) break;
         char *e = r;
-        while (*e && *e != '/' && *e != '\\') e++;
+        while (*e && *e != '/' && *e != '\\')
+            e++;
         size_t n = (size_t)(e - r);
         if ((n == 1 && r[0] == '.')) {
             r = e;
@@ -90,10 +90,10 @@ static bool clean_path(char *p)
 }
 
 typedef struct {
-    int strip;                 /* leading folders to drop (0 or 1) */
-    char prepend[MAX_NAME];    /* folder to put in front, "" or "apps/x/" */
-    bool drop_docs;            /* skip loose readme-type files at the top */
-    int napps;                 /* apps-only mode: program folders found in the archive */
+    int strip;              /* leading folders to drop (0 or 1) */
+    char prepend[MAX_NAME]; /* folder to put in front, "" or "apps/x/" */
+    bool drop_docs;         /* skip loose readme-type files at the top */
+    int napps;              /* apps-only mode: program folders found in the archive */
     struct app_dir {
         char src[MAX_NAME];
         char dst[MAX_NAME];
@@ -137,7 +137,8 @@ static void decide_layout(const ent_t *e, int n, const char *stem, layout_t *L)
         const char *p = e[i].name;
         const char *sl = strchr(p, '/');
         if (!sl) {
-            if (!e[i].dir) nloose++;
+            if (!e[i].dir)
+                nloose++;
             else if (!top1[0]) {
                 snprintf(top1, sizeof(top1), "%s", p);
                 ndirs_top++;
@@ -162,13 +163,12 @@ static void decide_layout(const ent_t *e, int n, const char *stem, layout_t *L)
 #ifdef __WIIU__
             if (strcasecmp(x, "wps")) only_wps = false;
 #endif
-            if (!strcasecmp(x, "dol") || !strcasecmp(x, "elf") || !strcasecmp(x, "rpx") ||
-                !strcasecmp(x, "wuhb"))
+            if (!strcasecmp(x, "dol") || !strcasecmp(x, "elf") || !strcasecmp(x, "rpx") || !strcasecmp(x, "wuhb"))
                 has_exec = true;
         }
     }
 
-    if (nroots) {                       /* already laid out like the drive */
+    if (nroots) { /* already laid out like the drive */
         L->drop_docs = true;
         return;
     }
@@ -207,7 +207,7 @@ static void decide_layout(const ent_t *e, int n, const char *stem, layout_t *L)
             return;
         }
 #endif
-        snprintf(L->prepend, sizeof(L->prepend), "%s", APPS_BASE);      /* the folder is the app */
+        snprintf(L->prepend, sizeof(L->prepend), "%s", APPS_BASE); /* the folder is the app */
         return;
     }
 
@@ -275,7 +275,8 @@ static bool decide_apps(const ent_t *e, int n, const char *stem, layout_t *L)
             else
                 d[0] = '\0';
             bool have = false;
-            for (int k = 0; k < L->napps && !have; k++) have = !strcasecmp(L->apps[k].src, d);
+            for (int k = 0; k < L->napps && !have; k++)
+                have = !strcasecmp(L->apps[k].src, d);
             if (have) continue;
             struct app_dir *na = realloc(L->apps, (size_t)(L->napps + 1) * sizeof(*na));
             if (!na) return false;
@@ -289,8 +290,7 @@ static bool decide_apps(const ent_t *e, int n, const char *stem, layout_t *L)
 
     for (int i = 0; i < L->napps; i++)
         for (int k = 0; k < L->napps; k++)
-            if (i != k && strcasecmp(L->apps[i].src, L->apps[k].src) &&
-                path_within(L->apps[i].src, L->apps[k].src)) {
+            if (i != k && strcasecmp(L->apps[i].src, L->apps[k].src) && path_within(L->apps[i].src, L->apps[k].src)) {
                 L->apps[i--] = L->apps[--L->napps];
                 break;
             }
@@ -314,8 +314,7 @@ static bool map_name(const layout_t *L, const char *name, char *out, size_t n)
             if (!path_within(name, src)) continue;
             const char *rest = name + strlen(src);
             if (*rest == '/') rest++;
-            int w = *rest ? snprintf(out, n, "%s/%s", L->apps[i].dst, rest)
-                          : snprintf(out, n, "%s", L->apps[i].dst);
+            int w = *rest ? snprintf(out, n, "%s/%s", L->apps[i].dst, rest) : snprintf(out, n, "%s", L->apps[i].dst);
             return w > 0 && (size_t)w < n;
         }
         return false;
@@ -325,8 +324,7 @@ static bool map_name(const layout_t *L, const char *name, char *out, size_t n)
         p = after_first(p);
         if (!p) return false;
     }
-    if (L->drop_docs && !strchr(p, '/') && is_doc_ext(ext_of(p)))
-        return false;
+    if (L->drop_docs && !strchr(p, '/') && is_doc_ext(ext_of(p))) return false;
     int w = snprintf(out, n, "%s%s", L->prepend, p);
     return w > 0 && (size_t)w < n;
 }
@@ -365,7 +363,10 @@ static bool vs_seek(void *d, off64_t off, int origin)
     s->pos = (u64)t;
     return true;
 }
-static off64_t vs_tell(void *d) { return (off64_t)((vstream *)d)->pos; }
+static off64_t vs_tell(void *d)
+{
+    return (off64_t)((vstream *)d)->pos;
+}
 
 static ar_stream *open_stream(const char *path)
 {
@@ -394,15 +395,16 @@ bool install_is_archive_name(const char *name)
 
 int install_pick_device(bool want_usb)
 {
-    if (!want_usb)
-        return g_devs[DEV_SD].mounted ? DEV_SD : -1;
+    if (!want_usb) return g_devs[DEV_SD].mounted ? DEV_SD : -1;
     for (int d = DEV_USB0; d <= DEV_USB7; d++)
-        if (g_devs[d].mounted)
-            return d;
+        if (g_devs[d].mounted) return d;
     return -1;
 }
 
-static void set_err(char *err, size_t n, const char *m) { if (err && n) snprintf(err, n, "%s", m); }
+static void set_err(char *err, size_t n, const char *m)
+{
+    if (err && n) snprintf(err, n, "%s", m);
+}
 
 static bool mkdirs(const char *dir)
 {
@@ -419,7 +421,7 @@ typedef struct {
     ar_archive *ar;
     rar5_t *r5;
     rar5_entry e5;
-    bool have_cur;      /* unarr: an entry is already parsed (after a rewind) */
+    bool have_cur; /* unarr: an entry is already parsed (after a rewind) */
 } reader_t;
 
 static bool reader_open(reader_t *rd, ar_stream *st, char *err, size_t errsz)
@@ -431,9 +433,12 @@ static bool reader_open(reader_t *rd, ar_stream *st, char *err, size_t errsz)
     if (!memcmp(m, "Rar!\x1a\x07\x01", 7)) {
         rd->r5 = rar5_open(st);
         if (rd->r5) return true;
-    } else if (!memcmp(m, "Rar!\x1a\x07\x00", 7)) rd->ar = ar_open_rar_archive(st);
-    else if (!memcmp(m, "7z\xBC\xAF\x27\x1C", 6)) rd->ar = ar_open_7z_archive(st);
-    else if (m[0] == 'P' && m[1] == 'K') rd->ar = ar_open_zip_archive(st, false);
+    } else if (!memcmp(m, "Rar!\x1a\x07\x00", 7))
+        rd->ar = ar_open_rar_archive(st);
+    else if (!memcmp(m, "7z\xBC\xAF\x27\x1C", 6))
+        rd->ar = ar_open_7z_archive(st);
+    else if (m[0] == 'P' && m[1] == 'K')
+        rd->ar = ar_open_zip_archive(st, false);
     if (!rd->ar) set_err(err, errsz, "Not a readable zip / 7z / rar archive");
     return rd->ar != NULL;
 }
@@ -445,8 +450,7 @@ static void reader_close(reader_t *rd)
 }
 
 /* Next entry: 1 = got one, 0 = end, -1 = error. `name` is the raw archive path. */
-static int reader_next(reader_t *rd, char *name, size_t n, bool *dir, u64 *size, char *err,
-                       size_t errsz)
+static int reader_next(reader_t *rd, char *name, size_t n, bool *dir, u64 *size, char *err, size_t errsz)
 {
     if (rd->r5) {
         for (;;) {
@@ -456,7 +460,7 @@ static int reader_next(reader_t *rd, char *name, size_t n, bool *dir, u64 *size,
                 return -1;
             }
             if (r == 0) return 0;
-            if (rd->e5.skip && !rd->e5.dir) {          /* link: nothing to install */
+            if (rd->e5.skip && !rd->e5.dir) { /* link: nothing to install */
                 rar5_extract(rd->r5, NULL, NULL);
                 continue;
             }
@@ -470,11 +474,8 @@ static int reader_next(reader_t *rd, char *name, size_t n, bool *dir, u64 *size,
     if (rd->have_cur)
         rd->have_cur = false;
     else if (!ar_parse_entry(rd->ar))
-        return ar_at_eof(rd->ar)
-                   ? 0
-                   : (set_err(err, errsz,
-                              "The archive is damaged or uses an unsupported method"),
-                      -1);
+        return ar_at_eof(rd->ar) ? 0
+                                 : (set_err(err, errsz, "The archive is damaged or uses an unsupported method"), -1);
 
     const char *nm = ar_entry_get_name(rd->ar);
     if (!nm) {
@@ -528,9 +529,7 @@ static bool wsink(void *ud, const u8 *p, size_t n)
 static bool reader_extract(reader_t *rd, u64 size, wsink_t *w, char *buf, char *err, size_t errsz)
 {
     if (rd->r5) {
-        if (!w)
-            return rar5_extract(rd->r5, NULL, NULL) ||
-                   (set_err(err, errsz, rar5_error(rd->r5)), false);
+        if (!w) return rar5_extract(rd->r5, NULL, NULL) || (set_err(err, errsz, rar5_error(rd->r5)), false);
         if (rar5_extract(rd->r5, wsink, w)) return true;
         if (w->ok) set_err(err, errsz, rar5_error(rd->r5));
         return false;
@@ -560,8 +559,7 @@ void install_on_written(void (*fn)(const char *path, void *ctx), void *ctx)
     g_written_ctx = ctx;
 }
 
-static int install_any(const char *arc_path, int dev, bool apps_only, install_cb cb, char *err,
-                       size_t errsz)
+static int install_any(const char *arc_path, int dev, bool apps_only, install_cb cb, char *err, size_t errsz)
 {
     if (err && errsz) err[0] = '\0';
     if (dev < 0 || !g_devs[dev].mounted) {
@@ -584,7 +582,7 @@ static int install_any(const char *arc_path, int dev, bool apps_only, install_cb
     int n = 0, cap = 0;
     u64 total = 0, done_bytes = 0;
     int result = -1;
-    layout_t L = { 0 };
+    layout_t L = {0};
     char stem[128], *buf = NULL, root[VFS_PATH_MAX], raw[MAX_NAME + 8];
     snprintf(root, sizeof(root), "%s", vfs_dev_root(dev));
 
@@ -661,8 +659,8 @@ static int install_any(const char *arc_path, int dev, bool apps_only, install_cb
 
         char rel[MAX_NAME];
         char dest[VFS_PATH_MAX];
-        bool want = strlen(raw) < MAX_NAME && clean_path(raw) && !is_junk(raw) &&
-                    map_name(&L, raw, rel, sizeof(rel)) && vfs_join(dest, sizeof(dest), root, rel);
+        bool want = strlen(raw) < MAX_NAME && clean_path(raw) && !is_junk(raw) && map_name(&L, raw, rel, sizeof(rel)) &&
+                    vfs_join(dest, sizeof(dest), root, rel);
         if (!want || dir) {
             if (want && dir && !mkdirs(dest)) {
                 set_err(err, errsz, "Can't create a folder on the drive");
@@ -688,15 +686,12 @@ static int install_any(const char *arc_path, int dev, bool apps_only, install_cb
             goto done;
         }
 
-        wsink_t w = { .cb = cb, .rel = rel, .done = &done_bytes, .total = total, .err = err,
-                      .errsz = errsz, .ok = true };
+        wsink_t w = {.cb = cb, .rel = rel, .done = &done_bytes, .total = total, .err = err, .errsz = errsz, .ok = true};
         if (!vfs_open_write(&w.f, dest)) {
             set_err(err, errsz, "Can't create a file on the drive");
             goto done;
         }
-        bool ok = (!cb || cb(rel, done_bytes, total))
-                      ? reader_extract(&rd, size, &w, buf, err, errsz)
-                      : false;
+        bool ok = (!cb || cb(rel, done_bytes, total)) ? reader_extract(&rd, size, &w, buf, err, errsz) : false;
         if (!vfs_close_checked(&w.f) && ok) {
             set_err(err, errsz, "Write error (drive full?)");
             ok = false;
@@ -713,7 +708,8 @@ static int install_any(const char *arc_path, int dev, bool apps_only, install_cb
 
 done:
     free(L.apps);
-    for (int i = 0; i < n; i++) free(ents[i].name);
+    for (int i = 0; i < n; i++)
+        free(ents[i].name);
     free(ents);
     free(buf);
     reader_close(&rd);

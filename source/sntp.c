@@ -28,15 +28,15 @@ extern u32 __SYS_GetRTC(u32 *gctime);
 extern void __SYS_SetTime(s64 time);
 extern void __SYS_SetPosixTime(s64 time);
 
-#define T "SET THE CLOCK"
-#define NTP_1900_2000 3155673600u          /* seconds from 1900 (NTP) to 2000 (the Wii) */
-#define UNIX_2000 946684800u
-#define SYSCONF "/shared2/sys/SYSCONF"
+#define T             "SET THE CLOCK"
+#define NTP_1900_2000 3155673600u /* seconds from 1900 (NTP) to 2000 (the Wii) */
+#define UNIX_2000     946684800u
+#define SYSCONF       "/shared2/sys/SYSCONF"
 
 /* UTC from pool.ntp.org, in seconds since 2000; false when no server answered. */
 static bool ask(u32 *utc2000)
 {
-    static const char *const hosts[] = { "pool.ntp.org", "time.google.com", "time.cloudflare.com" };
+    static const char *const hosts[] = {"pool.ntp.org", "time.google.com", "time.cloudflare.com"};
     for (int h = 0; h < 3; h++) {
         struct hostent *he = net_gethostbyname(hosts[h]);
         if (!he || !he->h_addr_list || !he->h_addr_list[0]) continue;
@@ -44,12 +44,12 @@ static bool ask(u32 *utc2000)
         if (s < 0) continue;
         struct sockaddr_in a;
         memset(&a, 0, sizeof(a));
-        a.sin_len = 8;                          /* IOS takes an 8-byte address; net_sendto passed it as 16 bytes, the
-                                                   likely reason no server answered (#34) */
+        a.sin_len = 8; /* IOS takes an 8-byte address; net_sendto passed it as 16 bytes, the
+                          likely reason no server answered (#34) */
         a.sin_family = AF_INET;
         a.sin_port = htons(123);
         memcpy(&a.sin_addr, he->h_addr_list[0], 4);
-        u8 pkt[48] = { 0x1B };                  /* LI 0, version 3, client */
+        u8 pkt[48] = {0x1B}; /* LI 0, version 3, client */
         bool ok = false;
         /* a connected UDP socket: the address is given once, the way net_connect hands it to IOS */
         if (net_connect(s, (struct sockaddr *)&a, sizeof(a)) < 0) {
@@ -58,10 +58,10 @@ static bool ask(u32 *utc2000)
         }
         for (int tries = 0; tries < 3 && !ok; tries++) {
             if (net_send(s, pkt, 48, 0) != 48) break;
-            struct pollsd p = { s, POLLIN, 0 };
+            struct pollsd p = {s, POLLIN, 0};
             if (net_poll(&p, 1, 2000) <= 0) continue;
             u8 r[48];
-            if (net_recv(s, r, 48, 0) < 48 || (r[0] & 7) != 4 || !r[1]) continue;   /* a server's reply, synced */
+            if (net_recv(s, r, 48, 0) < 48 || (r[0] & 7) != 4 || !r[1]) continue; /* a server's reply, synced */
             u32 secs = (u32)r[40] << 24 | r[41] << 16 | r[42] << 8 | r[43];
             *utc2000 = secs - NTP_1900_2000;
             ok = true;
@@ -78,7 +78,7 @@ static u32 utc_2000(int y, int mo, int d, int h, int mi, int sec)
     y -= mo <= 2;
     int era = y / 400, yoe = y - era * 400;
     int doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    int days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 730425;     /* 730425: 2000-03-01 → 2000-01-01 */
+    int days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 730425; /* 730425: 2000-03-01 → 2000-01-01 */
     return (u32)days * 86400u + h * 3600 + mi * 60 + sec;
 }
 
@@ -99,11 +99,13 @@ static bool ask_http(u32 *utc2000)
     char buf[1024];
     u32 got = 0;
     if (net_connect(s, (struct sockaddr *)&a, sizeof(a)) >= 0) {
-        int rl = snprintf(buf, sizeof(buf), "HEAD / HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\n"
-                          "Connection: close\r\n\r\n", host);
+        int rl = snprintf(buf, sizeof(buf),
+                          "HEAD / HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\n"
+                          "Connection: close\r\n\r\n",
+                          host);
         if (net_send(s, buf, rl, 0) == rl) {
             while (got < sizeof(buf) - 1) {
-                struct pollsd p = { s, POLLIN, 0 };
+                struct pollsd p = {s, POLLIN, 0};
                 if (net_poll(&p, 1, 5000) <= 0) break;
                 s32 r = net_recv(s, buf + got, sizeof(buf) - 1 - got, 0);
                 if (r <= 0) break;
@@ -115,8 +117,8 @@ static bool ask_http(u32 *utc2000)
     }
     net_close(s);
     buf[got] = '\0';
-    static const char *const mon[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    static const char *const mon[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     for (char *l = strstr(buf, "\r\n"); l && !ok; l = strstr(l + 2, "\r\n")) {
         int d, y, h, mi, sec;
         char m[4];
@@ -156,22 +158,33 @@ static void fmt_time(char *out, size_t n, u32 t2000)
 void sntp_run(void)
 {
     u32 rtc;
-    if (!__SYS_GetRTC(&rtc)) { ui_message(T, C_RED, "The clock chip couldn't be read."); return; }
+    if (!__SYS_GetRTC(&rtc)) {
+        ui_message(T, C_RED, "The clock chip couldn't be read.");
+        return;
+    }
     u8 *b = memalign(32, 0x4000);
     s32 fd = b ? ISFS_Open(SYSCONF, ISFS_OPEN_READ) : -1;
     bool rd = fd >= 0 && ISFS_Read(fd, b, 0x4000) == 0x4000;
     if (fd >= 0) ISFS_Close(fd);
     u8 *cb = rd ? find_cb(b) : NULL;
-    if (!cb) { free(b); ui_message(T, C_RED, "The system settings (SYSCONF) couldn't be read."); return; }
+    if (!cb) {
+        free(b);
+        ui_message(T, C_RED, "The system settings (SYSCONF) couldn't be read.");
+        return;
+    }
     u32 bias = (u32)cb[0] << 24 | cb[1] << 16 | cb[2] << 8 | cb[3];
 
-    if (!ftp_net_start()) { free(b); return; }
+    if (!ftp_net_start()) {
+        free(b);
+        return;
+    }
     ui_splash("Asking the time server...");
     u32 utc;
     if (!ask(&utc) && !ask_http(&utc)) {
         free(b);
-        app_redraw();                   /* the box sits over the drive list, not the splash */
-        ui_message(T, C_RED, "No time server answered (pool.ntp.org, time.google.com, time.cloudflare.com, nor "
+        app_redraw(); /* the box sits over the drive list, not the splash */
+        ui_message(T, C_RED,
+                   "No time server answered (pool.ntp.org, time.google.com, time.cloudflare.com, nor "
                    "Nintendo's update server).");
         return;
     }
@@ -184,12 +197,13 @@ void sntp_run(void)
         char now[32], want[32], msg[400];
         fmt_time(now, sizeof(now), rtc + bias);
         fmt_time(want, sizeof(want), utc + zone);
-        snprintf(msg, sizeof(msg), "The Wii's clock:   %s\nThe internet time: %s   (UTC%+d:%02d)\n\nSet the clock? "
+        snprintf(msg, sizeof(msg),
+                 "The Wii's clock:   %s\nThe internet time: %s   (UTC%+d:%02d)\n\nSet the clock? "
                  "Only the clock setting in SYSCONF changes, as Wii Settings does it.",
                  now, want, zone / 3600, abs(zone) % 3600 / 60);
         app_redraw();
         ui_message(T, C_CYAN, msg);
-        const char *opts[] = { "Set the clock", "A different time zone...", "Cancel" };
+        const char *opts[] = {"Set the clock", "A different time zone...", "Cancel"};
         int c = ui_menu(T, opts, NULL, 3, 0);
         if (c == 1) {
             static char names[57][16];
@@ -205,19 +219,28 @@ void sntp_run(void)
             if (z >= 0) zone = (z - 24) * 1800;
             continue;
         }
-        if (c != 0) { free(b); return; }
+        if (c != 0) {
+            free(b);
+            return;
+        }
         break;
     }
     /* the old file next to the program's settings, then the new bias in place */
     FILE *bk = fopen("sd:/GodModeWii/SYSCONF.bak", "wb");
-    if (bk) { fwrite(b, 1, 0x4000, bk); fclose(bk); }
+    if (bk) {
+        fwrite(b, 1, 0x4000, bk);
+        fclose(bk);
+    }
     u32 nb = utc + zone - rtc;
     cb[0] = nb >> 24, cb[1] = nb >> 16, cb[2] = nb >> 8, cb[3] = nb;
     fd = ISFS_Open(SYSCONF, ISFS_OPEN_RW);
     bool ok = fd >= 0 && ISFS_Write(fd, b, 0x4000) == 0x4000;
     if (fd >= 0) ISFS_Close(fd);
     free(b);
-    if (!ok) { ui_message(T, C_RED, "SYSCONF couldn't be written (NAND permissions: start from the Homebrew Channel)."); return; }
+    if (!ok) {
+        ui_message(T, C_RED, "SYSCONF couldn't be written (NAND permissions: start from the Homebrew Channel).");
+        return;
+    }
     u32 local = rtc + nb;
     __SYS_SetTime(secs_to_ticks((u64)local));
     __SYS_SetPosixTime(secs_to_ticks((u64)local) + secs_to_ticks((u64)UNIX_2000));

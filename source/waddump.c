@@ -34,9 +34,9 @@
 #include "archive.h"
 #include "input.h"
 
-#define CHUNK 0x10000u
-#define TID_HI(t) ((u32)((t) >> 32))
-#define TID_LO(t) ((u32)(t))
+#define CHUNK       0x10000u
+#define TID_HI(t)   ((u32)((t) >> 32))
+#define TID_LO(t)   ((u32)(t))
 
 #define CERTS_LEN   0xA00u
 #define TIK_LEN     0x2A4u
@@ -52,11 +52,20 @@
 #define TMD_NCONT   0x1DE
 #define TMD_RECORDS 0x1E4
 #define REC_LEN     0x24
-#define FILE_MAX    (4u * 1024 * 1024)     /* tickets, TMDs, cert.sys, content.map */
+#define FILE_MAX    (4u * 1024 * 1024) /* tickets, TMDs, cert.sys, content.map */
 
-static u32 a64(u32 v) { return (v + 63) & ~63u; }
-static void wb16(u8 *p, u16 v) { p[0] = (u8)(v >> 8), p[1] = (u8)v; }
-static void wb32(u8 *p, u32 v) { p[0] = (u8)(v >> 24), p[1] = (u8)(v >> 16), p[2] = (u8)(v >> 8), p[3] = (u8)v; }
+static u32 a64(u32 v)
+{
+    return (v + 63) & ~63u;
+}
+static void wb16(u8 *p, u16 v)
+{
+    p[0] = (u8)(v >> 8), p[1] = (u8)v;
+}
+static void wb32(u8 *p, u32 v)
+{
+    p[0] = (u8)(v >> 24), p[1] = (u8)(v >> 16), p[2] = (u8)(v >> 8), p[3] = (u8)v;
+}
 
 static void seterr(char *err, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void seterr(char *err, size_t n, const char *fmt, ...)
@@ -80,9 +89,10 @@ static bool hex8(const char *s)
 static bool title_dir(const char *path, char *nand, size_t nn, u64 *tid)
 {
     size_t len = strlen(path);
-    while (len && path[len - 1] == '/') len--;
+    while (len && path[len - 1] == '/')
+        len--;
     if (len < 24) return false;
-    const char *t = path + len - 24;               /* "/title/" + 8 + "/" + 8 = 24 */
+    const char *t = path + len - 24; /* "/title/" + 8 + "/" + 8 = 24 */
     if (strncasecmp(t, "/title/", 7) || !hex8(t + 7) || t[15] != '/' || !hex8(t + 16)) return false;
     if (nand) {
         size_t pre = (size_t)(t - path);
@@ -160,10 +170,14 @@ static bool exists_file(const char *path)
 static u32 sig_len(u32 type)
 {
     switch (type) {
-    case 0x00010000: return 0x240;
-    case 0x00010001: return 0x140;
-    case 0x00010002: return 0x80;
-    default: return 0;
+    case 0x00010000:
+        return 0x240;
+    case 0x00010001:
+        return 0x140;
+    case 0x00010002:
+        return 0x80;
+    default:
+        return 0;
     }
 }
 
@@ -171,7 +185,7 @@ static u32 sig_len(u32 type)
  * order WADs carry them. */
 bool wad_make_certs(const u8 *sys, u32 len, u8 out[CERTS_LEN])
 {
-    static const char *const want[3] = { "CA00000001", "CP00000004", "XS00000003" };
+    static const char *const want[3] = {"CA00000001", "CP00000004", "XS00000003"};
     u32 pos = 0, at = 0;
     for (int w = 0; w < 3; w++) {
         bool found = false;
@@ -180,10 +194,18 @@ bool wad_make_certs(const u8 *sys, u32 len, u8 out[CERTS_LEN])
             if (!sl || off + sl + 0x88 > len) break;
             u32 kl;
             switch (be32(sys + off + sl + 0x40)) {
-            case 0: kl = 0x238; break;
-            case 1: kl = 0x138; break;
-            case 2: kl = 0x78; break;
-            default: kl = 0; break;
+            case 0:
+                kl = 0x238;
+                break;
+            case 1:
+                kl = 0x138;
+                break;
+            case 2:
+                kl = 0x78;
+                break;
+            default:
+                kl = 0;
+                break;
             }
             u32 sz = kl ? sl + 0x88 + kl : 0;
             if (!sz || off + sz > len) break;
@@ -218,7 +240,7 @@ static bool fix_ticket(u8 *tik, u8 key[16], char *err, size_t en)
     aes128_init_dec(&d, ck);
     aes128_cbc_decrypt(&d, iv, tik + TIK_KEY, key, 16);
     memset(&d, 0, sizeof(d));
-    if (idx != 0) {                     /* Korean / vWii: encrypt the title key again with the Wii common key */
+    if (idx != 0) { /* Korean / vWii: encrypt the title key again with the Wii common key */
         aes128_enc_t e;
         arc_common_key(0, ck);
         aes128_init_enc(&e, ck);
@@ -247,11 +269,11 @@ static bool fix_ticket(u8 *tik, u8 key[16], char *err, size_t en)
 /* ---------------------------------------------------------------- the dump */
 
 typedef struct {
-    char nand[VFS_PATH_MAX];            /* the NAND's root, without its slash ("nand:") */
-    char cbin[VFS_PATH_MAX];            /* a content.bin's inside ("sd:/.../content.bin|"), or "" */
-    char tdir[VFS_PATH_MAX];            /* <nand>/title/<hi>/<lo> */
-    bool priiloader;                    /* a Wii Menu dumped from Priiloader's copies */
-    u8 *map;                            /* /shared1/content.map */
+    char nand[VFS_PATH_MAX]; /* the NAND's root, without its slash ("nand:") */
+    char cbin[VFS_PATH_MAX]; /* a content.bin's inside ("sd:/.../content.bin|"), or "" */
+    char tdir[VFS_PATH_MAX]; /* <nand>/title/<hi>/<lo> */
+    bool priiloader;         /* a Wii Menu dumped from Priiloader's copies */
+    u8 *map;                 /* /shared1/content.map */
     u32 map_n;
 } dump_t;
 
@@ -318,7 +340,7 @@ static int stream(writer_t *w, const char *path, u64 size, const aes128_enc_t *k
         return -1;
     }
     vfs_unbuffered(&f);
-    u8 iv[16] = { 0 };
+    u8 iv[16] = {0};
     wb16(iv, index);
     sha1_t s;
     sha1_init(&s);
@@ -332,7 +354,10 @@ static int stream(writer_t *w, const char *path, u64 size, const aes128_enc_t *k
             if (r <= 0) break;
             got += (u32)r;
         }
-        if (got != k) { rc = -1; break; }
+        if (got != k) {
+            rc = -1;
+            break;
+        }
         sha1_update(&s, w->buf, k);
         left -= k;
         u32 out = k;
@@ -341,9 +366,15 @@ static int stream(writer_t *w, const char *path, u64 size, const aes128_enc_t *k
             memset(w->buf + k, 0, out - k);
             aes128_cbc_encrypt(key, iv, w->buf, w->buf, out);
         }
-        if (vfs_write(w->out, w->buf, out) != (s32)out) { rc = -1; break; }
+        if (vfs_write(w->out, w->buf, out) != (s32)out) {
+            rc = -1;
+            break;
+        }
         w->done += out;
-        if (w->progress && !w->progress(w->ctx, w->what, w->done, w->total)) { rc = -3; break; }
+        if (w->progress && !w->progress(w->ctx, w->what, w->done, w->total)) {
+            rc = -3;
+            break;
+        }
     }
     vfs_close(&f);
     if (rc) return rc;
@@ -358,8 +389,7 @@ static int stream(writer_t *w, const char *path, u64 size, const aes128_enc_t *k
     return 0;
 }
 
-int waddump_build(const char *src, const char *outpath, char *err, size_t en, waddump_progress_fn progress,
-                  void *ctx)
+int waddump_build(const char *src, const char *outpath, char *err, size_t en, waddump_progress_fn progress, void *ctx)
 {
     return waddump_build_part(src, outpath, 0, 0, NULL, err, en, progress, ctx);
 }
@@ -385,7 +415,8 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
     /* --- where everything is */
     if (title_dir(src, d.nand, sizeof(d.nand), &tid)) {
         size_t l = strlen(src);
-        while (l && src[l - 1] == '/') l--;
+        while (l && src[l - 1] == '/')
+            l--;
         snprintf(d.tdir, sizeof(d.tdir), "%.*s", (int)l, src);
         if (tid == 0x0000000100000001ull) {
             seterr(err, en, "boot2 isn't kept as files on the NAND, so it can't be backed up as a WAD");
@@ -421,7 +452,8 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
         }
         free(list);
         if (encrypted) {
-            seterr(err, en, "This content.bin was made by another Wii: put that Wii's BootMii keys.bin (or otp.bin / "
+            seterr(err, en,
+                   "This content.bin was made by another Wii: put that Wii's BootMii keys.bin (or otp.bin / "
                    "nand.bin) next to it or at the root of the drive");
             goto out;
         }
@@ -463,14 +495,21 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
         int dev = vfs_dev_of(src);
         if (!vfs_parent(src, dir, sizeof(dir))) dir[0] = 0;
         snprintf(root, sizeof(root), "%s", dev >= 0 ? vfs_dev_root(dev) : "sd:/");
-        const char *const fmts[] = { "%s/%08x%08x.tik", "%s/%08x-%08x.tik", "%s/%08x.tik", "%s/ticket.tik",
-                                     "%sGodModeWii/tickets/%08x-%08x.tik", "%sYABDM/Tickets/%08x-%08x.tik" };
+        const char *const fmts[] = {"%s/%08x%08x.tik",
+                                    "%s/%08x-%08x.tik",
+                                    "%s/%08x.tik",
+                                    "%s/ticket.tik",
+                                    "%sGodModeWii/tickets/%08x-%08x.tik",
+                                    "%sYABDM/Tickets/%08x-%08x.tik"};
         for (int i = 0; i < 6 && !tik; i++) {
             const char *base = i < 4 ? dir : root;
             if (!base[0]) continue;
-            if (i == 2) snprintf(path, sizeof(path), fmts[i], base, (unsigned)TID_LO(tid));
-            else if (i == 3) snprintf(path, sizeof(path), fmts[i], base);
-            else snprintf(path, sizeof(path), fmts[i], base, (unsigned)TID_HI(tid), (unsigned)TID_LO(tid));
+            if (i == 2)
+                snprintf(path, sizeof(path), fmts[i], base, (unsigned)TID_LO(tid));
+            else if (i == 3)
+                snprintf(path, sizeof(path), fmts[i], base);
+            else
+                snprintf(path, sizeof(path), fmts[i], base, (unsigned)TID_HI(tid), (unsigned)TID_LO(tid));
             tik = read_all(path, &tik_sz, FILE_MAX);
             if (tik && (tik_sz < TIK_LEN || be64(tik + TIK_TID) != tid)) {
                 free(tik);
@@ -480,9 +519,10 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
     }
     if (!tik || tik_sz < TIK_LEN || be32(tik) != 0x00010001) {
         if (d.cbin[0])
-            seterr(err, en, "No ticket for %08x-%08x: not on this NAND, nor as %08x-%08x.tik next to the content.bin "
-                   "or in GodModeWii/tickets/", (unsigned)TID_HI(tid), (unsigned)TID_LO(tid), (unsigned)TID_HI(tid),
-                   (unsigned)TID_LO(tid));
+            seterr(err, en,
+                   "No ticket for %08x-%08x: not on this NAND, nor as %08x-%08x.tik next to the content.bin "
+                   "or in GodModeWii/tickets/",
+                   (unsigned)TID_HI(tid), (unsigned)TID_LO(tid), (unsigned)TID_HI(tid), (unsigned)TID_LO(tid));
         else
             seterr(err, en, "No ticket for %08x-%08x on the NAND", (unsigned)TID_HI(tid), (unsigned)TID_LO(tid));
         goto out;
@@ -535,7 +575,7 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
         info->present = have;
         info->dlc = dlc;
     }
-    if (per > 0) {                      /* split: content 0, then the part'th `per` of the others there are */
+    if (per > 0) { /* split: content 0, then the part'th `per` of the others there are */
         if (!dlc || !sel[0]) {
             seterr(err, en, dlc ? "Content 0 of this DLC isn't on the NAND" : "Only a DLC can be split");
             free(certs);
@@ -546,10 +586,12 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
             if (!sel[i]) continue;
             bool in = nth >= from && nth < from + per;
             nth++;
-            if (!in) sel[i] = 0;
-            else kept++;
+            if (!in)
+                sel[i] = 0;
+            else
+                kept++;
         }
-        if (!kept) {                    /* past the last part */
+        if (!kept) { /* past the last part */
             free(certs);
             ret = 1;
             goto out;
@@ -582,12 +624,12 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
     }
     opened = true;
     vfs_unbuffered(&out);
-    writer_t w = { &out, wbuf, progress, ctx, 0, data_len + a64(footer_len), "" };
+    writer_t w = {&out, wbuf, progress, ctx, 0, data_len + a64(footer_len), ""};
 
     u8 hdr[0x40];
     memset(hdr, 0, sizeof(hdr));
     wb32(hdr, 0x20);
-    wb16(hdr + 4, 0x4973);              /* "Is" */
+    wb16(hdr + 4, 0x4973); /* "Is" */
     wb32(hdr + 8, CERTS_LEN);
     wb32(hdr + 0x10, TIK_LEN);
     wb32(hdr + 0x14, tmd_len);
@@ -713,7 +755,8 @@ static bool peek(const char *src, u64 *tid, u16 *ver)
     u32 sz = 0;
     if (title_dir(src, NULL, 0, tid)) {
         size_t l = strlen(src);
-        while (l && src[l - 1] == '/') l--;
+        while (l && src[l - 1] == '/')
+            l--;
         snprintf(p, sizeof(p), "%.*s/content/title_or.tmd", (int)l, src);
         if (*tid != 0x0000000100000002ull || !(tmd = read_all(p, &sz, FILE_MAX))) {
             snprintf(p, sizeof(p), "%.*s/content/title.tmd", (int)l, src);
@@ -769,11 +812,11 @@ int waddump_paths(char **paths, int n)
         if (waddump_is_source(paths[i], &t) && (t >> 32) == 0x00010005) dlcs++;
     }
     if (dlcs) {
-        const char *items[] = { "One WAD (every part that was downloaded)",
-                                "Split (one content per WAD, a song each for song DLC)" };
+        const char *items[] = {"One WAD (every part that was downloaded)",
+                               "Split (one content per WAD, a song each for song DLC)"};
         int r = ui_menu(dlcs == 1 ? "BACK UP THE DLC AS" : "BACK UP THE DLCS AS", items, NULL, 2, 0);
         if (r < 0) return 0;
-        per = r;                                    /* 0: one WAD, 1: a content in each */
+        per = r; /* 0: one WAD, 1: a content in each */
     }
     int dev = pick_target();
     if (dev < 0) return 0;
@@ -800,7 +843,7 @@ int waddump_paths(char **paths, int n)
             waddump_name(tid, ver, name, sizeof(name));
             snprintf(outp, sizeof(outp), "%s/%s", dir, name);
             progress_box(name, "Reading the ticket and TMD...", 0, 1);
-            waddump_info_t inf = { 0, 0, 0, false };
+            waddump_info_t inf = {0, 0, 0, false};
             if (per && (tid >> 32) == 0x00010005) {
                 /* <name>_split_1.wad, _2 ... until the contents run out */
                 char stem[64];
@@ -833,7 +876,10 @@ int waddump_paths(char **paths, int n)
             snprintf(last, sizeof(last), "%s\n-> %s%s%s", shown, outp, note[0] ? "\n\n" : "", note);
         if (rl < sizeof(report) - 1)
             rl += snprintf(report + rl, sizeof(report) - rl, "%s %s: %s\n", rc ? "FAIL" : "OK  ",
-                           name[0] ? name : vfs_basename(paths[i]), rc ? err : note[0] ? note : "done");
+                           name[0] ? name : vfs_basename(paths[i]),
+                           rc        ? err
+                           : note[0] ? note
+                                     : "done");
         if (rl >= sizeof(report)) rl = sizeof(report) - 1;
     }
     vfs_update_space(dev);
@@ -863,12 +909,12 @@ void waddump_autotest(const char *src, const char *outp)
 void waddump_part_autotest(const char *src, const char *outp, int part, int per)
 {
     char err[200] = "";
-    waddump_info_t inf = { 0, 0, 0, false };
+    waddump_info_t inf = {0, 0, 0, false};
     int rc = waddump_build_part(src, outp, part, per, &inf, err, sizeof(err), NULL, NULL);
     FILE *lg = fopen("sd:/gmwtest.log", "a");
     if (lg) {
-        fprintf(lg, "waddumppart %s -> %s part %d/%d: rc=%d %d of %d present, %d written %s\n", src, outp, part, per, rc,
-                inf.present, inf.ncont, inf.written, err);
+        fprintf(lg, "waddumppart %s -> %s part %d/%d: rc=%d %d of %d present, %d written %s\n", src, outp, part, per,
+                rc, inf.present, inf.ncont, inf.written, err);
         fclose(lg);
     }
 }
