@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 
 #include <ogc/lwp_watchdog.h>
+#include <math.h>
 #include <ogc/libversion.h>
 #include <sys/iosupport.h>
 
@@ -729,9 +730,30 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
     }
 }
 
+static const char *const LOGO[5] = {
+    "  ____           _ __  __           _      __        ___ _ ",
+    " / ___| ___   __| |  \\/  | ___   __| | ___ \\ \\      / (_|_)",
+    "| |  _ / _ \\ / _` | |\\/| |/ _ \\ / _` |/ _ \\ \\ \\ /\\ / /| | |",
+    "| |_| | (_) | (_| | |  | | (_) | (_| |  __/  \\ V  V / | | |",
+    " \\____|\\___/ \\__,_|_|  |_|\\___/ \\__,_|\\___|   \\_/\\_/  |_|_|",
+};
+
+enum { CRAWL_ROWS = 16 };
+
+static void crawl_chrome(const char *title, int color, int row, int left, int w, bool paused)
+{
+    win_blank(row - 2, left, w, color);
+    ui_color(title_fg(color), title_fg(color) != C_BLACK);
+    ui_field(row - 2, left + 2, w - 4, "%s%s", title, paused ? "  (paused)" : "");
+    char strip[64];
+    snprintf(strip, sizeof(strip), "A (hold) Faster   %s %s   B Close", input_btn_name(WPAD_BUTTON_2),
+             paused ? "Resume" : "Pause");
+    win_strip(row + CRAWL_ROWS + 1, left, w, strip);
+}
+
 bool ui_crawl_code(const char *title, int color, const char *text, const u32 *code, int code_n)
 {
-    enum { ROWS = 16, MAXL = 400, SLOW = 30, FAST = 6 }; /* frames a line: 2 lines a second, 10 with A held */
+    enum { ROWS = CRAWL_ROWS, MAXL = 640, SPEED = 30, FAST = 150 }; /* pixels a second, as in the approved mockup */
     u32 alt[16];
     int got[2] = {0, 0};
     if (code_n > 16) code_n = 16;
@@ -744,50 +766,105 @@ bool ui_crawl_code(const char *title, int color, const char *text, const u32 *co
 
     int w = box_width(), tw = w - 4;
     char (*lines)[BOX_W_MAX + 2] = malloc(MAXL * sizeof(*lines));
-    if (!lines) return false;
-    int n = wrap_lines(text, tw, lines, MAXL);
-    char strip[64];
-    snprintf(strip, sizeof(strip), "A (hold) Faster   %s Pause   B Close", input_btn_name(WPAD_BUTTON_2));
-    int left, row = draw_window(title, color, ROWS, w, strip, &left, NULL);
-    int top = -ROWS, tick = 0; /* the line in the first row: it starts below the window */
+    u8 *fg = malloc(MAXL);
+    char *para = malloc(strlen(text) + 1);
+    if (!lines || !fg || !para) {
+        free(lines);
+        free(fg);
+        free(para);
+        return false;
+    }
+    int n = 0;
+    for (int i = 0; i < 5; i++, n++) { /* the logo as one block, so its rows stay lined up */
+        snprintf(lines[n], sizeof(lines[n]), "%*s%s", (tw - 59) / 2, "", LOGO[i]);
+        fg[n] = C_CYAN;
+    }
+    for (int i = 0; i < 2; i++, n++) {
+        lines[n][0] = '\0';
+        fg[n] = C_WHITE;
+    }
+    for (const char *p = text; *p && n < MAXL;) {
+        const char *e = strchr(p, '\n');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        int c = *p == CRAWL_CYAN ? C_CYAN : *p == CRAWL_YELLOW ? C_YELLOW : C_WHITE;
+        if (c != C_WHITE) p++, len--;
+        memcpy(para, p, len);
+        para[len] = '\0';
+        int got_n = len ? wrap_lines(para, tw, lines + n, MAXL - n) : 1;
+        if (!len) lines[n][0] = '\0';
+        for (int k = 0; k < got_n; k++)
+            fg[n + k] = c;
+        n += got_n;
+        p += len + (e != NULL);
+    }
+    free(para);
+
+    int body_was = win_body;
+    win_body = C_BLACK; /* the cyan logo can't be seen on the blue body */
+    int left, row = draw_window(title, color, ROWS, w, "", &left, NULL);
+    crawl_chrome(title, color, row, left, w, false);
+
+    int line_h = ui_cell_y(1) - ui_cell_y(0);
+    int fw = rmode->fbWidth, x = g_x0 + left * 8, y0 = ui_cell_y(row), h = ROWS * line_h;
+    u8 *fb = MEM_K1_TO_K0(xfb);
+    const float start = -h + 4 * line_h; /* four rows already up when it opens */
+    float pos = start;
+    u64 last = gettime();
     bool paused = false, found = false;
     ui_saver_inhibit(true); /* it moves by itself: watching it isn't idle */
     for (;;) {
-        for (int r = 0; r < ROWS; r++) {
+        /* Each frame draws the lines on the rows (one more in the padding row under them), then moves the
+         * pixels up by the part of a line the text has risen past. */
+        int pix = (int)floorf(pos);
+        int top = pix >= 0 ? pix / line_h : -((-pix + line_h - 1) / line_h), off = pix - top * line_h;
+        for (int r = 0; r <= ROWS; r++) {
             int k = top + r;
             const char *s = k >= 0 && k < n ? lines[k] : "";
-            int len = (int)strlen(s), pad = (tw - len) / 2;
+            int len = (int)strlen(s), pad = k < 5 ? 0 : (tw - len) / 2;
             char c[BOX_W_MAX + 2];
             snprintf(c, sizeof(c), "%*s%s", pad > 0 ? pad : 0, "", s);
-            win_text(row + r, left, w, len && s[len - 1] == ':' ? C_YELLOW : C_WHITE, true, c);
+            row_gen[row + r]++; /* the shift below leaves the field cache wrong */
+            win_text(row + r, left, w, k >= 0 && k < n ? fg[k] : C_WHITE, true, c);
         }
+        if (off) {
+            DCInvalidateRange(fb + y0 * fw * 2, (h + line_h) * fw * 2);
+            for (int y = y0; y < y0 + h; y++)
+                memcpy(fb + (y * fw + x) * 2, fb + ((y + off) * fw + x) * 2, w * 8 * 2);
+            DCFlushRange(fb + y0 * fw * 2, h * fw * 2);
+        }
+        win_blank(row + ROWS, left, w, body());
         ui_reset();
-        for (;;) {
-            u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
-            bool kept = false;
-            for (int c = 0; p && code && c < 2; c++) {
-                const u32 *q = codes[c];
-                if (p == q[got[c]] || (got[c] > 1 && p == q[0])) {
-                    got[c] = p == q[got[c]] ? got[c] + 1 : 1;
-                    if (got[c] == code_n) found = true;
-                    kept = true;
-                } else {
-                    got[c] = 0;
-                }
+
+        u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
+        u64 now = gettime();
+        float dt = ticks_to_microsecs(diff_ticks(last, now)) / 1e6f;
+        last = now;
+        if (dt > 0.1f) dt = 0.1f; /* after a stall, carry on instead of jumping */
+        bool kept = false;
+        for (int c = 0; p && code && c < 2; c++) {
+            const u32 *q = codes[c];
+            if (p == q[got[c]] || (got[c] > 1 && p == q[0])) {
+                got[c] = p == q[got[c]] ? got[c] + 1 : 1;
+                if (got[c] == code_n) found = true;
+                kept = true;
+            } else {
+                got[c] = 0;
             }
-            if (found || (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))) goto done;
-            if ((p & WPAD_BUTTON_2) && !kept) paused = !paused;
-            bool fast = (input_held() & WPAD_BUTTON_A) != 0;
-            if (!paused && ++tick >= (fast ? FAST : SLOW)) {
-                tick = 0;
-                if (++top >= n) top = -ROWS; /* round again from the bottom */
-                break;
-            }
+        }
+        if (found || (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))) break;
+        if ((p & WPAD_BUTTON_2) && !kept) {
+            paused = !paused;
+            crawl_chrome(title, color, row, left, w, paused);
+        }
+        if (!paused) {
+            pos += ((input_held() & WPAD_BUTTON_A) ? FAST : SPEED) * dt;
+            if (pos >= n * line_h) pos = start; /* round again from the bottom */
         }
     }
-done:
     ui_saver_inhibit(false);
+    win_body = body_was;
     free(lines);
+    free(fg);
     return found;
 }
 
@@ -1368,17 +1445,10 @@ void ui_splash_gap(const char *status, int gap)
 {
     ui_clear();
     int r = g_rows / 2 - 6;
-    static const char *art[] = {
-        "  ____           _ __  __           _      __        ___ _ ",
-        " / ___| ___   __| |  \\/  | ___   __| | ___ \\ \\      / (_|_)",
-        "| |  _ / _ \\ / _` | |\\/| |/ _ \\ / _` |/ _ \\ \\ \\ /\\ / /| | |",
-        "| |_| | (_) | (_| | |  | | (_) | (_| |  __/  \\ V  V / | | |",
-        " \\____|\\___/ \\__,_|_|  |_|\\___/ \\__,_|\\___|   \\_/\\_/  |_|_|",
-    };
     for (int i = 0; i < 5; i++) {
         ui_goto(r + i, (g_cols - 61) / 2);
         ui_color(C_CYAN, true); /* one solid color for the whole logo */
-        fputs(art[i], stdout);
+        fputs(LOGO[i], stdout);
     }
     ui_reset();
     ui_field(r + 7, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);

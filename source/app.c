@@ -1160,16 +1160,37 @@ static void show_credits(void)
     static const u32 code[] = {WPAD_BUTTON_PLUS, WPAD_BUTTON_A, WPAD_BUTTON_MINUS,
                                WPAD_BUTTON_1,    WPAD_BUTTON_2, WPAD_BUTTON_MINUS};
     int n = sizeof(pages) / sizeof(pages[0]);
-    size_t len = 1;
+    size_t len = 64;
     for (int i = 0; i < n; i++)
-        len += strlen(pages[i]) + 2;
-    char *all = malloc(len); /* one crawl: the pages one after another, a blank line between */
+        len += 2 * strlen(pages[i]);
+    char *all = malloc(len); /* the approved mockup's layout: one crawl, colored lines */
     if (!all) return;
-    all[0] = '\0';
-    for (int i = 0; i < n; i++) {
-        strcat(all, pages[i]);
-        if (i < n - 1) strcat(all, "\n\n");
+    char *o = all;
+    o += sprintf(o, "%s\n\n\n", pages[0]);
+    for (int i = 1; i < n - 1; i++) {
+        for (const char *p = pages[i]; *p;) {
+            const char *e = strchr(p, '\n');
+            int l = e ? (int)(e - p) : (int)strlen(p);
+            const char *cut = strstr(p, ": ");
+            if (strncmp(p, "- ", 2)) /* a heading */
+                o += sprintf(o, "%c%.*s\n\n", CRAWL_YELLOW, l, p);
+            else if (cut && cut < p + l) /* the name, then what it's for */
+                o += sprintf(o, "%.*s\n%c%.*s\n\n", (int)(cut - p - 2), p + 2, CRAWL_CYAN, (int)(p + l - cut - 2),
+                             cut + 2);
+            else
+                o += sprintf(o, "%.*s\n\n", l - 2, p + 2);
+            p += l + (e != NULL);
+        }
     }
+    *o++ = '\n';
+    for (const char *p = pages[n - 1]; *p;) { /* the closing lines, a blank between */
+        const char *e = strstr(p, "\n\n");
+        int l = e ? (int)(e - p) : (int)strlen(p);
+        if (!strncmp(p, "Thanks", 6)) *o++ = CRAWL_YELLOW;
+        o += sprintf(o, "%.*s\n\n", l, p);
+        p += l + (e ? 2 : 0);
+    }
+    strcpy(o, "\n");
     bool egg = ui_crawl_code("ABOUT / CREDITS", C_CYAN, all, code, sizeof(code) / sizeof(code[0]));
     free(all);
     if (egg) {

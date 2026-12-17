@@ -3,9 +3,8 @@
  * project's latest release. See hbcreborn.h.
  *
  * The release has two fakesigned channel WADs: -LULZ (00010001-4C554C5A, the Homebrew Channel's ID since
- * 1.1.0) and -OHBC (its own channel). The installed Homebrew Channel is replaced in place, under its own
- * title ID: LULZ and OHBC from their WAD; the older IDs (JODI for 1.0.x, HAXX for the first beta) from the
- * LULZ WAD given that ID, its title key encrypted again for it and both ticket and TMD fakesigned.
+ * 1.1.0) and -OHBC (its own channel). Each goes in under its own ID only: the channel's reload stub starts
+ * that ID when an app exits.
  * Each WAD is checked against the release's SHA256SUMS before it goes anywhere.
  */
 #include <stdio.h>
@@ -24,7 +23,6 @@
 #include "ui.h"
 #include "vfs.h"
 #include "input.h"
-#include "aes.h"
 #include "sha1.h"
 #include "archive.h"
 
@@ -167,40 +165,6 @@ bool hbc_fakesign(u8 *sig_start, const u8 *body, u32 len, u8 *field)
     return false;
 }
 
-/* Gives the WAD in `w` the title 00010001-<lo>: the TMD's and ticket's title ID, the title key encrypted
- * for it (its IV is the title ID), then both fakesigned. */
-static bool retitle(u8 *w, u32 len, u32 lo)
-{
-    if (len < 0x40 || be32(w) != 0x20) return false;
-    u32 certs = be32(w + 8), crl = be32(w + 12), tik_len = be32(w + 16), tmd_len = be32(w + 20);
-    u32 tik_off = up64(0x20) + up64(certs) + up64(crl), tmd_off = tik_off + up64(tik_len);
-    if (tik_len < 0x2A4 || tmd_len < 0x1E4 || (u64)tmd_off + tmd_len > len) return false;
-    u8 *tik = w + tik_off, *tmd = w + tmd_off;
-    if (be32(tik) != 0x10001 || be32(tmd) != 0x10001) return false; /* RSA-2048 signatures */
-
-    u8 ck[16], key[16], iv[16];
-    if (!arc_common_key(tik[0x1F1], ck)) return false;
-    memset(iv, 0, 16);
-    memcpy(iv, tik + 0x1DC, 8);
-    aes128_t d;
-    aes128_init_dec(&d, ck);
-    aes128_cbc_decrypt(&d, iv, tik + 0x1BF, key, 16);
-    u8 newid[8] = {0x00, 0x01, 0x00, 0x01, (u8)(lo >> 24), (u8)(lo >> 16), (u8)(lo >> 8), (u8)lo};
-    memcpy(tik + 0x1DC, newid, 8);
-    memcpy(tmd + 0x18C, newid, 8);
-    memset(iv, 0, 16);
-    memcpy(iv, newid, 8);
-    aes128_enc_t e;
-    aes128_init_enc(&e, ck);
-    aes128_cbc_encrypt(&e, iv, key, tik + 0x1BF, 16);
-    memset(&d, 0, sizeof(d));
-    memset(&e, 0, sizeof(e));
-    memset(ck, 0, 16);
-    memset(key, 0, 16);
-    return hbc_fakesign(tik, tik + 0x140, 0x164, tik + 0x262) &&
-           hbc_fakesign(tmd, tmd + 0x140, tmd_len - 0x140, tmd + 0x1E2);
-}
-
 int hbc_pick_drive(void)
 {
     static const int order[] = {DEV_SD,   DEV_USB0, DEV_USB1, DEV_USB2, DEV_USB3, DEV_USB4,
@@ -237,9 +201,9 @@ static void fail(const char *msg)
 void hbcreborn_install(void)
 {
     /* which Homebrew Channels are on the NAND */
-    int ver[NIDS], ninst = 0;
+    int ver[NIDS];
     for (int i = 0; i < NIDS; i++)
-        ninst += (ver[i] = installed_version(IDS[i].id)) >= 0;
+        ver[i] = installed_version(IDS[i].id);
 
     int dev = hbc_pick_drive();
     if (dev < 0) {
@@ -271,19 +235,19 @@ void hbcreborn_install(void)
         return;
     }
 
-    /* where it goes: the installed one, in place; asked when there are several or none */
+    /* LULZ or OHBC only: each WAD is built for its ID, and the channel's reload stub comes back to that ID on exit.
+     * The installed one is updated in place; asked when both or neither are there. */
     int target = -1;
+    bool on_lulz = ver[0] >= 0, on_ohbc = ver[1] >= 0 && have_ohbc;
     if (g_test) {
         target = g_test_target;
-    } else if (ninst == 1) {
-        for (int i = 0; i < NIDS; i++)
-            if (ver[i] >= 0) target = i;
+    } else if (on_lulz != on_ohbc) {
+        target = on_lulz ? 0 : 1;
     } else {
-        const char *items[NIDS];
-        char labels[NIDS][96];
-        int map[NIDS], n = 0;
-        for (int i = 0; i < NIDS; i++) {
-            if (ninst ? ver[i] < 0 : i > 1) continue;
+        const char *items[2];
+        char labels[2][96];
+        int map[2], n = 0;
+        for (int i = 0; i < 2; i++) {
             if (i == 1 && !have_ohbc) continue;
             if (ver[i] >= 0)
                 snprintf(labels[n], sizeof(labels[n]), "Update %s, installed v%d", IDS[i].what, ver[i]);
@@ -294,9 +258,13 @@ void hbcreborn_install(void)
             map[n++] = i;
         }
         app_redraw();
-        int r = ui_menu(ninst ? "WHICH HOMEBREW CHANNEL?" : "INSTALL HBC REBORN", items, NULL, n, 0);
+        int r = ui_menu(on_lulz ? "WHICH HOMEBREW CHANNEL?" : "INSTALL HBC REBORN", items, NULL, n, 0);
         if (r < 0) return;
         target = map[r];
+    }
+    if (target > 1) {
+        fail("HBC Reborn installs as LULZ or OHBC, the title IDs its channel WADs are built for.");
+        return;
     }
     if (target == 1 && !have_ohbc) {
         fail("This release has no OHBC WAD.");
@@ -312,9 +280,7 @@ void hbcreborn_install(void)
         "against the release's SHA256SUMS and installed %s. It is fakesigned, which "
         "GodModeWii's patched IOS accepts.\n\nHave a BootMii NAND backup and Priiloader first, as HBC Reborn asks.",
         tag, IDS[target].what, (unsigned)IDS[target].id, now,
-        ver[target] < 0 ? "as a new channel"
-        : target > 1    ? "in place, given this channel's title ID (its saved settings stay)"
-                        : "in place (its saved settings stay)");
+        ver[target] < 0 ? "as a new channel" : "in place (its saved settings stay)");
     app_redraw();
     if (g_test)
         tlog("ask", q);
@@ -354,11 +320,6 @@ void hbcreborn_install(void)
     }
     char lo[5] = {(char)(IDS[target].id >> 24), (char)(IDS[target].id >> 16), (char)(IDS[target].id >> 8),
                   (char)IDS[target].id, 0};
-    if (target > 1 && !retitle((u8 *)wad, (u32)len, IDS[target].id)) {
-        free(wad);
-        fail("Couldn't give the WAD this channel's title ID (an unexpected WAD layout, or no common key).");
-        return;
-    }
 
     /* to <drive>/GodModeWii/hbc-reborn/, then the usual install */
     char dir[VFS_PATH_MAX], path[VFS_PATH_MAX], file[128];
@@ -409,10 +370,9 @@ void hbcreborn_install(void)
 /* ------------------------------------------------------------------ the original Homebrew Channel */
 
 /* The open-source Homebrew Channel as FIX94 built it (github.com/FIX94/hbc, release 1.1.4-1, the one with the vWii
- * fixes wii.hacks.guide points to), for going back from HBC Reborn (#8). Its one WAD is fakesigned under its own
- * title ID, 00010001-OHBC, the same as HBC Reborn's own channel; for the Homebrew Channel's IDs (LULZ, or the older
- * JODI / HAXX) it is given that ID like HBC Reborn's LULZ WAD. The release has no checksum file, so the WAD is
- * checked against the SHA-256 it had when this was written. */
+ * fixes wii.hacks.guide points to), for going back from HBC Reborn (#8). Its one WAD is fakesigned as
+ * 00010001-OHBC, the same ID as HBC Reborn's own channel. The release has no checksum file, so the WAD is checked
+ * against the SHA-256 it had when this was written. */
 #define ORIG_URL "https://github.com/FIX94/hbc/releases/download/1.1.4-1/Homebrew.Channel.-.OHBC.wad"
 #define ORIG_LEN 1642240u
 static const u8 ORIG_SHA256[32] = {
@@ -431,15 +391,12 @@ static void orig_fail(const char *msg)
 
 void hbc_original_install(void)
 {
-    static const char *const AS[NIDS] = {
-        "the Homebrew Channel (LULZ)",
-        "its own channel (OHBC, where HBC Reborn's own channel goes)",
-        "the Homebrew Channel 1.0.x (JODI)",
-        "the Homebrew Channel beta (HAXX)",
-    };
-    int ver[NIDS], ninst = 0;
+    /* Its reload stub, which every app exits through, starts 00010001-OHBC by that fixed ID, so it only goes in as
+     * OHBC: under another ID, exiting to the Homebrew Channel hangs. */
+    const int target = 1;
+    int ver[NIDS], others = 0;
     for (int i = 0; i < NIDS; i++)
-        ninst += (ver[i] = installed_version(IDS[i].id)) >= 0;
+        if ((ver[i] = installed_version(IDS[i].id)) >= 0 && i != target) others++;
 
     int dev = hbc_pick_drive();
     if (dev < 0) {
@@ -447,42 +404,19 @@ void hbc_original_install(void)
         return;
     }
 
-    /* where it goes: the installed one, in place; asked when there are several or none */
-    int target = -1;
-    if (ninst == 1) {
-        for (int i = 0; i < NIDS; i++)
-            if (ver[i] >= 0) target = i;
-    } else {
-        const char *items[NIDS];
-        char labels[NIDS][96];
-        int map[NIDS], n = 0;
-        for (int i = 0; i < NIDS; i++) {
-            if (ninst ? ver[i] < 0 : i > 1) continue;
-            if (ver[i] >= 0)
-                snprintf(labels[n], sizeof(labels[n]), "Replace %s, installed v%d", IDS[i].what, ver[i]);
-            else
-                snprintf(labels[n], sizeof(labels[n]),
-                         i == 0 ? "As the Homebrew Channel (LULZ)" : "As its own channel (OHBC)");
-            items[n] = labels[n];
-            map[n++] = i;
-        }
-        app_redraw();
-        int r = ui_menu(ninst ? "WHICH HOMEBREW CHANNEL?" : "INSTALL THE HOMEBREW CHANNEL", items, NULL, n, 0);
-        if (r < 0) return;
-        target = map[r];
-    }
-
     char now[48] = "";
     if (ver[target] >= 0) snprintf(now, sizeof(now), "\nInstalled now: title version %d.", ver[target]);
     char q[800];
-    snprintf(q, sizeof(q),
-             "Install the original Homebrew Channel 1.1.4 (FIX94's open-source build, release 1.1.4-1) as %s "
-             "(00010001-%08X)?%s\n\nThe channel WAD is downloaded from GitHub, checked against its known SHA-256 and "
-             "installed %s. It is fakesigned, which GodModeWii's patched IOS accepts.%s\n\nHave a BootMii NAND backup "
-             "and Priiloader first.",
-             AS[target], (unsigned)IDS[target].id, now,
-             ver[target] < 0 ? "as a new channel" : "in place (its saved settings stay)",
-             target == 1 ? "\n\nThis is the same title ID as HBC Reborn's own channel, so that one is replaced." : "");
+    snprintf(
+        q, sizeof(q),
+        "Install the original Homebrew Channel 1.1.4 (FIX94's open-source build, release 1.1.4-1) as its own channel "
+        "(00010001-OHBC)?%s\n\nThe channel WAD is downloaded from GitHub, checked against its known SHA-256 and "
+        "installed %s. It is fakesigned, which GodModeWii's patched IOS accepts.%s%s\n\nHave a BootMii NAND backup "
+        "and Priiloader first.",
+        now, ver[target] < 0 ? "as a new channel" : "in place (its saved settings stay)",
+        ver[target] >= 0 ? "\n\nThis replaces the channel at OHBC (HBC Reborn's own channel, if that's the one there)."
+                         : "",
+        others ? "\n\nThe other Homebrew Channel on this Wii stays as it is." : "");
     if (!ui_confirm(ORIG_T, C_YELLOW, q)) return;
 
     ui_splash("Connecting...");
@@ -502,11 +436,6 @@ void hbc_original_install(void)
     if (len != ORIG_LEN || memcmp(got, ORIG_SHA256, 32)) {
         free(wad);
         orig_fail("The downloaded WAD isn't the one this was made for (its SHA-256 differs), so it wasn't installed.");
-        return;
-    }
-    if (target != 1 && !retitle((u8 *)wad, (u32)len, IDS[target].id)) {
-        free(wad);
-        orig_fail("Couldn't give the WAD this channel's title ID (an unexpected WAD layout, or no common key).");
         return;
     }
 
