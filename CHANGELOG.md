@@ -4,6 +4,7 @@
 
 - Homebrew Channel icon: the ASCII-art logo in the app's own console font, shrunk with hard pixels so every stroke stays full cyan.
 - Exit: the Unmounting... screen names the stage it is on (network, drives, controllers, starting the Homebrew Channel), so a hang on leaving shows where it stopped.
+- About / Credits: the crawl glides up smoothly instead of jumping a line at a time, and is laid out as in the approved mockup: the cyan GodModeWii logo first, each credit's name with what it's for in cyan below it, on a black background. Paused shows in the title, and 2 says Resume.
 
 ## 0.24.0
 
