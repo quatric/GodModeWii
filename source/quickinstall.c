@@ -29,6 +29,7 @@ typedef struct {
     const char *into;   /* GitHub: the drive folder the kept contents go into, e.g. "apps/" */
     const char *sha256; /* GitHub: a SHA-256 (hex) to check by when the release lists no digest, for pin_tag only */
     const char *pin_tag;
+    size_t zip_max;  /* GitHub: the most the zip may be, read into memory whole; 0 is ZIP_MAX */
     bool drive_dirs; /* GitHub: the zip has sd-card/ and usb-drive/ folders, one of them for the drive (RiftWii) */
 } qapp_t;
 
@@ -50,8 +51,9 @@ static const qapp_t APPS[] = {
 };
 #define NAPPS ((int)(sizeof(APPS) / sizeof(APPS[0])))
 
-/* More: finished homebrew from the author's GitHub release, each zip read into memory whole (ZIP_MAX), so the bigger
- * ones are not here. The zip's contents go onto the drive as they are, or as strip and into say. */
+/* More: finished homebrew from the author's GitHub release, each zip read into memory whole (ZIP_MAX unless an app sets
+ * zip_max), so the bigger ones are not here. The zip's contents go onto the drive as they are, or as strip and into
+ * say. */
 static const qapp_t MORE[] = {
     {.name = "DS-WiFi-Assistant",
      .about = "Shares this Wii's internet connection with a Nintendo DS.",
@@ -77,6 +79,18 @@ static const qapp_t MORE[] = {
      .about = "Kid Pix for the Wii, a port of jskidpix.",
      .repo = "quatric/kidpix",
      .zip = "kidpix-wii.zip"},
+    {.name = "BabySmash",
+     .about = "Lets a baby smash the buttons and see shapes and hear sounds.",
+     .repo = "quatric/babysmash",
+     .zip = "babysmash-wii.zip",
+     .zip_max = 40u << 20},
+    {.name = "Pac the Man X",
+     .about = "A maze game with a level editor.",
+     .repo = "quatric/PactheManX",
+     .zip = "pacx-wii.zip",
+     .strip = "pacx-wii/pacx/",
+     .into = "apps/pacx/",
+     .zip_max = 24u << 20},
     {.name = "Mighty Mike",
      .about = "Pangea Software's Mighty Mike for the Wii.",
      .repo = "quatric/mightymike-wii",
@@ -325,13 +339,13 @@ static bool gh_zip(const char *T, const qapp_t *app, char *tag, size_t tn, char 
 /* Downloads, checks and unpacks one app onto the drive; says what went wrong. The number of files written, or -1.
  * sl is the sum's length (16 for MD5, 32 for SHA-256). strip, when set, is the folder of the zip whose contents are
  * kept ("sd-card/" maps onto the drive's root); other entries are left out. into, when set, is the drive folder the
- * kept contents go into ("apps/"). */
+ * kept contents go into ("apps/"). max is the biggest zip taken, 0 for ZIP_MAX. */
 static int qi_unpack(const char *T, const char *name, const char *url, const u8 *sum, size_t sl, const char *strip,
-                     const char *into, int dev)
+                     const char *into, size_t max, int dev)
 {
     char *zip = NULL;
     size_t zl = 0;
-    if (net_get_retry(url, NULL, &zip, &zl, ZIP_MAX, progress, (void *)name) < 0) {
+    if (net_get_retry(url, NULL, &zip, &zl, max ? max : ZIP_MAX, progress, (void *)name) < 0) {
         say(T, input_cancel_held() ? C_YELLOW : C_RED,
             input_cancel_held() ? "Stopped. Nothing was installed." : "Couldn't download the zip.");
         return -1;
@@ -472,7 +486,7 @@ void quickinstall_run(void)
     app_redraw();
     if (!ui_confirm(T, C_YELLOW, q)) return;
 
-    int files = qi_unpack(T, app->name, url, sum, sl, strip, into, dev);
+    int files = qi_unpack(T, app->name, url, sum, sl, strip, into, app->zip_max, dev);
     if (files > 0) {
         char msg[200];
         snprintf(msg, sizeof(msg), "%s %s is installed: %d files.", app->name, ver, files);
@@ -504,7 +518,7 @@ bool quickinstall_priiloader(char *dol, size_t n)
         say(T, C_RED, "The Open Shop Channel's list has no zip or checksum for Priiloader, so nothing was downloaded.");
         return false;
     }
-    if (qi_unpack(T, "Priiloader", url, sum, 16, NULL, NULL, dev) <= 0) return false;
+    if (qi_unpack(T, "Priiloader", url, sum, 16, NULL, NULL, 0, dev) <= 0) return false;
 
     const char *root = g_devs[dev].root;
     static const char *const progs[] = {"apps/priiloader/boot.dol", "apps/priiloader/boot.elf"};
@@ -634,7 +648,7 @@ void quickinstall_wiilink_apps(void)
             say(T, C_RED, m);
             continue;
         }
-        int files = qi_unpack(T, names[i], url, sum, 16, NULL, NULL, dev);
+        int files = qi_unpack(T, names[i], url, sum, 16, NULL, NULL, 0, dev);
         if (files > 0) {
             ok++;
             if (dl + 80 < sizeof(done))
