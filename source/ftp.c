@@ -28,6 +28,7 @@
 #include <fcntl.h>
 #include <network.h>
 #include <poll.h>
+#include <unistd.h>
 #include <ogc/lwp_watchdog.h>
 
 #include "ftp.h"
@@ -100,6 +101,7 @@ static bool g_rw;
 static int g_install;             /* FTP_INSTALL_*: unpack uploaded archives */
 static char g_pend[VFS_PATH_MAX]; /* archive waiting to be installed */
 static bool net_ready;
+static unsigned pasv_next; /* passive ports in sequence, as ftpii does */
 
 
 /* ---------------------------------------------------------------- log */
@@ -138,6 +140,21 @@ static bool would_block(s32 r)
     return r == -EAGAIN || r == -EINPROGRESS || r == -EALREADY;
 }
 
+/* IOS may refuse to close a non-blocking socket (-EAGAIN) and then keeps it allocated, so thousands of
+ * PASV listeners and data connections in one client run use up the sockets. Close in blocking mode, as
+ * ftpii / WiiXplorer do, and retry; a close that still fails is logged. */
+static void close_blocking(s32 s)
+{
+    if (s < 0) return;
+    net_fcntl(s, F_SETFL, 0);
+    s32 r = net_close(s);
+    for (int i = 0; i < 20 && r == -EAGAIN; i++) {
+        usleep(2000);
+        r = net_close(s);
+    }
+    if (r < 0) ftp_log("Socket close failed: %d", (int)r);
+}
+
 static s32 make_listener(int port)
 {
     s32 s = net_socket(AF_INET, SOCK_STREAM, 0);
@@ -151,7 +168,7 @@ static s32 make_listener(int port)
     a.sin_port = htons(port);
     a.sin_addr.s_addr = INADDR_ANY;
     if (net_bind(s, (struct sockaddr *)&a, sizeof(a)) < 0 || net_listen(s, 4) < 0) {
-        net_close(s);
+        close_blocking(s);
         return -1;
     }
     set_nonblock(s);
@@ -306,7 +323,7 @@ static bool name_ok(int dev, const char *real)
 static void data_close(sess_t *s)
 {
     if (s->ds >= 0) {
-        net_close(s->ds);
+        close_blocking(s->ds);
         s->ds = -1;
     }
 }
@@ -314,7 +331,7 @@ static void data_close(sess_t *s)
 static void pasv_close(sess_t *s)
 {
     if (s->pasv >= 0) {
-        net_close(s->pasv);
+        close_blocking(s->pasv);
         s->pasv = -1;
     }
     s->port_set = false;
@@ -520,13 +537,13 @@ static bool pump_transfer(sess_t *s)
         s32 c = net_accept(s->pasv, (struct sockaddr *)&a, &al);
         if (c >= 0) {
             if (a.sin_addr.s_addr != s->peer_ip) { /* not our client */
-                net_close(c);
+                close_blocking(c);
                 ftp_log("Rejected foreign data connection");
                 return true;
             }
             set_nonblock(c);
             s->ds = c;
-            net_close(s->pasv);
+            close_blocking(s->pasv);
             s->pasv = -1;
             start_stream(s);
             return true;
@@ -859,7 +876,7 @@ static void do_pasv(sess_t *s, bool ext)
     }
     pasv_close(s);
     for (int i = 0; i < 12; i++) {
-        int port = 49152 + (rand() % 16000);
+        int port = 49152 + (pasv_next++ % 16000);
         s32 l = make_listener(port);
         if (l < 0) continue;
         s->pasv = l;
@@ -1262,7 +1279,7 @@ static void sess_close(sess_t *s)
     if (s->ts != T_NONE || s->f_open) transfer_cleanup(s, true);
     pasv_close(s);
     data_close(s);
-    if (s->ctl >= 0) net_close(s->ctl);
+    if (s->ctl >= 0) close_blocking(s->ctl);
     memset(s, 0, sizeof(*s));
     s->ctl = s->pasv = s->ds = -1;
 }
@@ -1301,7 +1318,7 @@ static void accept_new(void)
 
         if (deny) {
             net_send(c, deny, strlen(deny), 0);
-            net_close(c);
+            close_blocking(c);
             continue;
         }
         sess_open(slot, c, a.sin_addr.s_addr);
@@ -1569,6 +1586,7 @@ bool ftp_run(bool read_write, int install_mode)
     g_rw = read_write || install_mode;
     g_install = install_mode;
     g_pend[0] = '\0';
+    pasv_next = (unsigned)rand(); /* a restarted server doesn't reuse the last run's ports */
     log_n = 0;
     for (int i = 0; i < MAX_SESS; i++) {
         memset(&S[i], 0, sizeof(S[i]));
@@ -1620,7 +1638,7 @@ bool ftp_run(bool read_write, int install_mode)
     ui_saver_inhibit(false);
     for (int i = 0; i < MAX_SESS; i++)
         if (S[i].used) sess_close(&S[i]);
-    net_close(listener);
+    close_blocking(listener);
     listener = -1;
     return true;
 }

@@ -2,6 +2,7 @@
 
 ## 0.25.0
 
+- FTP: every socket is closed in blocking mode (and the close retried), as WiiXplorer's server does, so a long client run of thousands of listings and downloads (wget --mirror) no longer uses up the console's sockets; passive ports now go up in sequence.
 - Quick install: a new More menu lists 24 finished Wii apps (GodModeWii, GlowWii, PictoCard, PictoChat, BabySmash, Pac the Man X, Little Alchemy 2, Kid Pix, Mini vMac Wii, VBoy Color and more), each fetched from its GitHub release and checked against the SHA-256 GitHub lists for it (GlowWii against one pinned in the app). Bigger zips are allowed per app, up to 40 MiB.
 - Disc dump: when it ends, A closes the result box and the spiral as it ended stays on the screen to look at (1 hides it); a second A goes back to the menu.
 - FTP: listings (LIST and MLSD) and MDTM give each file's real modified date instead of 1 January 2000, so clients that mirror by timestamp (wget --mirror, rsync-style tools) skip files that haven't changed.
