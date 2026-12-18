@@ -49,8 +49,9 @@ static const struct {
                 "Homebrew Channel (FIX94's 1.1.4-1, as its own channel, OHBC).",
                 true},
     [ST_WIILINK] = {"Install WiiLink",
-                    "WiiLink's channels, made like the WiiLink Patcher makes them (not affiliated with WiiLink), then "
-                    "WiiLink's own homebrew from the Open Shop Channel, like the Mail Patcher.",
+                    "WiiLink's channels, made like the WiiLink Patcher makes them (not affiliated with WiiLink). The "
+                    "install ends by getting the homebrew the patcher also gets (the Mail Patcher and what the "
+                    "channels need) from the Open Shop Channel.",
                     true},
     [ST_PRII] = {"Install Priiloader",
                  "Priiloader starts before the Wii Menu, so holding RESET at power-on opens a menu that can start "
@@ -145,11 +146,6 @@ void setupwiz_run(void)
         }
         case ST_WIILINK: {
             wiilink_install();
-            app_redraw();
-            if (ui_confirm("WIILINK'S HOMEBREW", C_CYAN,
-                           "Also install WiiLink's own homebrew (the Mail Patcher and its other tools)? They come from "
-                           "the Open Shop Channel, and you tick which ones."))
-                quickinstall_wiilink_apps();
             break;
         }
         case ST_PRII:

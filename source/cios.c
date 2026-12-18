@@ -36,6 +36,7 @@
 #include "archive.h"
 #include "iospatch.h"
 #include "risk.h"
+#include "quickinstall.h"
 #include "setting.h"
 #include <mxml.h>
 #include <bzlib.h>
@@ -1533,15 +1534,16 @@ typedef struct {
     bool regional;  /* one of the "regional" channels: the WiiLink Address Settings WAD goes with it */
     int extra;      /* 1 Region Select, 2 Internet Channel */
     const char *vname[9];
+    unsigned apps; /* WLAPP_* bits: the homebrew the WiiLink Patcher also gets for this channel */
 } wl_group_t;
 
 #define NV(a) ((int)(sizeof(a) / sizeof((a)[0])))
 static const wl_group_t WL_GROUPS[] = {
-    {"Forecast Channel", WL_FORECAST, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
+    {"Forecast Channel", WL_FORECAST, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}, WLAPP_AGC},
     {"News Channel", WL_NEWS, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
     {"Nintendo Channel", WL_NC, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
     {"Everybody Votes Channel", WL_EVC, 3, true, false, 1, {"USA", "PAL (Europe)", "Japan"}},
-    {"Check Mii Out / Mii Contest Channel", WL_CMOC, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
+    {"Check Mii Out / Mii Contest Channel", WL_CMOC, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}, WLAPP_WSR},
     {"Wii Room (Wii no Ma)",
      WL_ROOM,
      9,
@@ -1552,8 +1554,8 @@ static const wl_group_t WL_GROUPS[] = {
     {"Photo Prints (Digicam) Channel", WL_PRINTS, 2, false, true, 0, {"Japanese", "English"}},
     {"Food Channel: Demae (standard)", WL_DEMAE, 2, false, true, 0, {"Japanese", "English"}},
     {"Kirby TV Channel", WL_KIRBY, 1, false, true, 0, {"Kirby TV Channel"}},
-    {"Food Channel: Domino's (US, Canada)", WL_DOMINOS, 1, false, true, 2, {"English"}},
-    {"Food Channel: Just Eat (some of Europe)", WL_EATER, 1, false, true, 0, {"English"}},
+    {"Food Channel: Domino's (US, Canada)", WL_DOMINOS, 1, false, true, 2, {"English"}, WLAPP_LINKER},
+    {"Food Channel: Just Eat (some of Europe)", WL_EATER, 1, false, true, 0, {"English"}, WLAPP_LINKER},
     {"Wii Speak Channel (Wiimmfi)", WL_SPEAK, 3, true, false, 0, {"USA", "PAL (Europe)", "Japan"}},
     {"Photo Channel 1.1 (from Nintendo, unpatched)", WL_PHOTO, 1, false, false, 0, {"Photo Channel 1.1"}},
 };
@@ -2178,9 +2180,11 @@ void wiilink_install(void)
         }
         wl_job_t jobs[NWLG * 4];
         int nj = 0, reg = wl_region();
+        unsigned needs = 0; /* the homebrew the picked channels need, besides the Mail Patcher */
         for (int i = 0; i < NWLG; i++) {
             if (vsel[i] < 0) continue;
             const wl_group_t *g = &WL_GROUPS[i];
+            needs |= g->apps;
             if (g_is_vwii) wl_add_job(jobs, &nj, &WL_EULA[reg], false, sdsel[i]);
             if (g->extra == 1) wl_add_job(jobs, &nj, &WL_REGSEL[g->by_region ? vsel[i] : reg], false, sdsel[i]);
             if (g->extra == 2) wl_add_job(jobs, &nj, &WL_INET[reg], false, sdsel[i]);
@@ -2193,14 +2197,15 @@ void wiilink_install(void)
             strncat(list, jobs[i].spd ? "WiiLink Address Settings" : jobs[i].t->name, sizeof(list) - strlen(list) - 1);
             strncat(list, jobs[i].sd ? "  -> SD card\n" : "  -> Wii\n", sizeof(list) - strlen(list) - 1);
         }
+        char apps[200];
+        quickinstall_wiilink_app_names(needs, apps, sizeof(apps));
         char q[1900];
         snprintf(q, sizeof(q),
                  "Install:\n\n%s\nEach channel is downloaded from Nintendo's "
                  "update server (checked against its TMD) and patched with the WiiLink Patcher's patches. It replaces "
-                 "the channel of the same title ID if there is one.\n\nNot installed: Mail-Patcher and the other "
-                 "homebrew the WiiLink Patcher also fetches (AnyGlobe Changer, WSR-Patcher, WiiLink Account Linker), "
-                 "if a channel needs them.%s",
-                 list, BACKUP_TIP);
+                 "the channel of the same title ID if there is one.\n\nTo finish the install, the homebrew the "
+                 "WiiLink Patcher also gets comes from the Open Shop Channel into apps/ on the %s: %s.%s",
+                 list, dev == DEV_SD ? "SD card" : "drive", apps, BACKUP_TIP);
         app_redraw(); /* the channel list would show through around the box */
         ui_alert_window(true);
         bool go = ui_confirm("INSTALL WIILINK", C_RED, q);
@@ -2303,11 +2308,28 @@ void wiilink_install(void)
                 if (!jobs[i].spd) wl_mark(jobs[i].t->tid);
             }
         }
+        wl_refresh_marks(inst);
         if (bad) continue;
-        snprintf(q, sizeof(q), "Installed:\n\n%s\nThe WADs stay in GodModeWii/wiilink/.", done);
+
+        /* the channels are in; the install isn't finished until the homebrew that goes with them is on the drive */
+        char got[400];
+        int miss = quickinstall_wiilink_apps(needs, dev, got, sizeof(got));
+        if (miss) {
+            snprintf(q, sizeof(q),
+                     "The channels are installed, but the install is not finished: the homebrew the WiiLink Patcher "
+                     "also gets (%s) was not all put on the drive.\n\nInstalled:\n\n%s\n%s%sRun Install WiiLink "
+                     "again to get the apps (ticking the same channels reinstalls them).",
+                     apps, done, got[0] ? "Apps put on the drive:\n" : "", got);
+            app_redraw();
+            ui_message("WIILINK: APPS MISSING", C_YELLOW, q);
+            continue;
+        }
+        snprintf(q, sizeof(q),
+                 "Installed:\n\n%s\nThe WADs stay in GodModeWii/wiilink/. Homebrew from the Open Shop Channel, put "
+                 "in apps/ on the %s:\n\n%s",
+                 done, dev == DEV_SD ? "SD card" : "drive", got);
         app_redraw();
         ui_message("WIILINK INSTALLED", C_GREEN, q);
-        wl_refresh_marks(inst);
     }
 }
 

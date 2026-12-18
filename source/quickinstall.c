@@ -37,7 +37,6 @@ typedef struct {
 static const qapp_t APPS[] = {
     {"Priiloader", "priiloader", "The installer for Priiloader, a boot menu with hacks."},
     {"BootMii Configuration Editor", "BootMiiConfigurationEditor", "Edits BootMii's boot settings."},
-    {"WiiLink Mail Patcher", "Mail-Patcher", "Patches the Wii Mail channel for WiiLink."},
     {"Homebrew Browser", "homebrew_browser", "Browse and download homebrew from the Wii."},
     {"LibreShop", "libreshop", "An app store for homebrew."},
     {"SysCheck ModMii Edition", "SysCheckME", "Checks the console's IOS and system titles."},
@@ -542,131 +541,68 @@ bool quickinstall_priiloader(char *dol, size_t n)
 
 /* ---------------------------------------------------------------- WiiLink's homebrew (#15) */
 
-/* The homebrew the WiiLink Patcher also sets up (its Mail Patcher and other tools), from the Open Shop Channel and not
- * from anyone else's copy, as WiiLink asked. An entry counts when its slug or name has one of these, case aside, or
- * its author is WiiLink. */
-static const char *const WL_KEYS[] = {"mail-patcher", "mail patcher",   "anyglobe",      "wsr-patcher",
-                                      "wsr patcher",  "account linker", "account-linker"};
+/* The homebrew the WiiLink Patcher fetches to finish an install, from the Open Shop Channel (as WiiLink asked) by the
+ * slug the patcher itself uses. The Mail Patcher always goes with it; the others only when a channel that needs them
+ * was picked (bit): AnyGlobe Changer for the Forecast Channel, WSR-Patcher for Check Mii Out / Mii Contest, the Account
+ * Linker for the Domino's and Just Eat food channels. */
+static const struct {
+    const char *slug, *name;
+    unsigned bit; /* 0: always */
+} WL_APPS[] = {
+    {"Mail-Patcher", "WiiLink Mail Patcher", 0},
+    {"AnyGlobe_Changer", "AnyGlobe Changer", WLAPP_AGC},
+    {"WSR-Patcher", "WSR-Patcher", WLAPP_WSR},
+    {"wiilink-account-linker", "WiiLink Account Linker", WLAPP_LINKER},
+};
+#define NWLAPPS ((int)(sizeof(WL_APPS) / sizeof(WL_APPS[0])))
 
-static bool has_ci(const char *hay, size_t n, const char *needle)
+static bool wl_app_wanted(int i, unsigned needs)
 {
-    size_t l = strlen(needle);
-    for (size_t i = 0; i + l <= n; i++)
-        if (!strncasecmp(hay + i, needle, l)) return true;
-    return false;
+    return !WL_APPS[i].bit || (needs & WL_APPS[i].bit);
 }
 
-#define WL_MAX 8
-void quickinstall_wiilink_apps(void)
+void quickinstall_wiilink_app_names(unsigned needs, char *out, size_t n)
+{
+    size_t l = 0;
+    if (n) out[0] = '\0';
+    for (int i = 0; i < NWLAPPS && l + 1 < n; i++)
+        if (wl_app_wanted(i, needs)) l += snprintf(out + l, n - l, "%s%s", l ? ", " : "", WL_APPS[i].name);
+}
+
+int quickinstall_wiilink_apps(unsigned needs, int dev, char *done, size_t dn)
 {
     const char *T = "WIILINK'S HOMEBREW";
+    if (done && dn) done[0] = '\0';
     char *json = qi_catalog(T);
-    if (!json) return;
+    if (!json) return -1;
 
-    const char *ent[WL_MAX];
-    char names[WL_MAX][64], authors[WL_MAX][48];
-    int n = 0;
-    for (const char *e = strstr(json, "\"slug\":\""); e && n < WL_MAX;) {
-        const char *next = strstr(e + 8, "\"slug\":\"");
-        size_t len = next ? (size_t)(next - e) : strlen(e);
-        char nm[64] = "", au[48] = "";
-        /* the entry's own fields: its name and author may come before its slug, so look back a little too */
-        const char *from = e - (e - json > 400 ? 400 : e - json);
-        const char *prev = from;
-        for (const char *q = from; q < e; q++)
-            if (!strncmp(q, "},{", 3)) prev = q + 3;
-        size_t span = (size_t)(e - prev) + len;
-        char *seg = malloc(span + 1);
-        if (seg) {
-            memcpy(seg, prev, span);
-            seg[span] = '\0';
-            json_str(seg, "name", nm, sizeof(nm));
-            json_str(seg, "author", au, sizeof(au));
-            bool hit = has_ci(au, strlen(au), "wiilink");
-            for (size_t k = 0; !hit && k < sizeof(WL_KEYS) / sizeof(WL_KEYS[0]); k++)
-                hit = has_ci(e, 8 + 64 < len ? 8 + 64 : len, WL_KEYS[k]) || has_ci(nm, strlen(nm), WL_KEYS[k]);
-            free(seg);
-            if (hit && nm[0]) {
-                ent[n] = e;
-                snprintf(names[n], sizeof(names[n]), "%s", nm);
-                snprintf(authors[n], sizeof(authors[n]), "%s", au);
-                n++;
-            }
-        }
-        e = next;
-    }
-    if (!n) {
-        free(json);
-        say(T, C_YELLOW,
-            "The Open Shop Channel's list has none of WiiLink's homebrew right now (Mail Patcher, AnyGlobe "
-            "Changer, WSR-Patcher, WiiLink Account Linker), so there is nothing to install.");
-        return;
-    }
-
-    bool tick[WL_MAX];
-    char label[WL_MAX + 1][120];
-    const char *items[WL_MAX + 1];
-    for (int i = 0; i < n; i++)
-        tick[i] = true;
-    int sel = 0;
-    for (;;) {
-        int c = 0;
-        for (int i = 0; i < n; i++) {
-            snprintf(label[i], sizeof(label[i]), "[%c] %s%s%s", tick[i] ? 'x' : ' ', names[i],
-                     authors[i][0] ? " by " : "", authors[i]);
-            items[i] = label[i];
-            c += tick[i];
-        }
-        snprintf(label[n], sizeof(label[n]), "Install the %d ticked", c);
-        items[n] = label[n];
-        app_redraw();
-        sel = ui_menu_ex(T, items, NULL, n + 1, sel, "A Tick   B Back");
-        if (sel < 0) {
-            free(json);
-            return;
-        }
-        if (sel < n) {
-            tick[sel] = !tick[sel];
-            continue;
-        }
-        if (c) break;
-    }
-
-    int dev = hbc_pick_drive();
-    if (dev < 0) {
-        free(json);
-        say(T, C_RED, "There is no writable SD card or USB drive to install to.");
-        return;
-    }
-    char done[400] = "";
+    int failed = 0;
     size_t dl = 0;
-    int ok = 0, tried = 0;
-    for (int i = 0; i < n; i++) {
-        if (!tick[i]) continue;
-        tried++;
-        char url[300], ver[40];
+    for (int i = 0; i < NWLAPPS; i++) {
+        if (!wl_app_wanted(i, needs)) continue;
+        char key[64], url[300], ver[40], m[200];
         u8 sum[16];
-        if (!qi_entry(ent[i], url, sizeof(url), sum, ver, sizeof(ver))) {
-            char m[160];
-            snprintf(m, sizeof(m), "The Open Shop Channel's list has no zip or checksum for %s, so it was skipped.",
-                     names[i]);
+        snprintf(key, sizeof(key), "\"slug\":\"%s\"", WL_APPS[i].slug);
+        const char *e = strstr(json, key);
+        if (!e || !qi_entry(e, url, sizeof(url), sum, ver, sizeof(ver))) {
+            snprintf(m, sizeof(m), "The Open Shop Channel's list has no zip or checksum for %s right now.",
+                     WL_APPS[i].name);
             say(T, C_RED, m);
+            failed++;
             continue;
         }
-        int files = qi_unpack(T, names[i], url, sum, 16, NULL, NULL, 0, dev);
+        int files = qi_unpack(T, WL_APPS[i].name, url, sum, 16, NULL, NULL, 0, dev);
         if (files > 0) {
-            ok++;
-            if (dl + 80 < sizeof(done))
-                dl += snprintf(done + dl, sizeof(done) - dl, "\n%s %s (%d files)", names[i], ver, files);
+            if (done && dl + 80 < dn)
+                dl += snprintf(done + dl, dn - dl, "%s %s  (%d files)\n", WL_APPS[i].name, ver, files);
+        } else {
+            failed++;
         }
-        if (input_cancel_held()) break;
+        if (input_cancel_held()) {
+            failed++;
+            break;
+        }
     }
     free(json);
-    if (ok) {
-        char msg[520];
-        snprintf(msg, sizeof(msg), "%d of %d installed onto the %s, from the Open Shop Channel:\n%s", ok, tried,
-                 dev == DEV_SD ? "SD card" : "USB drive", done);
-        app_redraw();
-        ui_message("INSTALLED", C_GREEN, msg);
-    }
+    return failed;
 }
