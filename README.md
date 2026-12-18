@@ -231,6 +231,8 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * The HOME menu keeps FTP, Wiiload and Remount drives up top, then the groups: discs, saves and backups, console and
   system, tools, settings, and exit and power
 * Checking for an update runs in the background after start-up, so the Wii boots straight into the browser
+* If GodModeWii crashes, it asks at the next start whether to send a crash report (the error, registers and call-stack
+  addresses, no files or names); nothing is sent unless you say yes
 
 **Safety and input**
 

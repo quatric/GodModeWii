@@ -127,6 +127,38 @@ bool update_poll(void)
     return false;
 }
 
+/* A crash is saved on the card as a small record (registers and call-stack addresses: no files, names or drive
+ * contents); nothing leaves the Wii unless the user says yes at the next start. */
+#define CRASH_DSN "https://985ab75a63b7d4b4827b9a39793bd00f@o107347.ingest.us.sentry.io/4512624568303616"
+
+static void crash_report_init(void)
+{
+    WIIUPDATE_CrashInit("GodModeWii", GMW_VERSION, CRASH_DSN, GMW_DIR "/crash.bin");
+}
+
+/* If the last run crashed, ask whether to send the report. No keeps nothing: the record is deleted. */
+static void crash_report_offer(void)
+{
+    if (!WIIUPDATE_CrashPending()) return;
+    if (!ui_confirm("GODMODEWII CRASHED", C_RED,
+                    "GodModeWii crashed the last time it ran. Send the crash report to help fix it?\n\n"
+                    "It holds the error, the program's registers and the call-stack addresses, the version, and "
+                    "the Wii's IP address as any internet request does. No files or names.")) {
+        WIIUPDATE_CrashDiscard();
+        return;
+    }
+    WIIUPDATE_Wait(30000); /* the start-up update check, if it is still running */
+    ui_splash("Sending the crash report...");
+    int st = WIIUPDATE_CrashSend();
+    app_redraw();
+    if (st >= 200 && st < 300)
+        ui_message("CRASH REPORT SENT", C_GREEN, "Thank you.");
+    else if (st >= 400 && st < 500 && st != 429)
+        ui_message("CRASH REPORT", C_RED, "The report was refused, so it was dropped.");
+    else
+        ui_message("CRASH REPORT", C_RED, "Couldn't send it. You'll be asked again the next time it starts.");
+}
+
 /* The "Check for updates now" menu item: asks GitHub again (the start-up check can fail quietly) and says what it
  * found. True when there is a newer one and the user chose to install it. */
 bool update_manual(void)
@@ -277,6 +309,11 @@ int main(int argc, char **argv)
                        "Dangerous permissions are no longer forced. Risky changes ask for the warning and code again.");
     }
     /* already forced on from an earlier start: no dialog again (it was shown when it was turned on) */
+
+#ifndef GMW_AUTOTEST
+    crash_report_init();
+    crash_report_offer();
+#endif
 
     /* 1 (Y on other pads) held while starting: straight to the IR remote */
     if (irremote_shortcut_held()) irremote_run(true);
