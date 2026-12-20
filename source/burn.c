@@ -96,11 +96,13 @@ static bool iso_open_one(iso_t *s, int idx, u64 *bytes)
 {
     s->idx = idx;
     if (!iso_open_part(s)) return false;
-    fseek(s->f, 0, SEEK_END);
-    long n = ftell(s->f);
-    rewind(s->f);
-    if (n <= 0) return false;
-    *bytes = (u64)n;
+    struct stat st;
+    if (fstat(fileno(s->f), &st) < 0 || st.st_size <= 0) {
+        fclose(s->f);
+        s->f = NULL;
+        return false;
+    }
+    *bytes = (u64)st.st_size;
     return true;
 }
 
