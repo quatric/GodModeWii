@@ -499,6 +499,54 @@ void quickinstall_run(void)
     }
 }
 
+/* ---------------------------------------------------------------- Contentbomb, an exploit for the Wii Menu */
+
+/* ioncodes' Contentbomb from the wii-exploits "latest" release. The System Menu's SD Channel browser opens it from the
+ * SD card's root, so it goes onto the SD card and nowhere else. */
+static const qapp_t CONTENTBOMB = {
+    .name = "Contentbomb",
+    .about = "An exploit for the Wii Menu's SD Channel browser that launches homebrew (boot.elf or boot.dol).",
+    .repo = "ioncodes/wii-exploits",
+    .zip = "contentbomb.zip",
+};
+
+void quickinstall_contentbomb(void)
+{
+    const char *T = "CONTENTBOMB";
+    if (!vfs_dev_writable(DEV_SD)) {
+        say(T, C_RED, "Contentbomb is opened from the SD card, and there is no writable SD card to put it on.");
+        return;
+    }
+    if (!qi_net()) {
+        say(T, C_RED, "Couldn't bring the network up, so nothing was installed.");
+        return;
+    }
+    char url[300] = "", ver[40] = "";
+    u8 sum[32];
+    if (!gh_zip(T, &CONTENTBOMB, ver, sizeof(ver), url, sizeof(url), sum)) return;
+
+    char q[700];
+    snprintf(q, sizeof(q),
+             "Install %s?\n\n%s It is downloaded from the wii-exploits release on GitHub, checked against the SHA-256 "
+             "GitHub lists for it, and unpacked onto the SD card's root. Files of an older copy are overwritten. Then "
+             "open Wii Options, Data Management, Channels and SD Card on the Wii Menu to use it.",
+             CONTENTBOMB.name, CONTENTBOMB.about);
+    app_redraw();
+    if (!ui_confirm(T, C_YELLOW, q)) return;
+
+    int files = qi_unpack(T, CONTENTBOMB.name, url, sum, 32, NULL, NULL, 0, DEV_SD);
+    if (files > 0) {
+        char msg[300];
+        snprintf(
+            msg, sizeof(msg),
+            "Contentbomb is on the SD card: %d files. On the Wii Menu, open Wii Options, Data Management, Channels, "
+            "SD Card and find the Contentbomb tiles (move right once if only 1 shows).",
+            files);
+        app_redraw();
+        ui_message("INSTALLED", C_GREEN, msg);
+    }
+}
+
 /* ---------------------------------------------------------------- Priiloader's installer, for the set-up wizard (#15)
  */
 

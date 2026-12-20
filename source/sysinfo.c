@@ -397,6 +397,7 @@ enum {
     C_GMW_CHANNEL,
     C_QUICK,
     C_WIILINK,
+    C_CONTENTBOMB,
     C_SYSCH,
     C_TITLES,
     C_CIOS,
@@ -422,6 +423,7 @@ static const char *const ITEM_NAME[C_COUNT] = {
     "Install the GodModeWii channel (forwarder, from GitHub)",
     "Quick install apps (Priiloader, Homebrew Browser, ...)",
     "Install WiiLink channels (not affiliated with WiiLink)",
+    "Install the Contentbomb exploit (ioncodes, from GitHub)",
     "Restore system channels (EULA, Mii, Shop, ...)",
     "Titles on the Wii (delete, move to the SD card)",
     "Install the latest d2x cIOS (1 click, Wii or vWii)",
@@ -508,6 +510,9 @@ static void item_run(int id)
     case C_WIILINK:
         wiilink_install();
         break;
+    case C_CONTENTBOMB:
+        quickinstall_contentbomb();
+        break;
     case C_SYSCH:
         sysch_restore();
         break;
@@ -534,8 +539,8 @@ static const group_t GROUPS[] = {
     {"Tests...", "TESTS", 7, {C_PADTEST, C_SAFEZONE, C_GPU, C_RAM, C_GECKO, C_DISC_STRESS, C_NAND_WRITE}},
     {"Homebrew and channels...",
      "HOMEBREW AND CHANNELS",
-     7,
-     {C_HBC_REBORN, C_HBC_ORIGINAL, C_GMW_CHANNEL, C_QUICK, C_WIILINK, C_SYSCH, C_TITLES}},
+     8,
+     {C_HBC_REBORN, C_HBC_ORIGINAL, C_GMW_CHANNEL, C_QUICK, C_WIILINK, C_CONTENTBOMB, C_SYSCH, C_TITLES}},
     {"IOS and cIOS...", "IOS AND cIOS", 2, {C_CIOS, C_PATCHED_IOS}},
 };
 #define NGROUPS ((int)(sizeof(GROUPS) / sizeof(GROUPS[0])))

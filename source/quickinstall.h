@@ -8,6 +8,11 @@
  * SHA-256 GitHub lists) and unpacked into apps/ on the SD card or a USB drive. */
 void quickinstall_run(void);
 
+/* Contentbomb (ioncodes/wii-exploits), a Wii Menu exploit that launches homebrew from the SD card's SD Channel browser:
+ * its zip from the latest GitHub release (checked against the SHA-256 GitHub lists for it) unpacked onto the SD card.
+ */
+void quickinstall_contentbomb(void);
+
 /* WiiLink's own homebrew, which the WiiLink Patcher fetches to finish an install (so it is part of Install WiiLink, not
  * of the Quick install list): the Mail Patcher always, plus what the picked channels need. These bits say which. */
 #define WLAPP_AGC    1u /* AnyGlobe Changer (Forecast Channel) */
