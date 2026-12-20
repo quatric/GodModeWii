@@ -141,7 +141,7 @@ struct burn_stream {
 static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
 {
     memset(d, 0, 64);
-    u8 cap[9] = { 0, 0, 0, 0, 0, 0, 8, 0, 0 };            /* GET CONFIGURATION: the current profile */
+    u8 cap[9] = {0, 0, 0, 0, 0, 0, 8, 0, 0}; /* GET CONFIGURATION: the current profile */
     if (!scsi(b, 0x46, cap, 10, d, 8, true)) {
         snprintf(msg, mn, "The drive didn't answer.");
         return false;
@@ -151,7 +151,7 @@ static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
         snprintf(msg, mn, "Only a blank DVD-R or DVD+R can be written (the drive reports media type %04X).", *profile);
         return false;
     }
-    u8 di[9] = { 0, 0, 0, 0, 0, 0, 0, 34, 0 };            /* READ DISC INFORMATION: must be empty */
+    u8 di[9] = {0, 0, 0, 0, 0, 0, 0, 34, 0}; /* READ DISC INFORMATION: must be empty */
     if (!scsi(b, 0x51, di, 10, d, 34, true) || (d[2] & 3) != 0) {
         snprintf(msg, mn, "The disc isn't blank.");
         return false;
@@ -350,7 +350,7 @@ static bool wait_for_blank(int done, int parts, char *msg, size_t mn)
                  "starts by itself.\n\n%s\n\nB cancels.",
                  done, parts, done + 1, why[0] ? why : "No blank disc yet.");
         ui_splash(l);
-        for (int i = 0; i < 30; i++) {                  /* about 3 seconds, watching for a cancel */
+        for (int i = 0; i < 30; i++) { /* about 3 seconds, watching for a cancel */
             usleep(100 * 1000);
             u32 p = input_pressed();
             if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) {
@@ -412,7 +412,8 @@ static bool start(const char *path)
         if (!iso_open_one(&iso, i, &bytes)) {
             snprintf(msg, sizeof(msg), "Couldn't open part %d of the ISO.", i + 1);
             ok = false;
-        } else ok = burn(&iso, bytes, msg, sizeof(msg));
+        } else
+            ok = burn(&iso, bytes, msg, sizeof(msg));
         if (iso.f) {
             fclose(iso.f);
             iso.f = NULL;
@@ -426,8 +427,8 @@ static bool start(const char *path)
         }
     }
     snprintf(msg, sizeof(msg),
-             "All %d parts burned, one disc each. Label them part 1 to part %d, and keep them in that order.",
-             nfiles, nfiles);
+             "All %d parts burned, one disc each. Label them part 1 to part %d, and keep them in that order.", nfiles,
+             nfiles);
     ui_message("DISC BURNED", C_GREEN, msg);
     return true;
 }
