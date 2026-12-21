@@ -975,7 +975,8 @@ static bool load_xm(trk_t *t, buf_t b)
                 uint32_t frames = sixteen ? len / 2 : len;
                 if (data_at > b.n)
                     frames = 0;
-                else if (data_at + (uint64_t)frames * (sixteen ? 2 : 1) > b.n) frames = (b.n - data_at) / (sixteen ? 2 : 1);
+                else if (data_at + (uint64_t)frames * (sixteen ? 2 : 1) > b.n)
+                    frames = (b.n - data_at) / (sixteen ? 2 : 1);
                 sm->data = alloc_pcm(frames, &budget);
                 if (sm->data) {
                     sm->len = frames;
