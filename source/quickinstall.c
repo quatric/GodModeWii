@@ -321,10 +321,11 @@ static bool gh_zip(const char *T, const qapp_t *app, char *tag, size_t tn, char 
         /* the asset's "digest" sits between its name and its download URL */
         char hex[80] = "";
         const char *obj = p - 1;
-        while (obj > json && *obj != '{') obj--;
+        while (obj > json && *obj != '{')
+            obj--;
         const char *dg = strstr(obj, "\"digest\"");
-        bool digest = dg && dg < p && json_str(dg, "digest", hex, sizeof(hex)) &&
-                      !strncmp(hex, "sha256:", 7) && strlen(hex + 7) == 64 && hex_bytes(hex + 7, sum, 32);
+        bool digest = dg && dg < p && json_str(dg, "digest", hex, sizeof(hex)) && !strncmp(hex, "sha256:", 7) &&
+                      strlen(hex + 7) == 64 && hex_bytes(hex + 7, sum, 32);
         if (!digest) {
             /* no digest on the release: the SHA-256 pinned for it, when this is that release */
             if (!app->sha256 || !app->pin_tag || strcmp(tag, app->pin_tag) || strlen(app->sha256) != 64 ||
