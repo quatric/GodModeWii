@@ -184,15 +184,15 @@ static bool tex_from_tpl(tex_t *t, const u8 *b, u32 n)
 {
     if (n < 0x20 || be32(b) != 0x0020AF30u || !be32(b + 4)) return false;
     u32 tab = be32(b + 8);
-    if (tab + 8 > n) return false;
+    if (tab > n - 8) return false;
     u32 ih = be32(b + tab), ph = be32(b + tab + 4);
-    if (ih + 0x24 > n) return false;
+    if (ih > n - 0x24) return false;
     int h = be16(b + ih), w = be16(b + ih + 2), fmt = be32(b + ih + 4);
     u32 data = be32(b + ih + 8);
     if (w <= 0 || h <= 0 || w > 1024 || h > 1024 || data >= n) return false;
 
     if (fmt >= 8 && fmt <= 10) {
-        if (!ph || ph + 12 > n) return false;
+        if (!ph || ph > n - 12) return false;
         int pc = be16(b + ph), pf = be32(b + ph + 4);
         u32 pd = be32(b + ph + 8);
         if (pd >= n) return false;
@@ -399,7 +399,7 @@ static bool parse_layout(lyt_t *L)
 
     for (u32 i = 0; i < nsec && pos + 8 <= len; i++) {
         u32 sz = be32(b + pos + 4);
-        if (sz < 8 || pos + sz > len) break;
+        if (sz < 8 || sz > len - pos) break;
         const u8 *m = b + pos;
 
         if (!memcmp(m, "lyt1", 4) && sz >= 0x14) {
@@ -549,7 +549,7 @@ static bool load_anim(lyt_t *L, anim_t *a, const char *path)
     int cap = 0;
     for (u32 i = 0; i < nsec && pos + 8 <= len; i++) {
         u32 sz = be32(b + pos + 4);
-        if (sz < 8 || pos + sz > len) break;
+        if (sz < 8 || sz > len - pos) break;
         if (!memcmp(b + pos, "pai1", 4) && sz >= 0x14) {
             const u8 *m = b + pos;
             a->frames = be16(m + 8);
@@ -563,24 +563,26 @@ static bool load_anim(lyt_t *L, anim_t *a, const char *path)
 
             for (u32 e = 0; e < nent && eo + e * 4 + 4 <= sz; e++) {
                 u32 en = be32(m + eo + e * 4);
-                if (en + 0x18 > sz) continue;
+                if ((u64)en + 0x18 > sz) continue;
                 char nm[24];
                 memcpy(nm, m + en, 20);
                 nm[20] = 0;
                 u32 ntag = m[en + 0x14];
                 int pane = find_pane(L, nm), mat = find_mat(L, nm);
-                for (u32 t = 0; t < ntag && en + 0x18 + t * 4 + 4 <= sz; t++) {
-                    u32 to = en + be32(m + en + 0x18 + t * 4);
-                    if (to + 8 > sz) continue;
+                for (u32 t = 0; t < ntag && (u64)en + 0x18 + (u64)t * 4 + 4 <= sz; t++) {
+                    u64 to64 = (u64)en + be32(m + en + 0x18 + t * 4);
+                    if (to64 + 8 > sz) continue;
+                    u32 to = (u32)to64;
                     u32 tag = be32(m + to), nk = m[to + 4];
-                    for (u32 k = 0; k < nk && to + 8 + k * 4 + 4 <= sz; k++) {
-                        u32 ko = to + be32(m + to + 8 + k * 4);
-                        if (ko + 12 > sz) continue;
+                    for (u32 k = 0; k < nk && (u64)to + 8 + (u64)k * 4 + 4 <= sz; k++) {
+                        u64 ko64 = (u64)to + be32(m + to + 8 + k * 4);
+                        if (ko64 + 12 > sz) continue;
+                        u32 ko = (u32)ko64;
                         u8 type = m[ko + 2];
                         u16 n = be16(m + ko + 4);
-                        u32 keys = ko + be32(m + ko + 8);
+                        u64 keys = (u64)ko + be32(m + ko + 8);
                         u32 ksz = type == 2 ? 12 : 8;
-                        if (!n || keys + n * ksz > sz) continue;
+                        if (!n || keys + (u64)n * ksz > sz) continue;
                         if (a->ntr == cap) {
                             int nc = cap ? cap * 2 : 64;
                             track_t *nt = realloc(a->tr, nc * sizeof(track_t));

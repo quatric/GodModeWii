@@ -331,8 +331,9 @@ static bool open_bns(snd_t *s, u64 base)
     free(h);
     if (!info || !data) return false;
 
-    u8 *b = grab(s, info, 0x200 > s->f.size - info ? (u32)(s->f.size - info) : 0x200);
-    if (!b || b[0] != 0) {
+    u32 blen = 0x200 > s->f.size - info ? (u32)(s->f.size - info) : 0x200;
+    u8 *b = grab(s, info, blen);
+    if (!b || blen < 0x14 || b[0] != 0) {
         free(b);
         return false;
     }
@@ -344,14 +345,14 @@ static bool open_bns(snd_t *s, u64 base)
     s->loop_start = be32(b + 8);
     s->total = be32(b + 0x0C);
     u32 list = be32(b + 0x10);
-    if (!s->nch || s->nch > 2 || list + 4 * s->nch > 0x200) goto out;
+    if (!s->nch || s->nch > 2 || (u64)list + 4 * (u64)s->nch > blen) goto out;
 
     for (int ch = 0; ch < s->nch; ch++) {
         u32 ci = be32(b + list + 4 * ch);
-        if (ci + 8 > 0x200) goto out;
+        if ((u64)ci + 8 > blen) goto out;
         s->choff[ch] = data + be32(b + ci);
         u32 co = be32(b + ci + 4);
-        if (co + 32 > 0x200) goto out;
+        if ((u64)co + 32 > blen) goto out;
         load_coefs(s, ch, b + co);
     }
 

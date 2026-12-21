@@ -1011,8 +1011,11 @@ static u8 *get_release_zip(const char *repo, bool vwii, size_t *len, char *tag, 
             strlen(hex + 7) == 64) {
             *have_sum = true;
             for (int i = 0; i < 32; i++) {
-                unsigned v;
-                sscanf(hex + 7 + i * 2, "%2x", &v);
+                unsigned v = 0;
+                if (sscanf(hex + 7 + i * 2, "%2x", &v) != 1) {
+                    *have_sum = false;
+                    break;
+                }
                 sum[i] = (u8)v;
             }
         }
@@ -1085,7 +1088,6 @@ void cios_install(void)
 
     archive_t *za = archive_open_memory(zip, zl, "d2x.zip");
     if (!za) {
-        free(zip);
         fail("The downloaded d2x release isn't a zip file this can read.");
         return;
     }
@@ -1679,8 +1681,12 @@ static u8 *bspatch(const u8 *old, u32 oldlen, const u8 *pt, u32 ptl, u32 *newlen
             break;
         }
         for (s64 i = 0; i < ct[0]; i++)
-            if (op + i >= 0 && op + i < (s64)oldlen) nw[np + i] = (u8)(nw[np + i] + old[op + i]);
+            if (op <= INT64_MAX - i && op + i >= 0 && op + i < (s64)oldlen) nw[np + i] = (u8)(nw[np + i] + old[op + i]);
         np += ct[0];
+        if (op > INT64_MAX - ct[0]) {
+            ok = false;
+            break;
+        }
         op += ct[0];
         if (ct[1] > nl - np) {
             ok = false;
@@ -1691,6 +1697,10 @@ static u8 *bspatch(const u8 *old, u32 oldlen, const u8 *pt, u32 ptl, u32 *newlen
             break;
         }
         np += ct[1];
+        if ((ct[2] > 0 && op > INT64_MAX - ct[2]) || (ct[2] < 0 && op < INT64_MIN - ct[2])) {
+            ok = false;
+            break;
+        }
         op += ct[2];
     }
     bzr_close(&c);

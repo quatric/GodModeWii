@@ -931,9 +931,9 @@ static void wbe32(uint8_t *p, uint32_t v)
  * u32 table offset, table of {u32 entry offset, u32 0}, entries of {u16 width, u16 height, u32 GX format,
  * u32 data offset, sampler}, every offset relative to the bank. Validity and layout follow nintoolbox's
  * lib-camtexbank.c, which declines the palettised formats (where their palette lives is unknown). */
-static uint32_t gx_level(uint32_t fmt, uint32_t w, uint32_t h)
+static uint64_t gx_level(uint32_t fmt, uint32_t w, uint32_t h)
 {
-    uint32_t bw, bh, bpp;
+    uint64_t bw, bh, bpp;
     switch (fmt) {
     case 0:
     case 14:
@@ -954,7 +954,7 @@ static uint32_t gx_level(uint32_t fmt, uint32_t w, uint32_t h)
     default:
         return 0;
     }
-    return (w + bw - 1) / bw * ((h + bh - 1) / bh) * bw * bh * bpp / 8;
+    return ((w + bw - 1) / bw) * ((h + bh - 1) / bh) * bw * bh * bpp / 8;
 }
 
 bool arc_camelot_bank_valid(const uint8_t *b, uint32_t n)
@@ -965,8 +965,9 @@ bool arc_camelot_bank_valid(const uint8_t *b, uint32_t n)
     for (uint32_t i = 0; i < count; i++) {
         uint32_t e = be32(b + tbl + i * 8);
         if ((uint64_t)e + 16 > n) return false;
-        uint32_t w = be16(b + e), h = be16(b + e + 2), need = gx_level(be32(b + e + 4), w, h);
-        if (!w || !h || !need || (uint64_t)be32(b + e + 8) + need > n) return false;
+        uint32_t w = be16(b + e), h = be16(b + e + 2);
+        uint64_t need = gx_level(be32(b + e + 4), w, h);
+        if (!w || !h || !need || need > ARC_MAX_DECOMPRESSED || (uint64_t)be32(b + e + 8) + need > n) return false;
     }
     return true;
 }
@@ -991,7 +992,7 @@ uint8_t *arc_camelot_bank_tpl(const uint8_t *b, uint32_t n, uint32_t *out_len)
     uint32_t hdr = 12 + count * 8, data = (uint32_t)((hdr + count * 0x24ull + 31) & ~31ull);
     for (uint32_t i = 0; i < count; i++) {
         uint32_t e = be32(b + tbl + i * 8), w = be16(b + e), h = be16(b + e + 2), f = be32(b + e + 4);
-        uint32_t need = gx_level(f, w, h), ih = hdr + i * 0x24;
+        uint32_t need = (uint32_t)gx_level(f, w, h), ih = hdr + i * 0x24;
         wbe32(t + 12 + i * 8, ih);
         wbe16(t + ih, (uint16_t)h);
         wbe16(t + ih + 2, (uint16_t)w);
