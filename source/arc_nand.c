@@ -113,8 +113,8 @@ static int32_t nand_read(archive_t *a, const tnode *t, uint64_t off, void *buf, 
     uint32_t skip = (uint32_t)(off / CLUSTER), done = 0;
     uint32_t c = (uint32_t)t->a;
     for (uint32_t i = 0; i < skip; i++) {
-        c = fat_next(n, c);
         if (c >= 0x8000) return -1;
+        c = fat_next(n, c);
     }
     uint8_t raw[CLUSTER];
     while (done < len) {

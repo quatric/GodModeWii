@@ -374,9 +374,10 @@ static void xhtml_text(const char *s, sb_t *o, char *title, size_t tn)
                     if (attr(p, end, "alt", alt, sizeof(alt)) && alt[0])
                         sb_s(o, "[image: "), sb_s(o, alt), sb_s(o, "]");
                     else if (attr(p, end, "src", src, sizeof(src)) || attr(p, end, "href", src, sizeof(src))) {
-                        char *h = strchr(src, '#'), *bn = strrchr(src, '/');
+                        char *h = strchr(src, '#');
                         if (h) *h = 0;
                         url_decode(src);
+                        char *bn = strrchr(src, '/');
                         sb_s(o, "[image: "), sb_s(o, bn ? bn + 1 : src), sb_s(o, "]");
                     } else
                         sb_s(o, "[image]");
