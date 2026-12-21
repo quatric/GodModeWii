@@ -355,7 +355,7 @@ static bool data_block(archive_t *a, const warea *ar, const uint8_t *e, uint32_t
     if (cat == 1 || cat == 2) {
         uint32_t unit = 1u << (cat == 1 ? bs : bs + 3);
         uint32_t count = (sod + unit - 1) / unit;
-        if (idx >= count) return false;
+        if (idx >= count || (uint64_t)base + (uint64_t)count * 0x18 > elen) return false;
         uint32_t end = pow2_ceil(base + count * 0x18);
         if (end > elen) return false;
         *abn = be32(e + end - (idx + 1) * 0x18);
@@ -366,7 +366,7 @@ static bool data_block(archive_t *a, const warea *ar, const uint8_t *e, uint32_t
     uint32_t clusters = (sod + cl - 1) / cl;
     uint32_t cluster = idx / 8, j = idx % 8;
     if (cat == 3) {
-        if (cluster >= clusters) return false;
+        if (cluster >= clusters || (uint64_t)base + (uint64_t)clusters * 0xA4 > elen) return false;
         uint32_t end = pow2_ceil(base + clusters * 0xA4);
         if (end > elen) return false;
         *abn = be32(e + end - (cluster + 1) * 0xA4) + (j << 3);
@@ -377,7 +377,7 @@ static bool data_block(archive_t *a, const warea *ar, const uint8_t *e, uint32_t
         if (per > 48) per = 48;
         uint32_t nmb = (clusters + per - 1) / per;
         uint32_t mbi = cluster / per, inmb = cluster % per;
-        if (mbi >= nmb) return false;
+        if (mbi >= nmb || (uint64_t)base + (uint64_t)nmb * 4 > elen) return false;
         uint32_t end = pow2_ceil(base + nmb * 4);
         if (end > elen) return false;
         const uint8_t *mb = meta(a, ar, be32(e + end - (mbi + 1) * 4), 1u << bs);

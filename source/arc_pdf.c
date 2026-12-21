@@ -1210,7 +1210,7 @@ static void do_xobject(txt_t *t, pv *resources, pv *name, const double *ctm, int
         for (uint32_t i = 0; mx->t == V_ARR && i < 6 && i < mx->n; i++)
             m[i] = num(res(d, mx->v[i]), m[i]);
         mmul(c, m, ctm);
-        buf_t cs;
+        buf_t cs = {0};
         if (decode(d, x, &cs, NULL)) {
             pv *r = dget(d, x, "Resources");
             run_content(t, cs.p, cs.n, r->t == V_DICT ? r : resources, c, depth + 1);

@@ -761,11 +761,13 @@ static u32 decode_block(snd_t *s, u32 b, u8 *raw, s16 *planar[3], int chans[2])
         u32 len;
         block_chan(s, b, 0, &off, &len);
         if (!len || !read_at(&s->f, off, raw, len)) return 0;
-        for (u32 i = 0; i < n; i++) {
+        u32 avail = len / 4;
+        if (avail > n) avail = n;
+        for (u32 i = 0; i < avail; i++) {
             planar[0][i] = (s16)be16(raw + i * 4);
             planar[1][i] = (s16)be16(raw + i * 4 + 2);
         }
-        return n;
+        return avail;
     }
 
     /* ADPCM history runs through every channel, even ones not heard. */
