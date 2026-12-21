@@ -320,10 +320,10 @@ static bool gh_zip(const char *T, const qapp_t *app, char *tag, size_t tn, char 
         if (!sl || !zip_match(sl + 1, app->zip) || strncmp(burl, "https://", 8)) continue;
         /* the asset's "digest" sits between its name and its download URL */
         char hex[80] = "";
-        const char *q = strstr(json, sl + 1);
-        const char *dg = q ? strstr(q, "\"digest\"") : NULL;
-        const char *end = q ? strstr(q, "\"browser_download_url\"") : NULL;
-        bool digest = dg && end && dg < end && json_str(dg, "digest", hex, sizeof(hex)) &&
+        const char *obj = p - 1;
+        while (obj > json && *obj != '{') obj--;
+        const char *dg = strstr(obj, "\"digest\"");
+        bool digest = dg && dg < p && json_str(dg, "digest", hex, sizeof(hex)) &&
                       !strncmp(hex, "sha256:", 7) && strlen(hex + 7) == 64 && hex_bytes(hex + 7, sum, 32);
         if (!digest) {
             /* no digest on the release: the SHA-256 pinned for it, when this is that release */

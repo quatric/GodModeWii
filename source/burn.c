@@ -67,10 +67,10 @@ static bool iso_init(iso_t *s, const char *path, int *nfiles, u64 *bytes)
     memset(s, 0, sizeof(*s));
     snprintf(s->base, sizeof(s->base), "%s", path);
     size_t l = strlen(s->base);
-    if (l > 10 && !strcmp(s->base + l - 10, ".part0.iso")) {
+    if (l > 10 && !strcasecmp(s->base + l - 10, ".part0.iso")) {
         s->parts = true;
         s->base[l - 10] = 0;
-    } else if (l > 4 && !strcmp(s->base + l - 4, ".iso"))
+    } else if (l > 4 && !strcasecmp(s->base + l - 4, ".iso"))
         s->base[l - 4] = 0;
     else
         return false;
@@ -172,8 +172,20 @@ burn_stream_t *burn_stream_open(u32 secs, u32 kbps, char *msg, size_t mn)
         free(d);
         return NULL;
     }
-    u32 profile;
-    if (!probe_blank(b, d, &profile, msg, mn)) goto bad;
+    u32 profile = 0;
+    int nb = vfs_usb_blank_count();
+    bool probed = false;
+    for (int i = 0; i < nb; i++) {
+        if (probe_blank(i, d, &profile, msg, mn)) {
+            b = i;
+            probed = true;
+            break;
+        }
+    }
+    if (!probed) {
+        if (nb <= 0) snprintf(msg, mn, "No blank drive found.");
+        goto bad;
+    }
     if (total > DVD5) {
         snprintf(msg, mn, "This is too big for a single-layer DVD.");
         goto bad;
@@ -340,9 +352,12 @@ static bool wait_for_blank(int done, int parts, char *msg, size_t mn)
         u32 profile;
         char why[160];
         why[0] = '\0';
-        if (vfs_usb_blank_count() >= 1 && probe_blank(0, d, &profile, why, sizeof(why))) {
-            free(d);
-            return true;
+        int nb = vfs_usb_blank_count();
+        for (int b = 0; b < nb; b++) {
+            if (probe_blank(b, d, &profile, why, sizeof(why))) {
+                free(d);
+                return true;
+            }
         }
         char l[320];
         snprintf(l, sizeof(l),
@@ -454,7 +469,7 @@ void burn_run(void)
         while ((e = readdir(dp)) && n < MAXISO) {
             size_t l = strlen(e->d_name);
             if (l < 5 || strcasecmp(e->d_name + l - 4, ".iso")) continue;
-            if (strstr(e->d_name, ".part") && !strstr(e->d_name, ".part0.iso")) continue;
+            if (strcasestr(e->d_name, ".part") && !strcasestr(e->d_name, ".part0.iso")) continue;
             snprintf(isos[n], sizeof(isos[n]), "%s/%s", dir, e->d_name);
             items[n] = strrchr(isos[n], '/') + 1;
             n++;
