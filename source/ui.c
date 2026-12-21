@@ -1346,20 +1346,21 @@ static void localize(char *out, size_t n, const char *in)
     bool uk = uk_spelling();
     const char *start = in;
     size_t o = 0;
-    for (; *in && o + 8 < n;) {
+    for (; *in && o + 10 < n;) {
         bool hit = false;
         bool word_start = in == start || !isalnum((unsigned char)in[-1]);
         for (size_t k = 0; uk && word_start && k < sizeof(US) / sizeof(US[0]) && !hit; k++) {
             size_t l = strlen(US[k]);
             if (!strncmp(in, US[k], l) && !in_file_name(start, in)) {
-                o += snprintf(out + o, n - o, "%s", UK[k]);
+                int w = snprintf(out + o, n - o, "%s", UK[k]);
+                if (w > 0) o += (size_t)w < n - o ? (size_t)w : n - o - 1;
                 in += l;
                 hit = true;
             }
         }
         if (!hit) out[o++] = *in++;
     }
-    out[o] = '\0';
+    if (n > 0) out[o < n ? o : n - 1] = '\0';
 }
 
 /* Text written in American spelling, in British for the areas that use it. Several results can be live at once. */

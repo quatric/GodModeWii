@@ -477,10 +477,10 @@ static u32 grp_item(const mdl_t *d, u32 grp, int id, u32 need)
 {
     if (!grp || id < 0) return 0;
     u32 cnt = be32(d->b + grp + 4);
-    if ((u32)id >= cnt || grp + 8 + (cnt + 1) * 16 > d->len) return 0;
+    if ((u32)id >= cnt || (u64)grp + 8 + ((u64)cnt + 1) * 16 > d->len) return 0;
     s32 o = (s32)be32(d->b + grp + 8 + (id + 1) * 16 + 12);
-    u32 at = grp + o;
-    return o > 0 && at + need <= d->len ? at : 0;
+    u64 at = (u64)grp + (u64)o;
+    return o > 0 && at + need <= d->len ? (u32)at : 0;
 }
 
 enum { ARR_POS, ARR_NRM, ARR_UV };
@@ -606,15 +606,16 @@ static u32 brres_find(const u8 *f, u32 flen, const char *folder, const char *nam
     u32 root = be16(f + 0x0C);
     if (root + 16 > flen || memcmp(f + root, "root", 4)) return 0;
     u32 g = root + 8, n = be32(f + g + 4);
-    for (u32 i = 1; i <= n && g + 8 + (i + 1) * 16 <= flen; i++) {
+    for (u32 i = 1; i <= n && (u64)g + 8 + ((u64)i + 1) * 16 <= flen; i++) {
         const u8 *e = f + g + 8 + i * 16;
-        u32 fn = g + be32(e + 8), sub = g + be32(e + 12);
-        if (fn >= flen || sub + 8 > flen || strncmp((const char *)f + fn, folder, flen - fn)) continue;
+        u64 fn = (u64)g + be32(e + 8), sub64 = (u64)g + be32(e + 12);
+        if (fn >= flen || sub64 + 8 > flen || strncmp((const char *)f + fn, folder, flen - fn)) continue;
+        u32 sub = (u32)sub64;
         u32 sn = be32(f + sub + 4);
-        for (u32 k = 1; k <= sn && sub + 8 + (k + 1) * 16 <= flen; k++) {
+        for (u32 k = 1; k <= sn && (u64)sub + 8 + ((u64)k + 1) * 16 <= flen; k++) {
             const u8 *se = f + sub + 8 + k * 16;
-            u32 no = sub + be32(se + 8), at = sub + be32(se + 12);
-            if (no + nlen < flen && !memcmp(f + no, name, nlen) && !f[no + nlen] && at + 0x40 <= flen) return at;
+            u64 no = (u64)sub + be32(se + 8), at = (u64)sub + be32(se + 12);
+            if (no + nlen < flen && !memcmp(f + no, name, nlen) && !f[no + nlen] && at + 0x40 <= flen) return (u32)at;
         }
     }
     return 0;

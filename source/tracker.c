@@ -376,6 +376,7 @@ static bool load_mod(trk_t *t, buf_t b)
     if (song_len < 1 || song_len > 128) song_len = 128;
     t->norders = song_len;
     t->orders = malloc(song_len);
+    if (!t->orders) return false;
     int maxpat = 0;
     for (int i = 0; i < 128; i++) {
         uint8_t o = r8(b, 952 + i);
@@ -385,6 +386,7 @@ static bool load_mod(trk_t *t, buf_t b)
 
     t->npat = maxpat + 1;
     t->pats = calloc(t->npat, sizeof(pat_t));
+    if (!t->pats) return false;
     uint32_t pos = 1084;
     for (int p = 0; p < t->npat; p++) {
         t->pats[p].rows = 64;
@@ -407,6 +409,7 @@ static bool load_mod(trk_t *t, buf_t b)
     t->ninst = 31;
     t->smps = calloc(31, sizeof(smp_t));
     t->insts = calloc(32, sizeof(inst_t));
+    if (!t->smps || !t->insts) return false;
     uint32_t budget = MAX_SAMPLE_BYTES;
     for (int i = 0; i < 31; i++) {
         uint32_t h = 20 + 30 * i;
@@ -571,6 +574,7 @@ static bool load_s3m(trk_t *t, buf_t b)
     if (ordnum < 1 || ordnum > 256 || insnum > 99 || patnum > 256) return false;
 
     t->orders = malloc(ordnum);
+    if (!t->orders) return false;
     t->norders = 0;
     for (int i = 0; i < ordnum; i++) {
         uint8_t o = r8(b, 0x60 + i);
@@ -594,6 +598,7 @@ static bool load_s3m(trk_t *t, buf_t b)
     t->nchan = nch;
     t->npat = patnum;
     t->pats = calloc(patnum ? patnum : 1, sizeof(pat_t));
+    if (!t->pats) return false;
     for (int p = 0; p < patnum; p++) {
         pat_t *pt = &t->pats[p];
         pt->rows = 64;
@@ -645,6 +650,7 @@ static bool load_s3m(trk_t *t, buf_t b)
     t->ninst = insnum;
     t->smps = calloc(insnum ? insnum : 1, sizeof(smp_t));
     t->insts = calloc(insnum + 1, sizeof(inst_t));
+    if (!t->smps || !t->insts) return false;
     uint32_t budget = MAX_SAMPLE_BYTES;
     for (int i = 0; i < insnum; i++) {
         uint32_t o = r16(b, ins_at + 2 * i) * 16u;
@@ -863,6 +869,7 @@ static bool load_xm(trk_t *t, buf_t b)
     t->nchan = chans;
     t->norders = song_len;
     t->orders = malloc(song_len);
+    if (!t->orders) return false;
     if (!t->orders) return false;
     for (int i = 0; i < song_len; i++)
         t->orders[i] = r8(b, 80 + i);
@@ -1242,6 +1249,7 @@ static bool load_it(trk_t *t, buf_t b)
     if (ordnum < 1 || ordnum > 256 || insnum > 255 || smpnum > 255 || patnum > 255) return false;
 
     t->orders = malloc(ordnum);
+    if (!t->orders) return false;
     t->norders = 0;
     for (int i = 0; i < ordnum; i++) {
         uint8_t o = r8(b, 192 + i);

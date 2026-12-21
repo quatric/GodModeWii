@@ -226,7 +226,11 @@ static const u8 *esds_asc(const u8 *e, u32 n, u32 *len)
             if (p + 3 > n) return NULL;
             u8 fl = e[p + 2];
             p += 3 + (fl & 0x80 ? 2 : 0) + (fl & 0x20 ? 2 : 0);
-            if (fl & 0x40) p += 1 + e[p];
+            if (p > n) return NULL;
+            if (fl & 0x40) {
+                if (p >= n || p + 1u + e[p] > n) return NULL;
+                p += 1 + e[p];
+            }
         } else if (tag == 4)
             p += 13;
         else

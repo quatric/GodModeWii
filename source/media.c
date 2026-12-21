@@ -654,7 +654,7 @@ bool layout_view(const char *path)
             u32 n = be16(m + 8);
             putf(&s, "Materials (%u):", (unsigned)n);
             for (u32 k = 0; k < n && pos + 12 + k * 4 + 4 <= len; k++) {
-                u32 o = pos + be32(m + 12 + k * 4);
+                u64 o = (u64)pos + be32(m + 12 + k * 4);
                 char nm[24];
                 if (o + 20 <= len) {
                     str16(nm, b + o, 20);
@@ -693,13 +693,13 @@ bool layout_view(const char *path)
                  m[0x0A] ? ", looping" : "", (unsigned)be16(m + 0x0C), (unsigned)nent);
             for (u32 k = 0; k < nent && eo + k * 4 + 4 <= sz; k++) {
                 u32 e = be32(m + eo + k * 4);
-                if (e + 0x18 > sz) continue;
+                if ((u64)e + 0x18 > sz) continue;
                 char nm[24];
                 str16(nm, m + e, 20);
                 u32 nt = m[e + 0x14];
                 putf(&s, "  %-20s", nm);
-                for (u32 t = 0; t < nt && e + 0x18 + t * 4 + 4 <= sz; t++) {
-                    u32 to = e + be32(m + e + 0x18 + t * 4);
+                for (u32 t = 0; t < nt && (u64)e + 0x18 + (u64)t * 4 + 4 <= sz; t++) {
+                    u64 to = (u64)e + be32(m + e + 0x18 + t * 4);
                     if (to + 4 <= sz) putf(&s, " %.4s", (const char *)m + to);
                 }
                 put(&s, "\n", 1);
@@ -748,7 +748,7 @@ bool kmp_view(const char *path)
     putf(&s, "Mario Kart Wii course data, version %u, %u sections\n\n", (unsigned)be32(b + 12), (unsigned)n);
 
     for (u32 i = 0; i < n && 0x10 + i * 4 + 4 <= len; i++) {
-        u32 o = hl + be32(b + 0x10 + i * 4);
+        u64 o = (u64)hl + be32(b + 0x10 + i * 4);
         if (o + 8 > len) continue;
         const char *d = "";
         for (size_t k = 0; k < sizeof(what) / sizeof(what[0]); k++)
