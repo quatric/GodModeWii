@@ -5,6 +5,7 @@
  * burned one part per disc, in order: after each part the next blank is waited for and burned by itself. Untested on
  * real burners: a failed burn can waste the disc.
  */
+#define _GNU_SOURCE /* strcasestr */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
