@@ -42,6 +42,7 @@ static const qapp_t APPS[] = {
     {"SysCheck ModMii Edition", "SysCheckME", "Checks the console's IOS and system titles."},
     {"InspectMii", "InspectMii", "Shows what's installed on the console."},
     {"Settings Editor GUI", "Settings-Editor-GUI", "Edits the Wii's settings files."},
+    {"Standby-Fan-Patcher", "SFP", "Keeps the fan on in standby. Writes to the NAND (IOS): use at your own risk."},
     {.name = "RiftWii",
      .about = "A USB loader and Riivolution replacement for the Wii.",
      .repo = "KakarottoCake/RiftWii",

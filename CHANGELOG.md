@@ -2,6 +2,7 @@
 
 ## 0.25.0
 
+- Quick install: Standby-Fan-Patcher (Open Shop Channel), which keeps the fan on in standby. Its catalog entry is flagged as writing to the NAND (IOS), and the Quick install entry says so.
 - Contentbomb: the Homebrew and channels group of the Console menu can now get ioncodes' Contentbomb, a Wii Menu exploit that launches homebrew from the SD Channel browser. Its zip comes from the wii-exploits GitHub release, is checked against the SHA-256 GitHub lists for it, and is unpacked onto the SD card's root.
 - Crash reports: when GodModeWii crashes, the crash screen shows as before and the next start asks whether to send a report to Sentry. It holds the error, the registers and call-stack addresses, and the version (no files or names); No deletes it, and nothing is sent without a yes.
 - Install WiiLink: the homebrew the WiiLink Patcher gets is now part of the install itself instead of the Quick install list and a question after the set-up wizard's WiiLink step. Once the channels are in, the Mail Patcher (always) and the apps the ticked channels need (AnyGlobe Changer for Forecast, WSR-Patcher for Check Mii Out / Mii Contest, the Account Linker for Domino's and Just Eat) are fetched from the Open Shop Channel into apps/, and the result says if any are missing. The WiiLink Mail Patcher is no longer in Quick install.
