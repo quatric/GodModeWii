@@ -510,13 +510,13 @@ archive_t *arc_gfa_open(const src_t *f, const char *name)
     a->read = raw_read;
     a->base = *f;
     a->src = src_from_memory(blob, olen);
+    blob = NULL;
     if (!a->src.ctx) {
         memset(&a->base, 0, sizeof(a->base));
         archive_close(a);
         a = NULL;
         goto out;
     }
-    blob = NULL;
 
     for (uint32_t i = 0; i < n; i++) {
         const uint8_t *r = d + info + 4 + i * 16;
@@ -1023,7 +1023,6 @@ archive_t *arc_ssm_open(const src_t *f, const char *name)
         a->base = *f;
         a->src = src_from_memory(blob, total);
         if (!a->src.ctx || a->tree.count <= 1) {
-            if (!a->src.ctx) free(blob);
             memset(&a->base, 0, sizeof(a->base));
             archive_close(a);
             return NULL;
@@ -1090,13 +1089,13 @@ archive_t *arc_ccf_open(const src_t *f, const char *name)
 
     a->base = *f;
     a->src = src_from_memory(blob, total);
+    blob = NULL;
     if (!a->src.ctx) {
         memset(&a->base, 0, sizeof(a->base));
         archive_close(a);
         a = NULL;
         goto out;
     }
-    blob = NULL;
 out:
     free(blob);
     free(d);

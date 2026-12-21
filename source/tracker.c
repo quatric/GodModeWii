@@ -938,7 +938,14 @@ static bool load_xm(trk_t *t, buf_t b)
             for (int s = 0; s < ns; s++) {
                 if (nall == capall) {
                     capall = capall ? capall * 2 : 64;
-                    all = realloc(all, capall * sizeof(smp_t));
+                    smp_t *na = realloc(all, capall * sizeof(smp_t));
+                    if (!na) {
+                        for (int j = 0; j < nall; j++)
+                            free(all[j].data);
+                        free(all);
+                        return false;
+                    }
+                    all = na;
                 }
                 smp_t *sm = &all[nall++];
                 memset(sm, 0, sizeof(*sm));
