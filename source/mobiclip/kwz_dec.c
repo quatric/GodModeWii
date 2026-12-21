@@ -501,7 +501,7 @@ int kwz_open(RgbSource *out, const char *path)
     data_ptr = kmc + 4;
     for (i = 0; i < c->frame_count; i++) {
         long a;
-        if (meta_ptr + 10 > c->size) goto fail;
+        if (meta_ptr + 28 > c->size) goto fail;
         c->layer_sz[i][0] = rl16(c->buf + meta_ptr + 4);
         c->layer_sz[i][1] = rl16(c->buf + meta_ptr + 6);
         c->layer_sz[i][2] = rl16(c->buf + meta_ptr + 8);

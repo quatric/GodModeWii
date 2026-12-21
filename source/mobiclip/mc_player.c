@@ -396,7 +396,10 @@ static void play_rgb(RgbSource *src)
     long vtotal = has_audio ? src->audio_samples : 0, vpos = 0;
     int frame_size = src->w * src->h * 3;
     uint8_t *rgb = malloc(frame_size);
-    if (!rgb) return;
+    if (!rgb) {
+        src->close(src);
+        return;
+    }
 
     if (has_audio) audio_out_start(src->sample_rate);
 

@@ -258,9 +258,10 @@ archive_t *arc_wad_open(const src_t *file, const char *name)
         uint32_t cid = be32(r);
         uint16_t index = be16(r + 4);
         uint64_t size = be64(r + 8);
+        if (size > UINT64_MAX - 63) break;
         uint64_t enc = align64(size);
 
-        if (pos + enc > file->size + 63) break; /* truncated package */
+        if (pos > file->size + 63 || enc > file->size + 63 - pos) break; /* truncated package */
         if (have_key) {
             uint8_t iv[16];
             content_iv(index, iv);
@@ -400,9 +401,10 @@ archive_t *arc_contentbin_open(const src_t *file, const char *name)
         uint32_t cid = be32(r);
         uint16_t index = be16(r + 4);
         uint64_t size = be64(r + 8);
+        if (size > UINT64_MAX - 63) break;
         uint64_t enc = align64(size);
 
-        if (pos + enc > file->size + 63) break;
+        if (pos > file->size + 63 || enc > file->size + 63 - pos) break;
         if (have_key) {
             uint8_t iv[16];
             content_iv(index, iv);

@@ -278,23 +278,24 @@ int thp_open(RgbSource *out, const char *path)
         (has_audio && (!audio_off || !audio_sz))) goto fail;
 
     /* walk frame chain */
-    off = first_frame;
+    if ((uint64_t)first_frame >= (uint64_t)sz) goto fail;
+    off = (long)first_frame;
     framesz = first_framesz;
     for (i = 0; i < (int)framecnt; i++) {
         long h = off;
         uint32_t vsize, asize = 0;
         int nfields = has_audio ? 4 : 3;
-        if (h + nfields * 4 > sz) goto fail;
+        if (h < 0 || (uint64_t)h + (uint64_t)nfields * 4 > (uint64_t)sz) goto fail;
         /* header: [0]=next framesz, [1]=prev size, [2]=video size, [3]=audio size */
         vsize = rb32(c->buf + h + 8);
         if (has_audio) asize = rb32(c->buf + h + 12);
         c->vid_off[i] = h + nfields * 4;
         c->vid_sz[i]  = vsize;
-        if (c->vid_off[i] + vsize > sz) goto fail;
+        if ((uint64_t)c->vid_off[i] + vsize > (uint64_t)sz) goto fail;
         if (has_audio) {
             audio_off[i] = c->vid_off[i] + vsize;
             audio_sz[i]  = asize;
-            if (audio_off[i] + asize > sz) goto fail;
+            if ((uint64_t)audio_off[i] + asize > (uint64_t)sz) goto fail;
         }
         uint64_t next_off = (uint64_t)off + (framesz ? framesz : 1);
         if (i + 1 < c->framecnt && next_off > (uint64_t)sz) goto fail;

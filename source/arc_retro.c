@@ -496,7 +496,7 @@ archive_t *arc_lzop_open(const src_t *f, const char *name)
     char inner[256] = "";
 #define NEED(k)                                                                                                        \
     do {                                                                                                               \
-        if ((size_t)(k) > len - p) goto bad;                                                                           \
+        if ((uint64_t)(k) > (uint64_t)(len - p)) goto bad;                                                             \
     } while (0)
     NEED(4);
     unsigned version = in[p] << 8 | in[p + 1];

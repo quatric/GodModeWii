@@ -376,7 +376,7 @@ static void find_vobs(void)
             if (r[0] < 34 || o + r[0] > SEC) break;
             const char *nm = (const char *)r + 33;
             int nl = r[32];
-            if (nl >= 12 && !strncasecmp(nm + 8, ".VOB", 4) && le32(r + 10)) {
+            if (nl >= 12 && o + 33 + (u32)nl <= SEC && !strncasecmp(nm + 8, ".VOB", 4) && le32(r + 10)) {
                 u32 st = le32(r + 2);
                 vobs[vob_n++] = (vob_t){st, st + (le32(r + 10) + SEC - 1) / SEC,
                                         !strncasecmp(nm, "VIDEO_TS", 8) || nm[7] == '0' || nm[7] == '1'};

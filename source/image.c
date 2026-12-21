@@ -757,15 +757,16 @@ static u32 mpo_second(const u8 *b, u32 len)
 #define R16(q) (le ? t[q] | t[(q) + 1] << 8 : t[q] << 8 | t[(q) + 1])
 #define R32(q) (le ? R16(q) | R16((q) + 2) << 16 : R16(q) << 16 | R16((q) + 2))
             u32 ifd = R32(4), cnt;
-            if (t + ifd + 2 > e) return 0;
+            u32 rem = (u32)(e - t);
+            if (ifd > rem || rem - ifd < 2) return 0;
             cnt = R16(ifd);
-            for (u32 i = 0; i < cnt && t + ifd + 2 + (i + 1) * 12 <= e; i++) {
+            for (u32 i = 0; i < cnt && (u64)ifd + 2 + (u64)(i + 1) * 12 <= rem; i++) {
                 u32 en = ifd + 2 + i * 12, ent;
                 if (R16(en) != 0xB002) continue; /* MP Entry: 16 bytes per image */
                 ent = R32(en + 8);
-                if (R32(en + 4) < 32 || t + ent + 32 > e) return 0;
-                u32 o = (u32)(t - b) + R32(ent + 16 + 8);
-                return o + 4 < len && b[o] == 0xFF && b[o + 1] == 0xD8 ? o : 0;
+                if (R32(en + 4) < 32 || ent > rem || rem - ent < 32) return 0;
+                u64 o = (u64)(t - b) + R32(ent + 16 + 8);
+                return o + 4 < len && b[o] == 0xFF && b[o + 1] == 0xD8 ? (u32)o : 0;
             }
             return 0;
         }
@@ -1186,7 +1187,7 @@ static bool load_set(set_t *s, const char *path)
 {
     memset(s, 0, sizeof(*s));
     s->buf = load_file(path, &s->len);
-    if (!s->buf) return false;
+    if (!s->buf || s->len < 8) return false;
 
     const u8 *b = s->buf;
     if (be32(b) == 0x0020AF30)
