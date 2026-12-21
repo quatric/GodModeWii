@@ -218,7 +218,7 @@ static void free_module(trk_t *t)
 /* Reserve sample memory against a budget so a damaged header can't take the console's heap. */
 static int16_t *alloc_pcm(uint32_t frames, uint32_t *budget)
 {
-    if (!frames || frames * 2 > *budget) return NULL;
+    if (!frames || frames > *budget / 2) return NULL;
     int16_t *p = calloc(frames, 2);
     if (p) *budget -= frames * 2;
     return p;
@@ -835,6 +835,13 @@ static void vol_xm(cell_t *c, int v)
     }
 }
 
+/* A damaged file can name sustain / loop points past the envelope's end: drop those. */
+static void env_check(env_t *e)
+{
+    if (e->sus_beg >= e->n || e->sus_end >= e->n) e->sus = false;
+    if (e->loop_beg >= e->n || e->loop_end >= e->n) e->loop = false;
+}
+
 static void env_xm(env_t *e, buf_t b, uint32_t pts, int n, int sus, int ls, int le, int type)
 {
     if (n > 12) n = 12;
@@ -850,6 +857,7 @@ static void env_xm(env_t *e, buf_t b, uint32_t pts, int n, int sus, int ls, int 
         int v = r16(b, pts + 4 * i + 2);
         e->val[i] = (uint8_t)(v > 64 ? 64 : v);
     }
+    env_check(e);
 }
 
 static bool load_xm(trk_t *t, buf_t b)
@@ -869,7 +877,6 @@ static bool load_xm(trk_t *t, buf_t b)
     t->nchan = chans;
     t->norders = song_len;
     t->orders = malloc(song_len);
-    if (!t->orders) return false;
     if (!t->orders) return false;
     for (int i = 0; i < song_len; i++)
         t->orders[i] = r8(b, 80 + i);
@@ -966,8 +973,9 @@ static bool load_xm(trk_t *t, buf_t b)
                 sm->c5 = 8363.0f;
                 sm->tune = rel + fine / 128.0f;
                 uint32_t frames = sixteen ? len / 2 : len;
-                if (data_at > b.n) frames = 0;
-                if (data_at + (uint64_t)frames * (sixteen ? 2 : 1) > b.n) frames = (b.n - data_at) / (sixteen ? 2 : 1);
+                if (data_at > b.n)
+                    frames = 0;
+                else if (data_at + (uint64_t)frames * (sixteen ? 2 : 1) > b.n) frames = (b.n - data_at) / (sixteen ? 2 : 1);
                 sm->data = alloc_pcm(frames, &budget);
                 if (sm->data) {
                     sm->len = frames;
@@ -1415,6 +1423,7 @@ static bool load_it(trk_t *t, buf_t b)
         e->loop_end = r8(b, o + 0x133);
         e->sus_beg = r8(b, o + 0x134);
         e->sus_end = r8(b, o + 0x135);
+        env_check(e);
         for (int k = 0; k < cnt; k++) {
             int v = (int8_t)r8(b, o + 0x136 + 3 * k);
             e->val[k] = (uint8_t)(v < 0 ? 0 : v > 64 ? 64 : v);
