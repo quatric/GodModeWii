@@ -728,3 +728,7 @@ GPL-2.0 license; their source is in this repository. See `docs/CREDITS.md` for e
 
 * Email: [quatricsoftware@gmail.com](mailto:quatricsoftware@gmail.com)
 * Discord: [discord.gg/GDsUqK498S](https://discord.gg/GDsUqK498S)
+
+---
+
+More open-source projects from [quatric software](https://quatricsoftware.com/).
