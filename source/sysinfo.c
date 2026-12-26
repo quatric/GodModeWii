@@ -22,6 +22,7 @@
 #include "safezone.h"
 #include "padtest.h"
 #include "virt.h"
+#include "bca.h"
 #include "ui.h"
 #include "risk.h"
 #include "discdump.h"
@@ -226,6 +227,22 @@ static void bca_check(void)
     ui_message("BCA CHECK", col, m);
 }
 
+/* The BCA of the disc in the Wii's own drive, its mastering record decoded. */
+static void bca_show(void)
+{
+    u8 bca[64] = {0}, book = 0xFF;
+    ui_splash("Reading the disc's BCA...");
+    int r = virt_disc_bca(bca, &book);
+    app_redraw();
+    char m[600];
+    if (!(r & 2) || !bca_format(bca, sizeof(bca), m, sizeof(m)))
+        ui_message(
+            "DISC BCA", C_RED,
+            "The drive returned no BCA. Put a Nintendo disc in the drive and try again (not available in vWii).");
+    else
+        ui_message("DISC BCA", C_CYAN, m);
+}
+
 static void drive_info(void)
 {
     u16 rev, dev;
@@ -385,6 +402,7 @@ enum {
     C_SETTING,
     C_BATTERY,
     C_DRIVE,
+    C_BCA,
     C_PADTEST,
     C_SAFEZONE,
     C_GPU,
@@ -411,6 +429,7 @@ static const char *const ITEM_NAME[C_COUNT] = {
     "Edit setting.txt (region, model, serial)",
     "Controller battery levels",
     "Disc drive info (firmware ID)",
+    "Read the disc's BCA (plant, date, disc number)",
     "Controller test (buttons, sticks, triggers)",
     "Safe zone test (TV overscan, corners)",
     "GPU stress test (dots, fog, textures)",
@@ -436,6 +455,7 @@ static bool item_on(int id)
     case C_BOOT:
         return !g_is_dolphin && !g_is_vwii;
     case C_DRIVE:
+    case C_BCA:
     case C_GECKO:
     case C_DISC_STRESS:
         return !g_is_vwii;
@@ -473,6 +493,9 @@ static void item_run(int id)
         break;
     case C_DRIVE:
         drive_info();
+        break;
+    case C_BCA:
+        bca_show();
         break;
     case C_PADTEST:
         padtest_run();
@@ -535,7 +558,7 @@ typedef struct {
 } group_t;
 
 static const group_t GROUPS[] = {
-    {"Info...", "INFO", 5, {C_INFO, C_BOOT, C_DRIVE, C_BATTERY, C_SETTING}},
+    {"Info...", "INFO", 6, {C_INFO, C_BOOT, C_DRIVE, C_BCA, C_BATTERY, C_SETTING}},
     {"Tests...", "TESTS", 7, {C_PADTEST, C_SAFEZONE, C_GPU, C_RAM, C_GECKO, C_DISC_STRESS, C_NAND_WRITE}},
     {"Homebrew and channels...",
      "HOMEBREW AND CHANNELS",
