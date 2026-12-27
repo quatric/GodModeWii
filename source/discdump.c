@@ -74,9 +74,9 @@ typedef struct {
 } bad_t;
 
 static source_t S;
-static u8 *bb, *bb2; /* 32-byte aligned, CHUNK sectors each */
-static u8 disc_bca[64];  /* a Wii or GameCube disc's burst cutting area, saved as <name>.bca beside the ISO */
-static bool have_bca;    /* disc_bca was read and is not all zeros */
+static u8 *bb, *bb2;    /* 32-byte aligned, CHUNK sectors each */
+static u8 disc_bca[64]; /* a Wii or GameCube disc's burst cutting area, saved as <name>.bca beside the ISO */
+static bool have_bca;   /* disc_bca was read and is not all zeros */
 static bad_t *bads;
 static u32 bad_n, bad_cap, bad_secs, unconfirmed;
 /* extra tries before a sector is given up on; + and - while dumping. 0, like CleanRip: a failed read is filled with
@@ -1482,7 +1482,8 @@ void discdump_run_preset(const dump_preset_t *p)
     /* a Wii or GameCube disc's BCA is read now, while the drive still has the disc, and saved beside the ISO */
     have_bca = false;
     if (S.usb < 0 && S.id[0] && virt_disc_read_bca(disc_bca))
-        for (int i = 0; i < 64 && !have_bca; i++) have_bca = disc_bca[i] != 0;
+        for (int i = 0; i < 64 && !have_bca; i++)
+            have_bca = disc_bca[i] != 0;
 
     int dev = p && p->target ? quick_target(p->target) : pick_target();
     if (dev < 0) return;
