@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- USB CD drives: an audio CD is no longer probed as a FAT, NTFS or ext disk, which could crash GodModeWii or leave it stuck reloading the drives. Its track list is read again too (a reply shorter than asked for counted as a failed command). Not yet tried on a real Wii.
+
 ## 0.25.0
 
 - Quick install: Standby-Fan-Patcher (Open Shop Channel), which keeps the fan on in standby. Its catalog entry is flagged as writing to the NAND (IOS), and the Quick install entry says so.

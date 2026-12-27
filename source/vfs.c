@@ -459,9 +459,15 @@ static bool scsi_raw(usbstorage_handle *h, u8 lun, const u8 *cdb, u8 cl, void *d
         u8 ep = in ? h->ep_in : h->ep_out;
         for (u32 off = 0; off < len && ok;) {
             u32 n = len - off < 16384 ? len - off : 16384;
-            if (USB_WriteBlkMsg(h->usb_fd, ep, n, (u8 *)data + off) != (s32)n) {
-                ok = false;
-                USB_ClearHalt(h->usb_fd, ep);
+            s32 got = USB_WriteBlkMsg(h->usb_fd, ep, n, (u8 *)data + off);
+            if (got != (s32)n) {
+                /* a short packet ends the data phase of a reply smaller than what was asked for (READ TOC,
+                 * CD-TEXT): the status block says whether the command worked */
+                if (!in || got < 0) {
+                    ok = false;
+                    USB_ClearHalt(h->usb_fd, ep);
+                }
+                break;
             }
             off += n;
         }
@@ -505,6 +511,20 @@ bool vfs_usb_slot_scsi(int slot, const u8 *cdb, u8 cl, void *data, u32 len, bool
 {
     if (slot < 0 || slot >= USB_SLOTS || !uslot[slot].ok || !uslot[slot].h) return false;
     return scsi_sensed(uslot[slot].h, uslot[slot].lun, cdb, cl, data, len, in);
+}
+
+int vfs_usb_disc_kind(int slot)
+{
+    if (slot < 0 || slot >= USB_SLOTS || !uslot[slot].ok || uslot[slot].sector_size != 2048) return VFS_DISC_NONE;
+    u8 *r = memalign(32, 32);
+    if (!r) return VFS_DISC_NONE;
+    memset(r, 0, 32);
+    static const u8 toc[10] = {0x43, 0, 0, 0, 0, 0, 0, 0, 12, 0}; /* READ TOC: the header and the first track */
+    int kind = VFS_DISC_NONE;
+    if (vfs_usb_slot_scsi(slot, toc, 10, r, 12, true) && r[3] >= r[2] && r[2] >= 1)
+        kind = (r[5] & 0x04) ? VFS_DISC_DATA : VFS_DISC_AUDIO; /* the track's control field: data bit */
+    free(r);
+    return kind;
 }
 
 /* START STOP UNIT with LoEj on every USB optical drive: a slot-loading drive has no eject button. Volumes with a
@@ -608,7 +628,7 @@ static int usb_scan_once(void)
             /* libogc2 declares these const; usb_iface is this file's own non-const array */
             *(sec_t *)&usb_iface[slot].numberOfSectors = ns;
             *(uint32_t *)&usb_iface[slot].bytesPerSector = ss;
-            {
+            if (ss != 2048) { /* not for discs: an audio CD fails the read, after slow retries and resets */
                 /* ustealth / USBHide marks a drive by changing the last MBR byte to 0xAB */
                 u8 *mbr = memalign(32, ss > 512 ? ss : 512);
                 if (mbr) {
@@ -992,6 +1012,7 @@ static void mount_usb_extras(void)
     for (int i = 0; i < USB_SLOTS; i++) {
         vfs_dev *main = &g_devs[DEV_USB0 + i];
         if (!uslot[i].ok || !main->mounted || main->ext || strstr(main->note, "WFS")) continue;
+        if (uslot[i].sector_size == 2048 && arcfs_dev_pinned(DEV_USB0 + i)) continue; /* a disc: no partitions */
         part_info parts[MAX_PARTS];
         int n = list_parts(&usb_iface[i], parts, MAX_PARTS);
         bool main_ntfs = main->ntfs, skipped = false;
@@ -1058,14 +1079,23 @@ static void mount_usb(int tries)
         if (!uslot[i].ok) continue;
         char name[8];
         snprintf(name, sizeof(name), "usb%d", i + 1);
-        mount_fat(DEV_USB0 + i, name, &usb_iface[i]);
-        if (!g_devs[DEV_USB0 + i].mounted) mount_ntfs(DEV_USB0 + i, name, &usb_iface[i]);
-        if (!g_devs[DEV_USB0 + i].mounted && !g_devs[DEV_USB0 + i].note[0])
-            mount_ext(DEV_USB0 + i, name, &usb_iface[i]);
-        if (g_devs[DEV_USB0 + i].note[0] && !g_devs[DEV_USB0 + i].mounted) {
+        /* A disc goes to the disc readers first. An audio CD has no sectors the file system drivers can read, so it
+         * never reaches them. */
+        int disc = vfs_usb_disc_kind(i);
+        bool pinned = disc != VFS_DISC_NONE && arcfs_mount_wfs(DEV_USB0 + i, i);
+        if (!pinned && disc != VFS_DISC_AUDIO) {
+            mount_fat(DEV_USB0 + i, name, &usb_iface[i]);
+            if (!g_devs[DEV_USB0 + i].mounted) mount_ntfs(DEV_USB0 + i, name, &usb_iface[i]);
+            if (!g_devs[DEV_USB0 + i].mounted && !g_devs[DEV_USB0 + i].note[0])
+                mount_ext(DEV_USB0 + i, name, &usb_iface[i]);
+        }
+        if (!pinned && disc == VFS_DISC_AUDIO) {
+            g_devs[DEV_USB0 + i].always_show = true;
+            snprintf(g_devs[DEV_USB0 + i].note, sizeof(g_devs[0].note), "audio CD: can't read its tracks");
+        } else if (g_devs[DEV_USB0 + i].note[0] && !g_devs[DEV_USB0 + i].mounted) {
             /* NTFS that refused to mount: its note says why */
             g_devs[DEV_USB0 + i].always_show = true;
-        } else if (!g_devs[DEV_USB0 + i].mounted && arcfs_mount_wfs(DEV_USB0 + i, i)) {
+        } else if (!g_devs[DEV_USB0 + i].mounted && (pinned || arcfs_mount_wfs(DEV_USB0 + i, i))) {
             /* a Wii U formatted drive: shown read-only through the WFS reader */
             g_devs[DEV_USB0 + i].mounted = true;
             if (!strcmp(arcfs_pin_kind(DEV_USB0 + i), "WBFS"))

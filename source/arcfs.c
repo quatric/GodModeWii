@@ -516,7 +516,9 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
     src_t src = {rawsrc_read, rawsrc_close, r, vfs_usb_raw_size(usb_slot)};
     g_archive_err = NULL;
     archive_t *a = NULL;
-    if (arc_wfs_probe(&src, ""))
+    if (vfs_usb_disc_kind(usb_slot) == VFS_DISC_AUDIO) /* none of the probes below could read it */
+        a = arc_cdda_open_slot(usb_slot);
+    else if (arc_wfs_probe(&src, ""))
         a = arc_wfs_open(&src, "");
     else if (arc_wbfs_probe(&src, ""))
         a = arc_wbfs_open(&src, "");
@@ -540,7 +542,6 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
         a = arc_apfs_open(&src, "");
     else if (arc_zfs_probe(&src, ""))
         a = arc_zfs_open(&src, "");
-    if (!a && vfs_usb_sector_size(usb_slot) == 2048) a = arc_cdda_open_slot(usb_slot); /* an audio CD */
     if (!a) {
         rawsrc_close(r);
         return false;

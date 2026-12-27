@@ -141,7 +141,10 @@ u64 vfs_usb_raw_size(int slot);
 int vfs_usb_blank_count(void); /* USB burners with a blank disc in them */
 bool vfs_usb_scsi(int burner, const unsigned char *cdb, unsigned char cl, void *data, unsigned len, bool in);
 bool vfs_usb_slot_scsi(int slot, const unsigned char *cdb, unsigned char cl, void *data, unsigned len,
-                       bool in);                    /* the same, to a mounted USB volume's drive */
+                       bool in); /* the same, to a mounted USB volume's drive */
+/* What the disc in a USB optical drive starts with (by its table of contents); NONE for anything else. */
+enum { VFS_DISC_NONE, VFS_DISC_DATA, VFS_DISC_AUDIO };
+int vfs_usb_disc_kind(int slot);
 extern unsigned char vfs_scsi_sense[3];             /* sense key, ASC, ASCQ of the last failed command */
 int vfs_usb_eject(void);                            /* open every USB optical drive's tray / slot; how many did */
 bool vfs_usb_dvd_pfi(int slot, int layer, u8 *pfi); /* a DVD drive's physical format information */
