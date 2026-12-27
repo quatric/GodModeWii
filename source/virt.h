@@ -48,6 +48,7 @@ bool virt_disc_raw_begin(void);
 bool virt_disc_pfi(u8 *out); /* the Wii drive's DVD physical format information (layer 0) */
 bool virt_disc_raw_dead(void);
 int virt_disc_bca(u8 bca[64], u8 *book); /* bit 0: format info read, bit 1: a BCA came back */
+bool virt_disc_read_bca(u8 bca[64]);     /* a Wii or GameCube disc's BCA from the drive; false when it gives none */
 bool virt_drive_info(u16 *rev, u16 *dev, u32 *date, bool *disc);
 /* the drive's own ID, no disc needed */ /* the drive hung and would not come back: nothing more can be read */
 bool virt_disc_raw_read(u32 lba, u32 n, void *buf, bool dvd);

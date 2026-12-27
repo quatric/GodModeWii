@@ -328,6 +328,20 @@ int virt_disc_bca(u8 bca[64], u8 *book)
     return res;
 }
 
+/* The BCA (64 bytes) of the disc in the Wii's drive, for a dump to keep beside its ISO. Called while the disc is read
+ * raw (virt_disc_raw_begin has started the drive). */
+bool virt_disc_read_bca(u8 bca[64])
+{
+    static u8 b[64] ATTRIBUTE_ALIGN(32);
+    if (g_is_vwii || !AHBPROT_DISABLED) return false;
+    di_start();
+    if (di_fd < 0) return false;
+    memset(b, 0, sizeof(b));
+    if (DI_ReadBCA(b) != 0) return false;
+    memcpy(bca, b, 64);
+    return true;
+}
+
 /* Layer 0's physical format information (READ DVD STRUCTURE, no header) from the Wii's own drive, for the dumper's
  * layerbreak; the same bytes vfs_usb_dvd_pfi gives for a USB drive. False when the drive won't say. */
 bool virt_disc_pfi(u8 *out)

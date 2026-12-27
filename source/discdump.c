@@ -75,6 +75,8 @@ typedef struct {
 
 static source_t S;
 static u8 *bb, *bb2; /* 32-byte aligned, CHUNK sectors each */
+static u8 disc_bca[64];  /* a Wii or GameCube disc's burst cutting area, saved as <name>.bca beside the ISO */
+static bool have_bca;    /* disc_bca was read and is not all zeros */
 static bad_t *bads;
 static u32 bad_n, bad_cap, bad_secs, unconfirmed;
 /* extra tries before a sector is given up on; + and - while dumping. 0, like CleanRip: a failed read is filled with
@@ -895,6 +897,7 @@ static void write_info(const out_t *o, const result_t *r, const char *src_name)
         fprintf(f, "Files:     %s.part0.iso to .part%d.iso (join them in order)\n", base, o->part);
     else
         fprintf(f, "File:      %s.iso\n", base);
+    if (have_bca) fprintf(f, "BCA:       %s.bca (64 bytes, read from the disc by the drive)\n", base);
     fprintf(f, "Size:      %llu bytes (%u sectors)\n", (unsigned long long)S.sectors * SEC, (unsigned)S.sectors);
     if (r->secs_done < S.sectors)
         fprintf(f, "INCOMPLETE: stopped after %u of %u sectors%s\n", (unsigned)r->secs_done, (unsigned)S.sectors,
@@ -1005,6 +1008,7 @@ static void reset_state(void)
     memset(&S, 0, sizeof(S));
     memset(seg, 0, sizeof(seg));
     spiral_ready = false;
+    have_bca = false;
 }
 
 /* a dump can run for an hour with no button pressed: the screensaver would take over the screen the dump draws on */
@@ -1048,6 +1052,16 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
         return false;
     }
 
+    if (have_bca) {
+        char t[VFS_PATH_MAX + 112];
+        snprintf(t, sizeof(t), "%s.bca", o->base);
+        FILE *bf = fopen(t, "wb");
+        if (bf) {
+            fwrite(disc_bca, 1, sizeof(disc_bca), bf);
+            fclose(bf);
+        }
+    }
+
     dump(o, r, ask_cancel);
     bool closed = o->f && fclose(o->f) == 0;
     o->f = NULL;
@@ -1059,6 +1073,11 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
                 snprintf(t, sizeof(t), "%s.part%d.iso", o->base, i);
             else
                 snprintf(t, sizeof(t), "%s", o->path);
+            remove(t);
+        }
+        if (have_bca) {
+            char t[VFS_PATH_MAX + 112];
+            snprintf(t, sizeof(t), "%s.bca", o->base);
             remove(t);
         }
         snprintf(
@@ -1459,6 +1478,11 @@ void discdump_run_preset(const dump_preset_t *p)
     }
     if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
     app_redraw();
+
+    /* a Wii or GameCube disc's BCA is read now, while the drive still has the disc, and saved beside the ISO */
+    have_bca = false;
+    if (S.usb < 0 && S.id[0] && virt_disc_read_bca(disc_bca))
+        for (int i = 0; i < 64 && !have_bca; i++) have_bca = disc_bca[i] != 0;
 
     int dev = p && p->target ? quick_target(p->target) : pick_target();
     if (dev < 0) return;
