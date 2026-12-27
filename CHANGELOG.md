@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.26.1
 
 - USB CD drives: an audio CD is no longer probed as a FAT, NTFS or ext disk, which could crash GodModeWii or leave it stuck reloading the drives. Its track list is read again too (a reply shorter than asked for counted as a failed command). Not yet tried on a real Wii.
+- Wii disc drive: the disc's BCA is read, its mastering record decoded, and it is offered as `disc.bca`.
+- New download, `GodModeWii_contentbomb.zip`: starts GodModeWii through ioncodes' Contentbomb exploit, without the Homebrew Channel. Not yet tried on a real Wii.
 
 ## 0.25.0
 

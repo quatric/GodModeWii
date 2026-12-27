@@ -32,6 +32,11 @@ By quatric & cmyksoda. Looking for the Wii U version? See [GodModeU](https://git
    doesn't take an app inside a folder called `apps`.
 3. Start GodModeWii from the **Homebrew Channel**.
 
+Most people want `GodModeWii.zip`. To send `GodModeWii_wiiload.zip` from a computer to the Homebrew Channel,
+[HomebrewSender](https://github.com/quatric/HomebrewSender) works too. On a Wii without the Homebrew Channel,
+`GodModeWii_contentbomb.zip` starts GodModeWii through ioncodes'
+[Contentbomb](https://github.com/ioncodes/wii-exploits) exploit; its `CONTENTBOMB.txt` has the steps.
+
 Starting from the Homebrew Channel (IOS58 with HW_AHBPROT disabled) gives GodModeWii full NAND permissions and access to
 the SEEPROM and the disc drive. Started any other way, SD and USB still work and the NAND can be browsed with limited
 permissions.

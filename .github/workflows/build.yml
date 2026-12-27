@@ -70,12 +70,19 @@ jobs:
           mkdir -p dist-wiiload && cp -r dist/apps/GodModeWii dist-wiiload/GodModeWii
           (cd dist-wiiload && zip -qr ../GodModeWii_wiiload.zip GodModeWii)
 
+      - name: Package the Contentbomb bundle
+        run: |
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 curl ca-certificates >/dev/null
+          curl -fsSL -o contentbomb.zip https://github.com/ioncodes/wii-exploits/releases/download/latest/contentbomb.zip
+          python3 scripts/package_contentbomb.py contentbomb.zip dist/apps/GodModeWii GodModeWii_contentbomb.zip
+
       - uses: actions/upload-artifact@v4
         with:
           name: GodModeWii
           path: |
             GodModeWii.zip
             GodModeWii_wiiload.zip
+            GodModeWii_contentbomb.zip
           if-no-files-found: error
 
   # Tags like v1.2.0 get their own release.
@@ -89,6 +96,22 @@ jobs:
       group: release-${{ github.repository }}
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v4
+      - name: Write the release notes
+        run: |
+          {
+            echo "## Which download"
+            echo
+            echo "**In most cases you want \`GodModeWii.zip\`**: extract it to the root of your SD card (or USB drive) and open GodModeWii from the Homebrew Channel."
+            echo
+            echo "- \`GodModeWii_wiiload.zip\`: installs the app over the network, through the Homebrew Channel's wiiload. [HomebrewSender](https://github.com/quatric/HomebrewSender) can send it."
+            echo "- \`GodModeWii_contentbomb.zip\`: runs GodModeWii as an exploit, for a Wii without the Homebrew Channel, using ioncodes' [Contentbomb](https://github.com/ioncodes/wii-exploits). Read \`CONTENTBOMB.txt\` inside. Not yet tried on a real Wii."
+            echo
+            echo "**Modifying the NAND can brick your console** - read the README first."
+            echo
+            echo "## Changes"
+            awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
+          } > notes.md
       - uses: actions/download-artifact@v4
         with:
           name: GodModeWii
@@ -99,8 +122,8 @@ jobs:
           name: GodModeWii ${{ github.ref_name }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          body: |
-            Extract GodModeWii.zip to the root of your SD card (or USB drive) and open GodModeWii from the Homebrew Channel (or send GodModeWii_wiiload.zip with `wiiload`). **Modifying the NAND can brick your console** - read the README first.
+          body_path: notes.md
           files: |
             out/GodModeWii.zip
             out/GodModeWii_wiiload.zip
+            out/GodModeWii_contentbomb.zip
