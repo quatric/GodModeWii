@@ -21,7 +21,7 @@
 #define DI_BLOCK  0x8000u
 #define FST_MAX   (16u * 1024 * 1024)
 
-enum { V_SEEPROM = 1, V_DISC, V_KEYS, V_MCARD };
+enum { V_SEEPROM = 1, V_DISC, V_KEYS, V_MCARD, V_BCA };
 enum { DISC_NONE, DISC_GC, DISC_WII, DISC_RAW, DISC_DVD };
 
 #define GC_DISC_SIZE 1459978240ULL
@@ -38,7 +38,9 @@ static u8 *di_buf; /* 32-byte aligned bounce buffer */
 static u8 *fst;    /* file system table of the disc */
 static u32 fst_count;
 static const char *fst_names;
-static int fst_shift;    /* Wii stores offsets divided by 4 */
+static int fst_shift;                       /* Wii stores offsets divided by 4 */
+static u8 disc_bca[64] ATTRIBUTE_ALIGN(32); /* the disc's burst cutting area, offered as disc.bca */
+static bool bca_ok;
 static u64 dvd_size;     /* a DVD-Video or data DVD: its size in bytes, from the ISO 9660 volume descriptor */
 static u32 part_raw_off; /* Wii data partition, to reopen it after a drive reset */
 
@@ -608,6 +610,7 @@ static void disc_forget(void)
     disc_kind = DISC_NONE;
     sys_n = 0;
     iso_ok = false;
+    bca_ok = false;
     virt_disc_tolerate(false, NULL);
 }
 
@@ -777,6 +780,9 @@ static void refresh_disc(void)
     const char *kind;
     bool want_fst = true;
 
+    /* Before a partition is open. A burned copy has no BCA: the drive refuses, and no disc.bca is offered. */
+    bca_ok = (wii == WII_MAGIC || gc == GC_MAGIC) && DI_ReadBCA(disc_bca) == 0;
+
     if (wii == WII_MAGIC) {
         kind = "Wii";
         /* Partition table -> first data partition (type 0). */
@@ -932,7 +938,7 @@ static bool fst_find(const char *rel, u32 *index)
     return true;
 }
 
-/* sys/ and disc.iso are made up: they are not in the file table */
+/* sys/, disc.iso and disc.bca are made up: they are not in the file table */
 static void norm_rel(const char *rel, char *out, size_t sz)
 {
     while (*rel == '/')
@@ -956,6 +962,11 @@ static bool want_sys_dir(void)
 static bool want_iso(void)
 {
     return iso_ok && !fst_has("disc.iso");
+}
+
+static bool want_bca(void)
+{
+    return bca_ok && !fst_has("disc.bca");
 }
 
 static const sysfile *sys_lookup(const char *norm)
@@ -1022,12 +1033,12 @@ bool virt_list(int dev, const char *rel, vfs_entry **out, int *count)
     u32 dir = 0;
     bool root = !*norm;
     if (!root && (!fst || !fst_find(rel, &dir) || !fst_is_dir(dir))) return false;
-    if (root && !fst && !want_sys_dir() && !want_iso()) return false;
+    if (root && !fst && !want_sys_dir() && !want_iso() && !want_bca()) return false;
     u32 end = !fst ? 0 : (dir == 0 ? fst_count : fst_len(dir));
     u32 n = 0;
     for (u32 i = dir + 1; fst && i < end; i = fst_is_dir(i) ? fst_len(i) : i + 1)
         n++;
-    u32 extra = root ? (want_sys_dir() ? 1 : 0) + (want_iso() ? 1 : 0) : 0;
+    u32 extra = root ? (want_sys_dir() ? 1 : 0) + (want_iso() ? 1 : 0) + (want_bca() ? 1 : 0) : 0;
     vfs_entry *l = calloc(n + extra ? n + extra : 1, sizeof(vfs_entry));
     if (!l) return false;
     u32 k = 0;
@@ -1046,6 +1057,11 @@ bool virt_list(int dev, const char *rel, vfs_entry **out, int *count)
     if (root && want_iso()) {
         snprintf(l[k].name, sizeof(l[k].name), "disc.iso");
         l[k++].size = iso_size();
+    }
+
+    if (root && want_bca()) {
+        snprintf(l[k].name, sizeof(l[k].name), "disc.bca");
+        l[k++].size = sizeof(disc_bca);
     }
 
     /* directories first, then by name, like every other drive */
@@ -1109,6 +1125,12 @@ bool virt_stat(int dev, const char *rel, bool *is_dir, u64 *size)
         return true;
     }
 
+    if (!strcasecmp(norm, "disc.bca") && want_bca()) {
+        if (is_dir) *is_dir = false;
+        if (size) *size = sizeof(disc_bca);
+        return true;
+    }
+
     const sysfile *sf = sys_lookup(norm);
     if (!sf) return false;
     if (is_dir) *is_dir = false;
@@ -1145,6 +1167,8 @@ bool virt_open(vfs_file *f, int dev, const char *rel)
             f->base = (u64)fst_off(i) << fst_shift;
         } else if (!strcasecmp(norm, "disc.iso")) {
             f->base = 0;
+        } else if (!strcasecmp(norm, "disc.bca")) {
+            f->vkind = V_BCA;
         } else {
             const sysfile *sf = sys_lookup(norm);
             if (!sf) return false;
@@ -1166,6 +1190,9 @@ s32 virt_read(vfs_file *f, void *buf, u32 len)
         return keys_read(f, buf, len);
     } else if (f->vkind == V_SEEPROM) {
         memcpy(buf, seeprom_data + f->pos, len);
+        n = len;
+    } else if (f->vkind == V_BCA) {
+        memcpy(buf, disc_bca + f->pos, len);
         n = len;
     } else {
         err_file_base = f->base;
