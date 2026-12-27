@@ -1222,7 +1222,7 @@ static const char *const TIPS[] = {
     "To add a favorite app to the HOME menu, use Actions > More > Add to HOME menu favorites.",
     "Programs made for Wii development consoles also run on a normal Wii.",
     "Boot a Wii game disc with TinyLoad from the Discs menu.",
-    "Dump (copy) a GameCube, Wii, DVD-Video or CD disc to an ISO file.",
+    "Dump (copy) a GameCube, Wii, DVD or Blu-ray to ISO, a CD to BIN/CUE.",
     "A dump shows a percentage while it runs.",
     "Dual layer Wii discs can be dumped as well.",
     "Dumps can be split into parts, because FAT32 drives can't hold files over 4 GB.",

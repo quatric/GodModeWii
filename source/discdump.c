@@ -28,6 +28,8 @@
 #endif
 
 #include "discdump.h"
+#include "archive.h"
+#include "cdmeta.h"
 #include "app.h"
 #include "burn.h"
 #include "sfx.h"
@@ -56,6 +58,7 @@
 typedef struct {
     int usb;  /* USB slot, or -1 for the Wii's drive */
     bool dvd; /* the drive's DVD read (non-Nintendo discs) */
+    bool bd;  /* a Blu-ray in a USB drive: no CSS, no DVD layers */
     u32 sectors;
     u32 lb;          /* DVD: sectors in layer 0 (the layerbreak), 0 when single layer or unknown */
     bool dl_unknown; /* a dual-layer DVD whose layerbreak the drive wouldn't tell */
@@ -87,6 +90,8 @@ static u32 fail_lo, fail_hi; /* test builds: these sectors never read */
 #endif
 
 /* ---------------------------------------------------------------- reading */
+
+static int quick_target(int which);
 
 static bool rd(u32 lba, u32 n, u8 *buf)
 {
@@ -228,15 +233,6 @@ static void error_text(u32 e, char *out, size_t n)
 
 /* ---------------------------------------------------------------- what's in the drive */
 
-static u32 le32(const u8 *p)
-{
-    return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24;
-}
-static u32 be32(const u8 *p)
-{
-    return (u32)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
-}
-
 /* A name that is safe on FAT: letters, digits, " -_.()" */
 static void safe_name(char *out, size_t n, const char *in, size_t len)
 {
@@ -330,8 +326,10 @@ static bool identify(char *err, size_t en)
 
     snprintf(S.name, sizeof(S.name), "%s", S.label[0] ? S.label : "disc");
     u64 bytes = (u64)S.sectors * SEC;
-    snprintf(S.kind, sizeof(S.kind), "%s", bytes > 900ull << 20 ? "DVD" : "CD (data)");
-    if (bytes > 900ull << 20) dvd_layers();
+    u16 profile = S.usb >= 0 ? vfs_usb_profile(S.usb) : 0;
+    S.bd = profile >= 0x40 && profile <= 0x43; /* M-DISC Blu-rays report as BD-R, M-DISC DVDs as DVD+R */
+    snprintf(S.kind, sizeof(S.kind), "%s", S.bd ? "Blu-ray" : bytes > 900ull << 20 ? "DVD" : "CD (data)");
+    if (!S.bd && bytes > 900ull << 20) dvd_layers();
     return true;
 }
 
@@ -658,7 +656,7 @@ static void dump_inner(out_t *o, result_t *res, bool ask_cancel)
 
 #ifdef HAVE_DVDCSS
     dvdcss_t css = NULL;
-    if (use_css && (S.dvd || S.usb >= 0)) {
+    if (use_css && !S.bd && (S.dvd || S.usb >= 0)) {
         find_vobs();
         if (vob_n) {
             setenv("DVDCSS_CACHE", "off", 1);
@@ -988,11 +986,11 @@ static int pick_target(void)
         devs[n++] = d;
     }
     if (!n) {
-        ui_message(T, C_RED, "There is no writable SD card or USB drive to save the ISO to.");
+        ui_message(T, C_RED, "There is no writable SD card or USB drive to save the dump to.");
         return -1;
     }
     if (n == 1) return devs[0];
-    int r = ui_menu("SAVE THE ISO ON", items, NULL, n, 0);
+    int r = ui_menu("SAVE THE DUMP ON", items, NULL, n, 0);
     return r < 0 ? -1 : devs[r];
 }
 
@@ -1114,6 +1112,292 @@ static bool raw_fallback(const char *err)
     return true;
 }
 
+/* ---------------------------------------------------------------- CDs: BIN/CUE */
+
+#define RAW         2352u
+#define CD_CHUNK    16u    /* frames per READ CD */
+#define CD_GIVE_UP  1000u  /* unreadable frames in a row (13 s of disc) */
+#define CD_NOTHING  150u   /* unreadable frames with none read at all: the drive can't read this disc */
+#define SESSION_GAP 11400u /* lead-out, lead-in and pregap before a second session */
+
+static bool cd_in_usb(void)
+{
+    if (S.usb < 0) return false;
+    u16 p = vfs_usb_profile(S.usb);
+    return (p >= 0x08 && p <= 0x0A) || vfs_usb_disc_kind(S.usb) == VFS_DISC_AUDIO;
+}
+
+/* READ CD: the whole 2352-byte frame. A data frame needs sync, headers, user data and EDC asked for. */
+static bool cd_frames(u32 lba, u32 n, bool audio, u8 *out)
+{
+    u8 cdb[12] = {0xBE, 0, lba >> 24, lba >> 16, lba >> 8, lba, 0, 0, (u8)n, audio ? 0x10 : 0xF8, 0, 0};
+    return vfs_usb_slot_scsi(S.usb, cdb, 12, out, n * RAW, true) && vfs_scsi_got == n * RAW;
+}
+
+/* One frame, asked twice, as its track says and then the other way (a pregap belongs to the next track). It is read
+ * into its own buffer: `out` is mid-chunk, and USB transfers need 32-byte alignment, which 2352 doesn't keep. */
+static bool cd_frame(u32 lba, bool audio, u8 *out)
+{
+    static u8 one[RAW] __attribute__((aligned(32)));
+    for (int t = 0; t < 4; t++)
+        if (cd_frames(lba, 1, t < 2 ? audio : !audio, one)) {
+            memcpy(out, one, RAW);
+            return true;
+        }
+    return false;
+}
+
+static void msf(char *out, size_t n, u32 lba)
+{
+    snprintf(out, n, "%02u:%02u:%02u", (unsigned)(lba / 4500), (unsigned)(lba / 75 % 60), (unsigned)(lba % 75));
+}
+
+static void cd_progress(u32 done, u32 total, u32 bad, u64 began)
+{
+    int r = ui_rows() / 2 + 1, cols = ui_cols();
+    u64 ms = ticks_to_millisecs(gettime()) - began;
+    u32 eta = done ? (u32)((u64)(total - done) * ms / done / 1000) : 0;
+    char l[96];
+    snprintf(l, sizeof(l), "%u / %u MB   %u:%02u left   unreadable: %u   (hold B to stop)",
+             (unsigned)((u64)done * RAW >> 20), (unsigned)((u64)total * RAW >> 20), (unsigned)(eta / 60),
+             (unsigned)(eta % 60), (unsigned)bad);
+    ui_splash_gap(T, 3);
+    ui_field(r, 0, cols - 1, "%*s%s", (cols - (int)strlen(l)) / 2 < 0 ? 0 : (cols - (int)strlen(l)) / 2, "", l);
+    ui_bar(r + 1, (cols - 50) / 2, 50, total ? (int)((u64)done * 100 / total) : 0, bad ? C_YELLOW : C_GREEN);
+}
+
+/* "Artist - Album" for a CD with audio tracks, or "" */
+static void album_name(char *out, size_t n)
+{
+    archive_t *a = arc_cdda_open_slot(S.usb);
+    const cdm_names *names;
+    const char *label;
+    out[0] = 0;
+    if (!a) return;
+    if (cdda_disc(a, &names, &label)) snprintf(out, n, "%s", label);
+    archive_close(a);
+}
+
+/* The whole disc into one .bin with a .cue and a .txt: every track from sector 0 to the lead-out, 2352 bytes a
+ * sector, no subchannel and no drive offset correction. */
+static void cd_dump(const dump_preset_t *p, const char *src_name)
+{
+    u8 *toc = memalign(32, 804 + 32);
+    u8 *buf = memalign(32, CD_CHUNK * RAW);
+    u8 lba_of[804];
+    FILE *f = NULL;
+    if (!toc || !buf) {
+        app_redraw();
+        ui_message(T, C_RED, "Out of memory.");
+        goto out;
+    }
+    memset(toc, 0, 804);
+    u8 rt[10] = {0x43, 0, 0, 0, 0, 0, 0, 804 >> 8, 804 & 0xFF, 0}; /* READ TOC, addresses as sector numbers */
+    bool ok = vfs_usb_slot_scsi(S.usb, rt, 10, toc, 804, true);
+    int first = toc[2], last = toc[3], count = last - first + 1;
+    if (!ok || first < 1 || last > 99 || count < 1 || (u32)(4 + (count + 1) * 8) > vfs_scsi_got) {
+        app_redraw();
+        ui_message(T, C_RED, "The drive wouldn't give this CD's table of contents.");
+        goto out;
+    }
+    memcpy(lba_of, toc, 804);
+    u32 start[100];
+    bool data[99];
+    for (int i = 0; i <= count; i++)
+        start[i] = be32(lba_of + 4 + i * 8 + 4); /* [count] is the lead-out */
+    for (int i = 0; i < count; i++)
+        data[i] = lba_of[4 + i * 8 + 1] & 0x04;
+    u32 total = start[count];
+    for (int i = 0; i < count; i++)
+        if (start[i] >= start[i + 1] || total > 450000u) {
+            app_redraw();
+            ui_message(T, C_RED, "This CD's table of contents makes no sense.");
+            goto out;
+        }
+
+    /* a second session (an enhanced CD): the gap before it can't be read */
+    u32 gap_lo = 0, gap_hi = 0;
+    u8 si[10] = {0x43, 0, 1, 0, 0, 0, 0, 0, 12, 0};
+    memset(toc, 0, 16);
+    if (vfs_usb_slot_scsi(S.usb, si, 10, toc, 12, true) && toc[3] > toc[2]) {
+        u32 s2 = be32(toc + 8);
+        if (s2 > SESSION_GAP && s2 < total) {
+            gap_lo = s2 - SESSION_GAP;
+            gap_hi = s2;
+        }
+    }
+
+    snprintf(S.kind, sizeof(S.kind), "CD");
+    /* the file name: an audio CD's album (cache, MusicBrainz if wanted, CD-TEXT), else the data track's label */
+    album_name(S.label, sizeof(S.label));
+    if (!S.label[0] && data[0]) read_pvd(buf);
+    safe_name(S.name, sizeof(S.name), S.label, sizeof(S.label));
+    if (!S.name[0]) snprintf(S.name, sizeof(S.name), "%s", data[0] ? "cd" : "audio_cd");
+
+    app_redraw();
+    int dev = p && p->target ? quick_target(p->target) : pick_target();
+    if (dev < 0) goto out;
+    u64 bytes = (u64)total * RAW;
+    if (!p) {
+        char q[300];
+        snprintf(q, sizeof(q), "CD, %d track%s, %u MB\n\nSave it as GodModeWii/dumps/%s.bin and .cue on %s?", count,
+                 count == 1 ? "" : "s", (unsigned)(bytes >> 20), S.name, g_devs[dev].name);
+        if (!ui_confirm(T, C_CYAN, q)) goto out;
+    }
+
+    char dir[VFS_PATH_MAX], base[VFS_PATH_MAX + 96], path[VFS_PATH_MAX + 112];
+    snprintf(dir, sizeof(dir), "%sGodModeWii/dumps", g_devs[dev].root);
+    struct statvfs fs;
+    struct stat st;
+    if (!mkdir_p(dir)) {
+        ui_message(T, C_RED, "Couldn't create the dumps folder.");
+        goto out;
+    }
+    if (statvfs(g_devs[dev].root, &fs) == 0 && (u64)fs.f_bsize * fs.f_bfree < bytes + (1 << 20)) {
+        ui_message(T, C_RED, "There isn't enough free space for this CD.");
+        goto out;
+    }
+    snprintf(base, sizeof(base), "%s/%s", dir, S.name);
+    for (int i = 2; i < 100; i++) { /* never over an earlier dump */
+        snprintf(path, sizeof(path), "%s.bin", base);
+        if (stat(path, &st) < 0) break;
+        snprintf(base, sizeof(base), "%s/%s (%d)", dir, S.name, i);
+    }
+    snprintf(path, sizeof(path), "%s.bin", base);
+    if (!(f = fopen(path, "wb"))) {
+        ui_message(T, C_RED, "Couldn't create the .bin file.");
+        goto out;
+    }
+
+    md5_t m;
+    sha1_t sh;
+    md5_init(&m);
+    sha1_init(&sh);
+    uLong crc = crc32(0, NULL, 0);
+    u32 lba = 0, bad = 0, run = 0;
+    int t = 0;
+    u8 mode[99] = {0};
+    bool wfail = false, stopped = false, gave_up = false;
+    u64 began = ticks_to_millisecs(gettime()), shown = 0;
+    ui_saver_inhibit(true);
+    cd_progress(0, total, 0, began);
+    while (lba < total && !wfail && !stopped && !gave_up) {
+        while (t + 1 < count && lba >= start[t + 1])
+            t++;
+        bool audio = !data[t];
+        u32 end = start[t + 1];
+        if (lba < start[0]) end = start[0]; /* audio hidden before track 1 */
+        if (lba < gap_lo && end > gap_lo) end = gap_lo;
+        u32 n = end - lba < CD_CHUNK ? end - lba : CD_CHUNK;
+        if (lba >= gap_lo && lba < gap_hi) {
+            n = gap_hi - lba < CD_CHUNK ? gap_hi - lba : CD_CHUNK;
+            memset(buf, 0, n * RAW);
+        } else if (!cd_frames(lba, n, audio, buf)) {
+            for (u32 i = 0; i < n; i++) {
+                bool gone = vfs_scsi_sense[0] == 2 && vfs_scsi_sense[1] == 0x3A; /* no disc */
+                if (!gone && !gave_up && cd_frame(lba + i, audio, buf + i * RAW)) {
+                    run = 0;
+                    continue;
+                }
+                memset(buf + i * RAW, BAD_FILL, RAW);
+                bad++;
+                if (++run >= CD_GIVE_UP || gone || (bad >= CD_NOTHING && bad == lba + i + 1)) gave_up = true;
+                if (!(bad % 8)) cd_progress(lba + i, total, bad, began); /* slow going: show it is alive */
+                if (input_cancel_held()) break;
+            }
+        } else
+            run = 0;
+        if (data[t] && !mode[t] && lba >= start[t] && buf[15] >= 1 && buf[15] <= 2) mode[t] = buf[15];
+        if (input_cancel_held()) {
+            if (ui_confirm(T, C_YELLOW, "Stop the dump? What was read so far is kept, marked incomplete."))
+                stopped = true;
+            else {
+                input_wait_cancel_release();
+                shown = 0;
+                continue; /* read this chunk again */
+            }
+            break;
+        }
+        md5_update(&m, buf, n * RAW);
+        sha1_update(&sh, buf, n * RAW);
+        crc = crc32(crc, buf, n * RAW);
+        if (fwrite(buf, 1, n * RAW, f) != n * RAW) wfail = true;
+        lba += n;
+        u64 now = ticks_to_millisecs(gettime());
+        if (now - shown >= 500 || lba == total) {
+            shown = now;
+            cd_progress(lba, total, bad, began);
+        }
+    }
+    ui_saver_inhibit(false);
+    if (fclose(f) != 0) wfail = true;
+    f = NULL;
+    bool complete = !wfail && !stopped && !gave_up && lba == total;
+
+    char name[96];
+    snprintf(name, sizeof(name), "%s", strrchr(base, '/') + 1);
+    snprintf(path, sizeof(path), "%s.cue", base);
+    FILE *c = fopen(path, "w");
+    if (c) {
+        fprintf(c, "FILE \"%s.bin\" BINARY\r\n", name);
+        for (int i = 0; i < count; i++) {
+            char at[16];
+            fprintf(c, "  TRACK %02d %s\r\n", first + i,
+                    !data[i]       ? "AUDIO"
+                    : mode[i] == 2 ? "MODE2/2352"
+                                   : "MODE1/2352");
+            if (i == 0 && start[0]) fprintf(c, "    INDEX 00 00:00:00\r\n");
+            msf(at, sizeof(at), start[i]);
+            fprintf(c, "    INDEX 01 %s\r\n", at);
+        }
+        if (fclose(c) != 0) wfail = true;
+    } else
+        wfail = true;
+
+    u8 h[20];
+    char md5s[33], sha1s[41];
+    md5_final(&m, h);
+    hex(md5s, h, 16);
+    sha1_final(&sh, h);
+    hex(sha1s, h, 20);
+    snprintf(path, sizeof(path), "%s.txt", base);
+    FILE *txt = fopen(path, "w");
+    if (txt) {
+        fprintf(txt, "Dumped with GodModeWii\n\nDisc:      CD, %d tracks\nDrive:     %s\nFiles:     %s.bin, %s.cue\n",
+                count, src_name, name, name);
+        fprintf(txt, "Size:      %llu bytes (%u sectors of 2352)\nCRC32:     %08x\nMD5:       %s\nSHA-1:     %s\n",
+                (unsigned long long)lba * RAW, (unsigned)lba, (unsigned)crc, md5s, sha1s);
+        fprintf(txt, "Unreadable sectors: %u%s\n", (unsigned)bad, bad ? " (filled with 0x55)" : "");
+        fprintf(txt, "%s\nNo subchannel and no drive offset correction, so the hashes need not match redump.org.\n",
+                complete ? "" : "INCOMPLETE DUMP.");
+        fclose(txt);
+    }
+
+    char msg[VFS_PATH_MAX + 400], why[48] = "";
+    if (bad)
+        snprintf(why, sizeof(why), " (last sense %X/%02X/%02X)", vfs_scsi_sense[0], vfs_scsi_sense[1],
+                 vfs_scsi_sense[2]);
+    snprintf(msg, sizeof(msg), "%s\n\n%s.bin / .cue\n\nCRC32 %08x\nSHA-1 %s\n\nUnreadable sectors: %u%s",
+             wfail     ? "WRITE ERROR (is the drive full?)"
+             : stopped ? "STOPPED: the dump is incomplete."
+             : gave_up ? "The drive stopped reading this disc: the dump is incomplete."
+                       : "Saved:",
+             base, (unsigned)crc, sha1s, (unsigned)bad, why);
+    app_redraw();
+    ui_message_sfx(complete && !bad ? "DISC DUMPED" : T,
+                   wfail              ? C_RED
+                   : complete && !bad ? C_GREEN
+                                      : C_YELLOW,
+                   msg,
+                   wfail      ? SFX_ERROR
+                   : complete ? SFX_DONE
+                              : SFX_BONK);
+out:
+    if (f) fclose(f);
+    free(buf);
+    free(toc);
+}
+
 /* A quick action's source / target (quickact.c): the drive it names, or a message and -2 / -1 when it isn't there. */
 static int quick_source(int which, char *name, size_t n)
 {
@@ -1139,8 +1423,8 @@ static int quick_target(int which)
     for (int d = which == 1 ? DEV_SD : DEV_USB0; d <= (which == 1 ? DEV_SD : DEV_USB7); d++)
         if (g_devs[d].mounted && !vfs_is_readonly(g_devs[d].root)) return d;
     ui_message(T, C_RED,
-               which == 1 ? "There is no writable SD card to save the ISO to."
-                          : "There is no writable USB drive to save the ISO to.");
+               which == 1 ? "There is no writable SD card to save the dump to."
+                          : "There is no writable USB drive to save the dump to.");
     return -1;
 }
 
@@ -1169,6 +1453,10 @@ void discdump_run_preset(const dump_preset_t *p)
         ui_message(T, C_RED, "Out of memory.");
         return;
     }
+    if (cd_in_usb()) {
+        cd_dump(p, src_name);
+        return;
+    }
     if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;
     app_redraw();
 
@@ -1192,9 +1480,13 @@ void discdump_run_preset(const dump_preset_t *p)
             g_devs[dev].name,
             fat && bytes > FAT_PART ? "\n(FAT32: split into 4 GB parts, .part0.iso, .part1.iso...)" : "",
 #ifdef HAVE_DVDCSS
-            S.dvd || S.usb >= 0 ? "\nA DVD-Video is decrypted (CSS) with libdvdcss." : ""
+            S.bd                  ? "\nA Blu-ray is copied as it is: an AACS-encrypted film stays encrypted."
+            : S.dvd || S.usb >= 0 ? "\nA DVD-Video is decrypted (CSS) with libdvdcss."
+                                  : ""
 #else
-            S.dvd || S.usb >= 0 ? "\nA DVD-Video stays CSS-scrambled (built without libdvdcss)." : ""
+            S.bd                  ? "\nA Blu-ray is copied as it is: an AACS-encrypted film stays encrypted."
+            : S.dvd || S.usb >= 0 ? "\nA DVD-Video stays CSS-scrambled (built without libdvdcss)."
+                                  : ""
 #endif
         );
         ui_message(T, C_CYAN, q);
@@ -1206,7 +1498,7 @@ void discdump_run_preset(const dump_preset_t *p)
         use_css = false;
 #ifdef HAVE_DVDCSS
         use_css = false; /* raw unless chosen: ARccOS discs can't be told apart and hang libdvdcss */
-        if (S.dvd || S.usb >= 0) {
+        if (!S.bd && (S.dvd || S.usb >= 0)) {
             const char *cm[] = {"Raw, still scrambled (safe with ARccOS discs)", "Decrypt the CSS with libdvdcss"};
             int c = ui_menu("DVD-VIDEO", cm, NULL, 2, 0);
             if (c < 0) return;
@@ -1265,6 +1557,11 @@ void discdump_copy_run(void)
     if (!bb || !bb2) {
         app_redraw();
         ui_message(C, C_RED, "Out of memory.");
+        return;
+    }
+    if (cd_in_usb()) {
+        app_redraw();
+        ui_message(C, C_RED, "A CD can't be copied to a DVD or Blu-ray blank. Dump it to BIN/CUE instead.");
         return;
     }
     if (!identify(err, sizeof(err)) && !raw_fallback(err)) return;

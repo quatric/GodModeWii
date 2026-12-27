@@ -425,6 +425,7 @@ static struct {
 } blank[USB_SLOTS];
 static int blank_n;
 u8 vfs_scsi_sense[3];
+u32 vfs_scsi_got; /* bytes the last command's data phase moved */
 
 int vfs_usb_blank_count(void)
 {
@@ -453,6 +454,7 @@ static bool scsi_raw(usbstorage_handle *h, u8 lun, const u8 *cdb, u8 cl, void *d
     b[14] = cl;
     memcpy(b + 15, cdb, cl);
     bool ok = false;
+    vfs_scsi_got = 0;
     LWP_MutexLock(h->lock);
     if (USB_WriteBlkMsg(h->usb_fd, h->ep_out, 31, b) == 31) {
         ok = true;
@@ -460,6 +462,7 @@ static bool scsi_raw(usbstorage_handle *h, u8 lun, const u8 *cdb, u8 cl, void *d
         for (u32 off = 0; off < len && ok;) {
             u32 n = len - off < 16384 ? len - off : 16384;
             s32 got = USB_WriteBlkMsg(h->usb_fd, ep, n, (u8 *)data + off);
+            if (got > 0) vfs_scsi_got += got;
             if (got != (s32)n) {
                 /* a short packet ends the data phase of a reply smaller than what was asked for (READ TOC,
                  * CD-TEXT): the status block says whether the command worked */
@@ -490,6 +493,7 @@ static bool scsi_sensed(usbstorage_handle *h, u8 lun, const u8 *cdb, u8 cl, void
     if (!ok && cdb[0] != 0x03) { /* REQUEST SENSE */
         u8 rs[6] = {0x03, 0, 0, 0, 18, 0};
         u8 *sb = memalign(32, 32);
+        u32 got = vfs_scsi_got;
         vfs_scsi_sense[0] = vfs_scsi_sense[1] = vfs_scsi_sense[2] = 0;
         if (sb && scsi_raw(h, lun, rs, 6, sb, 18, true)) {
             vfs_scsi_sense[0] = sb[2] & 15;
@@ -497,6 +501,7 @@ static bool scsi_sensed(usbstorage_handle *h, u8 lun, const u8 *cdb, u8 cl, void
             vfs_scsi_sense[2] = sb[13];
         }
         free(sb);
+        vfs_scsi_got = got;
     }
     return ok;
 }
@@ -511,6 +516,17 @@ bool vfs_usb_slot_scsi(int slot, const u8 *cdb, u8 cl, void *data, u32 len, bool
 {
     if (slot < 0 || slot >= USB_SLOTS || !uslot[slot].ok || !uslot[slot].h) return false;
     return scsi_sensed(uslot[slot].h, uslot[slot].lun, cdb, cl, data, len, in);
+}
+
+u16 vfs_usb_profile(int slot)
+{
+    u8 *r = memalign(32, 32);
+    if (!r) return 0;
+    memset(r, 0, 32);
+    static const u8 cfg[10] = {0x46, 0, 0, 0, 0, 0, 0, 0, 8, 0}; /* GET CONFIGURATION: the current profile */
+    u16 p = vfs_usb_slot_scsi(slot, cfg, 10, r, 8, true) ? r[6] << 8 | r[7] : 0;
+    free(r);
+    return p;
 }
 
 int vfs_usb_disc_kind(int slot)

@@ -975,6 +975,18 @@ static u32 oq_chunk(void)
     return n > OUT_FRAMES ? OUT_FRAMES : n ? (u32)n : 1;
 }
 
+/* The player's volume, kept from one file to the next: 0 to VOL_STEPS. */
+#define VOL_STEPS 16
+static int oq_vol = VOL_STEPS;
+#define OQ_LEVEL (oq_vol * 255 / VOL_STEPS)
+
+static void oq_volume(int step)
+{
+    oq_vol += step;
+    oq_vol = oq_vol < 0 ? 0 : oq_vol > VOL_STEPS ? VOL_STEPS : oq_vol;
+    if (oq.started) ASND_ChangeVolumeVoice(oq.voice, OQ_LEVEL, OQ_LEVEL);
+}
+
 static void oq_flush_buffer(void)
 {
     s16 *b = oq.buf[oq.filled % OQ_BUFS];
@@ -984,7 +996,7 @@ static void oq_flush_buffer(void)
     _CPU_ISR_Disable(level);
     oq.filled++;
     if (!oq.started) {
-        ASND_SetVoice(oq.voice, VOICE_STEREO_16BIT, OUT_RATE, 0, b, OUT_FRAMES * 4, 255, 255, oq_cb);
+        ASND_SetVoice(oq.voice, VOICE_STEREO_16BIT, OUT_RATE, 0, b, OUT_FRAMES * 4, OQ_LEVEL, OQ_LEVEL, oq_cb);
         oq.queued = oq.filled;
         oq.started = true;
     }
@@ -1332,8 +1344,8 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
         fmt_time(t2, sizeof(t2), (u32)in->total, in->rate);
     else
         snprintf(t2, sizeof(t2), "--:--");
-    ui_field(7, 2, cols - 4, "%s  %s / %s   %s", paused ? "PAUSED " : "PLAYING", t1, t2,
-             repeat && !cd ? "(looping)" : "");
+    ui_field(7, 2, cols - 4, "%s  %s / %s   Volume: %d%%   %s", paused ? "PAUSED " : "PLAYING", t1, t2,
+             oq_vol * 100 / VOL_STEPS, repeat && !cd ? "(looping)" : "");
 
     if (in->total) {
         int pct = (int)(played * 100 / in->total);
@@ -1343,11 +1355,13 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
     ui_color(C_CYAN, true);
     ui_field(rows - 3, 1, cols - 2, "A Pause  B Stop  Left/Right Rewind/Forward  Up/Down Visualizer");
     if (cd) {
-        ui_field(rows - 2, 1, cols - 2, "%s/%s Track  %s Repeat  %s Shuffle", input_btn_name(WPAD_BUTTON_MINUS),
-                 input_btn_name(WPAD_BUTTON_PLUS), input_btn_name(WPAD_BUTTON_1), input_btn_name(WPAD_BUTTON_2));
+        ui_field(rows - 2, 1, cols - 2, "%s/%s Track  %s Repeat  %s Shuffle  %s+Up/Down Volume",
+                 input_btn_name(WPAD_BUTTON_MINUS), input_btn_name(WPAD_BUTTON_PLUS), input_btn_name(WPAD_BUTTON_1),
+                 input_btn_name(WPAD_BUTTON_2), input_btn_name(WPAD_BUTTON_1));
     } else {
         char keys[96];
-        int k = snprintf(keys, sizeof(keys), "%s Loop", input_btn_name(WPAD_BUTTON_1));
+        int k = snprintf(keys, sizeof(keys), "%s Loop  %s+Up/Down Volume", input_btn_name(WPAD_BUTTON_1),
+                         input_btn_name(WPAD_BUTTON_1));
         if (in->channels > 2)
             k += snprintf(keys + k, sizeof(keys) - k, "  %s Channels", input_btn_name(WPAD_BUTTON_MINUS));
         if (viz_mode) k += snprintf(keys + k, sizeof(keys) - k, "  %s Full screen", input_btn_name(WPAD_BUTTON_PLUS));
@@ -1388,6 +1402,7 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
     bool repeat = cd && cd->repeat == CD_ONE, paused = false, ended = false;
     int pair = 0, chans[2] = {0, nch > 1 ? 1 : 0}, frame = 0, vframe = 0;
     bool full = false; /* the visualizer on the whole screen, with no text */
+    bool one = false;  /* 1 is down and hasn't changed the volume: releasing it toggles repeat */
     const char *name = vfs_basename(path);
     draw_gen(in, name, 0, false, repeat, pair, true, cd);
 #ifdef GMW_AUTOTEST
@@ -1436,6 +1451,18 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
         bool leave_full = full && (p & (WPAD_BUTTON_B | WPAD_BUTTON_PLUS)); /* B goes back, it doesn't stop */
         if (leave_full) p &= ~(WPAD_BUTTON_B | WPAD_BUTTON_PLUS);
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
+        u32 held = INPUT_ButtonsHeld();
+        if (p & WPAD_BUTTON_1) one = true;
+        if ((held & WPAD_BUTTON_1) && (p & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN))) { /* 1 + Up / Down: volume */
+            oq_volume(p & WPAD_BUTTON_UP ? 1 : -1);
+            one = false;
+            p = (p & ~(WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_1)) | 1; /* redraw */
+        }
+        bool tapped_one = one && !(held & WPAD_BUTTON_1);
+        if (tapped_one) {
+            one = false;
+            p |= 1; /* redraw */
+        }
         if (p & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) {
             viz_mode = (viz_mode + (p & WPAD_BUTTON_DOWN ? 1 : VIZ_MODES - 1)) % VIZ_MODES;
             if (full && !viz_mode)
@@ -1487,7 +1514,6 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
 
         /* Fast-forward / rewind: LEFT and RIGHT jump 5 s, and held they keep scrubbing (3 s, then 10 s
          * a step), playing a short bit at each stop like a tape. */
-        u32 held = INPUT_ButtonsHeld();
         int dir = (held & WPAD_BUTTON_RIGHT) ? 1 : (held & WPAD_BUTTON_LEFT) ? -1 : 0;
         if (!dir) {
             if (hold_steps > 1) sfx_play(SFX_SLOWDOWN); /* TiVo mode: back to play after a scrub */
@@ -1528,10 +1554,10 @@ static int play_gen_ex(const char *path, cdplay_t *cd)
                 }
             }
         }
-        if ((p & WPAD_BUTTON_1) && cd) {
+        if (tapped_one && cd) {
             cd->repeat = (cd->repeat + 1) % 3; /* off -> all -> one */
             repeat = cd->repeat == CD_ONE;
-        } else if (p & WPAD_BUTTON_1)
+        } else if (tapped_one)
             repeat = !repeat;
         if ((p & WPAD_BUTTON_2) && cd) {
             cd->shuffle = !cd->shuffle;

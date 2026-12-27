@@ -232,6 +232,13 @@ static void name_disc(cddapriv *p)
     cdm_names *ct = calloc(1, sizeof(*ct));
     if (ct) read_cdtext(p->slot, ct);
     bool asked = force || strcmp(tried, p->discid);
+    if (asked && !force && net_gethostip() != 0) {
+        app_redraw(); /* the box sits over the drive list */
+        asked = ui_confirm("AUDIO CD", C_CYAN,
+                           "Look this CD up on MusicBrainz for its names?\n\nNo skips it and uses the disc's CD-TEXT, "
+                           "if it has any. The menu can still look it up later.");
+        if (!asked) snprintf(tried, sizeof(tried), "%s", p->discid); /* not asked again for this disc */
+    }
     if (asked && (force ? ftp_net_start() : net_gethostip() != 0)) {
         ui_splash("Looking up the CD on MusicBrainz...");
         memset(n, 0, sizeof(*n));

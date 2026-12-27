@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- CDs in a USB drive are dumped to BIN/CUE. Saving one as an ISO read it as data sectors and hung the tool. The files are named after the album (MusicBrainz or CD-TEXT).
+- Blu-ray: a disc in a USB drive is dumped as a Blu-ray (no DVD layer or CSS steps), and a BD-R blank can be burned, a split ISO onto one disc. M-DISC works as the DVD+R or BD-R it is.
+- Audio CDs: GodModeWii asks before looking one up on MusicBrainz, so it can be skipped.
+- Audio player: 1 + Up / Down changes the volume. 1 alone now takes effect when released.
+- None of these has been tried on a real Wii yet.
+
 ## 0.26.1
 
 - USB CD drives: an audio CD is no longer probed as a FAT, NTFS or ext disk, which could crash GodModeWii or leave it stuck reloading the drives. Its track list is read again too (a reply shorter than asked for counted as a failed command). Not yet tried on a real Wii.

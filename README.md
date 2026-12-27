@@ -148,6 +148,9 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 * Development console WADs are converted for a retail Wii as they install, and the dev common key opens their WADs and
   RVT-R discs
 * Boot a Wii game disc with TinyLoad
+* A CD in a USB drive is dumped to BIN/CUE (2352-byte sectors; no subchannel or drive offset correction). Blu-rays
+  in a USB drive are dumped to ISO (AACS-encrypted films stay encrypted), and BD-R blanks can be burned, which covers
+  M-DISC
 * Dump a disc to ISO like CleanRip: GameCube, Wii (single and dual layer), DVD-Video (CSS decrypted with libdvdcss) and
   data DVDs / CDs, from the Wii's drive or a USB CD / DVD drive
   * Damaged discs are retried sector by sector, then filled with 0x55 and logged. A disc whose first 8 MB won't read at

@@ -2309,8 +2309,8 @@ static bool system_menu(void)
             ITEM("Boot a burned game disc in a USB DVD drive (cIOS)", M_GAME_USB);
             ITEM("Eject the disc in a USB DVD drive", M_EJECT);
             ITEM("Look up an audio CD's names on MusicBrainz again", M_CDNAMES);
-            ITEM("Dump a disc to ISO (Wii / GameCube / DVD / CD)", M_DUMP);
-            ITEM("Burn a dumped ISO to DVD-R (USB burner)", M_BURN);
+            ITEM("Dump a disc to BIN/ISO (Wii / GameCube / DVD / BD / CD)", M_DUMP);
+            ITEM("Burn a dumped ISO to DVD-R / BD-R (USB burner)", M_BURN);
             ITEM("Copy a disc straight to a blank DVD-R (USB burner)", M_COPY);
             ITEM("Quick actions (dumps set up your way)", M_QUICK);
             break;

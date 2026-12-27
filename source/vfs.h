@@ -145,6 +145,9 @@ bool vfs_usb_slot_scsi(int slot, const unsigned char *cdb, unsigned char cl, voi
 /* What the disc in a USB optical drive starts with (by its table of contents); NONE for anything else. */
 enum { VFS_DISC_NONE, VFS_DISC_DATA, VFS_DISC_AUDIO };
 int vfs_usb_disc_kind(int slot);
+/* The drive's current media profile (MMC): 0x08-0x0A CD, 0x10-0x2B DVD, 0x40-0x43 Blu-ray; 0 when it can't say. */
+unsigned short vfs_usb_profile(int slot);
+extern unsigned int vfs_scsi_got;                   /* bytes the last command's data phase moved */
 extern unsigned char vfs_scsi_sense[3];             /* sense key, ASC, ASCQ of the last failed command */
 int vfs_usb_eject(void);                            /* open every USB optical drive's tray / slot; how many did */
 bool vfs_usb_dvd_pfi(int slot, int layer, u8 *pfi); /* a DVD drive's physical format information */

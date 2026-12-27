@@ -26,6 +26,7 @@
 #define ECC    16u      /* sectors in a DVD ECC block: the write unit */
 #define WCHUNK 32u      /* sectors per WRITE(10) */
 #define DVD5   2295104u /* sectors a single-layer DVD-R holds */
+#define BD_ECC 32u      /* sectors in a Blu-ray cluster */
 #define MAXISO 16
 
 static char isos[MAXISO][VFS_PATH_MAX];
@@ -46,6 +47,7 @@ static void sense_text(char *out, size_t n)
 typedef struct {
     char base[VFS_PATH_MAX];
     bool parts;
+    bool join; /* all the parts onto one disc (a Blu-ray holds them) */
     int idx;
     FILE *f;
 } iso_t;
@@ -111,6 +113,15 @@ static bool iso_open_one(iso_t *s, int idx, u64 *bytes)
 static bool iso_read(iso_t *s, u8 *buf, u32 n)
 {
     size_t r = fread(buf, 1, n, s->f);
+    while (r < n && !ferror(s->f) && s->join) {
+        s->idx++;
+        if (!iso_open_part(s)) {
+            s->join = false; /* that was the last part */
+            memset(buf + r, 0, n - r);
+            return true;
+        }
+        r += fread(buf + r, 1, n - r, s->f);
+    }
     if (r < n && ferror(s->f)) return false;
     if (r < n) memset(buf + r, 0, n - r);
     return true;
@@ -137,7 +148,7 @@ struct burn_stream {
     u8 *d; /* a zeroed 32-sector buffer: the padding */
 };
 
-/* Whether drive b holds a blank DVD-R or DVD+R, from GET CONFIGURATION and READ DISC INFORMATION only (nothing is
+/* Whether drive b holds a blank DVD-R, DVD+R or BD-R, from GET CONFIGURATION and READ DISC INFORMATION only (nothing is
  * written or reserved). `d` is a 32-byte aligned scratch buffer of at least 64 bytes. */
 static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
 {
@@ -148,8 +159,9 @@ static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
         return false;
     }
     *profile = d[6] << 8 | d[7];
-    if (*profile != 0x11 && *profile != 0x1B) {
-        snprintf(msg, mn, "Only a blank DVD-R or DVD+R can be written (the drive reports media type %04X).", *profile);
+    if (*profile != 0x11 && *profile != 0x1B && *profile != 0x41) { /* 0x41: BD-R; M-DISC is a DVD+R or a BD-R */
+        snprintf(msg, mn, "Only a blank DVD-R, DVD+R or BD-R can be written (the drive reports media type %04X).",
+                 *profile);
         return false;
     }
     u8 di[9] = {0, 0, 0, 0, 0, 0, 0, 34, 0}; /* READ DISC INFORMATION: must be empty */
@@ -187,8 +199,16 @@ burn_stream_t *burn_stream_open(u32 secs, u32 kbps, char *msg, size_t mn)
         if (nb <= 0) snprintf(msg, mn, "No blank drive found.");
         goto bad;
     }
-    if (total > DVD5) {
-        snprintf(msg, mn, "This is too big for a single-layer DVD.");
+    u32 room = DVD5;
+    if (profile == 0x41) { /* READ TRACK INFORMATION: the blank's free blocks */
+        memset(d, 0, 64);
+        u8 ti[9] = {0x01, 0, 0, 0, 1, 0, 0, 32, 0};
+        room = scsi(b, 0x52, ti, 10, d, 32, true) ? (u32)d[16] << 24 | d[17] << 16 | d[18] << 8 | d[19] : 0;
+        total = (secs + BD_ECC - 1) / BD_ECC * BD_ECC;
+        kbps = 0xFFFF; /* the drive's own pick: DVD speeds mean nothing here */
+    }
+    if (total > room) {
+        snprintf(msg, mn, "This is too big for the blank disc.");
         goto bad;
     }
 
@@ -264,7 +284,7 @@ bool burn_stream_close(burn_stream_t *s, bool complete, char *msg, size_t mn)
 
     scsi(s->b, 0x35, NULL, 10, NULL, 0, false); /* SYNCHRONIZE CACHE */
     if (complete) {
-        if (s->profile == 0x1B) {
+        if (s->profile == 0x1B || s->profile == 0x41) {
             u8 ct[9] = {0, 0x01, 0, 0, 0, 0, 0, 0, 0}; /* +R: close the track first */
             scsi(s->b, 0x5B, ct, 10, NULL, 0, false);
         }
@@ -361,10 +381,11 @@ static bool wait_for_blank(int done, int parts, char *msg, size_t mn)
             }
         }
         char l[320];
-        snprintf(l, sizeof(l),
-                 "Part %d of %d is burned. Put a blank DVD-R or DVD+R in the USB burner and close the tray: part %d "
-                 "starts by itself.\n\n%s\n\nB cancels.",
-                 done, parts, done + 1, why[0] ? why : "No blank disc yet.");
+        snprintf(
+            l, sizeof(l),
+            "Part %d of %d is burned. Put a blank DVD-R, DVD+R or BD-R in the USB burner and close the tray: part %d "
+            "starts by itself.\n\n%s\n\nB cancels.",
+            done, parts, done + 1, why[0] ? why : "No blank disc yet.");
         ui_splash(l);
         for (int i = 0; i < 30; i++) { /* about 3 seconds, watching for a cancel */
             usleep(100 * 1000);
@@ -382,7 +403,7 @@ static bool start(const char *path)
 {
     if (vfs_usb_blank_count() < 1) {
         ui_message(T, C_RED,
-                   "No USB DVD burner with a blank disc was found. Put a blank DVD-R in it, then Remount drives.");
+                   "No USB burner with a blank disc was found. Put a blank DVD-R or BD-R in it, then Remount drives.");
         return false;
     }
     iso_t iso;
@@ -407,6 +428,36 @@ static bool start(const char *path)
         bool ok = go && burn(&iso, bytes, msg, sizeof(msg));
         fclose(iso.f);
         if (go) ui_message(ok ? "DISC BURNED" : T, ok ? C_GREEN : C_RED, msg);
+        return ok;
+    }
+
+    /* A split ISO that fits one blank Blu-ray goes on it whole. */
+    u8 *d = memalign(32, 64);
+    bool bd = false;
+    for (int i = 0; d && i < vfs_usb_blank_count(); i++) {
+        u32 profile = 0;
+        char why[160];
+        if (probe_blank(i, d, &profile, why, sizeof(why))) {
+            bd = profile == 0x41;
+            break;
+        }
+    }
+    free(d);
+    if (bd) {
+        u64 first = 0;
+        snprintf(q, sizeof(q),
+                 "Write all %d parts of this ISO (%u MB) to the one blank BD-R?\n\nThis can't be stopped once it "
+                 "starts, and a failed burn ruins the disc.",
+                 nfiles, (unsigned)(total >> 20));
+        if (!ui_confirm(T, C_YELLOW, q)) return false;
+        if (!iso_open_one(&iso, 0, &first)) {
+            ui_message(T, C_RED, "Couldn't open that ISO.");
+            return false;
+        }
+        iso.join = true;
+        bool ok = burn(&iso, total, msg, sizeof(msg));
+        if (iso.f) fclose(iso.f);
+        ui_message(ok ? "DISC BURNED" : T, ok ? C_GREEN : C_RED, msg);
         return ok;
     }
 
