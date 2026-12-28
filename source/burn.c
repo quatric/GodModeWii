@@ -112,6 +112,10 @@ static bool iso_open_one(iso_t *s, int idx, u64 *bytes)
 /* n bytes into buf from the open file, zero-padded after its end; false on a read error. */
 static bool iso_read(iso_t *s, u8 *buf, u32 n)
 {
+    if (!s->f) {
+        memset(buf, 0, n);
+        return true;
+    }
     size_t r = fread(buf, 1, n, s->f);
     while (r < n && !ferror(s->f) && s->join) {
         s->idx++;

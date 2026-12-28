@@ -1312,7 +1312,9 @@ static void cd_dump(const dump_preset_t *p, const char *src_name)
             n = gap_hi - lba < CD_CHUNK ? gap_hi - lba : CD_CHUNK;
             memset(buf, 0, n * RAW);
         } else if (!cd_frames(lba, n, audio, buf)) {
+            u32 done = 0;
             for (u32 i = 0; i < n; i++) {
+                done = i + 1;
                 bool gone = vfs_scsi_sense[0] == 2 && vfs_scsi_sense[1] == 0x3A; /* no disc */
                 if (!gone && !gave_up && cd_frame(lba + i, audio, buf + i * RAW)) {
                     run = 0;
@@ -1320,10 +1322,14 @@ static void cd_dump(const dump_preset_t *p, const char *src_name)
                 }
                 memset(buf + i * RAW, BAD_FILL, RAW);
                 bad++;
-                if (++run >= CD_GIVE_UP || gone || (bad >= CD_NOTHING && bad == lba + i + 1)) gave_up = true;
+                if (++run >= CD_GIVE_UP || gone || (bad >= CD_NOTHING && bad == lba + i + 1)) {
+                    gave_up = true;
+                    break;
+                }
                 if (!(bad % 8)) cd_progress(lba + i, total, bad, began); /* slow going: show it is alive */
                 if (input_cancel_held()) break;
             }
+            if (gave_up) n = done;
         } else
             run = 0;
         if (data[t] && !mode[t] && lba >= start[t] && buf[15] >= 1 && buf[15] <= 2) mode[t] = buf[15];
