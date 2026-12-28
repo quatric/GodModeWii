@@ -380,8 +380,7 @@ static void transfer_end(sess_t *s, bool ok, const char *err)
             vfs_parent(real, dir, sizeof(dir));
             char name[16];
             snprintf(name, sizeof(name), ".gmw%04x.bak", (unsigned)(rand() & 0xFFFF));
-            vfs_join(bak, sizeof(bak), dir, name);
-            good = vfs_rename(real, bak);
+            good = vfs_join(bak, sizeof(bak), dir, name) && vfs_rename(real, bak);
         }
         if (good) {
             good = vfs_rename(s->t_tmp, real);
@@ -842,13 +841,21 @@ static void do_stor(sess_t *s, const char *arg)
     }
 
     char name[16], tmp[VFS_PATH_MAX];
+    bool free_name = false;
     for (int i = 0; i < 20; i++) {
         snprintf(name, sizeof(name), ".gmw%04x.tmp", (unsigned)(rand() & 0xFFFF));
         if (!vfs_join(tmp, sizeof(tmp), dir, name)) {
             reply(s, "550 Path too long");
             return;
         }
-        if (!vfs_exists(tmp)) break;
+        if (!vfs_exists(tmp)) {
+            free_name = true;
+            break;
+        }
+    }
+    if (!free_name) {
+        reply(s, "451 Could not pick a temporary file name");
+        return;
     }
     s->buf = memalign(32, IO_CHUNK);
     if (!s->buf) {

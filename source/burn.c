@@ -157,7 +157,7 @@ struct burn_stream {
 static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
 {
     memset(d, 0, 64);
-    u8 cap[9] = {0, 0, 0, 0, 0, 0, 8, 0, 0}; /* GET CONFIGURATION: the current profile */
+    u8 cap[9] = {0, 0, 0, 0, 0, 0, 0, 8, 0}; /* GET CONFIGURATION: the current profile */
     if (!scsi(b, 0x46, cap, 10, d, 8, true)) {
         snprintf(msg, mn, "The drive didn't answer.");
         return false;

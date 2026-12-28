@@ -281,8 +281,9 @@ static bool add_files(archive_t *a, disc_t *d, int pi, int parent, int shift)
     uint8_t boot[0x440];
     if (!part_read(&a->src, d, pi, 0, boot, sizeof(boot))) return false;
     uint64_t fo = (uint64_t)be32(boot + 0x424) << shift;
-    uint32_t fs = (uint32_t)((uint64_t)be32(boot + 0x428) << shift);
-    if (!fo || fs < 12 || fs > FST_MAX) return false;
+    uint64_t fs64 = (uint64_t)be32(boot + 0x428) << shift;
+    if (!fo || fs64 < 12 || fs64 > FST_MAX) return false;
+    uint32_t fs = (uint32_t)fs64;
 
     uint8_t *fst = malloc(fs + 1);
     if (!fst || !part_read(&a->src, d, pi, fo, fst, fs)) {

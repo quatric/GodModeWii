@@ -648,7 +648,7 @@ static void sys_setup(const u8 *boot)
         if (be32(tmp + 0x14) && sz < 16u * 1024 * 1024) sys_add("apploader.img", 0x2440, sz);
     }
     u64 fst_o = (u64)be32(boot + 0x424) << fst_shift;
-    u32 fst_s = be32(boot + 0x428) << fst_shift;
+    u64 fst_s = (u64)be32(boot + 0x428) << fst_shift;
     if (fst_s >= 12 && fst_s <= FST_MAX && fst_o) sys_add("fst.bin", fst_o, fst_s);
     u64 dol_o = (u64)be32(boot + 0x420) << fst_shift;
     if (dol_o && read_retry(dol_o, tmp, 0x100, wii)) {
@@ -869,8 +869,8 @@ static void refresh_disc(void)
     bool have_fst = false;
     if (want_fst && boot_ok) {
         u64 fst_o = (u64)be32(boot + 0x424) << fst_shift;
-        u32 fst_s = be32(boot + 0x428) << fst_shift;
-        have_fst = load_fst(fst_o, fst_s);
+        u64 fst_s = (u64)be32(boot + 0x428) << fst_shift;
+        have_fst = fst_s <= FST_MAX && load_fst(fst_o, (u32)fst_s);
         if (!have_fst) {
             free(fst);
             fst = NULL;

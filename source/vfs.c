@@ -725,10 +725,17 @@ bool vfs_usb_dvd_pfi(int slot, int layer, u8 *pfi)
         if (rep && USB_WriteBlkMsg(h->usb_fd, h->ep_in, 2052, rep) == 2052) {
             memcpy(pfi, rep + 4, 2048);
             ok = true;
+        } else {
+            USB_ClearHalt(h->usb_fd, h->ep_in);
         }
         free(rep);
         memset(b, 0, 32);
-        ok = USB_WriteBlkMsg(h->usb_fd, h->ep_in, 13, b) == 13 && !memcmp(b, "USBS", 4) && !b[12] && ok;
+        s32 r = USB_WriteBlkMsg(h->usb_fd, h->ep_in, 13, b);
+        if (r != 13) {
+            USB_ClearHalt(h->usb_fd, h->ep_in);
+            r = USB_WriteBlkMsg(h->usb_fd, h->ep_in, 13, b);
+        }
+        ok = r == 13 && !memcmp(b, "USBS", 4) && !b[12] && ok;
     }
     LWP_MutexUnlock(h->lock);
     free(b);

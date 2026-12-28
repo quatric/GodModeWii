@@ -696,7 +696,10 @@ static void dump_inner(out_t *o, result_t *res, bool ask_cancel)
             }
             if (have_key) {
                 dvdcss_seek(css, (int)lba, DVDCSS_NOFLAGS);
-                if (dvdcss_read(css, buf, (int)n, DVDCSS_READ_DECRYPT) != (int)n) res->wfail = true;
+                if (dvdcss_read(css, buf, (int)n, DVDCSS_READ_DECRYPT) != (int)n) {
+                    res->wfail = true;
+                    break;
+                }
             } else {
                 in_vob = false;
             }
@@ -1327,7 +1330,10 @@ static void cd_dump(const dump_preset_t *p, const char *src_name)
                     break;
                 }
                 if (!(bad % 8)) cd_progress(lba + i, total, bad, began); /* slow going: show it is alive */
-                if (input_cancel_held()) break;
+                if (input_cancel_held()) {
+                    n = done;
+                    break;
+                }
             }
             if (gave_up) n = done;
         } else
