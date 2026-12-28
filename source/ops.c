@@ -245,7 +245,10 @@ bool ops_tree_info(const char *path, u64 *bytes, u32 *files, u32 *dirs)
     bool ok = true;
     for (int i = 0; i < n; i++) {
         char child[VFS_PATH_MAX];
-        if (!vfs_join(child, sizeof(child), path, list[i].name)) continue;
+        if (!vfs_join(child, sizeof(child), path, list[i].name)) {
+            ok = false;
+            continue;
+        }
         if (list[i].is_dir)
             ok &= ops_tree_info(child, bytes, files, dirs);
         else {
@@ -532,7 +535,11 @@ static bool delete_tree(const char *path)
         }
         for (int i = 0; i < n && !X.cancelled; i++) {
             char child[VFS_PATH_MAX];
-            if (!vfs_join(child, sizeof(child), path, list[i].name)) continue;
+            if (!vfs_join(child, sizeof(child), path, list[i].name)) {
+                fail("Path too long", list[i].name);
+                ok = false;
+                continue;
+            }
             ok &= delete_tree(child);
         }
         free(list);

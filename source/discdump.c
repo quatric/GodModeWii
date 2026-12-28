@@ -1311,6 +1311,7 @@ static void cd_dump(const dump_preset_t *p, const char *src_name)
         if (lba < start[0]) end = start[0]; /* audio hidden before track 1 */
         if (lba < gap_lo && end > gap_lo) end = gap_lo;
         u32 n = end - lba < CD_CHUNK ? end - lba : CD_CHUNK;
+        u32 bad0 = bad, run0 = run;
         if (lba >= gap_lo && lba < gap_hi) {
             n = gap_hi - lba < CD_CHUNK ? gap_hi - lba : CD_CHUNK;
             memset(buf, 0, n * RAW);
@@ -1344,6 +1345,9 @@ static void cd_dump(const dump_preset_t *p, const char *src_name)
                 stopped = true;
             else {
                 input_wait_cancel_release();
+                bad = bad0;
+                run = run0;
+                gave_up = false;
                 shown = 0;
                 continue; /* read this chunk again */
             }

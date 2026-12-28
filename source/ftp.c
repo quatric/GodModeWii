@@ -379,8 +379,18 @@ static void transfer_end(sess_t *s, bool ok, const char *err)
         if (had_old) {
             char dir[VFS_PATH_MAX];
             char name[16];
-            snprintf(name, sizeof(name), ".gmw%04x.bak", (unsigned)(rand() & 0xFFFF));
-            good = vfs_parent(real, dir, sizeof(dir)) && vfs_join(bak, sizeof(bak), dir, name) && vfs_rename(real, bak);
+            bool free_bak = false;
+            if (vfs_parent(real, dir, sizeof(dir))) {
+                for (int i = 0; i < 20; i++) {
+                    snprintf(name, sizeof(name), ".gmw%04x.bak", (unsigned)(rand() & 0xFFFF));
+                    if (!vfs_join(bak, sizeof(bak), dir, name)) break;
+                    if (!vfs_exists(bak)) {
+                        free_bak = true;
+                        break;
+                    }
+                }
+            }
+            good = free_bak && vfs_rename(real, bak);
         }
         if (good) {
             good = vfs_rename(s->t_tmp, real);
@@ -900,6 +910,10 @@ static void do_pasv(sess_t *s, bool ext)
 
 static void do_port(sess_t *s, const char *arg)
 {
+    if (s->ts != T_NONE) {
+        reply(s, "425 A transfer is already running");
+        return;
+    }
     unsigned a[6];
     if (sscanf(arg, "%u,%u,%u,%u,%u,%u", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5]) != 6) {
         reply(s, "501 Bad PORT arguments");

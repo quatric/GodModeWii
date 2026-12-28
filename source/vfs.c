@@ -283,6 +283,7 @@ BOOL __wrap___lwp_heap_free(heap_cntrl *heap, void *ptr)
 static int usb_seen;      /* mass-storage devices IOS listed */
 static char usb_diag[48]; /* why a device could not be used */
 static u8 *usb_bounce;
+static mutex_t usb_io_lock = LWP_MUTEX_NULL;
 
 /* libogc retries a failed USB command but gives up at once on a timeout,
  * so each transfer gets two more tries. */
@@ -303,18 +304,26 @@ static bool us_rw(int i, sec_t sector, sec_t n, void *rbuf, const void *wbuf)
     if (!s->ok || !s->sector_size) return false;
     u32 per = USB_IO_MAX_BYTES / s->sector_size;
     if (per == 0) per = 1;
+    if (usb_io_lock != LWP_MUTEX_NULL) LWP_MutexLock(usb_io_lock);
     if (!usb_bounce) usb_bounce = memalign(32, USB_IO_MAX_BYTES);
-    if (!usb_bounce) return false;
+    if (!usb_bounce) {
+        if (usb_io_lock != LWP_MUTEX_NULL) LWP_MutexUnlock(usb_io_lock);
+        return false;
+    }
 
     u8 *rp = rbuf;
     const u8 *wp = wbuf;
+    bool ok = true;
     while (n) {
         u32 cnt = n < per ? n : per;
         u32 bytes = cnt * s->sector_size;
         s32 r;
         if (rbuf) {
             r = us_xfer(s, sector, cnt, false);
-            if (r < 0) return false;
+            if (r < 0) {
+                ok = false;
+                break;
+            }
             if (sector == 0 && s->hidden && usb_bounce[510] == 0x55 && usb_bounce[511] == 0xAB)
                 usb_bounce[511] = 0xAA; /* show the MBR as if the drive were not hidden */
             memcpy(rp, usb_bounce, bytes);
@@ -324,13 +333,17 @@ static bool us_rw(int i, sec_t sector, sec_t n, void *rbuf, const void *wbuf)
             if (sector == 0 && s->hidden && usb_bounce[510] == 0x55 && usb_bounce[511] == 0xAA)
                 usb_bounce[511] = 0xAB; /* keep the drive hidden */
             r = us_xfer(s, sector, cnt, true);
-            if (r < 0) return false;
+            if (r < 0) {
+                ok = false;
+                break;
+            }
             wp += bytes;
         }
         sector += cnt;
         n -= cnt;
     }
-    return true;
+    if (usb_io_lock != LWP_MUTEX_NULL) LWP_MutexUnlock(usb_io_lock);
+    return ok;
 }
 
 static readahead usb_ra;
@@ -338,6 +351,7 @@ static mutex_t usb_ra_lock = LWP_MUTEX_NULL;
 
 static void usb_ra_init(void)
 {
+    if (usb_io_lock == LWP_MUTEX_NULL) LWP_MutexInit(&usb_io_lock, false);
     if (usb_ra_lock != LWP_MUTEX_NULL || LWP_MutexInit(&usb_ra_lock, false) != 0) return;
     usb_ra.buf = memalign(32, RA_SECTORS * 512); /* without it, reads are just not read ahead */
 }
@@ -694,7 +708,7 @@ static int usb_scan_once(void)
             uslot[slot].ok = true;
             uslot[slot].hidden = false;
             /* libogc2 declares these const; usb_iface is this file's own non-const array */
-            *(sec_t *)&usb_iface[slot].numberOfSectors = ns;
+            *(sec_t *)&usb_iface[slot].numberOfSectors = ns > (u64)(sec_t)-1 ? (sec_t)-1 : (sec_t)ns;
             *(uint32_t *)&usb_iface[slot].bytesPerSector = ss;
             if (ss >= 512 &&
                 ss != 2048) { /* not for discs: an audio CD fails the read, after slow retries and resets */
