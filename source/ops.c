@@ -278,22 +278,27 @@ static bool write_error_log(const char *src, const char *dst, u64 size)
     size_t len = 0;
     bool ok = true;
     u32 n = virt_disc_error_count();
-    len += snprintf(buf + len, cap - len, "Disc read errors\n\nSource: %s\nCopy: %s\nFile size: %llu bytes\n", src, dst,
-                    (unsigned long long)size);
-    len += snprintf(buf + len, cap - len, "Unreadable ranges: %u%s (%llu bytes in total)\n", (unsigned)n,
-                    virt_disc_error_overflow() ? " (the last one is a merge of many more)" : "",
-                    (unsigned long long)virt_disc_error_bytes());
-    len += snprintf(buf + len, cap - len,
-                    "Those bytes were written as zeros. Offsets are inside the copied file; the\n"
-                    "disc offset is where the drive failed to read (data area for Wii discs).\n\n");
+    int w;
+    w = snprintf(buf + len, cap - len, "Disc read errors\n\nSource: %s\nCopy: %s\nFile size: %llu bytes\n", src, dst,
+                 (unsigned long long)size);
+    if (w > 0) len = (size_t)w < cap - len ? len + (size_t)w : cap - 1;
+    w = snprintf(buf + len, cap - len, "Unreadable ranges: %u%s (%llu bytes in total)\n", (unsigned)n,
+                 virt_disc_error_overflow() ? " (the last one is a merge of many more)" : "",
+                 (unsigned long long)virt_disc_error_bytes());
+    if (w > 0) len = (size_t)w < cap - len ? len + (size_t)w : cap - 1;
+    w = snprintf(buf + len, cap - len,
+                 "Those bytes were written as zeros. Offsets are inside the copied file; the\n"
+                 "disc offset is where the drive failed to read (data area for Wii discs).\n\n");
+    if (w > 0) len = (size_t)w < cap - len ? len + (size_t)w : cap - 1;
 
     for (u32 i = 0; i <= n && ok; i++) {
         if (i < n) {
             u64 fo, dof, ln;
             virt_disc_error_get(i, &fo, &dof, &ln);
-            len += snprintf(buf + len, cap - len, "0x%llX - 0x%llX  (%llu bytes)  disc offset 0x%llX\n",
-                            (unsigned long long)fo, (unsigned long long)(fo + ln - 1), (unsigned long long)ln,
-                            (unsigned long long)dof);
+            w = snprintf(buf + len, cap - len, "0x%llX - 0x%llX  (%llu bytes)  disc offset 0x%llX\n",
+                         (unsigned long long)fo, (unsigned long long)(fo + ln - 1), (unsigned long long)ln,
+                         (unsigned long long)dof);
+            if (w > 0) len = (size_t)w < cap - len ? len + (size_t)w : cap - 1;
         }
         if (len > cap - 160 || i == n) {
             ok = vfs_write(&lf, buf, (u32)len) == (s32)len;

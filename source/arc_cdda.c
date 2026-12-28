@@ -51,7 +51,7 @@ static bool read_cd(int slot, uint32_t lba, uint32_t n, u8 *dst)
 {
     u8 cdb[12] = {0xBE, 0x04, lba >> 24, lba >> 16, lba >> 8, lba, 0, 0, (u8)n, 0x10, 0, 0};
     for (int t = 0; t < 3; t++)
-        if (vfs_usb_slot_scsi(slot, cdb, 12, dst, n * FRAME, true)) return true;
+        if (vfs_usb_slot_scsi(slot, cdb, 12, dst, n * FRAME, true) && vfs_scsi_got == n * FRAME) return true;
     return false;
 }
 
@@ -217,7 +217,7 @@ static void read_cdtext(int slot, cdm_names *n)
     if (!r) return;
     memset(r, 0, 0x4000);
     u8 cdb[10] = {0x43, 0, 0x05, 0, 0, 0, 0, 0x40, 0x00, 0};
-    if (vfs_usb_slot_scsi(slot, cdb, 10, r, 0x4000, true)) cdm_cdtext(r, 0x4000, n);
+    if (vfs_usb_slot_scsi(slot, cdb, 10, r, 0x4000, true) && vfs_scsi_got >= 4) cdm_cdtext(r, vfs_scsi_got, n);
     free(r);
 }
 
@@ -291,8 +291,8 @@ archive_t *arc_cdda_open_slot(int slot)
     memset(r, 0, 804);
     u8 cdb[10] = {0x43, 0, 0, 0, 0, 0, 0, 804 >> 8, 804 & 0xFF, 0};
     cddapriv *p = calloc(1, sizeof(*p));
-    if (!p || !vfs_usb_slot_scsi(slot, cdb, 10, r, 804, true) || !cdm_toc_parse(r, 804, &p->toc) ||
-        !(p->names = calloc(1, sizeof(*p->names)))) {
+    if (!p || !vfs_usb_slot_scsi(slot, cdb, 10, r, 804, true) || vfs_scsi_got < 4 ||
+        !cdm_toc_parse(r, vfs_scsi_got, &p->toc) || !(p->names = calloc(1, sizeof(*p->names)))) {
         if (p) free(p->names);
         free(p);
         free(r);

@@ -1241,7 +1241,7 @@ static void cd_dump(const dump_preset_t *p, const char *src_name)
     u32 gap_lo = 0, gap_hi = 0;
     u8 si[10] = {0x43, 0, 1, 0, 0, 0, 0, 0, 12, 0};
     memset(toc, 0, 16);
-    if (vfs_usb_slot_scsi(S.usb, si, 10, toc, 12, true) && toc[3] > toc[2]) {
+    if (vfs_usb_slot_scsi(S.usb, si, 10, toc, 12, true) && vfs_scsi_got >= 12 && toc[3] > toc[2]) {
         u32 s2 = be32(toc + 8);
         if (s2 > SESSION_GAP && s2 < total) {
             gap_lo = s2 - SESSION_GAP;

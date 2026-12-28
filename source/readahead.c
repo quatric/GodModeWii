@@ -10,9 +10,10 @@ bool ra_read(readahead *ra, int drive, uint64_t sector, uint64_t count, uint64_t
     ra->next_drive = drive;
     ra->next = sector + count;
 
-    bool inside = ra->valid && drive == ra->drive && sector >= ra->first && sector + count <= ra->first + RA_SECTORS;
+    bool inside = ra->valid && drive == ra->drive && sector >= ra->first && sector - ra->first <= RA_SECTORS &&
+                  count <= RA_SECTORS - (sector - ra->first);
     if (!inside) {
-        if (ra->run < RA_MIN_RUN || sector + RA_SECTORS > drive_sectors) return false;
+        if (ra->run < RA_MIN_RUN || sector > drive_sectors || drive_sectors - sector < RA_SECTORS) return false;
         ra->valid = fetch(drive, sector, RA_SECTORS, ra->buf);
         if (!ra->valid) {
             ra->run = 0; /* a bad sector ahead: don't ask for it again on every read */

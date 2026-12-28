@@ -168,6 +168,8 @@ void saves_export_all(void)
 
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
+    struct tm zero_tm = {0};
+    if (!tm) tm = &zero_tm;
     char base[VFS_PATH_MAX];
     snprintf(base, sizeof(base), "%sGodModeWii/save-export/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root,
              tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
