@@ -340,6 +340,7 @@ static void pasv_close(sess_t *s)
 static void transfer_cleanup(sess_t *s, bool remove_tmp)
 {
     data_close(s);
+    pasv_close(s);
     if (s->f_open) {
         vfs_close(&s->f);
         s->f_open = false;
@@ -377,10 +378,9 @@ static void transfer_end(sess_t *s, bool ok, const char *err)
         bool good = true;
         if (had_old) {
             char dir[VFS_PATH_MAX];
-            vfs_parent(real, dir, sizeof(dir));
             char name[16];
             snprintf(name, sizeof(name), ".gmw%04x.bak", (unsigned)(rand() & 0xFFFF));
-            good = vfs_join(bak, sizeof(bak), dir, name) && vfs_rename(real, bak);
+            good = vfs_parent(real, dir, sizeof(dir)) && vfs_join(bak, sizeof(bak), dir, name) && vfs_rename(real, bak);
         }
         if (good) {
             good = vfs_rename(s->t_tmp, real);

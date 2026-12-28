@@ -697,8 +697,8 @@ static void dump_inner(out_t *o, result_t *res, bool ask_cancel)
             if (have_key) {
                 dvdcss_seek(css, (int)lba, DVDCSS_NOFLAGS);
                 if (dvdcss_read(css, buf, (int)n, DVDCSS_READ_DECRYPT) != (int)n) {
-                    res->wfail = true;
-                    break;
+                    bad_secs += n;
+                    memset(buf, 0, n * SEC);
                 }
             } else {
                 in_vob = false;
@@ -1689,6 +1689,10 @@ static u32 rnd(void)
  * read and counting the drive's errors. secs 0: until B. */
 static void stress(u32 secs, bool spin, FILE *lg)
 {
+    if (S.sectors <= CHUNK) {
+        if (lg) fprintf(lg, "stress: disc too small (%u sectors)\n", (unsigned)S.sectors);
+        return;
+    }
     u64 began = ticks_to_millisecs(gettime()), last = 0, sum = 0;
     u32 reads = 0, errs = 0, spins = 0, worst = 0, last_err = 0;
     bool dead = false;

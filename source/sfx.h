@@ -29,7 +29,7 @@ enum {
     SFX_MENU,     /* the HOME menu opens              TiVo only: select */
     SFX_BONK,     /* that can't be done here, a list's end  TiVo only */
     SFX_ERROR,    /* an error message                 TiVo: bonk */
-    SFX_DONE,     /* a success message                TiVo: tagup */
+    SFX_DONE,     /* a success message                TiVo: thumbsup */
     SFX_YES,      /* A on a yes / no question         TiVo only: thumbsup */
     SFX_NO,       /* B on a yes / no question         TiVo only: thumbsdown */
     SFX_SPEED1,   /* the audio player scrubbing, faster and faster: TiVo only, speedup1 - 4 */

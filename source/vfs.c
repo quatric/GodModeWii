@@ -227,7 +227,7 @@ typedef struct {
     usbstorage_handle *h;
     u8 lun;
     u32 sector_size;
-    u32 sectors;
+    u64 sectors;
     bool ok;
     bool hidden; /* USBHide / ustealth: boot signature 55 AB instead of 55 AA */
 } usb_slot;
@@ -644,9 +644,10 @@ static int usb_scan_once(void)
             /* libogc2 declares these const; usb_iface is this file's own non-const array */
             *(sec_t *)&usb_iface[slot].numberOfSectors = ns;
             *(uint32_t *)&usb_iface[slot].bytesPerSector = ss;
-            if (ss != 2048) { /* not for discs: an audio CD fails the read, after slow retries and resets */
+            if (ss >= 512 &&
+                ss != 2048) { /* not for discs: an audio CD fails the read, after slow retries and resets */
                 /* ustealth / USBHide marks a drive by changing the last MBR byte to 0xAB */
-                u8 *mbr = memalign(32, ss > 512 ? ss : 512);
+                u8 *mbr = memalign(32, ss);
                 if (mbr) {
                     if (USBStorage_Read(h, l, 0, 1, mbr) >= 0 && mbr[510] == 0x55 && mbr[511] == 0xAB)
                         uslot[slot].hidden = true;
@@ -1616,9 +1617,8 @@ bool vfs_open_read(vfs_file *f, const char *path)
     if (f->dev == DEV_NAND) {
         f->fd = ISFS_Open(nand_path(path), ISFS_OPEN_READ);
         if (f->fd < 0) return false;
-        u64 sz = 0;
-        nand_file_size(nand_path(path), &sz);
-        f->size = sz;
+        fstats st __attribute__((aligned(32)));
+        f->size = ISFS_GetFileStats(f->fd, &st) >= 0 ? st.file_length : 0;
         return true;
     }
     f->fp = fopen(path, "rb");
@@ -1711,7 +1711,7 @@ bool vfs_close_checked(vfs_file *f)
         virt_close(f);
         return true;
     } else if (f->dev == DEV_NAND) {
-        if (f->fd >= 0) ISFS_Close(f->fd);
+        if (f->fd >= 0) ok = ISFS_Close(f->fd) >= 0;
     } else if (f->fp) {
         /* a full drive often only shows up when the last blocks are flushed */
         ok = fflush(f->fp) == 0;

@@ -674,9 +674,16 @@ bool ops_paste(char **srcs, int n, bool cut, const char *dst_dir)
             "MEMORY CARD", C_YELLOW,
             "Write these saves to the memory card? Saves already on the card are not replaced. Never remove the card while writing."))
         return false;
-    if (cut && vfs_is_card(vfs_dev_of(srcs[0])) &&
-        !ui_confirm("MEMORY CARD", C_YELLOW, "Moving takes the saves off the card once they are copied. Continue?"))
-        return false;
+    if (cut) {
+        for (int i = 0; i < n; i++) {
+            if (vfs_is_card(vfs_dev_of(srcs[i]))) {
+                if (!ui_confirm("MEMORY CARD", C_YELLOW,
+                                "Moving takes the saves off the card once they are copied. Continue?"))
+                    return false;
+                break;
+            }
+        }
+    }
     if (cut)
         for (int i = 0; i < n; i++)
             if (!risk_authorize(srcs[i], "move (and remove) from")) return false;
