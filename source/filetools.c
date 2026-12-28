@@ -233,8 +233,10 @@ static bool write_all(const char *dst, const u8 *b, u32 len)
 /* big files: through a copy next to it, then swapped in */
 static bool stream_replace(const char *dst, const char *src, u64 at, bool inject)
 {
-    char tmp[VFS_PATH_MAX + 8];
-    snprintf(tmp, sizeof(tmp), "%s.gmwtmp", dst);
+    char tmp[VFS_PATH_MAX + 8], bak[VFS_PATH_MAX + 8];
+    int tn = snprintf(tmp, sizeof(tmp), "%s.gmwtmp", dst);
+    int bn = snprintf(bak, sizeof(bak), "%s.gmwbak", dst);
+    if (tn < 0 || (size_t)tn >= sizeof(tmp) || bn < 0 || (size_t)bn >= sizeof(bak)) return false;
     vfs_file in = {0}, ins = {0}, out = {0};
     if (!vfs_open_write(&out, tmp)) return false;
     bool have_ins = vfs_open_read(&ins, src);
@@ -243,7 +245,7 @@ static bool stream_replace(const char *dst, const char *src, u64 at, bool inject
     if (inject && !have_in) ok = false;
     u8 *b = memalign(32, CHUNK);
     ok = ok && b;
-    u64 total = have_ins ? (inject ? (in.size > at + ins.size ? in.size : at + ins.size) : ins.size) : 0;
+    u64 total = ok ? (inject ? (in.size > at + ins.size ? in.size : at + ins.size) : ins.size) : 0;
     for (u64 o = 0; ok && o < total;) {
         u32 n = total - o < CHUNK ? (u32)(total - o) : CHUNK;
         /* the stretch from the injected file, the rest from the original */
@@ -266,8 +268,6 @@ static bool stream_replace(const char *dst, const char *src, u64 at, bool inject
     if (have_ins) vfs_close(&ins);
     ok = vfs_close_checked(&out) && ok;
     if (ok) {
-        char bak[VFS_PATH_MAX + 8];
-        snprintf(bak, sizeof(bak), "%s.gmwbak", dst);
         bool had_old = vfs_exists(dst);
         ok = !had_old || vfs_rename(dst, bak);
         if (ok) {

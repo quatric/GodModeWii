@@ -330,7 +330,9 @@ bool zip_create(char **paths, int n, const char *zip_path, char *err, size_t en)
     ok = ok && central(&z);
     ui_busy_end();
     if (opened) {
-        ok = vfs_close_checked(&z.out) && ok;
+        bool closed = vfs_close_checked(&z.out);
+        if (!closed && ok && !err[0]) snprintf(err, en, "Couldn't finish writing the zip (is the drive full?).");
+        ok = closed && ok;
         if (!ok) vfs_remove(zip_path, false);
     }
     if (z.cancelled) snprintf(err, en, "Stopped: nothing was saved.");

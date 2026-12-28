@@ -53,9 +53,11 @@ bool fat32_layout(u64 sectors, u32 ss, fat32_plan *p)
     p->rsvd = 32;
     u32 fat = 1;
     for (int i = 0; i < 8; i++) { /* FAT size and cluster count settle quickly */
+        if (vol <= p->rsvd + 2ull * fat) return false;
         u64 clusters = (vol - p->rsvd - 2ull * fat) / p->spc;
         fat = (u32)(((clusters + 2) * 4 + ss - 1) / ss);
     }
+    if (vol <= p->rsvd + 2ull * fat) return false;
     p->fat = fat;
     p->clusters = (u32)((vol - p->rsvd - 2ull * fat) / p->spc);
     return p->clusters >= 65525 && p->clusters < 0x0FFFFFF5; /* what makes it FAT32 and not FAT16 */
