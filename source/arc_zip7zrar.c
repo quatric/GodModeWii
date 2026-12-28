@@ -277,7 +277,9 @@ archive_t *arc_zip7zrar_open(const src_t *f, const char *name)
             count++;
         }
         if (r < 0 && !count) {
-            g_archive_err = rar5_error(p->r5);
+            static char r5_err[96];
+            snprintf(r5_err, sizeof(r5_err), "%s", rar5_error(p->r5));
+            g_archive_err = r5_err;
             goto fail;
         }
         rar5_limit_dict(p->r5, total);

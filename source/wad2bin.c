@@ -196,6 +196,10 @@ static bool wad_open(wad_t *w, const src_t *f, w2b_result_t *r)
     w->tik_off = w->cert_off + a64(w->cert_sz) + a64(crl);
     w->tmd_off = w->tik_off + a64(w->tik_sz);
     w->data_off = w->tmd_off + a64(w->tmd_sz);
+    if (w->data_off > f->size) {
+        err(r, "The WAD's header is damaged");
+        return false;
+    }
     w->cert = rd(f, w->cert_off, w->cert_sz);
     w->tik = rd(f, w->tik_off, w->tik_sz);
     w->tmd = rd(f, w->tmd_off, w->tmd_sz);

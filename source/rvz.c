@@ -266,12 +266,15 @@ static bool load_group(rvz_t *r, uint32_t g, uint32_t payload, uint32_t lists, u
 
     if (stored > CHUNK_MAX + 0x100000 || !grow(&r->stored, &r->stored_cap, stored)) return false;
     if (!src_read_full(&r->f, (uint64_t)e->off4 * 4, r->stored, stored)) return false;
+    if (e->packed > CHUNK_MAX + 0x100000) return false;
     uint32_t body_len = e->packed ? e->packed : payload;
     const uint8_t *body;
     uint32_t have, used;
     if (compressed && r->method != M_PURGE) {
         /* exception lists are compressed along with the data */
-        uint32_t cap = body_len + lists * (2 + LIST_MAX * 22) + 64;
+        uint32_t extra = lists * (2 + LIST_MAX * 22) + 64;
+        if (body_len > UINT32_MAX - extra) return false;
+        uint32_t cap = body_len + extra;
         if (!grow(&r->tmp, &r->tmp_cap, cap) || !decompress(r, r->stored, stored, r->tmp, cap, &have)) return false;
         if (!skip_lists(r->tmp, have, lists, false, &used)) return false;
         body = r->tmp + used;

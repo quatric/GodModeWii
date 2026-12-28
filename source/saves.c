@@ -218,12 +218,17 @@ void saves_export_all(void)
         }
         char done[VFS_PATH_MAX + 1600];
         int p = 0;
-        if (want_dirs) p += snprintf(done + p, sizeof(done) - p, "Copied the save folders of %d title(s).\n", n);
-        if (want_bins)
+        if (want_dirs) {
+            p += snprintf(done + p, sizeof(done) - p, "Copied the save folders of %d title(s).\n", n);
+            if (p < 0 || p >= (int)sizeof(done)) p = (int)sizeof(done) - 1;
+        }
+        if (want_bins) {
             p += snprintf(done + p, sizeof(done) - p,
                           "Made %d data.bin file(s) of %d in private/wii/title/ (copy that private folder to the "
                           "SD card's root to restore them in Data Management, on this Wii or another one).\n%s%s",
                           made, n, report[0] ? "Not made:\n" : "", report);
+            if (p < 0 || p >= (int)sizeof(done)) p = (int)sizeof(done) - 1;
+        }
         snprintf(done + p, sizeof(done) - p, "\nIn %s", base);
         ui_message("SAVES EXPORTED", (!want_bins || made == n) ? C_GREEN : C_YELLOW, done);
     }

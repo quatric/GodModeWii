@@ -41,7 +41,7 @@ static bool blk_read_d(archive_t *a, int pref, uint32_t lbn, uint64_t off, void 
 {
     udfpriv *p = a->priv;
     if (pref < 0 || pref >= p->n || depth > 2) return false;
-    if (p->kind[pref] == 1) return src_read_full(&a->src, (uint64_t)(p->start[pref] + lbn) * SEC + off, buf, len);
+    if (p->kind[pref] == 1) return src_read_full(&a->src, ((uint64_t)p->start[pref] + lbn) * SEC + off, buf, len);
     if (p->kind[pref] == 2)
         return udf_file_read_d(a, p->under[pref], p->start[pref], (uint64_t)lbn * SEC + off, buf, len, depth + 1) ==
                (int32_t)len;
@@ -60,12 +60,13 @@ static int32_t udf_file_read_d(archive_t *a, int pref, uint32_t icb, uint64_t of
     if (depth > 2 || !blk_read_d(a, pref, icb, 0, e, SEC, depth + 1)) return -1;
     uint16_t tag = le16(e);
     if (tag != 261 && tag != 266) return -1;
-    uint32_t ead = tag == 261 ? 168 : 208, ad_off = ead + 8 + le32(e + ead), ad_len = le32(e + ead + 4);
+    uint32_t ead = tag == 261 ? 168 : 208, ea_len = le32(e + ead), ad_len = le32(e + ead + 4);
+    if (ea_len > SEC - (ead + 8)) return -1;
+    uint32_t ad_off = ead + 8 + ea_len;
     uint64_t size = le64(e + 56);
     int type = le16(e + 34) & 7;
     if (off >= size) return 0;
     if (len > size - off) len = (uint32_t)(size - off);
-    if (ad_off > SEC) return -1;
     if (ad_len > SEC - ad_off) ad_len = SEC - ad_off;
     if (type == 3) { /* the data is in the entry */
         if (off + len > ad_len) len = off < ad_len ? (uint32_t)(ad_len - off) : 0;

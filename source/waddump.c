@@ -605,6 +605,11 @@ int waddump_build_part(const char *src, const char *outpath, int part, int per, 
         if (!sel[i]) continue;
         const u8 *rec = tmd + TMD_RECORDS + (u32)i * REC_LEN;
         u64 size = be64(rec + 8);
+        if (size > 0x7FFFFFC0ULL) {
+            free(tmd);
+            free(sel);
+            return -1;
+        }
         locate(&d, rec, path, sizeof(path));
         data_len += a64((u32)((size + 15) & ~15ull));
         nsel++;

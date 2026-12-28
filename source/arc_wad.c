@@ -207,7 +207,7 @@ archive_t *arc_wad_open(const src_t *file, const char *name)
         snprintf(nm, sizeof(nm), "%016llx.crl", (unsigned long long)t.title_id);
         if (tree_add(&a->tree, 0, nm, false, crl_sz, crl_off, 0, K_RAW) < 0) goto bad;
     }
-    if (footer_sz) {
+    if (footer_sz && foot_off < file->size && footer_sz <= file->size - foot_off) {
         snprintf(nm, sizeof(nm), "%016llx.footer", (unsigned long long)t.title_id);
         if (tree_add(&a->tree, 0, nm, false, footer_sz, foot_off, 0, K_RAW) < 0) goto bad;
     }
@@ -241,9 +241,15 @@ archive_t *arc_wad_open(const src_t *file, const char *name)
                          have_key ? "" : " - contents can't be decrypted", (unsigned)be16(tm + 0x5C), t.count);
         for (int i = 0; i < t.count && l > 0 && (size_t)l < cap; i++) {
             const uint8_t *r = t.records + (size_t)i * 0x24;
-            l += snprintf(txt + l, cap - l, "%3d  %08x  %5u  %04x  %llu%s\n", i, (unsigned)be32(r),
-                          (unsigned)be16(r + 4), (unsigned)be16(r + 6), (unsigned long long)be64(r + 8),
-                          (be16(r + 6) & 0x8000) ? "  shared" : "");
+            int w = snprintf(txt + l, cap - (size_t)l, "%3d  %08x  %5u  %04x  %llu%s\n", i, (unsigned)be32(r),
+                             (unsigned)be16(r + 4), (unsigned)be16(r + 6), (unsigned long long)be64(r + 8),
+                             (be16(r + 6) & 0x8000) ? "  shared" : "");
+            if (w < 0) break;
+            if ((size_t)w >= cap - (size_t)l) {
+                l = (int)(cap - 1);
+                break;
+            }
+            l += w;
         }
 
         if (l < 0 || (size_t)l >= cap) l = (int)strlen(txt);

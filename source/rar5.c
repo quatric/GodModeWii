@@ -289,8 +289,8 @@ int rar5_next(rar5_t *r, rar5_entry *e)
         e->skip = false;
 
         /* extra area: refuse encryption, ignore links */
-        const uint8_t *x = end - extra;
         if (extra && extra <= hsize) {
+            const uint8_t *x = end - extra;
             while (x < end) {
                 uint64_t rs, rt;
                 const uint8_t *rec = x;

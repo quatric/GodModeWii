@@ -85,7 +85,7 @@ archive_t *arc_wbfs_open(const src_t *file, const char *name)
     uint8_t h0[12];
     src_read_full(file, 0, h0, sizeof(h0));
     uint32_t hd_s = h0[8], wbfs_s = h0[9], hd_sz = 1u << hd_s;
-    uint64_t n_hd = (uint32_t)(h0[4] << 24 | h0[5] << 16 | h0[6] << 8 | h0[7]);
+    uint64_t n_hd = ((uint32_t)h0[4] << 24) | ((uint32_t)h0[5] << 16) | ((uint32_t)h0[6] << 8) | h0[7];
     uint8_t *head = malloc(hd_sz);
     wbfs *w = calloc(1, sizeof(*w));
     archive_t *a = NULL;
@@ -94,7 +94,8 @@ archive_t *arc_wbfs_open(const src_t *file, const char *name)
     w->per_disc = WII_SECS_DISC >> (wbfs_s - WII_SEC_S);
     uint64_t n_wii = n_hd * hd_sz >> WII_SEC_S, n_wbfs = n_wii >> (wbfs_s - WII_SEC_S);
     uint32_t info_sz = (0x100 + w->per_disc * 2 + hd_sz - 1) & ~(hd_sz - 1);
-    int64_t free_lba = (int64_t)(((1ull << wbfs_s) - n_wbfs / 8) >> hd_s);
+    uint64_t bm = n_wbfs / 8, ws = 1ull << wbfs_s;
+    int64_t free_lba = bm < ws ? (int64_t)((ws - bm) >> hd_s) : 0;
     int max = free_lba > 1 ? (int)((free_lba - 1) / (info_sz >> hd_s)) : 0;
     if (max > (int)hd_sz - 12) max = (int)hd_sz - 12;
     if (!(w->table = calloc(max ? max : 1, sizeof(uint8_t *)))) goto fail;

@@ -97,7 +97,7 @@ static bool local_header(zctx *z, zent *e)
 {
     u8 h[30];
     size_t nl = strlen(e->name);
-    if (z->pos > LIMIT) {
+    if (z->pos > LIMIT - 30 - nl) {
         snprintf(z->err, z->en, "The zip would pass 4 GB, which a zip without ZIP64 can't hold.");
         return false;
     }
@@ -192,7 +192,7 @@ static bool add_file(zctx *z, const char *path, const char *name, u64 size)
     put32(t, e->crc);
     put32(t + 4, e->csize);
     put32(t + 8, e->usize);
-    if (!vfs_seek(&z->out, e->off + 14) || vfs_write(&z->out, t, 12) != 12 || !vfs_seek(&z->out, z->pos)) {
+    if (!vfs_seek(&z->out, (u64)e->off + 14) || vfs_write(&z->out, t, 12) != 12 || !vfs_seek(&z->out, z->pos)) {
         snprintf(z->err, z->en, "Couldn't write the zip.");
         return false;
     }
