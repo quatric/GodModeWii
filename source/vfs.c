@@ -23,6 +23,7 @@
 #endif
 
 #include "vfs.h"
+#include "readahead.h"
 #include "setting.h"
 #include "virt.h"
 #include "arcfs.h"
@@ -332,6 +333,55 @@ static bool us_rw(int i, sec_t sector, sec_t n, void *rbuf, const void *wbuf)
     return true;
 }
 
+static readahead usb_ra;
+static mutex_t usb_ra_lock = LWP_MUTEX_NULL;
+
+static void usb_ra_init(void)
+{
+    if (usb_ra_lock != LWP_MUTEX_NULL || LWP_MutexInit(&usb_ra_lock, false) != 0) return;
+    usb_ra.buf = memalign(32, RA_SECTORS * 512); /* without it, reads are just not read ahead */
+}
+
+static void usb_ra_reset(void)
+{
+    if (!usb_ra.buf) return;
+    LWP_MutexLock(usb_ra_lock);
+    ra_reset(&usb_ra);
+    LWP_MutexUnlock(usb_ra_lock);
+}
+
+static void usb_ra_drop(int i, sec_t sector, sec_t n)
+{
+    if (!usb_ra.buf) return;
+    LWP_MutexLock(usb_ra_lock);
+    ra_drop(&usb_ra, i, sector, n);
+    LWP_MutexUnlock(usb_ra_lock);
+}
+
+static bool usb_ra_fetch(int i, uint64_t sector, uint32_t n, void *buf)
+{
+    return us_rw(i, (sec_t)sector, n, buf, NULL);
+}
+
+static bool us_read(int i, sec_t sector, sec_t n, void *buf)
+{
+    if (usb_ra.buf && uslot[i].ok && uslot[i].sector_size == 512) {
+        LWP_MutexLock(usb_ra_lock);
+        bool hit = ra_read(&usb_ra, i, sector, n, uslot[i].sectors, buf, usb_ra_fetch);
+        LWP_MutexUnlock(usb_ra_lock);
+        if (hit) return true;
+    }
+    return us_rw(i, sector, n, buf, NULL);
+}
+
+static bool us_write(int i, sec_t sector, sec_t n, const void *buf)
+{
+    usb_ra_drop(i, sector, n);
+    bool ok = us_rw(i, sector, n, NULL, buf);
+    usb_ra_drop(i, sector, n);
+    return ok;
+}
+
 #define USB_IFACE(I)                                                                                                   \
     static bool us_startup_##I(DISC_INTERFACE *d)                                                                      \
     {                                                                                                                  \
@@ -346,12 +396,12 @@ static bool us_rw(int i, sec_t sector, sec_t n, void *rbuf, const void *wbuf)
     static bool us_read_##I(DISC_INTERFACE *d, sec_t s, sec_t n, void *b)                                              \
     {                                                                                                                  \
         (void)d;                                                                                                       \
-        return us_rw(I, s, n, b, NULL);                                                                                \
+        return us_read(I, s, n, b);                                                                                    \
     }                                                                                                                  \
     static bool us_write_##I(DISC_INTERFACE *d, sec_t s, sec_t n, const void *b)                                       \
     {                                                                                                                  \
         (void)d;                                                                                                       \
-        return us_rw(I, s, n, NULL, b);                                                                                \
+        return us_write(I, s, n, b);                                                                                   \
     }                                                                                                                  \
     static bool us_erase_##I(DISC_INTERFACE *d, sec_t s, sec_t n)                                                      \
     {                                                                                                                  \
@@ -582,6 +632,8 @@ static int usb_scan_once(void)
         if (USBStorage_Initialize() < 0) return 0;
         usb_inited = true;
     }
+    usb_ra_init();
+    usb_ra_reset(); /* the slots may be other drives from here on */
     for (int i = 0; i < USB_SLOTS; i++)
         uslot[i].ok = false;
     for (int i = 0; i < uhandles_open; i++)
