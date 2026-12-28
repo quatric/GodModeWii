@@ -524,7 +524,7 @@ u16 vfs_usb_profile(int slot)
     if (!r) return 0;
     memset(r, 0, 32);
     static const u8 cfg[10] = {0x46, 0, 0, 0, 0, 0, 0, 0, 8, 0}; /* GET CONFIGURATION: the current profile */
-    u16 p = vfs_usb_slot_scsi(slot, cfg, 10, r, 8, true) ? r[6] << 8 | r[7] : 0;
+    u16 p = vfs_usb_slot_scsi(slot, cfg, 10, r, 8, true) && vfs_scsi_got >= 8 ? r[6] << 8 | r[7] : 0;
     free(r);
     return p;
 }
@@ -537,7 +537,7 @@ int vfs_usb_disc_kind(int slot)
     memset(r, 0, 32);
     static const u8 toc[10] = {0x43, 0, 0, 0, 0, 0, 0, 0, 12, 0}; /* READ TOC: the header and the first track */
     int kind = VFS_DISC_NONE;
-    if (vfs_usb_slot_scsi(slot, toc, 10, r, 12, true) && r[3] >= r[2] && r[2] >= 1)
+    if (vfs_usb_slot_scsi(slot, toc, 10, r, 12, true) && vfs_scsi_got >= 6 && r[3] >= r[2] && r[2] >= 1)
         kind = (r[5] & 0x04) ? VFS_DISC_DATA : VFS_DISC_AUDIO; /* the track's control field: data bit */
     free(r);
     return kind;
