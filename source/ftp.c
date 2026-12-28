@@ -188,7 +188,7 @@ static bool lan_peer(u32 ip_net)
 static void reply(sess_t *s, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void reply(sess_t *s, const char *fmt, ...)
 {
-    char line[400];
+    char line[VFS_PATH_MAX * 2 + 64];
     va_list ap;
     va_start(ap, fmt);
     int n = vsnprintf(line, sizeof(line) - 2, fmt, ap);

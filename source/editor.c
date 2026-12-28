@@ -194,6 +194,7 @@ void editor_hex(const char *path)
 
     int cols = ui_cols(), rows = ui_rows();
     int L = rows - 5;
+    if (L < 1) L = 1;
     const int per = 16;
     u32 cur = 0, top = 0;
     u32 changed = 0;

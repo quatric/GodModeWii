@@ -49,6 +49,7 @@ typedef struct {
     bool parts;
     bool join; /* all the parts onto one disc (a Blu-ray holds them) */
     int idx;
+    int nfiles;
     FILE *f;
 } iso_t;
 
@@ -91,6 +92,7 @@ static bool iso_init(iso_t *s, const char *path, int *nfiles, u64 *bytes)
         (*nfiles)++;
         if (!s->parts) break;
     }
+    s->nfiles = *nfiles;
     return *nfiles > 0 && *bytes > 0;
 }
 
@@ -120,6 +122,7 @@ static bool iso_read(iso_t *s, u8 *buf, u32 n)
     while (r < n && !ferror(s->f) && s->join) {
         s->idx++;
         if (!iso_open_part(s)) {
+            if (s->idx < s->nfiles) return false;
             s->join = false; /* that was the last part */
             memset(buf + r, 0, n - r);
             return true;
@@ -158,7 +161,7 @@ static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
 {
     memset(d, 0, 64);
     u8 cap[9] = {0, 0, 0, 0, 0, 0, 0, 8, 0}; /* GET CONFIGURATION: the current profile */
-    if (!scsi(b, 0x46, cap, 10, d, 8, true)) {
+    if (!scsi(b, 0x46, cap, 10, d, 8, true) || vfs_scsi_got < 8) {
         snprintf(msg, mn, "The drive didn't answer.");
         return false;
     }
@@ -169,7 +172,7 @@ static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
         return false;
     }
     u8 di[9] = {0, 0, 0, 0, 0, 0, 0, 34, 0}; /* READ DISC INFORMATION: must be empty */
-    if (!scsi(b, 0x51, di, 10, d, 34, true) || (d[2] & 3) != 0) {
+    if (!scsi(b, 0x51, di, 10, d, 34, true) || vfs_scsi_got < 3 || (d[2] & 3) != 0) {
         snprintf(msg, mn, "The disc isn't blank.");
         return false;
     }
@@ -179,6 +182,10 @@ static bool probe_blank(int b, u8 *d, u32 *profile, char *msg, size_t mn)
 burn_stream_t *burn_stream_open(u32 secs, u32 kbps, char *msg, size_t mn)
 {
     int b = 0;
+    if (secs > UINT32_MAX - (ECC - 1)) {
+        snprintf(msg, mn, "This is too big for the blank disc.");
+        return NULL;
+    }
     u32 total = (secs + ECC - 1) / ECC * ECC;
     char se[40];
     burn_stream_t *s = calloc(1, sizeof(*s));
@@ -208,6 +215,10 @@ burn_stream_t *burn_stream_open(u32 secs, u32 kbps, char *msg, size_t mn)
         memset(d, 0, 64);
         u8 ti[9] = {0x01, 0, 0, 0, 1, 0, 0, 32, 0};
         room = scsi(b, 0x52, ti, 10, d, 32, true) ? (u32)d[16] << 24 | d[17] << 16 | d[18] << 8 | d[19] : 0;
+        if (secs > UINT32_MAX - (BD_ECC - 1)) {
+            snprintf(msg, mn, "This is too big for the blank disc.");
+            goto bad;
+        }
         total = (secs + BD_ECC - 1) / BD_ECC * BD_ECC;
         kbps = 0xFFFF; /* the drive's own pick: DVD speeds mean nothing here */
     }
@@ -289,7 +300,7 @@ bool burn_stream_close(burn_stream_t *s, bool complete, char *msg, size_t mn)
     scsi(s->b, 0x35, NULL, 10, NULL, 0, false); /* SYNCHRONIZE CACHE */
     if (complete) {
         if (s->profile == 0x1B || s->profile == 0x41) {
-            u8 ct[9] = {0, 0x01, 0, 0, 0, 0, 0, 0, 0}; /* +R: close the track first */
+            u8 ct[9] = {0, 0x01, 0, 0, 1, 0, 0, 0, 0}; /* +R: close the track first */
             scsi(s->b, 0x5B, ct, 10, NULL, 0, false);
         }
         u8 cs[9] = {0, 0x02}; /* CLOSE TRACK / SESSION: close the session (finalize) */

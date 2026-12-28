@@ -701,6 +701,12 @@ static int usb_scan_once(void)
                 continue;
             }
 
+            if (ns > UINT32_MAX) {
+                if (!usb_diag[0])
+                    snprintf(usb_diag, sizeof(usb_diag), "%04X:%04X is over 2 TiB (not supported)", list[d].vid,
+                             list[d].pid);
+                continue;
+            }
             uslot[slot].h = h;
             uslot[slot].lun = l;
             uslot[slot].sector_size = ss;
@@ -708,7 +714,7 @@ static int usb_scan_once(void)
             uslot[slot].ok = true;
             uslot[slot].hidden = false;
             /* libogc2 declares these const; usb_iface is this file's own non-const array */
-            *(sec_t *)&usb_iface[slot].numberOfSectors = ns > (u64)(sec_t)-1 ? (sec_t)-1 : (sec_t)ns;
+            *(sec_t *)&usb_iface[slot].numberOfSectors = (sec_t)ns;
             *(uint32_t *)&usb_iface[slot].bytesPerSector = ss;
             if (ss >= 512 &&
                 ss != 2048) { /* not for discs: an audio CD fails the read, after slow retries and resets */
@@ -746,7 +752,7 @@ bool vfs_usb_raw_read(int slot, u64 off, void *buf, u32 len)
     while (len) {
         u64 sector = off / ss;
         u32 skew = (u32)(off % ss);
-        u32 secs = (skew + len + ss - 1) / ss;
+        u32 secs = (u32)(((u64)skew + len + ss - 1) / ss);
         if (secs > 32768 / ss) secs = 32768 / ss;
         if (sector + secs > uslot[slot].sectors) return false;
         if (!us_rw(slot, (sec_t)sector, secs, tmp, NULL)) return false;
@@ -865,9 +871,11 @@ static bool scan_exfat(const DISC_INTERFACE *io, u8 *buf)
     if (buf[0x1C2] == 0xEE) {
         if (!io->readSectors((DISC_INTERFACE *)io, 1, 1, buf) || memcmp(buf, "EFI PART", 8)) return false;
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
+        u32 per_sec = (io->bytesPerSector ? io->bytesPerSector : 512) / 128;
+        if (!per_sec) per_sec = 1;
         for (u32 i = 0; i < count && i < 128; i++) {
-            if (i % 4 == 0 && !io->readSectors((DISC_INTERFACE *)io, table + i / 4, 1, buf)) break;
-            const u8 *e = buf + i % 4 * 128;
+            if (i % per_sec == 0 && !io->readSectors((DISC_INTERFACE *)io, table + i / per_sec, 1, buf)) break;
+            const u8 *e = buf + (i % per_sec) * 128;
             if (!memcmp(e, gpt_basic_data, 16)) start[n++] = rd32le(e + 32);
         }
     } else {
@@ -954,9 +962,11 @@ static int find_ext(const DISC_INTERFACE *io, sec_t *start)
 
     if (mbr[0x1C2] == 0xEE && io->readSectors((DISC_INTERFACE *)io, 1, 1, buf) && !memcmp(buf, "EFI PART", 8)) {
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
+        u32 per_sec = (io->bytesPerSector ? io->bytesPerSector : 512) / 128;
+        if (!per_sec) per_sec = 1;
         for (u32 i = 0; i < count && i < 128 && !found; i++) {
-            if (i % 4 == 0 && !io->readSectors((DISC_INTERFACE *)io, table + i / 4, 1, mbr)) break;
-            const u8 *e = mbr + i % 4 * 128;
+            if (i % per_sec == 0 && !io->readSectors((DISC_INTERFACE *)io, table + i / per_sec, 1, mbr)) break;
+            const u8 *e = mbr + (i % per_sec) * 128;
             if (!memcmp(e, gpt_linux, 16) && ext_super(io, rd32le(e + 32), buf)) {
                 *start = rd32le(e + 32);
                 found = true;
@@ -1050,10 +1060,12 @@ static int list_parts(const DISC_INTERFACE *io, part_info *out, int max)
     if (tab[0x1C2] == 0xEE) {
         if (!io->readSectors((DISC_INTERFACE *)io, 1, 1, buf) || memcmp(buf, "EFI PART", 8)) goto done;
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
+        u32 per_sec = (io->bytesPerSector ? io->bytesPerSector : 512) / 128;
+        if (!per_sec) per_sec = 1;
 
         for (u32 i = 0; i < count && i < 128 && n < max; i++) {
-            if (i % 4 == 0 && !io->readSectors((DISC_INTERFACE *)io, table + i / 4, 1, tab)) break;
-            const u8 *e = tab + i % 4 * 128;
+            if (i % per_sec == 0 && !io->readSectors((DISC_INTERFACE *)io, table + i / per_sec, 1, tab)) break;
+            const u8 *e = tab + (i % per_sec) * 128;
             if (memcmp(e, gpt_basic_data, 16)) continue;
             sec_t start = rd32le(e + 32);
             int kind = part_kind(io, start, buf);
@@ -1759,7 +1771,7 @@ bool vfs_seek(vfs_file *f, u64 off)
 {
     if (f->arc) return arcfs_seek(f, off);
     if (vfs_is_virtual(f->dev)) return virt_seek(f, off);
-    if (f->dev == DEV_NAND) return ISFS_Seek(f->fd, (s32)off, 0) >= 0;
+    if (f->dev == DEV_NAND) return off <= 0x7FFFFFFFULL && ISFS_Seek(f->fd, (s32)off, 0) >= 0;
     clearerr(f->fp);
     return fseeko(f->fp, (off_t)off, SEEK_SET) == 0;
 }

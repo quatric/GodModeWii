@@ -235,7 +235,7 @@ static bool stream_replace(const char *dst, const char *src, u64 at, bool inject
 {
     char tmp[VFS_PATH_MAX + 8];
     snprintf(tmp, sizeof(tmp), "%s.gmwtmp", dst);
-    vfs_file in = {0}, ins = {0}, out;
+    vfs_file in = {0}, ins = {0}, out = {0};
     if (!vfs_open_write(&out, tmp)) return false;
     bool have_ins = vfs_open_read(&ins, src);
     bool ok = have_ins;
@@ -334,14 +334,16 @@ bool file_inject(const char *dst, const char *src)
     ui_busy_begin("Injecting...");
     bool ok = false;
     if (dsz <= MEM_MAX && at + ssz <= MEM_MAX) {
-        u32 dl, sl;
+        u32 dl = 0, sl = 0;
         u8 *d = read_all(dst, &dl), *s = read_all(src, &sl);
-        u32 nl = (u32)(at + sl > dl ? at + sl : dl);
-        u8 *n = d && s ? realloc(d, nl + 32) : NULL;
-        if (n) {
-            memcpy(n + at, s, sl);
-            ok = write_all(dst, n, nl);
-            d = n;
+        if (d && s) {
+            u32 nl = (u32)(at + sl > dl ? at + sl : dl);
+            u8 *n = realloc(d, nl + 32);
+            if (n) {
+                memcpy(n + at, s, sl);
+                ok = write_all(dst, n, nl);
+                d = n;
+            }
         }
         free(d);
         free(s);
@@ -572,6 +574,7 @@ static void show(const char *title, strbuf_t *s)
     /* pages of the screen's height */
     const char *pages[64];
     int np = 0, per = ui_rows() - 8, line = 0;
+    if (per < 1) per = 1;
     pages[np++] = s->t;
     for (char *p = s->t; *p && np < 64; p++) {
         if (*p != '\n') continue;

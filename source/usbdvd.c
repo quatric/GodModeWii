@@ -165,7 +165,7 @@ static s32 ums_init_dvd(s32 hid)
     if (ret >= 0) {
         if (ret > 1) ret = 0;
         u32 ss = 0;
-        if (!IOS_IoctlvFormat(hid, fd, USB_IOCTL_UMS_GET_CAPACITY, ":i", &ss))
+        if (IOS_IoctlvFormat(hid, fd, USB_IOCTL_UMS_GET_CAPACITY, ":i", &ss) <= 0)
             ret = -1;
         else if (ret == 1 && ss != 2048)
             ret = -20002;

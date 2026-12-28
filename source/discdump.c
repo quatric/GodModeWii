@@ -355,13 +355,18 @@ static void find_vobs(void)
 
     quiet = true;
     read_sectors(16, 1, b);
+    if (b[0] != 1 || memcmp(b + 1, "CD001", 5)) {
+        quiet = false;
+        free(b);
+        return;
+    }
     u32 dir = le32(b + 156 + 2), dsize = le32(b + 156 + 10), vts = 0, vsize = 0;
     for (u32 s = 0; s * SEC < dsize && s < 16 && !vts; s++) {
         read_sectors(dir + s, 1, b);
         for (u32 o = 0; o < SEC && b[o];) {
             const u8 *r = b + o;
             if (r[0] < 34 || o + r[0] > SEC) break;
-            if ((r[25] & 2) && r[32] == 8 && !memcmp(r + 33, "VIDEO_TS", 8)) {
+            if ((r[25] & 2) && r[32] == 8 && o + 33 + 8 <= SEC && !memcmp(r + 33, "VIDEO_TS", 8)) {
                 vts = le32(r + 2);
                 vsize = le32(r + 10);
             }
@@ -698,7 +703,10 @@ static void dump_inner(out_t *o, result_t *res, bool ask_cancel)
                 dvdcss_seek(css, (int)lba, DVDCSS_NOFLAGS);
                 if (dvdcss_read(css, buf, (int)n, DVDCSS_READ_DECRYPT) != (int)n) {
                     bad_secs += n;
-                    memset(buf, 0, n * SEC);
+                    hit_bad = true;
+                    memset(buf, BAD_FILL, n * SEC);
+                    for (u32 i = 0; i < n; i++)
+                        bad_add(lba + i, drive_error());
                 }
             } else {
                 in_vob = false;
