@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.26.2
 
 - CDs in a USB drive are dumped to BIN/CUE. Saving one as an ISO read it as data sectors and hung the tool. The files are named after the album (MusicBrainz or CD-TEXT).
 - Blu-ray: a disc in a USB drive is dumped as a Blu-ray (no DVD layer or CSS steps), and a BD-R blank can be burned, a split ISO onto one disc. M-DISC works as the DVD+R or BD-R it is.
 - Audio CDs: GodModeWii asks before looking one up on MusicBrainz, so it can be skipped.
 - Audio player: 1 + Up / Down changes the volume. 1 alone now takes effect when released.
 - USB drives: finding free space on a fairly full drive reads ahead 128 KiB at a time instead of 4 KiB, so uploads and copies stall less. The method is from Wii Turbo FTP 1.1.0 by soapdishbandit.
+- Many bounds, overflow and error-handling fixes across the archive readers, disc dumping and burning, FTP, USB drives and file tools.
 - None of these has been tried on a real Wii yet.
 
 ## 0.26.1
