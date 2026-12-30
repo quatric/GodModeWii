@@ -584,7 +584,7 @@ static const ir_signal *find_signal(const ir_remote *r, const char *label)
         if (!strcmp(r->signals[i].name, label)) return &r->signals[i];
     const char *p = strrchr(label, '(');
     int k = p && p > label && p[-1] == ' ' ? atoi(p + 1) : 0;
-    size_t len = p ? (size_t)(p - 1 - label) : 0;
+    size_t len = p && p > label ? (size_t)(p - 1 - label) : 0;
     for (size_t i = 0; k >= 2 && i < r->count; i++)
         if (strlen(r->signals[i].name) == len && !strncmp(r->signals[i].name, label, len) && --k == 0)
             return &r->signals[i];
