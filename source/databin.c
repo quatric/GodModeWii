@@ -101,8 +101,8 @@ static bool scan(list_t *l, const char *root, const char *rel)
     for (int i = 0; ok && i < cnt; i++) {
         if (!rel[0] && !strcmp(e[i].name, "banner.bin")) continue;
         char r[VFS_PATH_MAX];
-        snprintf(r, sizeof(r), "%s%s%s", rel, rel[0] ? "/" : "", e[i].name);
-        if (strlen(r) > NAME_MAX_) {
+        if (snprintf(r, sizeof(r), "%s%s%s", rel, rel[0] ? "/" : "", e[i].name) >= (int)sizeof(r) ||
+            strlen(r) > NAME_MAX_) {
             l->too_long = true;
             ok = false;
             break;
@@ -123,7 +123,11 @@ static bool scan(list_t *l, const char *root, const char *rel)
         it->dir = e[i].is_dir;
         it->size = e[i].is_dir ? 0 : (u32)e[i].size;
         char full[VFS_PATH_MAX];
-        snprintf(full, sizeof(full), "%s/%s", root, r);
+        if (snprintf(full, sizeof(full), "%s/%s", root, r) >= (int)sizeof(full)) {
+            l->too_long = true;
+            ok = false;
+            break;
+        }
         it->mode = nand_mode(full);
         l->bytes += FHDR_SIZE + (it->dir ? 0 : a64(it->size));
         if (it->dir) ok = scan(l, root, r);
@@ -263,8 +267,7 @@ int databin_export(u64 tid, const char *data_dir, const char *out_path, const w2
         if (it->dir) continue;
 
         vfs_file f;
-        snprintf(path, sizeof(path), "%s/%s", data_dir, it->rel);
-        if (!vfs_open_read(&f, path)) {
+        if (snprintf(path, sizeof(path), "%s/%s", data_dir, it->rel) >= (int)sizeof(path) || !vfs_open_read(&f, path)) {
             seterr(err, en, "Can't read %s", it->rel);
             goto out;
         }
