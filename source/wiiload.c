@@ -397,12 +397,17 @@ static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
         vfs_remove(tmp, false);
         return false;
     }
-    vfs_remove(path, false);
-    if (!vfs_rename(tmp, path)) {
+    char bak[VFS_PATH_MAX + 8];
+    bool had_old = vfs_exists(path);
+    int bn = had_old ? snprintf(bak, sizeof(bak), "%s.gmwbak", path) : 0;
+    bool moved = !had_old || (bn > 0 && (size_t)bn < sizeof(bak) && vfs_rename(path, bak));
+    if (!moved || !vfs_rename(tmp, path)) {
+        if (moved && had_old) vfs_rename(bak, path);
         wl_log("Can't rename the upload");
         vfs_remove(tmp, false);
         return false;
     }
+    if (had_old) vfs_remove(bak, false);
     char sz[24];
     ui_fmt_size(sz, sizeof(sz), size);
     if (c->sock < 0)
