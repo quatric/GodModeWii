@@ -1362,10 +1362,17 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
         char keys[96];
         int k = snprintf(keys, sizeof(keys), "%s Loop  %s+Up/Down Volume", input_btn_name(WPAD_BUTTON_1),
                          input_btn_name(WPAD_BUTTON_1));
-        if (in->channels > 2)
-            k += snprintf(keys + k, sizeof(keys) - k, "  %s Channels", input_btn_name(WPAD_BUTTON_MINUS));
-        if (viz_mode) k += snprintf(keys + k, sizeof(keys) - k, "  %s Full screen", input_btn_name(WPAD_BUTTON_PLUS));
-        if (viz_mode == VIZ_MILKDROP)
+        if (k < 0) k = 0;
+        if ((size_t)k >= sizeof(keys)) k = (int)sizeof(keys) - 1;
+        if (in->channels > 2 && (size_t)k < sizeof(keys) - 1) {
+            int n = snprintf(keys + k, sizeof(keys) - k, "  %s Channels", input_btn_name(WPAD_BUTTON_MINUS));
+            if (n > 0) k = (size_t)n < sizeof(keys) - k ? k + n : (int)sizeof(keys) - 1;
+        }
+        if (viz_mode && (size_t)k < sizeof(keys) - 1) {
+            int n = snprintf(keys + k, sizeof(keys) - k, "  %s Full screen", input_btn_name(WPAD_BUTTON_PLUS));
+            if (n > 0) k = (size_t)n < sizeof(keys) - k ? k + n : (int)sizeof(keys) - 1;
+        }
+        if (viz_mode == VIZ_MILKDROP && (size_t)k < sizeof(keys) - 1)
             snprintf(keys + k, sizeof(keys) - k, "  %s Next preset", input_btn_name(WPAD_BUTTON_2));
         ui_field(rows - 2, 1, cols - 2, "%s", keys);
     }

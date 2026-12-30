@@ -616,7 +616,11 @@ void quickinstall_wiilink_app_names(unsigned needs, char *out, size_t n)
     size_t l = 0;
     if (n) out[0] = '\0';
     for (int i = 0; i < NWLAPPS && l + 1 < n; i++)
-        if (wl_app_wanted(i, needs)) l += snprintf(out + l, n - l, "%s%s", l ? ", " : "", WL_APPS[i].name);
+        if (wl_app_wanted(i, needs)) {
+            int wn = snprintf(out + l, n - l, "%s%s", l ? ", " : "", WL_APPS[i].name);
+            if (wn <= 0) break;
+            l = (size_t)wn < n - l ? l + (size_t)wn : n - 1;
+        }
 }
 
 int quickinstall_wiilink_apps(unsigned needs, int dev, char *done, size_t dn)
@@ -643,8 +647,10 @@ int quickinstall_wiilink_apps(unsigned needs, int dev, char *done, size_t dn)
         }
         int files = qi_unpack(T, WL_APPS[i].name, url, sum, 16, NULL, NULL, 0, dev);
         if (files > 0) {
-            if (done && dl + 80 < dn)
-                dl += snprintf(done + dl, dn - dl, "%s %s  (%d files)\n", WL_APPS[i].name, ver, files);
+            if (done && dl + 80 < dn) {
+                int wn = snprintf(done + dl, dn - dl, "%s %s  (%d files)\n", WL_APPS[i].name, ver, files);
+                if (wn > 0) dl = (size_t)wn < dn - dl ? dl + (size_t)wn : dn - 1;
+            }
         } else {
             failed++;
         }

@@ -255,7 +255,11 @@ void memo_run(void)
         const char *acts[] = {"Play", "Delete"};
         int act = ui_menu(names[r - 1], acts, NULL, 2, 0);
         char path[VFS_PATH_MAX + 80];
-        snprintf(path, sizeof(path), "%s/%s", dir, names[r - 1]);
+        int plen = snprintf(path, sizeof(path), "%s/%s", dir, names[r - 1]);
+        if (plen < 0 || (size_t)plen >= sizeof(path)) {
+            ui_message("VOICE MEMO", C_RED, "The path is too long.");
+            continue;
+        }
         if (act == 0) {
             if (!media_open_type(path, FT_AUDIO)) ui_message("VOICE MEMO", C_YELLOW, "This memo couldn't be played.");
         } else if (act == 1 && ui_confirm("DELETE", C_RED, "Delete this voice memo?")) {

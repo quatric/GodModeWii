@@ -1086,16 +1086,14 @@ static bool run_dump(int dev, out_t *o, result_t *r, const char *src_name, bool 
     if (r->unreadable) { /* nothing worth keeping: the part files go */
         for (int i = 0; i <= o->part; i++) {
             char t[VFS_PATH_MAX + 112];
-            if (o->part_size)
-                snprintf(t, sizeof(t), "%s.part%d.iso", o->base, i);
-            else
-                snprintf(t, sizeof(t), "%s", o->path);
-            remove(t);
+            int tn = o->part_size ? snprintf(t, sizeof(t), "%s.part%d.iso", o->base, i)
+                                  : snprintf(t, sizeof(t), "%s", o->path);
+            if (tn > 0 && (size_t)tn < sizeof(t)) remove(t);
         }
         if (have_bca) {
             char t[VFS_PATH_MAX + 112];
-            snprintf(t, sizeof(t), "%s.bca", o->base);
-            remove(t);
+            int tn = snprintf(t, sizeof(t), "%s.bca", o->base);
+            if (tn > 0 && (size_t)tn < sizeof(t)) remove(t);
         }
         snprintf(
             msg, mn, "%s",

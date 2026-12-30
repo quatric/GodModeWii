@@ -413,7 +413,11 @@ static bool empty_dir(const char *dir)
     bool ok = true;
     for (int i = 0; i < cnt; i++) {
         char p[VFS_PATH_MAX];
-        snprintf(p, sizeof(p), "%s/%s", dir, e[i].name);
+        int n = snprintf(p, sizeof(p), "%s/%s", dir, e[i].name);
+        if (n < 0 || (size_t)n >= sizeof(p)) {
+            ok = false;
+            continue;
+        }
         if (e[i].is_dir && !empty_dir(p)) ok = false;
         if (!vfs_remove(p, e[i].is_dir)) ok = false;
     }

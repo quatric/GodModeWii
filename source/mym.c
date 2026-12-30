@@ -796,13 +796,17 @@ static void note(mym_result *res, const char *section, const char *fmt, ...)
     res->skipped++;
     size_t l = strlen(res->report);
     if (l + 2 >= sizeof(res->report)) return;
-    l += snprintf(res->report + l, sizeof(res->report) - l, "[%s] ", section);
-    if (l >= sizeof(res->report)) return;
+    int wn = snprintf(res->report + l, sizeof(res->report) - l, "[%s] ", section);
+    if (wn < 0 || (size_t)wn >= sizeof(res->report) - l) return;
+    l += (size_t)wn;
     va_list ap;
     va_start(ap, fmt);
-    l += vsnprintf(res->report + l, sizeof(res->report) - l, fmt, ap);
+    wn = vsnprintf(res->report + l, sizeof(res->report) - l, fmt, ap);
     va_end(ap);
-    if (l + 1 < sizeof(res->report)) strcat(res->report, "\n");
+    if (wn > 0 && (size_t)wn < sizeof(res->report) - l) {
+        l += (size_t)wn;
+        if (l + 1 < sizeof(res->report)) strcat(res->report, "\n");
+    }
 }
 
 uint8_t *mym_build(const uint8_t *base_data, uint32_t base_len, mym_fetch_fn fetch, void *fctx,
