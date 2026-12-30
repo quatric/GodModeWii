@@ -60,8 +60,11 @@ static int backup_db(char *where, size_t wsz)
     if (dev < 0) return -1;
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
-    snprintf(where, wsz, "%sGodModeWii/mii-backups/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root, tm->tm_year + 1900,
-             tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    struct tm zero_tm = {0};
+    if (!tm) tm = &zero_tm;
+    if (snprintf(where, wsz, "%sGodModeWii/mii-backups/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root,
+                 tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec) >= (int)wsz)
+        return -1;
     if (!mkdirs(where)) return -1;
     char *src = (char *)RFL_PATH;
     if (!ops_paste(&src, 1, false, where)) return -1;

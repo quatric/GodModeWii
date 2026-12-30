@@ -437,13 +437,17 @@ int wad_backup_save(u64 tid, char *where, size_t wsz, u32 *files_before)
     if (dev < 0) return -1;
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
-    snprintf(where, wsz, "%sGodModeWii/save-backups/%08x-%08x-%04d%02d%02d-%02d%02d%02d", g_devs[dev].root, TID_HI(tid),
-             TID_LO(tid), tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    struct tm zero_tm = {0};
+    if (!tm) tm = &zero_tm;
+    if (snprintf(where, wsz, "%sGodModeWii/save-backups/%08x-%08x-%04d%02d%02d-%02d%02d%02d", g_devs[dev].root,
+                 TID_HI(tid), TID_LO(tid), tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min,
+                 tm->tm_sec) >= (int)wsz)
+        return -1;
     if (!mkdirs(where)) return -1;
     char *src = data;
     if (!ops_paste(&src, 1, false, where)) return -1;
     char copy[VFS_PATH_MAX];
-    snprintf(copy, sizeof(copy), "%s/data", where);
+    if (snprintf(copy, sizeof(copy), "%s/data", where) >= (int)sizeof(copy)) return -1;
     u32 got;
     count_tree(copy, &got, &bytes);
     return got == *files_before ? 1 : -1;

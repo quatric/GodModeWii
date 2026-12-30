@@ -810,7 +810,8 @@ static void write_mds(const out_t *o)
 {
     if (S.dl_unknown) return; /* a guessed layerbreak is worse than none */
     int layers = S.lb ? 2 : 1;
-    const char *iso = strrchr(o->base, '/') + 1;
+    const char *slash = strrchr(o->base, '/');
+    const char *iso = slash ? slash + 1 : o->base;
     char fn[VFS_PATH_MAX + 112];
     snprintf(fn, sizeof(fn), "%s.iso", iso);
     u32 ds = 0xC0, foot = ds + layers * 0x1004u, name = foot + 16;
@@ -896,14 +897,19 @@ static void write_info(const out_t *o, const result_t *r, const char *src_name)
     if (!f) return;
 
     time_t now = time(NULL);
+    struct tm *tm = localtime(&now);
     char date[32];
-    strftime(date, sizeof(date), "%Y-%m-%d %H:%M", localtime(&now));
+    if (tm)
+        strftime(date, sizeof(date), "%Y-%m-%d %H:%M", tm);
+    else
+        snprintf(date, sizeof(date), "unknown");
     fprintf(f, "Dumped with GodModeWii on %s\n\n", date);
     fprintf(f, "Disc:      %s%s\n", S.kind, r->decrypted ? " (DVD-Video, CSS decrypted with libdvdcss)" : "");
     if (S.label[0]) fprintf(f, "Title:     %s\n", S.label);
     if (S.id[0]) fprintf(f, "Game ID:   %s\n", S.id);
     fprintf(f, "Drive:     %s\n", src_name);
-    const char *base = strrchr(o->base, '/') + 1;
+    const char *slash = strrchr(o->base, '/');
+    const char *base = slash ? slash + 1 : o->base;
     if (o->part_size)
         fprintf(f, "Files:     %s.part0.iso to .part%d.iso (join them in order)\n", base, o->part);
     else
@@ -1378,7 +1384,8 @@ static void cd_dump(const dump_preset_t *p, const char *src_name)
     bool complete = !wfail && !stopped && !gave_up && lba == total;
 
     char name[96];
-    snprintf(name, sizeof(name), "%s", strrchr(base, '/') + 1);
+    const char *bslash = strrchr(base, '/');
+    snprintf(name, sizeof(name), "%s", bslash ? bslash + 1 : base);
     snprintf(path, sizeof(path), "%s.cue", base);
     FILE *c = fopen(path, "w");
     if (c) {

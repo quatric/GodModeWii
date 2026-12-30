@@ -956,6 +956,11 @@ uint8_t *mym_build(const uint8_t *base_data, uint32_t base_len, mym_fetch_fn fet
             }
             const char *ws = ini_get(s, "width"), *hs = ini_get(s, "height"), *fs = ini_get(s, "format");
             int nw = ws ? atoi(ws) : w, nh = hs ? atoi(hs) : h;
+            if (nw <= 0 || nh <= 0) {
+                free(rgba);
+                note(res, s->name, "%s: invalid size %dx%d", target, nw, nh);
+                continue;
+            }
             if (nw != w || nh != h) {
                 uint8_t *r2 = resize_rgba(rgba, w, h, nw, nh);
                 free(rgba);

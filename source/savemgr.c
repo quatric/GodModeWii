@@ -569,7 +569,11 @@ static int pick_drive(const char *title)
 static void stamp(char *out, size_t n)
 {
     time_t now = time(NULL);
-    strftime(out, n, "%Y%m%d-%H%M%S", localtime(&now));
+    struct tm *tm = localtime(&now);
+    if (tm)
+        strftime(out, n, "%Y%m%d-%H%M%S", tm);
+    else
+        snprintf(out, n, "00000000-000000");
 }
 
 static void export_wii(const item_t *it, bool as_bin)

@@ -615,7 +615,8 @@ static void run_inner(bool full)
                 fwrite(hash, 20, 1, s);
                 fclose(s);
             }
-            const char *base = strrchr(npath, '/') + 1;
+            const char *slash = strrchr(npath, '/');
+            const char *base = slash ? slash + 1 : npath;
             snprintf(spath, sizeof(spath), "%s/sha1sums.txt", dir);
             if ((s = fopen(spath, "a"))) {
                 fprintf(s, "%08x%08x%08x%08x%08x *%s\n", (unsigned)hash[0], (unsigned)hash[1], (unsigned)hash[2],

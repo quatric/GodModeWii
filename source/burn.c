@@ -537,8 +537,9 @@ void burn_run(void)
             size_t l = strlen(e->d_name);
             if (l < 5 || strcasecmp(e->d_name + l - 4, ".iso")) continue;
             if (strcasestr(e->d_name, ".part") && !strcasestr(e->d_name, ".part0.iso")) continue;
-            snprintf(isos[n], sizeof(isos[n]), "%s/%s", dir, e->d_name);
-            items[n] = strrchr(isos[n], '/') + 1;
+            if (snprintf(isos[n], sizeof(isos[n]), "%s/%s", dir, e->d_name) >= (int)sizeof(isos[n])) continue;
+            const char *slash = strrchr(isos[n], '/');
+            items[n] = slash ? slash + 1 : isos[n];
             n++;
         }
         closedir(dp);

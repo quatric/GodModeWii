@@ -1182,9 +1182,15 @@ void theme_install(const char *path)
     } else {
         time_t now = time(NULL);
         struct tm *tm = localtime(&now);
-        snprintf(backup, sizeof(backup), "%sGodModeWii/themes/backup/%08x-v%u-%04d%02d%02d-%02d%02d%02d.csm",
-                 g_devs[dev].root, sm.cid, sm.rev, tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour,
-                 tm->tm_min, tm->tm_sec);
+        struct tm zero_tm = {0};
+        if (!tm) tm = &zero_tm;
+        if (snprintf(backup, sizeof(backup), "%sGodModeWii/themes/backup/%08x-v%u-%04d%02d%02d-%02d%02d%02d.csm",
+                     g_devs[dev].root, sm.cid, sm.rev, tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour,
+                     tm->tm_min, tm->tm_sec) >= (int)sizeof(backup)) {
+            free(csm);
+            msg(g_title, C_RED, "Backup path is too long. Nothing was changed.");
+            return;
+        }
         if (!nand_copy_checked(cur, backup, cur_len, cur_sha)) {
             free(csm);
             msg(g_title, C_RED, "Couldn't save the installed theme to the SD card. Nothing was changed.");
