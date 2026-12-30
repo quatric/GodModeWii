@@ -232,7 +232,10 @@ static bool add_tree(zctx *z, const char *path, const char *name, int depth)
         return false;
     }
     char dname[VFS_PATH_MAX];
-    snprintf(dname, sizeof(dname), "%s/", name);
+    if (snprintf(dname, sizeof(dname), "%s/", name) >= (int)sizeof(dname)) {
+        snprintf(z->err, z->en, "A name in %s is too long.", path);
+        return false;
+    }
     zent *e = new_entry(z, dname);
     if (!e || !local_header(z, e)) {
         if (!e) snprintf(z->err, z->en, "Out of memory.");

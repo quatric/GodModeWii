@@ -103,7 +103,7 @@ static bool ask_http(u32 *utc2000)
                           "HEAD / HTTP/1.0\r\nHost: %s\r\nUser-Agent: wii libnup/1.0\r\n"
                           "Connection: close\r\n\r\n",
                           host);
-        if (net_send(s, buf, rl, 0) == rl) {
+        if (rl > 0 && rl < (int)sizeof(buf) && net_send(s, buf, rl, 0) == rl) {
             while (got < sizeof(buf) - 1) {
                 struct pollsd p = {s, POLLIN, 0};
                 if (net_poll(&p, 1, 5000) <= 0) break;

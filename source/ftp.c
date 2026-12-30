@@ -750,7 +750,7 @@ static void do_list(sess_t *s, int op, const char *arg)
     s->ents = ents;
     s->nent = n;
     s->eidx = 0;
-    snprintf(s->t_name, sizeof(s->t_name), "%s", v);
+    snprintf(s->t_name, sizeof(s->t_name), "%.*s", (int)sizeof(s->t_name) - 1, v);
     ftp_log("listing %s: %d entries", v, n);
     begin_data(s, op, real);
 }

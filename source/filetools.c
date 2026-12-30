@@ -384,13 +384,15 @@ static bool nand_title_dir_in(const char *path, u32 *hi, u32 *lo, char *root, si
     if (!p) return false;
     char h[9], l[9], r[VFS_PATH_MAX], sys[VFS_PATH_MAX];
     if (sscanf(p + 7, "%8[0-9a-fA-F]/%8[0-9a-fA-F]", h, l) != 2 || strlen(h) != 8 || strlen(l) != 8) return false;
-    snprintf(r, sizeof(r), "%.*s", (int)(p - path + 1), path);
+    size_t rlen = (size_t)(p - path + 1);
+    if (rlen + 3 >= sizeof(sys)) return false;
+    snprintf(r, sizeof(r), "%.*s", (int)rlen, path);
     bool is_dir;
     snprintf(sys, sizeof(sys), "%ssys", r);
     if (vfs_dev_of(path) != DEV_NAND && !(vfs_stat(sys, &is_dir, NULL) && is_dir)) return false;
     *hi = strtoul(h, NULL, 16);
     *lo = strtoul(l, NULL, 16);
-    if (root) snprintf(root, rn, "%s", r);
+    if (root && rn) snprintf(root, rn, "%s", r);
     return true;
 }
 
