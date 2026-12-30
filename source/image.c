@@ -793,13 +793,13 @@ static void load_jpeg(set_t *s)
 static void load_webp(set_t *s)
 {
     int w, h;
-    if (!WebPGetInfo(s->buf, s->len, &w, &h) || w > 4096 || h > 4096) return;
+    if (!WebPGetInfo(s->buf, s->len, &w, &h) || w <= 0 || h <= 0 || w > 4096 || h > 4096) return;
     u8 *px = WebPDecodeRGBA(s->buf, s->len, &w, &h);
     if (!px) return;
-    u8 *copy = malloc(w * h * 4);
-    if (copy) memcpy(copy, px, w * h * 4);
+    u8 *copy = malloc((size_t)w * (size_t)h * 4);
+    if (copy) memcpy(copy, px, (size_t)w * (size_t)h * 4);
     WebPFree(px);
-    add_rgba(s, w, h, copy, "WebP");
+    if (copy) add_rgba(s, w, h, copy, "WebP");
 }
 
 static void load_tga(set_t *s)
@@ -1143,8 +1143,9 @@ static void parse_txtr(set_t *s)
 /* A PLT0 on its own: its colors as 16 x 16 swatches, 16 to a row. */
 static void parse_plt0(set_t *s)
 {
+    if (s->len < 0x20) return;
     u32 doff = be32(s->buf + 0x10), fmt = be32(s->buf + 0x18), cnt = be16(s->buf + 0x1C);
-    if (s->len < 0x20 || !cnt || fmt > 2 || doff >= s->len || (u64)doff + cnt * 2ull > s->len) return;
+    if (!cnt || fmt > 2 || doff >= s->len || (u64)doff + cnt * 2ull > s->len) return;
     img_t pal = {.pal = s->buf + doff, .palfmt = (int)fmt, .palcount = (int)cnt};
     int cols = cnt < 16 ? (int)cnt : 16, rows = (int)(cnt + 15) / 16, w = cols * 16, h = rows * 16;
     u8 *px = calloc(1, (size_t)w * h * 4);
