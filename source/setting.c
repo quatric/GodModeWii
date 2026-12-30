@@ -230,8 +230,11 @@ static bool backup(const u8 *raw, char *where, size_t wsz)
     if (dev < 0) return false;
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
-    snprintf(where, wsz, "%sGodModeWii/setting-backups/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root, tm->tm_year + 1900,
-             tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    struct tm zero_tm = {0};
+    if (!tm) tm = &zero_tm;
+    if (snprintf(where, wsz, "%sGodModeWii/setting-backups/%04d%02d%02d-%02d%02d%02d", g_devs[dev].root,
+                 tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec) >= (int)wsz)
+        return false;
     if (!mkdirs(where)) return false;
     char path[VFS_PATH_MAX];
     vfs_file f;
