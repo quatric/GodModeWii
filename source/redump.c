@@ -192,6 +192,8 @@ void redump_verify_offer(const char *kind, u64 size, const char *sha1, const cha
         }
         ui_splash("Reading the database...");
         char *xml = dat_text(zip, zl);
+        free(zip);
+        zip = NULL;
         char name[200], version[48];
         int games = 0;
         int r = xml ? lookup(xml, size, sha1, name, sizeof(name), version, sizeof(version), &games) : -1;
