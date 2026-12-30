@@ -243,6 +243,23 @@ static bool mkdirs(const char *dir)
     return vfs_mkdir(dir) || (vfs_stat(dir, &is_dir, NULL) && is_dir);
 }
 
+/* Moves `from` onto `to`; a file already there is kept until the new one is in place. */
+static bool replace_file(const char *from, const char *to)
+{
+    bool is_dir = false;
+    if (!vfs_stat(to, &is_dir, NULL)) return vfs_rename(from, to);
+    if (is_dir) return false;
+    char bak[VFS_PATH_MAX + 8];
+    int n = snprintf(bak, sizeof(bak), "%s.gmwbak", to);
+    if (n <= 0 || n >= VFS_PATH_MAX || !vfs_rename(to, bak)) return false;
+    if (vfs_rename(from, to)) {
+        vfs_remove(bak, false);
+        return true;
+    }
+    vfs_rename(bak, to);
+    return false;
+}
+
 /* Receives one upload into `path` (inflating it when it was sent compressed). The first bytes of
  * what was written go to head. */
 static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
@@ -571,12 +588,8 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
             wl_log("Not replaced: kept GodModeWii/wiiload/%s", name);
             return false;
         }
-        if (!vfs_remove(dest, false)) {
-            wl_log("Can't replace %s: kept GodModeWii/wiiload/%s", name, name);
-            return false;
-        }
     }
-    if (vfs_rename(path, dest))
+    if (replace_file(path, dest))
         wl_log("Put %s at the root of the %s", name, g_devs[dev].tag);
     else
         wl_log("Can't move it to the root: kept GodModeWii/wiiload/%s", name);
