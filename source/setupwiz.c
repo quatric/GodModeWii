@@ -116,7 +116,7 @@ void setupwiz_run(void)
         if (a < 0) break;
         if (a == 1) {
             skipped++;
-            ll += snprintf(log + ll, sizeof(log) - ll, "Skipped: %s\n", STEPS[i].name);
+            if (ll + 80 < sizeof(log)) ll += snprintf(log + ll, sizeof(log) - ll, "Skipped: %s\n", STEPS[i].name);
             continue;
         }
         app_redraw();

@@ -244,7 +244,7 @@ static bool stream_replace(const char *dst, const char *src, u64 at, bool inject
     bool have_in = inject && ok && vfs_open_read(&in, dst);
     if (inject && !have_in) ok = false;
     u8 *b = memalign(32, CHUNK);
-    ok = ok && b;
+    ok = ok && b && (!inject || at <= UINT64_MAX - ins.size);
     u64 total = ok ? (inject ? (in.size > at + ins.size ? in.size : at + ins.size) : ins.size) : 0;
     for (u64 o = 0; ok && o < total;) {
         u32 n = total - o < CHUNK ? (u32)(total - o) : CHUNK;
