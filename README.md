@@ -240,6 +240,7 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
   (ACTIONS > Import Miis)
 * Sketchpad: draw with the pointer, a mouse, a pen tablet or a uDraw GameTablet
 * Voice memos with a Wii Speak or a USB microphone
+* Sound on Bluetooth speakers and headphones
 * IR remote: TV, receiver and set-top box codes from the sensor bar (the Logitech Harmony archive's 259,000 remotes,
   with search), on any controller's buttons, in named presets, sent with OptimizeIR's timing; several presets can be
   deleted at once
@@ -274,6 +275,14 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 
 The details of each are in [docs/FEATURES.md](docs/FEATURES.md), [docs/FORMATS.md](docs/FORMATS.md),
 [docs/DRIVES.md](docs/DRIVES.md) and [docs/NETWORK.md](docs/NETWORK.md).
+
+## Bluetooth speakers and headphones
+
+HOME > Settings > Bluetooth speakers and headphones plays the program's sound (music, videos, menus) on an
+A2DP speaker or headphones, while Wii Remotes stay connected. Put the speaker in pairing mode and search for
+it once; after that "Connect to ..." reconnects. The TV is muted while connected unless you turn it on there.
+Sound arrives a fraction of a second late, so lips may trail in videos. There is no microphone input: the
+Wii's Bluetooth chip has no voice buffers. Uses the SBC codec from BlueZ (`source/sbc`, LGPL-2.1-or-later).
 
 ## Printing
 

@@ -6,6 +6,7 @@
 #include <strings.h>
 #include <malloc.h>
 
+#include "btaudio.h"
 #include "app.h"
 #include "bca.h"
 #include "ui.h"
@@ -2245,6 +2246,7 @@ static bool system_menu(void)
         M_SFX,
         M_SAVER,
         M_SAVER_NOW,
+        M_BTAUDIO,
         M_LIGHT,
         M_ALARM,
         M_CALC,
@@ -2362,6 +2364,7 @@ static bool system_menu(void)
                 snprintf(saver_item, sizeof(saver_item), "Screensaver: off (select to change)");
             ITEM(saver_item, M_SAVER);
             ITEM("Show the screensaver now", M_SAVER_NOW);
+            ITEM("Bluetooth speakers and headphones...", M_BTAUDIO);
             ITEM(input_console_mode() == 1   ? "Console buttons work the menus: always"
                  : input_console_mode() == 2 ? "Console buttons work the menus: off"
                                              : "Console buttons work the menus: with no controller",
@@ -2641,6 +2644,10 @@ static bool system_menu(void)
                                                : "Screensaver off (saved on the card).");
             return false;
         }
+
+        case M_BTAUDIO:
+            btaudio_menu();
+            return false;
 
         case M_SAVER_NOW:
             ui_saver_start();

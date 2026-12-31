@@ -8,7 +8,7 @@ include $(DEVKITPRO)/libogc2/wii_rules
 TARGET		:=	GodModeWii
 BUILD		:=	build
 UNARR		:=	source/unarr source/unarr/common source/unarr/zip source/unarr/rar source/unarr/_7z source/unarr/lzmasdk
-SOURCES		:=	source source/mobiclip source/zstd source/ajpg libwiiinput/source libwiiir/source $(UNARR)
+SOURCES		:=	source source/sbc source/mobiclip source/zstd source/ajpg libwiiinput/source libwiiir/source $(UNARR)
 DATA		:=	data res
 INCLUDES	:=	source source/mobiclip source/zstd source/ajpg $(UNARR)
 
@@ -20,7 +20,7 @@ ifeq ($(AUTOTEST),1)
 CFLAGS	+=	-DGMW_AUTOTEST
 endif
 CXXFLAGS	=	$(CFLAGS)
-LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,-wrap,__lwp_heap_allocate -Wl,-wrap,__lwp_heap_free -Wl,--wrap=classic_ctrl_handshake,--wrap=parse_event,--wrap=USB_GetDeviceList,--wrap=wiiuse_init
+LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,-wrap,__lwp_heap_allocate -Wl,-wrap,__lwp_heap_free -Wl,--wrap=hci_event_handler,--wrap=AUDIO_InitDMA,--wrap=WPAD_Shutdown,--wrap=classic_ctrl_handshake,--wrap=parse_event,--wrap=USB_GetDeviceList,--wrap=wiiuse_init
 
 LIBS	:=	-lbz2 -lpng16 -ljpeg -lwebp -lsharpyuv -lz -ldi -lfat -lwiikeyboard -lwiiuse -lbte -lasnd -lvorbisidec -logg -logc -lm
 LIBS	:=	-lmxml -lwiiupdate $(LIBS)
