@@ -568,7 +568,7 @@ static void win_strip(int row, int left, int w, const char *text)
 static int draw_window(const char *title, int color, int content_rows, int w, const char *strip, int *out_left,
                        int *out_strip_row)
 {
-    hints_forget();           /* the screen under the window isn't reachable */
+    ui_clear();               /* erase any previous screen or taller window behind this one */
     int h = content_rows + 4; /* title, pad, content, pad, strip */
     int top = (g_rows - h) / 2;
     int left = (g_cols - w) / 2;
@@ -897,7 +897,6 @@ void ui_tivo_dialog(bool on, bool saved, bool sounds_on)
     int w = box_width(), left;
     char lines[16][BOX_W_MAX + 2];
     int n = wrap_lines(text, w - 4, lines, 16);
-    ui_clear(); /* not the taller credits window around it */
     int row = draw_window("", body(), 6 + n, w, "A  OK", &left, NULL);
 
     /* the title bar: "TiVo" in its colours, then the state */
