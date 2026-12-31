@@ -85,6 +85,13 @@ jobs:
             GodModeWii_contentbomb.zip
           if-no-files-found: error
 
+      # The unstripped build, to turn a crash report's addresses into source lines.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GodModeWii-symbols
+          path: GodModeWii.elf
+          if-no-files-found: error
+
   # Tags like v1.2.0 get their own release.
   release:
     needs: build
