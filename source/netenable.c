@@ -1,6 +1,6 @@
 /*
  * GodModeWii - mark the internet connection as tested, like Offline Network Enabler.
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  *
  * Wii Settings keeps three connection slots in /shared2/sys/net/02/config.dat: an 8-byte header, then 0x91C bytes per
  * connection, whose first byte is its flags. A slot that was never set up is all zeros. Bit 0x20 says the connection

@@ -1,7 +1,7 @@
 /*
  * GodModeWii - format the SD card or a USB drive as FAT32, offered only when it holds something the Homebrew
  * Channel can't load from. See fat32fmt.h.
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  *
  * One MBR partition (type 0x0C, LBA) from 1 MiB on, and FAT32 laid out as Microsoft's FAT specification
  * describes: 32 reserved sectors (boot sector, FSInfo at 1, backup boot sector at 6), two FATs, the root

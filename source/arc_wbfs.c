@@ -1,6 +1,6 @@
 /*
  * GodModeWii - WBFS partitions (the old USB loader format), read-only.
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  *
  * The layout as libwbfs (Kwiirk, Waninkoko and others) writes it: a head sector ("WBFS", the number of drive
  * sectors, log2 of the drive's and of WBFS's sector size, then one byte per disc slot), and for each disc a block

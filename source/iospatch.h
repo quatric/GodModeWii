@@ -1,6 +1,6 @@
 /*
  * GodModeWii - patches the running IOS in MEM2 (needs HW_AHBPROT off).
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  */
 #ifndef IOSPATCH_H
 #define IOSPATCH_H

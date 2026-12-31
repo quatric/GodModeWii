@@ -1,6 +1,6 @@
 /*
  * GodModeWii - box and disc art from GameTDB. See covers.h.
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  */
 #include <stdio.h>
 #include <stdlib.h>

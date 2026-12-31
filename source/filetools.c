@@ -1,7 +1,7 @@
 /*
  * GodModeWii - comparing two files in hex, replacing a file's contents or injecting one file into another,
  * and showing what a WAD / TMD / ticket / installed title says. See filetools.h.
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  */
 #include <stdio.h>
 #include <stdarg.h>

@@ -1,6 +1,6 @@
 /*
  * GodModeWii - leaving for BootMii (as IOS254) or Priiloader.
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  *
  * Priiloader reads a magic word at 0x8132FFFB when the Wii Menu starts, as the Homebrew Channel uses it:
  * "Daco" opens Priiloader's menu, "Pune" starts the Wii Menu itself (skipping whatever Priiloader autoboots).

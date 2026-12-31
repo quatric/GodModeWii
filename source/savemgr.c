@@ -1,6 +1,6 @@
 /*
  * GodModeWii - save manager. See savemgr.h.
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  *
  * Wii banner.bin (WIBN): title and subtitle in UTF-16 at 0x20 / 0x60, a 192x64 RGB5A3 banner at 0xA0, then up to
  * eight 48x48 RGB5A3 icons; the icon speed at 0x08 (2 bits a frame). GameCube saves: the .gci header's banner

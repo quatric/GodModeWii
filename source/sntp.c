@@ -1,6 +1,6 @@
 /*
  * GodModeWii - set the clock from the internet (SNTP, RFC 4330), like the SNTP homebrew app.
- * Copyright (C) 2026 quatric. GPL-3.0-or-later, see LICENSE.
+ * Copyright (C) 2026-2027 quatric. GPL-3.0-or-later, see LICENSE.
  *
  * The Wii keeps its RTC as it is and shows RTC + a counter bias, which Wii Settings changes when the clock is set:
  * SYSCONF's IPL.CB (seconds, 2000-based). So the time server's UTC, plus the time zone, minus the RTC, goes into
