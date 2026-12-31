@@ -142,6 +142,10 @@ static void watch_event(const u8 *e, int n) {
         if (n >= 15 && p[0])
             add_found(p + 1, p[7], p + 10, p + 13);
         break;
+    case 0x22: /* the same with signal strength: the stack turns this mode on, one reserved byte less */
+        if (n >= 15 && p[0])
+            add_found(p + 1, p[7], p + 9, p + 12);
+        break;
     case 0x03: /* connection complete */
         if (n >= 11 && !memcmp(p + 3, peer.addr, 6)) {
             ev_conn = p[0];
@@ -555,7 +559,9 @@ static void connect_and_play(void) {
     acl = -1;
     hci(0x0405, c, 13);
     if (!wait_flag(&ev_conn, -1, 20000) || ev_conn || acl < 0) {
-        set_status("%s did not answer. Is it on and in range?", name);
+        char why[128];
+        snprintf(why, sizeof(why), "%s did not answer (%d). Is it on and in range?", name, ev_conn);
+        set_status("%s", why);
         return;
     }
     u8 h[3] = {acl & 0xff, acl >> 8, 1};
@@ -564,7 +570,9 @@ static void connect_and_play(void) {
     if (!wait_flag(&ev_auth, -1, 30000) || ev_auth) {
         if (had_key)
             memset(&saved, 0, sizeof(saved)), remove(KEY_FILE);
-        set_status("Pairing with %s failed. Put it in pairing mode and try again.", name);
+        char why[112];
+        snprintf(why, sizeof(why), "Pairing with %.40s failed (%d). Use pairing mode and retry.", name, ev_auth);
+        set_status("%s", why);
         hang_up();
         return;
     }
