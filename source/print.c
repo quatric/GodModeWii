@@ -21,9 +21,9 @@
 
 extern u8 console_font_8x16[];
 
-#define TEXT_MAX    (1024 * 1024) /* of one file, for printing */
-#define IMAGES_MAX  200
-#define TEXT_PAGES  200
+#define TEXT_MAX   (1024 * 1024) /* of one file, for printing */
+#define IMAGES_MAX 200
+#define TEXT_PAGES 200
 
 static PRN_Dialog dlg; /* found printers and settings last until exit */
 static bool dlg_used;
@@ -95,8 +95,7 @@ static bool load_text(job_t *j, const char *path)
             char in[512], plain[512];
             u32 k = 0;
             for (char *p = line; p < nl && k < sizeof(in) - 5; p++) {
-                if (*p == '\t')
-                    do
+                if (*p == '\t') do
                         in[k++] = ' ';
                     while (k % 4);
                 else if (*p != '\r')
@@ -308,8 +307,7 @@ void print_file(const char *path)
             PRN_DialogChange(&dlg, r, 1);
         else if (r == PRN_ITEMS + 1) {
             char ip[32] = "";
-            if (ui_text_input("Printer IP address", ip, sizeof(ip) - 1) && ip[0] &&
-                PRN_DialogAdd(&dlg, ip) != PRN_OK)
+            if (ui_text_input("Printer IP address", ip, sizeof(ip) - 1) && ip[0] && PRN_DialogAdd(&dlg, ip) != PRN_OK)
                 ui_message("PRINT", C_RED, "Type an address like 192.168.1.20");
         } else if (r == PRN_ITEMS + 2) {
             dlg.count = dlg.sel = 0;
@@ -320,9 +318,10 @@ void print_file(const char *path)
             ui_message("PRINT", C_YELLOW,
                        "This PDF has no text or pictures to print, and the printer doesn't read PDF files.");
         } else {
-            if (pdf && !direct && !ui_confirm("PRINT", C_YELLOW,
-                                              "This printer doesn't read PDF files. Print the PDF's text and pictures "
-                                              "instead? The layout will differ."))
+            if (pdf && !direct &&
+                !ui_confirm("PRINT", C_YELLOW,
+                            "This printer doesn't read PDF files. Print the PDF's text and pictures "
+                            "instead? The layout will differ."))
                 continue;
             ui_saver_inhibit(true);
             ui_busy_begin("Printing");
