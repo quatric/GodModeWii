@@ -275,6 +275,13 @@ including how to read a Wii U drive, are in [docs/DRIVES.md](docs/DRIVES.md).
 The details of each are in [docs/FEATURES.md](docs/FEATURES.md), [docs/FORMATS.md](docs/FORMATS.md),
 [docs/DRIVES.md](docs/DRIVES.md) and [docs/NETWORK.md](docs/NETWORK.md).
 
+## Printing
+
+Actions > Print on a picture, a text file or a PDF sends it to a network printer, in color or black and white.
+The print screen finds printers on the network (or takes an IP address) and sets paper size, copies and pages.
+A printer that reads PDF gets a PDF as it is; other printers get the document's text and then its pictures, so
+the layout differs.
+
 ## What it can open
 
 Press **A** on a file and the viewer is chosen by **what is inside the file**, not by its name. Renamed files still

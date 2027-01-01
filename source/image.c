@@ -1494,6 +1494,31 @@ int image_photo_jpg(const char *path, const char *dir, const char **err)
 
 #define TAP_FRAMES 12 /* Left / Right held longer than this pans a big image instead of flipping */
 
+u8 *image_load_rgba(const char *path, int *w, int *h)
+{
+    set_t *s = calloc(1, sizeof(set_t));
+    u8 *out = NULL;
+    if (s && load_set(s, path) && s->n > 0) {
+        img_t *im = &s->img[0];
+        out = im->w > 0 && im->h > 0 ? malloc((size_t)im->w * im->h * 4) : NULL;
+        if (out) {
+            if (im->fmt == IMG_RGBA && im->rgba)
+                memcpy(out, im->rgba, (size_t)im->w * im->h * 4);
+            else if (im->fmt == IMG_RGBA || !gx_decode(im, out)) {
+                free(out);
+                out = NULL;
+            }
+        }
+        if (out) {
+            *w = im->w;
+            *h = im->h;
+        }
+    }
+    if (s) free_set(s);
+    free(s);
+    return out;
+}
+
 static bool view(const char *start_path)
 {
     char path[VFS_PATH_MAX];

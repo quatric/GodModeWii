@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Print pictures, text files and PDFs to a network printer, in color or black and white: Actions > Print. The print screen finds printers or takes an IP address, and sets paper size, copies and pages. Printers that read PDF get the file as it is; others get its text and pictures.
+
 ## 0.26.2
 
 - CDs in a USB drive are dumped to BIN/CUE. Saving one as an ISO read it as data sectors and hung the tool. The files are named after the album (MusicBrainz or CD-TEXT).

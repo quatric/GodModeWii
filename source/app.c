@@ -61,6 +61,7 @@
 #include "sweeper.h"
 #include "irremote.h"
 #include "viewfind.h"
+#include "print.h"
 
 volatile bool g_quit_request;
 volatile bool g_power_request;
@@ -1434,6 +1435,7 @@ enum {
     A_INFO,
     A_USAGE,
     A_HEX,
+    A_PRINT,
     A_TEXT,
     A_EDIT_HEX,
     A_EDIT_TEXT,
@@ -1703,13 +1705,12 @@ static void theme_menu(const vfs_entry *en)
 
 /* Where each action sits: page * 100 + its place there. Page 0 is the everyday list, 1-3 its submenus. */
 static const short action_rank[A_COUNT] = {
-    [A_PASTE] = 0,       [A_CLIP_CLEAR] = 1, [A_COPY] = 2,      [A_CUT] = 3,         [A_DELETE] = 4,
-    [A_RENAME] = 5,      [A_MKDIR] = 6,      [A_INFO] = 7,      [A_TEXT] = 100,      [A_HEX] = 101,
-    [A_EDIT_TEXT] = 102, [A_EDIT_HEX] = 103, [A_COMPARE] = 104, [A_REPLACE] = 105,   [A_INJECT] = 106,
-    [A_ALL] = 200,       [A_NONE] = 201,     [A_INVERT] = 202,  [A_OPEN] = 300,      [A_ZIP] = 301,
-    [A_SEARCH] = 302,    [A_MKFILE] = 303,   [A_USAGE] = 304,   [A_TITLEINFO] = 305, [A_WADDUMP] = 306,
-    [A_MIIDIR] = 307,    [A_FAV] = 308,      [A_DELWAD] = 309,  [A_REFRESH] = 310,   [A_PHOTO] = 311,
-    [A_PHOTO_SD] = 312,
+    [A_PASTE] = 0,     [A_CLIP_CLEAR] = 1, [A_COPY] = 2,     [A_CUT] = 3,      [A_DELETE] = 4,      [A_RENAME] = 5,
+    [A_MKDIR] = 6,     [A_INFO] = 7,       [A_TEXT] = 100,   [A_HEX] = 101,    [A_EDIT_TEXT] = 102, [A_EDIT_HEX] = 103,
+    [A_COMPARE] = 104, [A_REPLACE] = 105,  [A_INJECT] = 106, [A_ALL] = 200,    [A_NONE] = 201,      [A_INVERT] = 202,
+    [A_OPEN] = 300,    [A_ZIP] = 301,      [A_SEARCH] = 302, [A_MKFILE] = 303, [A_USAGE] = 304,     [A_TITLEINFO] = 305,
+    [A_WADDUMP] = 306, [A_PRINT] = 8,      [A_MIIDIR] = 307, [A_FAV] = 308,    [A_DELWAD] = 309,    [A_REFRESH] = 310,
+    [A_PHOTO] = 311,   [A_PHOTO_SD] = 312,
 };
 
 /* The everyday actions with View / edit..., Select... and More... under them; B in a submenu goes back to it.
@@ -1860,6 +1861,10 @@ static void actions_menu(void)
     items[n] = "Hex viewer";
     en[n] = on_entry && !nmarks && !ents[e].is_dir;
     code[n++] = A_HEX;
+
+    items[n] = "Print (picture, PDF, text)";
+    en[n] = on_entry && !nmarks && !ents[e].is_dir;
+    code[n++] = A_PRINT;
 
     /* with one copied file on the clipboard: compare / replace / inject against this one */
     bool clip_file = false;
@@ -2102,6 +2107,14 @@ static void actions_menu(void)
 
     case A_TITLEINFO:
         titleinfo_show(here_path[0] && titleinfo_can(here_path) ? here_path : cwd);
+        break;
+
+    case A_PRINT:
+        tp = targets(&t);
+        if (t) {
+            print_file(tp[0]);
+            free_paths(tp, t);
+        }
         break;
 
     case A_HEX:
