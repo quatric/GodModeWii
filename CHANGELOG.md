@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.27.0
 
 - Print pictures, text files and PDFs to a network printer, in color or black and white: Actions > Print. The print screen finds printers or takes an IP address, and sets paper size, copies and pages. Printers that read PDF get the file as it is; others get its text and pictures.
 
+- Dialog windows clear the screen before drawing.
+- More bounds, path-length and buffer checks; wiiload and other file replacements keep the old file until the new one is in place.
+- Printing was tested in the Dolphin emulator. The printing library has printed from a real Wii, but GodModeWii's print screen has not been tried on one yet.
 ## 0.26.2
 
 - CDs in a USB drive are dumped to BIN/CUE. Saving one as an ISO read it as data sectors and hung the tool. The files are named after the album (MusicBrainz or CD-TEXT).
